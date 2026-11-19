@@ -8,8 +8,8 @@
 
 Shows the Bundaran HI Bank Jakarta station in 3D: trains on both tracks, platform crowd density,
 clickable trains, platforms and facilities with live stats, and incident alerts. It reads the live
-stream from `api` and stays in sync with the `dashboard`. Part of a leadership demo of an
-internal-grade system.
+stream from `api` and stays in sync with the `dashboard`. Part of a concept demo of a
+multi-service system.
 
 ## How it fits
 
