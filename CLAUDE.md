@@ -20,13 +20,13 @@ simulated.
 All planned — Phase 1 (no product code exists yet).
 
 ```bash
-npm install            # planned — Phase 1
-npm run dev            # planned — Phase 1: Vite on :5174
-npm run dev:mock       # planned — Phase 1: mock mode, plays the fixture, no API
-npm run build          # planned — Phase 1
-npm run lint           # planned — Phase 1
-npm test               # planned — Phase 1
-npm run gen:types      # planned — Phase 1: openapi-typescript from ../platform/contracts
+pnpm install         # planned — Phase 1
+pnpm dev            # planned — Phase 1: Vite on :5174
+pnpm dev:mock       # planned — Phase 1: mock mode, plays the fixture, no API
+pnpm build          # planned — Phase 1
+pnpm lint           # planned — Phase 1
+pnpm test            # planned — Phase 1
+pnpm gen:types      # planned — Phase 1: openapi-typescript from ../platform/contracts
 bash ../platform/scripts/check-secrets.sh .   # available now; run before every commit
 ```
 
