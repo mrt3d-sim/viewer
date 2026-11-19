@@ -1,0 +1,93 @@
+# CLAUDE.md — viewer
+
+## Purpose
+
+Browser 3D simulation of the Bundaran HI Bank Jakarta MRT station: trains on both platforms, crowd
+density, clickable trains/platforms/facilities with live stats, in-scene alerts and a HUD. Reads the
+same WebSocket stream as the dashboard. Concept/demo — not an official MRT Jakarta product; data
+simulated.
+
+## Stack
+
+- **React + Vite + React Three Fiber** (one main framework; ADR 0007). TypeScript strict.
+- Never Go in this repo. Assets come from the `assets` repo output (static glTF/dotLottie files).
+- Dev port 5174 (`proposed`, port map in ARCHITECTURE).
+- Types generated from `../platform/contracts` by openapi-typescript, committed (ADR 0010).
+- i18n from the start: Bahasa Indonesia default, English toggle, message catalogs (ADR 0009).
+
+## Commands
+
+All planned — Phase 1 (no product code exists yet).
+
+```bash
+npm install            # planned — Phase 1
+npm run dev            # planned — Phase 1: Vite on :5174
+npm run dev:mock       # planned — Phase 1: mock mode, plays the fixture, no API
+npm run build          # planned — Phase 1
+npm run lint           # planned — Phase 1
+npm test               # planned — Phase 1
+npm run gen:types      # planned — Phase 1: openapi-typescript from ../platform/contracts
+bash ../platform/scripts/check-secrets.sh .   # available now; run before every commit
+```
+
+## Contracts
+
+- Source of truth: `../platform/contracts` (OpenAPI 3.1 + AsyncAPI). Never hand-write message types.
+- Consumes WebSocket: first message is the `snapshot`, then ordered `delta` messages; reference data
+  by REST `/api/v1/*` (API-02, API-03). Events carry message keys, never sentences (SIM-19).
+- Generated types are committed; CI regenerates and fails on drift (NFR-15).
+- Mock fixture: `../platform/contracts/fixtures/` (PLAT-06).
+
+## Mock / standalone mode
+
+`VIEW-13`: with the mock flag the viewer plays the recorded fixture without the API (trains move,
+popups work). Must run alone from a fresh clone (NFR-17). Real mode connects to the api on :8080 and
+auto-reconnects, resyncing from the snapshot (VIEW-14).
+
+## Rules
+
+- No credentials in any file, prompt, commit or log. No internal MRT hosts, dev server or DB.
+- Data only from public https://www.jakartamrt.co.id or cited public sources; every seed value has a
+  source URL or is labeled `assumption`. Never use Bundaran HI "Tentang Stasiun"/Metromini content.
+- The disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated." shows
+  verbatim on the splash and HUD, visible without scrolling at 1280×800 (NFR-10).
+- UI copy Bahasa Indonesia first, English toggle, no hard-coded UI text (NFR-09).
+- Severity and status never by color alone (NFR-22). Visual tokens from `../platform/docs/DESIGN.md`.
+- Go never in frontend; one framework only.
+- Conventional Commits, no `Co-Authored-By`, push to `main`.
+- Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
+- No manual Blender work; assets are rebuilt by script in `assets`.
+
+## Requirements
+
+Owned (PRD `../platform/docs/PRD.md`):
+
+- VIEW-01 load scene from assets manifest with Lottie splash and progress
+- VIEW-02 scene: entrance stub, B1 concourse, B2 island platform, gates, escalators, stairs, lift
+- VIEW-03 trains at simulated positions, interpolated between ticks
+- VIEW-04 platform crowd density by waiting count, colored by crowd level
+- VIEW-05 train popup (ID, state, track, load %, delay)
+- VIEW-06 platform popup (waiting, crowd level, next departure)
+- VIEW-07 facility popup (name, type, status, incident)
+- VIEW-08 open popups update live from deltas
+- VIEW-09 out-of-service facility marked in scene
+- VIEW-10 in-scene alerts resolved from message keys
+- VIEW-11 orbit camera plus presets with fly-in
+- VIEW-12 HUD: time, day type, speed, connection status
+- VIEW-13 mock mode plays fixture without the API
+- VIEW-14 auto-reconnect and snapshot resync
+- VIEW-15 Ratangga livery and station signage
+- VIEW-16 (Phase 2) station switcher; VIEW-17 (Phase 3) line overview with drill-down
+
+NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
+NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,
+NFR-13 no credentials, NFR-14 private, NFR-15 contract-first, NFR-16 one framework, NFR-17
+standalone, NFR-18 quality gates, NFR-20 desktop Chrome, NFR-22 readable status, NFR-23 no
+official impression.
+
+## Platform docs
+
+- `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`, `../platform/docs/DESIGN.md`
+- ADRs: `../platform/docs/decisions/0002-server-side-simulation.md`,
+  `0005-snapshot-ownership.md`, `0006-sibling-clone-orchestration.md`,
+  `0007-vite-for-app-repos.md`, `0009-i18n-id-first.md`, `0010-contracts-in-platform.md`
