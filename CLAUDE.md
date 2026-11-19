@@ -50,7 +50,7 @@ auto-reconnects, resyncing from the snapshot (VIEW-14).
 - Data only from public https://www.jakartamrt.co.id or cited public sources; every seed value has a
   source URL or is labeled `assumption`. Never use Bundaran HI "Tentang Stasiun"/Metromini content.
 - The disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated." shows
-  verbatim on the splash and HUD, visible without scrolling at 1280×800 (NFR-10).
+  verbatim on the splash and HUD, visible without scrolling at 1280×800 and 1440×900 (NFR-10).
 - UI copy Bahasa Indonesia first, English toggle, no hard-coded UI text (NFR-09).
 - Severity and status never by color alone (NFR-22). Visual tokens from `../platform/docs/DESIGN.md`.
 - Go never in frontend; one framework only.
