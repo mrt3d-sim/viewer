@@ -90,17 +90,26 @@ describe('stationAssets', () => {
   it('closeBundle copies the dir into dist/assets and skips when absent', () => {
     const out = mkdtempSync(join(tmpdir(), 'station-out-'));
     const p = stationAssets({ dir, base: '/assets' });
-    (p.configResolved as (c: unknown) => void)({ root: out, build: { outDir: 'dist' } });
+    (p.configResolved as (c: unknown) => void)({ command: 'build', root: out, build: { outDir: 'dist' } });
     (p.closeBundle as () => void)();
     expect(existsSync(join(out, 'dist', 'assets', 'manifest.json'))).toBe(true);
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const missing = stationAssets({ dir: join(dir, 'absent'), base: '/assets' });
-    (missing.configResolved as (c: unknown) => void)({ root: out, build: { outDir: 'dist2' } });
+    (missing.configResolved as (c: unknown) => void)({ command: 'build', root: out, build: { outDir: 'dist2' } });
     (missing.closeBundle as () => void)();
     expect(existsSync(join(out, 'dist2', 'assets'))).toBe(false);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+    rmSync(out, { recursive: true, force: true });
+  });
+
+  it('closeBundle writes nothing when a dev server, a preview or Vitest closes', () => {
+    const out = mkdtempSync(join(tmpdir(), 'station-serve-'));
+    const p = stationAssets({ dir, base: '/assets' });
+    (p.configResolved as (c: unknown) => void)({ command: 'serve', root: out, build: { outDir: 'dist' } });
+    (p.closeBundle as () => void)();
+    expect(existsSync(join(out, 'dist'))).toBe(false);
     rmSync(out, { recursive: true, force: true });
   });
 });

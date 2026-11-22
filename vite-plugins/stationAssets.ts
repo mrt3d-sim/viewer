@@ -56,7 +56,7 @@ function createMiddleware({ dir, base }: Options) {
 
 export function stationAssets(options: Options): Plugin {
   const middleware = createMiddleware(options);
-  let outDir = '';
+  let outDir: string | null = null;
   return {
     name: 'station-assets',
     configureServer(server) {
@@ -66,9 +66,11 @@ export function stationAssets(options: Options): Plugin {
       server.middlewares.use(middleware);
     },
     configResolved(config) {
-      outDir = resolve(config.root, config.build.outDir);
+      outDir = config.command === 'build' ? resolve(config.root, config.build.outDir) : null;
     },
+    // Also runs when a dev server or Vitest closes; only `vite build` owns the output directory.
     closeBundle() {
+      if (outDir === null) return;
       const src = resolve(options.dir);
       if (!existsSync(src)) {
         console.warn(`[station-assets] ${src} not found, skipping copy into the build`);
