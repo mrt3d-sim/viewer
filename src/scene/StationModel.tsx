@@ -18,6 +18,7 @@ import {
 import { Pickable } from './Pickable';
 import { MATERIAL_TOKENS, PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
+import { Crowd } from '../crowd/Crowd';
 import { Trains } from '../trains/Trains';
 
 const TRACKS: readonly Track[] = [1, 2];
@@ -117,6 +118,7 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Benches bench={props.bench} />
       <Lift />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
+      <Crowd />
       <EntranceStubs />
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (
