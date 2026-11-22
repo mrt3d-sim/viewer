@@ -12,3 +12,10 @@ export function useStation<T>(select: (s: StoreState) => T): T {
   if (!store) throw new Error('useStation requires StoreProvider');
   return useSyncExternalStore(store.subscribe, () => select(store.getState()));
 }
+
+/** The store instance, for per-frame readers (useFrame + getVersion) that must not re-render. */
+export function useStationStore(): StationStore {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('useStationStore requires StoreProvider');
+  return store;
+}
