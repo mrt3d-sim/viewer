@@ -19,6 +19,7 @@ RUN apk add --no-cache busybox-extras && adduser -D -H -u 10001 web
 COPY --from=build /app/dist /www
 COPY --from=assets dist /www/assets
 COPY httpd.conf /etc/httpd.conf
+RUN find /www -name .DS_Store -delete
 USER web
 EXPOSE 5174
 CMD ["busybox-extras","httpd","-f","-p","5174","-h","/www","-c","/etc/httpd.conf"]
