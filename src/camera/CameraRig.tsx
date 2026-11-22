@@ -2,6 +2,7 @@ import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import { trackPointerTravel } from '../scene/clickGuard';
+import { setCutawayActive } from '../scene/cutaway';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
 import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
@@ -33,7 +34,7 @@ function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement): vo
   };
 }
 
-/** Orbit camera, fly-in once `started`, and a flight per request (VIEW-11). */
+/** Orbit camera, fly-in once `started`, a flight per request and the shell mode that goes with the view (VIEW-11). */
 export function CameraRig({
   started,
   request,
@@ -80,6 +81,8 @@ export function CameraRig({
       pendingCut.current = destination.current;
     }
     d.step(performance.now());
+    // Here, not where a cut happens: the crossfade copies the old pose in the old mode.
+    setCutawayActive(d.cutaway);
   }, CAMERA_PRIORITY);
 
   useFrame(() => {

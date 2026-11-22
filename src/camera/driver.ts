@@ -1,11 +1,12 @@
-import type { Camera, Vector3 } from 'three';
-import { flightPath } from './flight';
+import { Vector3, type Camera } from 'three';
+import { flightPath, inStation } from './flight';
 import type { CameraPose } from './presets';
 
 export const MAX_POLAR = 0.49 * Math.PI;
 export const MIN_DISTANCE = 2;
 export const MAX_DISTANCE = 250;
 const EPSILON = 1e-6;
+const ARRIVED_M = 1e-3;
 
 /** The part of OrbitControls that the driver uses. */
 export interface RigControls {
@@ -19,11 +20,15 @@ export interface RigControls {
 
 export interface CameraDriver {
   readonly flying: boolean;
+  /** Open on every flight and wherever the eye is not inside one of the station's rooms. */
+  readonly cutaway: boolean;
   flyTo(to: CameraPose, durationMs: number): void;
   cut(to: CameraPose): void;
   cancel(): void;
   step(now: number): void;
 }
+
+const scratch = new Vector3();
 
 export function createCameraDriver(camera: Camera, controls: RigControls): CameraDriver {
   let flight: { path(t: number): CameraPose; durationMs: number; startedAt: number | null } | null = null;
@@ -52,21 +57,38 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
     controls.enableDamping = damped;
   }
 
+  function isAt({ eye, target }: CameraPose): boolean {
+    return (
+      camera.position.distanceTo(scratch.set(...eye)) < ARRIVED_M &&
+      controls.target.distanceTo(scratch.set(...target)) < ARRIVED_M
+    );
+  }
+
+  function cut(to: CameraPose): void {
+    flight = null;
+    dropMomentum();
+    write(to);
+  }
+
   return {
     get flying() {
       return flight !== null;
     },
+    get cutaway() {
+      return flight !== null || !inStation(camera.position);
+    },
     flyTo(to, durationMs) {
+      // Choosing the preset the camera is on is no flight, so the cutaway does not open for it.
+      if (isAt(to)) {
+        cut(to);
+        return;
+      }
       const from = { eye: camera.position.toArray(), target: controls.target.toArray() };
       dropMomentum();
       write(from);
       flight = { path: flightPath(from, to), durationMs, startedAt: null };
     },
-    cut(to) {
-      flight = null;
-      dropMomentum();
-      write(to);
-    },
+    cut,
     cancel() {
       flight = null;
     },

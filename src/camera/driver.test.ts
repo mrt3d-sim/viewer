@@ -51,6 +51,75 @@ beforeEach(() => {
 });
 
 describe('createCameraDriver', () => {
+  describe('cutaway', () => {
+    it('is open before the fly-in, during it and in the overview', () => {
+      expect(driver.cutaway).toBe(true);
+      driver.flyTo(PRESETS.overview, FLY_IN_MS);
+      for (let now = 0; now <= FLY_IN_MS + 16; now += 16) {
+        frame(now);
+        expect(driver.cutaway, `at ${now}`).toBe(true);
+      }
+      expect(driver.flying).toBe(false);
+    });
+
+    it.each([
+      ['overview', 'concourse', false],
+      ['overview', 'platform', false],
+      ['concourse', 'platform', false],
+      ['platform', 'concourse', false],
+      ['concourse', 'overview', true],
+      ['platform', 'overview', true],
+    ] as const)('is open for the whole flight %s to %s, then %s', (from, to, open) => {
+      driver.cut(PRESETS[from]);
+      driver.flyTo(PRESETS[to], PRESET_MS);
+      for (let now = 0; now < PRESET_MS; now += 16) {
+        frame(now);
+        expect(driver.cutaway, `at ${now}`).toBe(true);
+      }
+      frame(PRESET_MS);
+      expect(driver.cutaway, 'landed').toBe(open);
+    });
+
+    it.each([
+      ['overview', true],
+      ['concourse', false],
+      ['platform', false],
+    ] as const)('a cut to %s switches at once', (id, open) => {
+      driver.cut(PRESETS[id === 'overview' ? 'platform' : 'overview']);
+      driver.cut(PRESETS[id]);
+      expect(driver.cutaway).toBe(open);
+    });
+
+    it.each([
+      [0.02, false],
+      [0.5, true],
+    ])('a flight cancelled at %f follows where the eye is: cutaway %s', (at, open) => {
+      driver.cut(PRESETS.platform);
+      driver.flyTo(PRESETS.concourse, PRESET_MS);
+      frame(0);
+      frame(at * PRESET_MS);
+      expect(driver.cutaway).toBe(true);
+      driver.cancel();
+      expect(driver.cutaway).toBe(open);
+    });
+
+    it('follows an orbit out of the station and back in', () => {
+      land('concourse');
+      camera.position.set(-14, 9, 30);
+      expect(driver.cutaway).toBe(true);
+      camera.position.set(-14, 9, 2);
+      expect(driver.cutaway).toBe(false);
+    });
+
+    it.each(['concourse', 'platform'] as const)('choosing %s while there does not open it', (id) => {
+      land(id);
+      driver.flyTo(PRESETS[id], PRESET_MS);
+      frame(5000);
+      expect(driver.cutaway).toBe(false);
+      expectAt(PRESETS[id].eye, PRESETS[id].target);
+    });
+  });
+
   it.each(['overview', 'concourse', 'platform'] as const)('lands exactly on %s and stays there', (id) => {
     land(id);
     expect(driver.flying).toBe(false);

@@ -76,7 +76,7 @@ interface Glow {
 }
 
 /** Emissive clones of the facility's own materials (shared with its siblings, so never edited in place). */
-function glowOn(roots: readonly Object3D[]): Glow {
+export function glowOn(roots: readonly Object3D[]): Glow {
   const clones = new Map<Material, MeshStandardMaterial>();
   const swapped: { mesh: Mesh; original: Material | Material[]; tinted: Material | Material[] }[] = [];
   const tint = (m: Material): Material => {

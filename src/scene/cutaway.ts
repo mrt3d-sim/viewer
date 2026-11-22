@@ -1,0 +1,115 @@
+import { useFrame } from '@react-three/fiber';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
+import type { Material, Mesh, Object3D } from 'three';
+
+// Overview cutaway (owner decision 2026-11-22): what is taken away and what stays as a ghost.
+const HIDDEN = new Set(['SHELL-baffles', 'SHELL-concourse-ceiling', 'SHELL-platform-ceiling', 'SHELL-led-strips']);
+const GHOSTED = new Set(['SHELL-concourse-floor', 'SHELL-concourse-walls', 'SHELL-platform-walls']);
+const GHOST_OPACITY = 0.12;
+
+let active = false;
+
+/** The mode the camera rig wants for the frame about to be rendered. */
+export function setCutawayActive(next: boolean): void {
+  active = next;
+}
+
+export function cutawayActive(): boolean {
+  return active;
+}
+
+const ghostMeshes = new Set<Mesh>();
+
+/**
+ * Runs a render that must see through the ghosts. A depth pass overrides their materials, so without this
+ * the slab would count as solid there and every outline under it would be drawn as hidden.
+ */
+export function withoutGhosts(render: () => void): void {
+  const left = [...ghostMeshes].filter((mesh) => mesh.visible);
+  for (const mesh of left) mesh.visible = false;
+  try {
+    render();
+  } finally {
+    for (const mesh of left) mesh.visible = true;
+  }
+}
+
+export interface Cutaway {
+  set(open: boolean): void;
+  dispose(): void;
+}
+
+/** Switches a shell between solid and cutaway by swapping references: ghost materials are cloned once. */
+export function createCutaway(shell: Object3D): Cutaway {
+  const clones = new Map<Material, Material>();
+  const ghost = (material: Material): Material => {
+    let clone = clones.get(material);
+    if (!clone) {
+      clone = material.clone();
+      clone.transparent = true;
+      clone.opacity = GHOST_OPACITY;
+      clone.depthWrite = false;
+      clones.set(material, clone);
+    }
+    return clone;
+  };
+  const roofs: { object: Object3D; visible: boolean }[] = [];
+  const ghosts: { mesh: Mesh; solid: Material | Material[]; faint: Material | Material[] }[] = [];
+  shell.traverse((object) => {
+    if (HIDDEN.has(object.name)) roofs.push({ object, visible: object.visible });
+    if (!GHOSTED.has(object.name)) return;
+    object.traverse((child) => {
+      const mesh = child as Mesh;
+      if (!mesh.isMesh) return;
+      const solid = mesh.material;
+      ghosts.push({ mesh, solid, faint: Array.isArray(solid) ? solid.map(ghost) : ghost(solid) });
+    });
+  });
+
+  let open = false;
+  const set = (next: boolean): void => {
+    if (next === open) return;
+    open = next;
+    for (const { object, visible } of roofs) object.visible = !next && visible;
+    for (const { mesh, solid, faint } of ghosts) {
+      mesh.material = next ? faint : solid;
+      if (next) ghostMeshes.add(mesh);
+      else ghostMeshes.delete(mesh);
+    }
+  };
+
+  return {
+    set,
+    dispose() {
+      set(false);
+      for (const clone of clones.values()) clone.dispose();
+    },
+  };
+}
+
+/**
+ * Keeps the shell under `root` in the camera's mode. Its first frame is drawn solid, under the splash, so both
+ * sets of shaders are compiled before a switch. A layout effect, so that unmounting restores the solid
+ * materials before the assets that own them are disposed.
+ */
+export function useShellCutaway(root: RefObject<Object3D | null>, shell: Object3D | null): void {
+  const state = useRef<{ cutaway: Cutaway; drawnSolid: boolean }>(null);
+
+  useLayoutEffect(() => {
+    if (!root.current) return;
+    const cutaway = createCutaway(root.current);
+    state.current = { cutaway, drawnSolid: false };
+    return () => {
+      state.current = null;
+      cutaway.dispose();
+    };
+  }, [root, shell]);
+
+  // After the camera rig (-0.5), before the composer (1): pose and mode are rendered together.
+  useFrame(() => {
+    const s = state.current;
+    if (!s) return;
+    if (s.drawnSolid) s.cutaway.set(active);
+    else s.drawnSolid = true;
+  });
+}

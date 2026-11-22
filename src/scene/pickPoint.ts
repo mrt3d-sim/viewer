@@ -31,7 +31,8 @@ function pickPointOf(root: Object3D): PickPoint {
   return point;
 }
 
-function shown(o: Object3D | null): boolean {
+/** Visible along with all its parents: the renderer skips what is not, the raycaster does not. */
+export function shown(o: Object3D | null): boolean {
   for (let p = o; p; p = p.parent) if (!p.visible) return false;
   return true;
 }

@@ -1,5 +1,6 @@
 import { Raycaster, type Material, type Mesh, type Object3D, type Ray } from 'three';
 import { targetKey, type SelectionTarget } from '../selection/selection';
+import { shown } from './pickPoint';
 
 /** targetKey → Pickable root, for popups, outlines and test hooks. */
 export const pickRegistry = new Map<string, Object3D>();
@@ -42,7 +43,7 @@ export function registerOutline(key: string, roots: Object3D[]): () => void {
 /** Layer for outline-only proxy meshes: never drawn by the camera (layer 0) nor hit by the raycaster. */
 export const OUTLINE_PROXY_LAYER = 11;
 
-/** Shell roots (floors, slabs, walls) whose meshes block picks behind them. */
+/** Roots (shell, entrance stubs) whose meshes block picks behind them while they are drawn solid. */
 export const blockerRoots = new Set<Object3D>();
 
 /** A train behind the nearest pickable hit by up to this much still wins (the PSD box sits ~1.7 m in front). */
@@ -66,7 +67,7 @@ function targetOf(o: Object3D): SelectionTarget | null {
 
 function blocks(o: Object3D): boolean {
   const mesh = o as Mesh;
-  if (!mesh.isMesh) return false;
+  if (!mesh.isMesh || !shown(mesh)) return false;
   const mats: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   return mats.some((m) => m.visible && m.depthWrite);
 }

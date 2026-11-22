@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Group, Mesh, Object3D } from 'three';
-import { FACILITY_IDS } from '../assets/anchors';
+import { FACILITY_IDS, type StationFacilityId } from '../assets/anchors';
 import type { StationAssets } from '../assets/useStationAssets';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
@@ -14,9 +14,12 @@ import {
   STREET_Y,
   type HitBox,
   type Track,
+  type Vec3,
 } from './layout';
 import { Pickable } from './Pickable';
+import { pickVolume } from './pickVolume';
 import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
+import { useShellCutaway } from './cutaway';
 import { MATERIAL_TOKENS, PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
 import { OutageMarkers } from '../alerts/OutageMarkers';
@@ -26,12 +29,22 @@ import { Trains } from '../trains/Trains';
 const TRACKS: readonly Track[] = [1, 2];
 
 /** Invisible (material.visible = false: skipped by every render pass, still raycast) pick volume. */
-function HitVolume({ box }: { box: HitBox }) {
+function HitVolume({ centre, children }: { centre: Vec3; children: ReactNode }) {
   return (
-    <mesh position={box.centre} userData={{ pick: true }}>
-      <boxGeometry args={box.size} />
+    <mesh position={centre} userData={{ pick: true }}>
+      {children}
       <meshBasicMaterial visible={false} />
     </mesh>
+  );
+}
+
+function FacilityVolume({ id }: { id: StationFacilityId }) {
+  const geometry = useMemo(() => pickVolume(id), [id]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <HitVolume centre={FACILITY_BOXES[id].centre}>
+      <primitive object={geometry} attach="geometry" />
+    </HitVolume>
   );
 }
 
@@ -58,7 +71,7 @@ function OutlineProxy({ outlineKey, box }: { outlineKey: string; box: HitBox }) 
   );
 }
 
-/** Shell (or placeholder shell) whose meshes block picks behind them. */
+/** Opaque structure whose meshes block picks behind them. */
 function Blocker({ children }: { children: ReactNode }) {
   const ref = useRef<Group>(null);
   useEffect(() => {
@@ -72,6 +85,16 @@ function Blocker({ children }: { children: ReactNode }) {
   return (
     <group ref={ref} name="pick-blockers">
       {children}
+    </group>
+  );
+}
+
+function Shell({ shell }: { shell: Object3D | null }) {
+  const ref = useRef<Group>(null);
+  useShellCutaway(ref, shell);
+  return (
+    <group ref={ref} name="shell">
+      {shell ? <primitive object={shell} /> : <PlaceholderShell />}
     </group>
   );
 }
@@ -160,7 +183,9 @@ export function StationModel({ assets }: { assets: StationAssets }) {
   const { props, anchors } = assets;
   return (
     <group name="station">
-      <Blocker>{assets.shell ? <primitive object={assets.shell} /> : <PlaceholderShell />}</Blocker>
+      <Blocker>
+        <Shell shell={assets.shell} />
+      </Blocker>
       {assets.signage ? <primitive object={assets.signage} /> : null}
       <Psd panel={props['psd-panel']} />
       <Gates cabinet={props['ticket-gate']} />
@@ -169,16 +194,21 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Lift />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
       <Crowd />
-      <EntranceStubs />
+      {/* Above the roof, so it stands in front of the station in the cutaway. */}
+      <Blocker>
+        <EntranceStubs />
+      </Blocker>
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (
           <Pickable key={id} target={{ kind: 'facility', id }}>
-            <HitVolume box={FACILITY_BOXES[id]} />
+            <FacilityVolume id={id} />
           </Pickable>
         ))}
         {TRACKS.map((track) => (
           <Pickable key={track} target={{ kind: 'platform', track }}>
-            <HitVolume box={PLATFORM_HALVES[track]} />
+            <HitVolume centre={PLATFORM_HALVES[track].centre}>
+              <boxGeometry args={PLATFORM_HALVES[track].size} />
+            </HitVolume>
           </Pickable>
         ))}
       </group>

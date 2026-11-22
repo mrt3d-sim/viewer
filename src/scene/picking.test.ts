@@ -57,6 +57,17 @@ describe('choosePick', () => {
     expect(choosePick([hit(ghost, 2), hit(hidden, 3), hit(e, 12)])).toEqual(esc);
   });
 
+  it('ignores a slab under a hidden parent', () => {
+    const e = pickable(esc);
+    const roof = new Group();
+    const ceiling = slab();
+    roof.add(ceiling);
+    roof.visible = false;
+    expect(choosePick([hit(ceiling, 2), hit(e, 12)])).toEqual(esc);
+    roof.visible = true;
+    expect(choosePick([hit(ceiling, 2), hit(e, 12)])).toBeNull();
+  });
+
   it('a slab behind the pick does not block', () => {
     const e = pickable(esc);
     expect(choosePick([hit(e, 4), hit(slab(), 9)])).toEqual(esc);

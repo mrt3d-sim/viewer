@@ -85,6 +85,8 @@ public source.
 | Alert toasts | `toastQueue` raises a toast again when a cleared alert becomes active again | VIEW-10 alerts; a repeat incident must be visible |
 | Reduced motion | Escalator steps stop under reduced motion | `prefers-reduced-motion` |
 | Platform camera pose | The platform preset pose is `proposed`, not from a public source | VIEW-11 |
+| Overview cutaway | Overview eye (−105, 48, 42), target (−18, 2, 0). `SHELL-baffles`, `SHELL-concourse-ceiling`, `SHELL-platform-ceiling` and `SHELL-led-strips` are hidden; `SHELL-concourse-floor`, `SHELL-concourse-walls` and `SHELL-platform-walls` are at opacity 0.12 without depth write (placeholder: the concourse slab). It is on for every flight and while the eye is outside the two levels; inside the concourse or platform level the shell is solid. Hidden and ghosted parts do not block picking; the entrance stubs do. Escalators and stairs pick on their side profile, not their whole box | owner decision 2026-11-22 "full cutaway as probed", picking must work in it |
+| Fly-in start | Eye (−150, 70, 0), target (−60, 11.5, 0): above and behind the entrance stub, descending to the overview (`proposed`) | DESIGN "Motion" camera fly-in; moved with the owner's overview pose |
 
 ## Links
 

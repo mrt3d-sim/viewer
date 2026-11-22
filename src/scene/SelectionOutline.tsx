@@ -1,11 +1,12 @@
 import { useFrame } from '@react-three/fiber';
 import { EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing';
 import { ToneMappingMode, type OutlineEffect } from 'postprocessing';
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { Vector3, type Mesh, type Object3D } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { CLIP_X } from '../trains/trackMath';
+import { cutawayActive, withoutGhosts } from './cutaway';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 
 /** DESIGN `--color-queue-line` (dark), the selected/hovered object outline. */
@@ -47,6 +48,15 @@ function rootsFor(keys: string): OutlineRoot[] {
 
 const world = new Vector3();
 
+/** The effect's depth pass must not see the ghosted shell. Returns the undo. */
+function seeThroughGhosts(fx: OutlineEffect): () => void {
+  const update = fx.update.bind(fx);
+  fx.update = (...args) => withoutGhosts(() => update(...args));
+  return () => {
+    fx.update = update;
+  };
+}
+
 /**
  * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
  * get the dim OUTLINE_HIDDEN_COLOR. The selection is synced per frame (moving cars enter/leave the box). The composer
@@ -56,10 +66,27 @@ export function SelectionOutline() {
   const selection = useSelectionStore();
   const effect = useRef<OutlineEffect>(null);
   const cache = useRef({ keys: '', pickV: -1, outlineV: -1, roots: [] as OutlineRoot[] });
+  const cutaway = useRef(false);
+
+  const attach = useCallback((fx: OutlineEffect | null) => {
+    if (!fx) return;
+    effect.current = fx;
+    const undo = seeThroughGhosts(fx);
+    return () => {
+      effect.current = null;
+      undo();
+    };
+  }, []);
 
   useFrame(() => {
     const fx = effect.current;
     if (!fx) return;
+    if (cutaway.current !== cutawayActive()) {
+      cutaway.current = cutawayActive();
+      // Hover is resolved against what blocks; it returns with the next pointer-over.
+      const { hovered } = selection.getState();
+      if (hovered) selection.hoverEnd(hovered);
+    }
     const keys = outlinedKeys(selection.getState());
     const c = cache.current;
     const pickV = pickRegistryVersion();
@@ -81,7 +108,7 @@ export function SelectionOutline() {
 
   return (
     <EffectComposer autoClear={false} multisampling={4}>
-      <Outline ref={effect} visibleEdgeColor={OUTLINE_COLOR} hiddenEdgeColor={OUTLINE_HIDDEN_COLOR} edgeStrength={4} xRay />
+      <Outline ref={attach} visibleEdgeColor={OUTLINE_COLOR} hiddenEdgeColor={OUTLINE_HIDDEN_COLOR} edgeStrength={4} xRay />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   );
