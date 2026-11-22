@@ -209,3 +209,23 @@ test.describe('reduced motion', () => {
     await expectStepsStill(page, -1, 1);
   });
 });
+
+test('the first outage draws without compiling a shader program (NFR-01)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const links: string[] = [];
+    Object.assign(window, { __links: links });
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    WebGL2RenderingContext.prototype.linkProgram = function (program: WebGLProgram) {
+      links.push(window.__viewer?.simTime() ?? 'loading');
+      link.call(this, program);
+    };
+  });
+  const links = () => page.evaluate(() => (window as unknown as { __links: string[] }).__links.length);
+  await openViewer(page, { mockRate: 60 });
+  await page.waitForTimeout(1_000);
+  const ready = await links();
+  await waitSimTime(page, '07:06:00');
+  await page.waitForTimeout(1_000);
+  expect(await page.locator('.toast').count(), 'incident toast shown').toBeGreaterThan(0);
+  expect(await links(), 'programs linked after the scene was ready').toBe(ready);
+});

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
   CanvasTexture,
+  type Group,
   SRGBColorSpace,
   type Material,
   type Mesh,
@@ -191,6 +192,42 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
   );
 }
 
+/** Frames drawn with the warm-up visible: enough for the composer to render it once in every pass. */
+const WARM_FRAMES = 3;
+
+/**
+ * The marker's materials, drawn fully transparent in the first frames under the splash and kept alive after:
+ * their shader programs are then compiled in the real render path and survive markers coming and going.
+ * Compiling them at the first outage stalled a frame for 150-200 ms (NFR-01).
+ */
+function WarmMarker({ icon, ring }: { icon: CanvasTexture; ring: CanvasTexture }) {
+  const group = useRef<Group>(null);
+  const frames = useRef(0);
+  useFrame(() => {
+    const g = group.current;
+    if (!g || !g.visible) return;
+    frames.current += 1;
+    if (frames.current > WARM_FRAMES) g.visible = false;
+  });
+  const hidden = { frustumCulled: false, raycast: noRaycast };
+  return (
+    <group ref={group} name="outage-marker-warm-up">
+      <mesh {...hidden} renderOrder={RING_ORDER}>
+        <planeGeometry args={[RING_SIZE_M, RING_SIZE_M]} />
+        <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh {...hidden} renderOrder={ICON_ORDER}>
+        <planeGeometry args={[ICON_SIZE_M, ICON_SIZE_M]} />
+        <meshBasicMaterial map={icon} transparent opacity={0} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh {...hidden}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshStandardMaterial color="#000000" emissive={SIGNAL} emissiveIntensity={0} transparent opacity={0} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 /** One marker per out-of-service facility, mounted on the store version that carries the change (NFR-07). */
 export function OutageMarkers() {
   const key = useStation((s) => (s.station ? outageKey(s.station.snapshot) : ''));
@@ -205,6 +242,7 @@ export function OutageMarkers() {
   );
   return (
     <group name="outage-markers">
+      <WarmMarker icon={textures.icon} ring={textures.ring} />
       {outages.map(({ id, severity }) => (
         <OutageMarker key={id} id={id} severity={severity} icon={textures.icon} ring={textures.ring} />
       ))}
