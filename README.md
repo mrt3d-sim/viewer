@@ -43,9 +43,10 @@ measurements are not recorded yet.
   `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the e2e web server and
   `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's output directory. Playwright empties
   its output directory at the start of a run; Vite does not empty a build directory outside the repo,
-  so give both a fresh, empty path. Empty values mean the default, and the repo root, its ancestors,
-  `test-results` itself, `.git`, `src`, `public`, `docs`, `e2e`, `node_modules` and paths with shell
-  metacharacters are refused.
+  so give both a fresh, empty path. Allowed: `dist` or `dist-<name>` (build) and
+  `test-results/e2e` or `test-results/e2e-<name>` (output) inside the repo, or a path at least two
+  levels below `/tmp` (`/private/tmp` on macOS) outside it, such as `/tmp/run1/build`. Empty values
+  mean the default; everything else, and shell metacharacters, is refused before anything runs.
 - In the compose stack, from `../platform`: `docker compose --profile viewer build viewer` and
   `docker compose --profile viewer up -d --no-deps --wait viewer`; viewer on http://localhost:5174.
   The image takes the station files from `../assets/dist` (compose context `assets`).
