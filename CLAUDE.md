@@ -17,17 +17,18 @@ simulated.
 
 ## Commands
 
-All planned — Phase 1 (no product code exists yet).
-
 ```bash
-pnpm install         # planned — Phase 1
-pnpm dev            # planned — Phase 1: Vite on :5174
-pnpm dev:mock       # planned — Phase 1: mock mode, plays the fixture, no API
-pnpm build          # planned — Phase 1
-pnpm lint           # planned — Phase 1
-pnpm test            # planned — Phase 1
-pnpm gen:types      # planned — Phase 1: openapi-typescript from ../platform/contracts
-bash ../platform/scripts/check-secrets.sh .   # available now; run before every commit
+pnpm install         # install dependencies
+pnpm dev             # Vite on :5174, real api on :8080
+pnpm dev:mock        # mock mode, plays the fixture, no API (?mockRate=10 for 10x)
+pnpm build           # decoders, tsc -b, vite build
+pnpm lint
+pnpm typecheck
+pnpm test            # Vitest
+pnpm e2e             # Playwright against a mock-mode preview build
+pnpm sync:upstream   # copy and drift-check fixture and splash from upstream
+pnpm gen:types       # openapi-typescript from ../platform/contracts
+bash ../platform/scripts/check-secrets.sh .   # run before every commit
 ```
 
 ## Contracts

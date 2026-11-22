@@ -20,9 +20,63 @@ multi-service system.
 
 VIEW-01 … VIEW-15 (Phase 1), VIEW-16 and VIEW-17 (later phases). Details in `CLAUDE.md`.
 
+## Status
+
+Phase 1 viewer is built: scene, trains, crowd, popups, alerts, camera presets, HUD, splash, ID/EN,
+mock mode, reconnect with snapshot resync, and a Dockerfile for the compose `viewer` profile. VIEW-16
+and VIEW-17 are later phases. Live acceptance against the real `api` and the performance and timing
+measurements are not recorded yet.
+
+## Run
+
+- Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5174 in desktop Chrome
+  (viewport 1280×800 or larger). No API needed.
+- Faster playback: http://localhost:5174/?mockRate=10 plays the fixture at 10x; the banner shows the
+  rate when it is not 1.
+- Against the api: `pnpm dev` with the stack up (`make up` in `../platform`).
+- Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
+  `pnpm exec playwright install chromium`).
+- In the compose stack, from `../platform`: `docker compose --profile viewer build viewer` and
+  `docker compose --profile viewer up -d --no-deps --wait viewer`; viewer on http://localhost:5174.
+  The image takes the station files from `../assets/dist` (compose context `assets`).
+
+## Station assets and placeholder mode
+
+The scene loads glTF through `/assets/manifest.json`. In dev, preview and build, `vite-plugins/stationAssets.ts`
+serves `../assets/dist` at `/assets` (override the folder with `ASSETS_DIR`). The `.glb` files in the
+`assets` repo are stored with Git LFS: run `git lfs pull` in `../assets` before using them.
+
+Without the assets repo, or with LFS pointers instead of binaries, the manifest fetch fails and the
+viewer shows a placeholder scene with the same IDs and a console warning (`assetsMode: 'placeholder'`).
+Everything still works, so a fresh clone runs alone (NFR-17).
+
+CI runs placeholder mode only. The NFR-02 payload check and the real-asset visuals are verified
+locally with `../assets` present, not in CI.
+
+## Interpretations
+
+Choices the viewer makes where the PRD or contract leaves room. Values marked `assumption` have no
+public source.
+
+| Topic | Decision | Basis |
+|---|---|---|
+| Track geometry | Train consist centre `x = STOP_POSITION_M − position_m` with `STOP_POSITION_M = 150` (`assumption`, mirrors the simulator `stop_position_m`); increasing `position_m` is toward Lebak Bulus = south = −X | contract `Train.position_m`, simulator `internal/config/assumptions.json`, assets frame +X north |
+| Track sides | Track 1 = PSD-1 side (z −6.6, west); track 2 = PSD-2 (z +6.6, east). Track 1 = west is an `assumption` until the owner's site check (ASSET-02) | shell anchors PSD-1 z −5, PSD-2 z +5; `params/shell.yaml` `track.centre_offset` 6.6 |
+| Consist | 6 cars, origins at x = 50, 30, 10, −10, −30, −50 (consist frame); `ratangga-head` at +50 (nose +X), `ratangga-middle` ×4, `ratangga-head` rotated 180° at −50; y = −1.15; track 2 consist rotated 180° about Y so doors face the platform | assets README "Stopping datum", `tools/preview/placements.json` |
+| Visibility | A consist is hidden when its centre is outside `\|x\| ≤ 150 + 60`; train materials clip at the box end walls x = ±150 | box length 300 m |
+| Doors | "Doors" = PSD leaves of that track: open when that track's train is `doors_open` or `boarding`, closed otherwise; leaf slide over 800 ms (instant under reduced motion), started on the message that changes state | VIEW-03 "doors open within one tick"; train doors are flush cells, not nodes |
+| Crowd count | Markers per side = `min(600, max(waiting, round(occupancy × CROWD_FULL)))` with `CROWD_FULL = 150` (`assumption`). The PRD VIEW-04 wording says proportional to waiting; the fixture reaches `crowded` (occupancy 1.0) with only 12 waiting because occupancy includes alighting passengers, so occupancy keeps density consistent with the level colour. Needs a PRD/simulator decision | PRD VIEW-04, fixture |
+| Facility names | From the catalog (`facility.name` = "{type} {n}, {level}"), same keys as the dashboard; no REST call | dashboard parity (VIEW-07 "values equal the dashboard") |
+| Next departure | `Platform.next_departure` from the stream; no REST timetable | contract |
+| Splash | Played on every load (it is the loading screen): `intro`, `loop` until the scene is ready, `outro`, then fly-in. Not skippable. Reduced motion: frame 72 plus progress bar | DESIGN "Splash" Duration (viewer) row |
+| Assets absent | Manifest fetch fails: placeholder scene (same IDs), console warning, test hook `assetsMode: 'placeholder'` | NFR-17 fresh clone |
+| ESC-C1..C4, lift, entrance stub | Primitive meshes in the viewer (no prop exists) | M1.5 notes; VIEW-02 entrance stub is not in the shell |
+| Alert toasts | `toastQueue` raises a toast again when a cleared alert becomes active again | VIEW-10 alerts; a repeat incident must be visible |
+| Reduced motion | Escalator steps stop under reduced motion | `prefers-reduced-motion` |
+| Platform camera pose | The platform preset pose is `proposed`, not from a public source | VIEW-11 |
+
 ## Links
 
 - Setup: `SETUP.md`
 - Platform docs (sibling clone): `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
   `../platform/docs/DESIGN.md`
-- Status: skeleton only, no product code yet (Phase 1 builds it).
