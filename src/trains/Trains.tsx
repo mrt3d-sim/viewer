@@ -8,16 +8,6 @@ import { Consist } from './Consist';
 import { TrainInterpolator, type TrainSample } from './interpolator';
 import { asTrack, CLIP_X, isConsistVisible } from './trackMath';
 
-const displayed = new Map<string, TrainSample>();
-
-/**
- * Test hook (Task 11): the interpolated consist centre x of the last rendered frame (also while the
- * consist is hidden beyond ±210 m), or null for a train not in the stream. Cleared on <Trains> unmount.
- */
-export function displayedTrainX(id: string): number | null {
-  return displayed.get(id)?.x ?? null;
-}
-
 /** "id:track" list of renderable trains; a string so the selector result is stable between deltas. */
 function trainKey(s: StoreState): string {
   const trains = s.station?.snapshot.trains ?? [];
@@ -88,8 +78,6 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
     for (const m of protos.materials) m.dispose();
   }, [protos]);
 
-  useEffect(() => () => displayed.clear(), []);
-
   const register = useCallback((id: string, group: Group | null) => {
     if (group) groups.current.set(id, group);
     else groups.current.delete(id);
@@ -104,8 +92,6 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
       interpolator.update(snapshot?.trains ?? [], now, snapshot?.clock.paused ?? false);
     }
     const samples = interpolator.sample(now);
-    displayed.clear();
-    for (const [id, s] of samples) displayed.set(id, s);
     for (const [id, group] of groups.current) place(group, samples.get(id));
   });
 

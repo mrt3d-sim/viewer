@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
-import { expect, gotoViewer, holdRequests, pixels, test, waitScene } from './helpers';
+import { expect, gotoViewer, holdRequests, pixels, pixelsOf, test, waitScene, type Point } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -12,7 +12,7 @@ const PAST_INTRO_MS = (markers.markers.find((m) => m.name === 'intro')!.end / 30
 
 const frame = (el: Locator) => el.screenshot().then((b) => b.toString('base64'));
 
-test('cold load shows the splash, then the canvas, never a blank page', async ({ page }, testInfo) => {
+test('cold load paints the splash 200 ms after commit, then the scene, with no unmounted gap', async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     const blanks: number[] = [];
     Object.assign(window, { __blankFrames: blanks });
@@ -31,19 +31,43 @@ test('cold load shows the splash, then the canvas, never a blank page', async ({
   const size = page.viewportSize()!;
   const splash = page.locator('.splash');
   expect(await splash.isVisible(), 'splash is up 200 ms after navigation').toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('splash-200ms.png') });
-  const [bar] = await pixels(page, [{ x: size.width - 12, y: size.height - 6 }], {
-    x: 0,
-    y: 0,
-    width: size.width,
-    height: size.height,
+  const boxes = await page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON() as DOMRect;
+    const words = document.querySelector('.splash-progress-text')!.textContent;
+    return { words, text: rect('.splash-progress-text'), track: rect('.splash-progress') };
   });
-  expect(Math.max(...bar!), 'the dark disclaimer bar of the splash is painted').toBeLessThan(90);
-  await expect(splash.locator('.splash-progress-text')).toHaveText(/^Memuat stasiun… \d+ %$/);
-
+  // One screenshot, decoded once the scene is up: on a slow renderer decoding would outlast the splash.
+  const shot = await page.screenshot({ path: testInfo.outputPath('splash-200ms.png'), scale: 'css' });
+  expect(boxes.words).toMatch(/^Memuat stasiun… \d+ %$/);
   await waitScene(page);
+  const stage = [
+    { x: 24, y: 120 },
+    { x: size.width - 24, y: 120 },
+  ];
+  const text: Point[] = [];
+  for (let x = Math.ceil(boxes.text.x); x < boxes.text.x + boxes.text.width; x += 2) {
+    for (let y = Math.ceil(boxes.text.y); y < boxes.text.y + boxes.text.height; y += 2) text.push({ x, y });
+  }
+  const track: Point[] = [];
+  for (let y = Math.floor(boxes.track.y); y < boxes.track.y + boxes.track.height; y++) {
+    track.push({ x: Math.round(boxes.track.x + boxes.track.width - 8), y });
+  }
+  const bar = { x: size.width - 12, y: size.height - 6 };
+  const painted = await pixelsOf(page, shot, [...stage, bar, ...track, ...text], { x: 0, y: 0, ...size });
+  for (const rgb of painted.slice(0, 2)) expect(Math.min(...rgb), 'white splash stage').toBeGreaterThan(245);
+  expect(Math.max(...painted[2]!), 'dark disclaimer bar').toBeLessThan(90);
+  const trackColours = painted.slice(3, 3 + track.length);
+  expect(trackColours.some((rgb) => Math.min(...rgb) < 240), 'progress track painted on the stage').toBe(true);
+  const textColours = painted.slice(3 + track.length);
+  expect(textColours.some((rgb) => Math.min(...rgb) < 180), 'progress text painted on the stage').toBe(true);
+
   await expect(page.locator('.scene-slot canvas').first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('canvas.png') });
+  const scene: Point[] = [];
+  for (let x = 40; x < size.width; x += 80) for (let y = 130; y < size.height - 100; y += 40) scene.push({ x, y });
+  const drawn = await pixels(page, scene, { x: 0, y: 0, ...size });
+  // The app and scene backgrounds are #111721; the station is much lighter.
+  expect(drawn.filter((rgb) => Math.max(...rgb) > 100).length, 'station painted after the splash').toBeGreaterThan(5);
   expect(await page.evaluate(() => (window as unknown as { __blankFrames: number[] }).__blankFrames)).toEqual([]);
 });
 

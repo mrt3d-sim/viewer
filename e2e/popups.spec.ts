@@ -1,6 +1,6 @@
 import { PRESETS } from '../src/camera/presets';
 import type { Platform, Train } from '../src/contracts/types';
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import {
   catalog,
   clickEscalator2,
@@ -8,6 +8,7 @@ import {
   clickTrain,
   expect,
   goPreset,
+  installDrawSwitch,
   openViewer,
   PERON_AIM,
   popup,
@@ -15,6 +16,7 @@ import {
   recordingBetween,
   screenPoint,
   serveFixture,
+  setDrawing,
   snapshotAt,
   snapshotsDuring,
   test,
@@ -58,6 +60,19 @@ function readPopup(page: Page, key: string): Promise<{ time: string; rows: Recor
   }, key);
 }
 
+/** Clicks raycast and the popups are DOM: after loading, the canvas is drawn for the screenshots only. */
+async function openUndrawn(page: Page, query: Record<string, number> = {}): Promise<void> {
+  await installDrawSwitch(page);
+  await openViewer(page, query);
+  await setDrawing(page, false);
+}
+
+async function drawnShot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
+  await setDrawing(page, true);
+  await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+  await setDrawing(page, false);
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
@@ -65,14 +80,14 @@ for (const viewport of VIEWPORTS) {
     test('train, platform and escalator from Peron; the third replaces the oldest', async ({ page }, testInfo) => {
       const state = snapshotAt('07:16:30');
       await serveFixture(page, [state]);
-      await openViewer(page);
+      await openUndrawn(page);
       await goPreset(page, 'platform');
 
       const train = state.trains.find((t) => t.id === 'TS-14')!;
       await clickTrain(page, train.id, train.track);
       await expect(popup(page, 'train:TS-14').locator('.popup-title')).toHaveText('Kereta TS-14');
       expect((await readPopup(page, 'train:TS-14')).rows).toEqual(trainRows(train));
-      await page.screenshot({ path: testInfo.outputPath('train.png') });
+      await drawnShot(page, testInfo, 'train');
 
       // A train stands at this edge: the floor in front of it must still select the platform.
       await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platformFloor(1)));
@@ -90,7 +105,7 @@ for (const viewport of VIEWPORTS) {
         Status: 'Beroperasi',
         Insiden: 'Tidak ada',
       });
-      await page.screenshot({ path: testInfo.outputPath('third-replaces-oldest.png') });
+      await drawnShot(page, testInfo, 'third-replaces-oldest');
 
       await page.keyboard.press('Escape');
       await expect(popup(page, 'facility:ESC-P2')).toHaveCount(0);
@@ -101,7 +116,7 @@ for (const viewport of VIEWPORTS) {
 
     test('gate from the concourse preset', async ({ page }, testInfo) => {
       await serveFixture(page, [snapshotAt('07:16:30')]);
-      await openViewer(page);
+      await openUndrawn(page);
       await goPreset(page, 'concourse');
       const at = await project(page, { kind: 'facility', id: 'GATE-1' });
       expect(at, 'project(GATE-1)').not.toBeNull();
@@ -112,14 +127,14 @@ for (const viewport of VIEWPORTS) {
         Status: 'Beroperasi',
         Insiden: 'Tidak ada',
       });
-      await page.screenshot({ path: testInfo.outputPath('gate.png') });
+      await drawnShot(page, testInfo, 'gate');
       await page.keyboard.press('Escape');
       await expect(page.locator('.popup-anchor')).toHaveCount(0);
     });
 
     test('load changes during boarding without reopening', async ({ page }) => {
       await serveFixture(page, recordingBetween('06:58:15', '06:58:55'));
-      await openViewer(page, { mockRate: 4 });
+      await openUndrawn(page, { mockRate: 4 });
       await goPreset(page, 'platform');
       await clickTrain(page, 'TS-11', 2);
       const box = popup(page, 'train:TS-11');

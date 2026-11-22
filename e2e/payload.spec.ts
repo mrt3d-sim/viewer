@@ -1,15 +1,24 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Response } from '@playwright/test';
 import { expect, gotoViewer, test, waitHooks } from './helpers';
 
 const MAX_BYTES = 40_000_000;
+const REPO = fileURLToPath(new URL('../', import.meta.url));
+const MANIFEST_FILE = resolve(REPO, process.env['ASSETS_DIR'] ?? '../assets/dist', 'manifest.json');
 
 test('initial payload is at most 40 MB and same-host only (NFR-02)', async ({ page }) => {
   const responses: Response[] = [];
   page.on('response', (r) => responses.push(r));
+  const manifest = page.waitForResponse((r) => new URL(r.url()).pathname === '/assets/manifest.json');
   await gotoViewer(page);
+  const status = (await manifest).status();
+  // The only skip: there is no manifest to serve. One that exists, or is served, must load in full.
+  test.skip(status === 404 && !existsSync(MANIFEST_FILE), 'no assets manifest: placeholder scene');
+  expect(status, 'assets manifest served').toBe(200);
   await waitHooks(page);
-  const mode = await page.evaluate(() => window.__viewer!.assetsMode);
-  test.skip(mode === 'placeholder', 'no station assets: placeholder scene');
+  expect(await page.evaluate(() => window.__viewer!.assetsMode), 'a served manifest loads every asset').toBe('manifest');
 
   const untilReady = responses.filter((r) => r.url().startsWith('http'));
   expect(untilReady.filter((r) => r.url().endsWith('.glb')).length, 'station models loaded').toBeGreaterThanOrEqual(8);

@@ -4,18 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 
 const r3f = vi.hoisted(() => ({
-  frames: new Set<() => void>(),
+  frames: new Map<() => void, number>(),
   state: {} as Record<string, unknown>,
-  trainX: new Map<string, number>(),
 }));
 
 vi.mock('@react-three/fiber', async () => {
   const { useEffect } = await import('react');
   return {
     useThree: (select: (s: unknown) => unknown) => select(r3f.state),
-    useFrame: (fn: () => void) =>
+    useFrame: (fn: () => void, priority = 0) =>
       useEffect(() => {
-        r3f.frames.add(fn);
+        r3f.frames.set(fn, priority);
         return () => {
           r3f.frames.delete(fn);
         };
@@ -37,7 +36,6 @@ vi.mock('./scene/SelectionOutline', () => ({ SelectionOutline: () => null }));
 vi.mock('./splash/LoadingScreen', () => ({ LoadingScreen: () => null }));
 vi.mock('./source/useDataSource', () => ({ useDataSource: () => {} }));
 vi.mock('./assets/manifest', () => ({ loadManifest: () => Promise.resolve(null) }));
-vi.mock('./trains/Trains', () => ({ displayedTrainX: (id: string) => r3f.trainX.get(id) ?? null }));
 
 /** The whole app at `search`, so that the flag gate itself is under test. */
 async function renderApp(search: string) {
@@ -52,7 +50,11 @@ async function renderApp(search: string) {
 }
 
 const hooks = () => (window as unknown as { __viewer?: import('./testHooks').ViewerTestHooks }).__viewer;
-const frame = () => r3f.frames.forEach((fn) => fn());
+/** One frame in priority order, as R3F runs it: `scene` stands in for the components that place objects at 0. */
+const frame = (scene = () => {}) => {
+  scene();
+  for (const [fn] of [...r3f.frames].sort((a, b) => a[1] - b[1])) fn();
+};
 
 beforeEach(() => {
   const camera = new PerspectiveCamera(90, 2, 0.1, 100);
@@ -67,7 +69,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   r3f.frames.clear();
-  r3f.trainX.clear();
   window.history.replaceState(null, '', '/');
 });
 
@@ -121,20 +122,32 @@ describe('window.__viewer', () => {
     expect(project(), 'not registered').toBeNull();
   });
 
-  it('logs the displayed x once per frame until stopped', async () => {
-    await renderApp('?testHooks=1');
+  it('logs the world x of the placed consist group once per frame', async () => {
+    const { registerPick } = await renderApp('?testHooks=1');
     const h = hooks()!;
-    frame();
     h.startFrameLog('TS-11');
-    frame(); // not in the stream yet
-    for (const x of [-3, -2.5, -2.25]) {
-      r3f.trainX.set('TS-11', x);
-      frame();
-    }
+    frame(); // not in the scene yet
+    const parent = new Group();
+    parent.position.x = 1;
+    const root = new Group();
+    const consist = new Group();
+    consist.name = 'consist-TS-11';
+    parent.add(root);
+    root.add(consist);
+    const off = registerPick({ kind: 'train', id: 'TS-11' }, root);
+    expect(h.trainX('TS-11'), 'not rendered yet').toBeNull();
+    for (const x of [-4, -3.5, -3.25]) frame(() => consist.position.setX(x));
     expect(h.trainX('TS-11')).toBe(-2.25);
     expect(h.stopFrameLog()).toEqual([-3, -2.5, -2.25]);
-    frame();
     h.startFrameLog('TS-11');
     expect(h.stopFrameLog()).toEqual([]);
+    off();
+    frame();
+    expect(h.trainX('TS-11'), 'left the scene').toBeNull();
+  });
+
+  it('reads after placement and rendering', async () => {
+    await renderApp('?testHooks=1');
+    expect(Math.max(...r3f.frames.values())).toBeGreaterThan(2);
   });
 });
