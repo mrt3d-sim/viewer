@@ -1,15 +1,24 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import type { Group, Mesh, Object3D, Raycaster, Intersection } from 'three';
-import { Mesh as ThreeMesh } from 'three';
+import type { Group, Material, Mesh, Object3D, Raycaster, Intersection, Side } from 'three';
+import { DoubleSide, FrontSide, Mesh as ThreeMesh } from 'three';
 import { RAIL_Y, TRACK_Z, type Track } from '../scene/layout';
 import { Pickable } from '../scene/Pickable';
 import { registerOutline } from '../scene/picking';
-import { CAR_OFFSETS } from './trackMath';
+import { CAR_OFFSETS, CLIP_X } from './trackMath';
 
 /** Car body size (assets README "Ratangga cars"): 6 × 20 m long, 3.7 m high, 3.0 m wide. */
 const HIT_SIZE: [number, number, number] = [120, 3.7, 3.0];
 
 const noRaycast = (): void => {};
+
+/** Cars drawn double-sided show their inside where the end wall cuts them, so the cut is picked too. */
+function drawnSide(car: Object3D): Side {
+  const materials: Material[] = [];
+  car.traverse((o) => {
+    if ((o as Mesh).isMesh) materials.push(...[(o as Mesh).material].flat());
+  });
+  return materials.some((m) => m.side === DoubleSide) ? DoubleSide : FrontSide;
+}
 
 interface ConsistProps {
   id: string;
@@ -40,11 +49,15 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
     [head, middle],
   );
 
+  const hitSide = useMemo(() => drawnSide(middle), [middle]);
   const hitRaycast = useMemo(
     () =>
       function (this: Mesh, raycaster: Raycaster, hits: Intersection[]): void {
         if (!ref.current?.visible) return;
-        ThreeMesh.prototype.raycast.call(this, raycaster, hits);
+        const found: Intersection[] = [];
+        ThreeMesh.prototype.raycast.call(this, raycaster, found);
+        // The raycaster ignores clipping planes: past the end walls nothing is drawn, so nothing is hit.
+        for (const hit of found) if (Math.abs(hit.point.x) <= CLIP_X) hits.push(hit);
       },
     [],
   );
@@ -69,7 +82,7 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
         ))}
         <mesh position={[0, HIT_SIZE[1] / 2, 0]} raycast={hitRaycast} userData={{ pick: true }}>
           <boxGeometry args={HIT_SIZE} />
-          <meshBasicMaterial visible={false} />
+          <meshBasicMaterial visible={false} side={hitSide} />
         </mesh>
       </group>
     </Pickable>

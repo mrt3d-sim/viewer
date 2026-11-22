@@ -83,7 +83,7 @@ export function SelectionOutline() {
     if (!fx) return;
     if (cutaway.current !== cutawayActive()) {
       cutaway.current = cutawayActive();
-      // Hover is resolved against what blocks; it returns with the next pointer-over.
+      // Hover is resolved against what blocks; it returns with the next pointer move.
       const { hovered } = selection.getState();
       if (hovered) selection.hoverEnd(hovered);
     }
