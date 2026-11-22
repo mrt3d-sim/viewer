@@ -1,23 +1,28 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import { useContext, useEffect, useRef, type ReactNode } from 'react';
-import type { Group, Object3D } from 'three';
+import type { Group } from 'three';
 import { SelectionContext, targetKey, type SelectionTarget } from '../selection/selection';
+import { blockerHits, choosePick, registerPick } from './picking';
 
-/** targetKey → picked object, for test hooks (project a target to screen via its world box). */
-export const pickRegistry = new Map<string, Object3D>();
+function resolve(e: ThreeEvent<PointerEvent | MouseEvent>): SelectionTarget | null {
+  return choosePick([...e.intersections, ...blockerHits(e.ray)]);
+}
 
+/** Pick root for a target; the chosen target is resolved across all hits (choosePick), not the nearest one. */
 export function Pickable({ target, children }: { target: SelectionTarget; children: ReactNode }) {
   const { onSelect, onHover, onHoverEnd } = useContext(SelectionContext);
   const ref = useRef<Group>(null);
   const key = targetKey(target);
+  const targetRef = useRef(target);
+
+  useEffect(() => {
+    targetRef.current = target;
+  });
 
   useEffect(() => {
     const obj = ref.current;
     if (!obj) return;
-    pickRegistry.set(key, obj);
-    return () => {
-      if (pickRegistry.get(key) === obj) pickRegistry.delete(key);
-    };
+    return registerPick(targetRef.current, obj);
   }, [key]);
 
   return (
@@ -26,11 +31,13 @@ export function Pickable({ target, children }: { target: SelectionTarget; childr
       name={key}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation();
-        onSelect(target);
+        const t = resolve(e);
+        if (t) onSelect(t);
       }}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation();
-        onHover(target);
+        const t = resolve(e);
+        if (t) onHover(t);
       }}
       onPointerOut={() => onHoverEnd(target)}
     >

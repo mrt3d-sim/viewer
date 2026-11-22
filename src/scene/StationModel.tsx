@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import type { Object3D } from 'three';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import type { Group, Mesh, Object3D } from 'three';
 import { FACILITY_IDS } from '../assets/anchors';
 import type { StationAssets } from '../assets/useStationAssets';
 import { Escalators } from './Escalators';
@@ -16,6 +16,7 @@ import {
   type Track,
 } from './layout';
 import { Pickable } from './Pickable';
+import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
 import { MATERIAL_TOKENS, PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
 import { Crowd } from '../crowd/Crowd';
@@ -23,18 +24,58 @@ import { Trains } from '../trains/Trains';
 
 const TRACKS: readonly Track[] = [1, 2];
 
-/**
- * Pick volume that writes neither colour nor depth: invisible in the scene but still raycast, and
- * drawn by the outline mask pass (a material with visible = false would be skipped there).
- */
+/** Invisible (material.visible = false: skipped by every render pass, still raycast) pick volume. */
 function HitVolume({ box }: { box: HitBox }) {
   return (
-    <mesh position={box.centre}>
+    <mesh position={box.centre} userData={{ pick: true }}>
+      <boxGeometry args={box.size} />
+      <meshBasicMaterial visible={false} />
+    </mesh>
+  );
+}
+
+const noRaycast = (): void => {};
+
+/**
+ * Outline-only box for targets without their own visual node (stairs are one merged shell mesh, the platform
+ * floor is one mesh for both sides): only on OUTLINE_PROXY_LAYER, so the camera never draws it and the
+ * outline mask pass draws it once selected.
+ */
+function OutlineProxy({ outlineKey, box }: { outlineKey: string; box: HitBox }) {
+  const ref = useRef<Mesh>(null);
+  useEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    m.layers.set(OUTLINE_PROXY_LAYER);
+    return registerOutline(outlineKey, [m]);
+  }, [outlineKey]);
+  return (
+    <mesh ref={ref} position={box.centre} raycast={noRaycast}>
       <boxGeometry args={box.size} />
       <meshBasicMaterial colorWrite={false} depthWrite={false} />
     </mesh>
   );
 }
+
+/** Shell (or placeholder shell) whose meshes block picks behind them. */
+function Blocker({ children }: { children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useEffect(() => {
+    const g = ref.current;
+    if (!g) return;
+    blockerRoots.add(g);
+    return () => {
+      blockerRoots.delete(g);
+    };
+  }, []);
+  return (
+    <group ref={ref} name="pick-blockers">
+      {children}
+    </group>
+  );
+}
+
+const STAIR_IDS = FACILITY_IDS.filter((id) => FACILITY_LAYOUT[id].kind === 'stair');
 
 function Benches({ bench }: { bench: Object3D }) {
   const clones = useMemo(
@@ -58,12 +99,17 @@ function Benches({ bench }: { bench: Object3D }) {
 
 /** Glass lift shaft at LFT-1, platform to concourse (no prop exists; constraints). */
 function Lift() {
+  const ref = useRef<Group>(null);
+  useEffect(() => {
+    const g = ref.current;
+    return g ? registerOutline('facility:LFT-1', [g]) : undefined;
+  }, []);
   const f = FACILITY_LAYOUT['LFT-1'];
   const [x, y, z] = f.position;
   const glass = MATERIAL_TOKENS.glass;
   const steel = MATERIAL_TOKENS.stainless;
   return (
-    <group name="lift" position={[x, y, z]}>
+    <group ref={ref} name="lift" position={[x, y, z]}>
       <mesh position={[0, LIFT_HEIGHT / 2, 0]}>
         <boxGeometry args={[f.length, LIFT_HEIGHT, f.width]} />
         <meshStandardMaterial color={glass.color} roughness={glass.roughness} transparent opacity={glass.opacity} depthWrite={false} />
@@ -113,7 +159,7 @@ export function StationModel({ assets }: { assets: StationAssets }) {
   const { props, anchors } = assets;
   return (
     <group name="station">
-      {assets.shell ? <primitive object={assets.shell} /> : <PlaceholderShell />}
+      <Blocker>{assets.shell ? <primitive object={assets.shell} /> : <PlaceholderShell />}</Blocker>
       {assets.signage ? <primitive object={assets.signage} /> : null}
       <Psd panel={props['psd-panel']} />
       <Gates cabinet={props['ticket-gate']} />
@@ -133,6 +179,14 @@ export function StationModel({ assets }: { assets: StationAssets }) {
           <Pickable key={track} target={{ kind: 'platform', track }}>
             <HitVolume box={PLATFORM_HALVES[track]} />
           </Pickable>
+        ))}
+      </group>
+      <group name="outline-proxies">
+        {STAIR_IDS.map((id) => (
+          <OutlineProxy key={id} outlineKey={`facility:${id}`} box={FACILITY_BOXES[id]} />
+        ))}
+        {TRACKS.map((track) => (
+          <OutlineProxy key={track} outlineKey={`platform:${track}`} box={PLATFORM_HALVES[track]} />
         ))}
       </group>
     </group>

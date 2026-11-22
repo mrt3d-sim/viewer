@@ -1,8 +1,9 @@
-import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Group, Mesh, Object3D, Raycaster, Intersection } from 'three';
 import { Mesh as ThreeMesh } from 'three';
 import { RAIL_Y, TRACK_Z, type Track } from '../scene/layout';
 import { Pickable } from '../scene/Pickable';
+import { registerOutline } from '../scene/picking';
 import { CAR_OFFSETS } from './trackMath';
 
 /** Car body size (assets README "Ratangga cars"): 6 × 20 m long, 3.7 m high, 3.0 m wide. */
@@ -58,13 +59,15 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
     return () => register(id, null);
   }, [id, track, register]);
 
+  useEffect(() => registerOutline(`train:${id}`, cars), [id, cars]);
+
   return (
     <Pickable target={{ kind: 'train', id }}>
       <group ref={ref} name={`consist-${id}`}>
         {cars.map((c, i) => (
           <primitive key={i} object={c} />
         ))}
-        <mesh position={[0, HIT_SIZE[1] / 2, 0]} raycast={hitRaycast}>
+        <mesh position={[0, HIT_SIZE[1] / 2, 0]} raycast={hitRaycast} userData={{ pick: true }}>
           <boxGeometry args={HIT_SIZE} />
           <meshBasicMaterial visible={false} />
         </mesh>
