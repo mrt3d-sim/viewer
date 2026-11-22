@@ -69,7 +69,11 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
     return rendered;
   };
   const go = (id: PresetId) => act(() => view.rerender(ui(true, { id, durationMs: PRESET_MS })));
-  return { frame, go, camera };
+  const resize = (next: { width: number; height: number }) => {
+    r3f.state = { ...r3f.state, size: next };
+    act(() => view.rerender(ui(false, first)));
+  };
+  return { frame, go, camera, resize };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
@@ -78,6 +82,15 @@ describe('CameraRig lens', () => {
   it('follows the canvas aspect', () => {
     expect(mount(false).camera.fov).toBe(50);
     expect(mount(false, { width: 720, height: 900 }).camera.fov).toBeCloseTo(86, 1);
+  });
+
+  it('follows a resize of the canvas', () => {
+    const { camera, resize } = mount(false);
+    expect(camera.fov).toBe(50);
+    resize({ width: 720, height: 900 });
+    expect(camera.fov).toBeCloseTo(86, 1);
+    resize({ width: 1440, height: 900 });
+    expect(camera.fov).toBe(50);
   });
 });
 
