@@ -10,6 +10,7 @@ import { CONCOURSE_Y, ESCALATOR_PRIMITIVE_IDS, ESCALATOR_PROP_IDS, STREET_Y } fr
 import { registerOutline } from './picking';
 import { slopedEscalator } from './Placeholders';
 import { advanceSteps, makeMovingSteps, restoreSteps, updateStepsAxis, type MovingSteps } from './stepsMaterial';
+import { useReducedMotion } from './useReducedMotion';
 
 /** Facility id → `escalator-steps` node (ESC-P1..P4 prop and ESC-C1..C4 primitives). */
 export const escalatorSteps = new Map<FacilityId, Object3D>();
@@ -17,10 +18,11 @@ export const escalatorSteps = new Map<FacilityId, Object3D>();
 /**
  * Escalator prop at the ESC-P1..P4 anchors (anchor transform; front +Z, lower landing −X).
  * ESC-C1..C4 (5.5 m rise, no prop) are sloped primitives rising toward +X from the concourse.
- * Steps scroll while in service and stand still when out of service (VIEW-09).
+ * Steps scroll only while in service (VIEW-09) and never under reduced motion (DESIGN exempts trains only).
  */
 export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors }) {
   const store = useStationStore();
+  const reduced = useReducedMotion();
   const moving = useRef<{ id: FacilityId; steps: MovingSteps }[]>([]);
   const outages = useRef({ version: -1, ids: new Set<string>() });
   const placed = useMemo(() => {
@@ -72,7 +74,7 @@ export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors
     }
     for (const { id, steps } of moving.current) {
       if (!steps.axisReady) updateStepsAxis(steps);
-      advanceSteps(steps, delta, !seen.ids.has(id));
+      advanceSteps(steps, delta, !reduced.current && !seen.ids.has(id));
     }
   });
 
