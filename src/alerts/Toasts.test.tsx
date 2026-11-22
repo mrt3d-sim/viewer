@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from '../contracts/types';
 import { I18nProvider, useI18n } from '../i18n/I18nProvider';
 import { StoreProvider } from '../state/StoreProvider';
@@ -21,14 +21,14 @@ function EnButton() {
   return <button onClick={() => setLang('en')}>en</button>;
 }
 
-function mount(alerts: Alert[]) {
+function mount(alerts: Alert[], now?: () => number) {
   const store = createStationStore();
   store.receive(makeSnapshot(100, { alerts }));
   render(
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <EnButton />
-        <Toasts />
+        <Toasts now={now} />
       </StoreProvider>
     </I18nProvider>,
   );
@@ -36,6 +36,9 @@ function mount(alerts: Alert[]) {
 }
 
 beforeEach(() => localStorage.clear());
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('Toasts', () => {
   it('shows a joined alert and re-renders it on the language toggle', () => {
@@ -47,6 +50,25 @@ describe('Toasts', () => {
     fireEvent.click(screen.getByText('en'));
     expect(screen.getByRole('status').textContent).toContain('Escalator 2, platform out of service');
     expect(screen.getByRole('status').textContent).toContain('Warning');
+  });
+
+  it('re-schedules when the expiry timer fires before the clock reaches the expiry', () => {
+    vi.useFakeTimers();
+    let time = 0;
+    mount([{ ...outage, severity: 'info' }], () => time);
+    expect(screen.getByRole('status')).toBeTruthy();
+
+    time = 5990;
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(screen.getByRole('status')).toBeTruthy();
+
+    time = 6000;
+    act(() => {
+      vi.advanceTimersByTime(10);
+    });
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('uses role alert for critical and marks a cleared toast resolved', () => {

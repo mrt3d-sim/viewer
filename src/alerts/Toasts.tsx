@@ -27,6 +27,8 @@ function useToastQueue(log: readonly LoggedAlert[], now: () => number): ToastSta
     setState({ log, toasts: toastQueue(state.toasts, log, now()) });
   }
 
+  // Depends on the whole state, not only the toasts: a timer that fires before the clock reaches the expiry
+  // leaves the toasts as they are, and the new state object schedules the next timer.
   useEffect(() => {
     const at = nextExpiry(state.toasts);
     if (at === null) return;
@@ -35,7 +37,7 @@ function useToastQueue(log: readonly LoggedAlert[], now: () => number): ToastSta
       Math.max(0, at - now()),
     );
     return () => clearTimeout(id);
-  }, [state.toasts, log, now]);
+  }, [state, log, now]);
 
   return state.toasts;
 }
