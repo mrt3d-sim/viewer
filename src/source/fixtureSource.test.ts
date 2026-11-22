@@ -79,6 +79,36 @@ describe('fixture source', () => {
     expect(seq(store)).toBe(2);
   });
 
+  it('keeps the rate when a timer fires late', async () => {
+    const { store, source } = setup(10, lines(8).join('\n'));
+    let stalled = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => Date.now() + stalled);
+    source.start();
+    await flush();
+    stalled = 450;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seq(store)).toBe(6);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(seq(store)).toBe(7);
+    source.stop();
+    clock.mockRestore();
+  });
+
+  it('resumes at the rate after a long stall instead of replaying it', async () => {
+    const { store, source } = setup(10, lines(8).join('\n'));
+    let stalled = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => Date.now() + stalled);
+    source.start();
+    await flush();
+    stalled = 60_000;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seq(store)).toBe(2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seq(store)).toBe(3);
+    source.stop();
+    clock.mockRestore();
+  });
+
   it('stop() cancels timers', async () => {
     const { store, source } = setup(1, lines(3).join('\n'));
     source.start();
