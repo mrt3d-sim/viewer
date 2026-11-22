@@ -18,6 +18,7 @@ import {
   nextFrames,
   onScene,
   openViewer,
+  PERON_AIM,
   pixelsOf,
   popup,
   presetPill,
@@ -54,6 +55,9 @@ const BUSY_WITH_OUTAGES = withOutages(
   BUSY,
   (['GATE-1', 'GATE-2', 'STR-C2'] as const).map((id, i) => facilityOutage(id, 'info', i + 1)),
 );
+
+/** Both trains centred on the end wall at +150: 60 m of each is drawn, 60 m clipped. */
+const AT_END_WALL: Snapshot = { ...EMPTY, trains: BUSY.trains.map((t) => ({ ...t, position_m: 0 })) };
 
 const HOUR_MS = 3_600_000;
 const EPOCH = Date.parse('2026-01-01T00:00:00Z');
@@ -143,9 +147,11 @@ async function countShade(page: Page, png: Buffer, shade: Shade, area: Area): Pr
 
 /** Red gained by a full-strength outline edge; a dim one stays under 90. */
 const FULL_EDGE_RED = 100;
+/** Red gained by an edge of any strength, which on the pale overview is all a thin one gains. */
+const ANY_EDGE_RED = 20;
 
-/** Pixels that gained a full-strength edge between two screenshots. */
-async function countBrightened(page: Page, before: Buffer, after: Buffer, area: Area): Promise<number> {
+/** Pixels that gained an edge of at least `least` (by default full strength) between two screenshots. */
+async function countBrightened(page: Page, before: Buffer, after: Buffer, area: Area, least = FULL_EDGE_RED): Promise<number> {
   return page.evaluate(
     async ({ shots, box, least }) => {
       const read = async (data: string) => {
@@ -164,7 +170,7 @@ async function countBrightened(page: Page, before: Buffer, after: Buffer, area: 
       for (let i = 0; i < a.length; i += 4) if (b[i]! - a[i]! >= least) count++;
       return count;
     },
-    { shots: [before.toString('base64'), after.toString('base64')], box: area, least: FULL_EDGE_RED },
+    { shots: [before.toString('base64'), after.toString('base64')], box: area, least },
   );
 }
 
@@ -283,6 +289,87 @@ for (const viewport of VIEWPORTS) {
       // With a train standing at each edge the platform floor between them still opens its platform.
       for (const [key, world] of Object.entries(FLOOR_AIM)) await clickOpens(page, key, screenPoint(page, overview, world));
     });
+
+    test('only the drawn part of a train past the end wall is clickable', async ({ page }) => {
+      await serveFixture(page, [AT_END_WALL]);
+      await openOverview(page);
+      for (const train of AT_END_WALL.trains) {
+        const z = TRACK_Z[train.track as 1 | 2];
+        await clickOpens(page, `train:${train.id}`, screenPoint(page, overview, [130, 2.5, z]));
+        for (const x of [160, 190]) await clickOpensNothing(page, screenPoint(page, overview, [x, 2.5, z]));
+      }
+    });
+
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      test.describe(`motion ${reducedMotion}`, () => {
+        test.use({ reducedMotion });
+
+        test('concourse and Peron land in the solid interior', async ({ page }, testInfo) => {
+          await serveStates(page, [EMPTY, BUSY_WITH_OUTAGES, EMPTY, BUSY_WITH_OUTAGES]);
+          await openOverview(page);
+
+          const hidden: [PresetId, Vec3[], Vec3][] = [
+            // The train on track 1, and the platform, under the concourse floor.
+            ['concourse', [-30, -33].map((x) => [x, 2.5, TRACK_Z[1]]), [-36, 0.05, -3.5]],
+            // The concourse stair's outage box, above the Peron ceiling.
+            ['platform', [STAIR_OUTAGE], [45, 8.75, 3.6]],
+          ];
+          for (const [preset, world, behind] of hidden) {
+            await land(page, preset);
+            await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
+            const before = await drawnShot(page);
+            await advance(page);
+            const after = await drawnShot(page, testInfo.outputPath(`${preset}.png`));
+            const points = world.map((w) => screenPoint(page, PRESETS[preset], w));
+            for (const p of points) expect(await onScene(page, p), `${preset} point is uncovered`).toBe(true);
+            for (const d of await changes(page, before, after, points)) expect(d, `${preset}: the slab is solid`).toBeLessThan(8);
+            await clickOpensNothing(page, screenPoint(page, PRESETS[preset], behind));
+            await advance(page);
+          }
+        });
+      });
+    }
+
+    test('every flight shows the station, not a blank box', async ({ page }, testInfo) => {
+      await page.clock.install({ time: EPOCH });
+      await page.clock.pauseAt(EPOCH + 1000);
+      await installDrawSwitch(page, false);
+      await serveFixture(page, [BUSY]);
+      await gotoViewer(page);
+      await expect
+        .poll(
+          async () => {
+            await page.clock.runFor(200);
+            return page.evaluate(() => window.__viewer?.ready === true && !document.querySelector('.splash'));
+          },
+          { message: 'loading screen gone', intervals: [20], timeout: 45_000 },
+        )
+        .toBe(true);
+
+      /** One frame drawn half way through the flight, with the clock paused. */
+      const halfWay = async (from: Point, preset: PresetId, name: string, flightMs: number) => {
+        await page.clock.runFor(flightMs / 2);
+        const at = await project(page, { kind: 'facility', id: LANDMARK[preset] });
+        expect(distance(at, from), `${name} has started`).toBeGreaterThan(LANDED_PX);
+        expect(distance(at, landmarkAt(page, preset)), `${name} has not landed`).toBeGreaterThan(LANDED_PX);
+        await page.evaluate(() => Object.assign((window as unknown as { __draw: object }).__draw, { drawing: true }));
+        await page.clock.runFor(16);
+        await stopDrawing(page);
+        const png = await page.screenshot({ path: testInfo.outputPath(`flight-${name}.png`), scale: 'css' });
+        expect(await countShade(page, png, 'green', sceneArea(page)), `crowd visible during ${name}`).toBeGreaterThan(40);
+        await page.clock.runFor(flightMs);
+      };
+
+      await halfWay(landmarkAt(page, 'overview', FLY_IN_START), 'overview', 'fly-in', 2400);
+      let from: PresetId = 'overview';
+      for (const to of ['concourse', 'platform', 'overview'] as const) {
+        const start = screenPoint(page, PRESETS[from], FACILITY_BOXES[LANDMARK[to]].centre);
+        await presetPill(page, to).click();
+        await page.clock.runFor(32);
+        await halfWay(start, to, `${from}-to-${to}`, 1200);
+        from = to;
+      }
+    });
   });
 }
 
@@ -315,32 +402,37 @@ test.describe('1280x800', () => {
     await expect.poll(() => page.evaluate(() => document.body.style.cursor)).toBe('');
   });
 
-  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-    test.describe(`motion ${reducedMotion}`, () => {
-      test.use({ reducedMotion });
+  for (const [from, to] of [['overview', 'platform'], ['platform', 'overview']] as const) {
+    test.describe(`still scene, ${from} first`, () => {
+      test.use({ reducedMotion: 'reduce' }); // moving steps would count as edges
 
-      test('concourse and Peron land in the solid interior', async ({ page }, testInfo) => {
-        await serveStates(page, [EMPTY, BUSY_WITH_OUTAGES, EMPTY, BUSY_WITH_OUTAGES]);
+      test(`hover returns on the same target after a switch from ${from} to ${to}`, async ({ page }, testInfo) => {
+        await serveFixture(page, [EMPTY]);
         await openOverview(page);
+        if (from !== 'overview') await land(page, from);
+        // R3F sees no new object here: the escalator's own volume is the nearest one in both presets.
+        const aim = (preset: 'overview' | 'platform') =>
+          screenPoint(page, PRESETS[preset], preset === 'overview' ? OVERVIEW_AIM['facility:ESC-P2'] : PERON_AIM.escalator2Foot);
+        const cursor = () => page.evaluate(() => document.body.style.cursor);
+        const start = aim(from);
+        await page.mouse.move(start.x, start.y);
+        await expect.poll(cursor, { message: `hover in ${from}` }).toBe('pointer');
 
-        const hidden: [PresetId, Vec3[], Vec3][] = [
-          // The train on track 1, and the platform, under the concourse floor.
-          ['concourse', [-30, -33].map((x) => [x, 2.5, TRACK_Z[1]]), [-36, 0.05, -3.5]],
-          // The concourse stair's outage box, above the Peron ceiling.
-          ['platform', [STAIR_OUTAGE], [45, 8.75, 3.6]],
-        ];
-        for (const [preset, world, behind] of hidden) {
-          await land(page, preset);
-          await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
-          const before = await drawnShot(page);
-          await advance(page);
-          const after = await drawnShot(page, testInfo.outputPath(`${preset}.png`));
-          const points = world.map((w) => screenPoint(page, PRESETS[preset], w));
-          for (const p of points) expect(await onScene(page, p), `${preset} point is uncovered`).toBe(true);
-          for (const d of await changes(page, before, after, points)) expect(d, `${preset}: the slab is solid`).toBeLessThan(8);
-          await clickOpensNothing(page, screenPoint(page, PRESETS[preset], behind));
-          await advance(page);
-        }
+        await presetPill(page, to).focus();
+        await page.keyboard.press('Space');
+        await waitFlightOver(page, to);
+        await expect.poll(cursor, { message: 'the switch clears the hover' }).toBe('');
+        await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
+        await nextFrames(page, 3);
+        const plain = await drawnShot(page);
+        const edges = async (shot: Buffer) => countBrightened(page, plain, shot, sceneArea(page), ANY_EDGE_RED);
+        expect(await edges(await drawnShot(page)), 'the scene stands still').toBe(0);
+        const end = aim(to);
+        await page.mouse.move(end.x, end.y); // one step, so the pointer never leaves the escalator
+        await expect.poll(cursor, { message: `hover is back in ${to}` }).toBe('pointer');
+        await nextFrames(page, 3);
+        const outlined = await drawnShot(page, testInfo.outputPath(`hover-again-${to}.png`));
+        expect(await edges(outlined), `outline is back in ${to}`).toBeGreaterThan(100);
       });
     });
   }
@@ -385,46 +477,5 @@ test.describe('1280x800', () => {
       await land(page, 'platform');
       expect((await crop('platform')).image, 'solid restored after the second switch').toBe(solidClear.image);
     });
-  });
-
-  test('every flight shows the station, not a blank box', async ({ page }, testInfo) => {
-    await page.clock.install({ time: EPOCH });
-    await page.clock.pauseAt(EPOCH + 1000);
-    await installDrawSwitch(page, false);
-    await serveFixture(page, [BUSY]);
-    await gotoViewer(page);
-    await expect
-      .poll(
-        async () => {
-          await page.clock.runFor(200);
-          return page.evaluate(() => window.__viewer?.ready === true && !document.querySelector('.splash'));
-        },
-        { message: 'loading screen gone', intervals: [20], timeout: 45_000 },
-      )
-      .toBe(true);
-
-    /** One frame drawn half way through the flight, with the clock paused. */
-    const halfWay = async (from: Point, preset: PresetId, name: string, flightMs: number) => {
-      await page.clock.runFor(flightMs / 2);
-      const at = await project(page, { kind: 'facility', id: LANDMARK[preset] });
-      expect(distance(at, from), `${name} has started`).toBeGreaterThan(LANDED_PX);
-      expect(distance(at, landmarkAt(page, preset)), `${name} has not landed`).toBeGreaterThan(LANDED_PX);
-      await page.evaluate(() => Object.assign((window as unknown as { __draw: object }).__draw, { drawing: true }));
-      await page.clock.runFor(16);
-      await stopDrawing(page);
-      const png = await page.screenshot({ path: testInfo.outputPath(`flight-${name}.png`), scale: 'css' });
-      expect(await countShade(page, png, 'green', sceneArea(page)), `crowd visible during ${name}`).toBeGreaterThan(40);
-      await page.clock.runFor(flightMs);
-    };
-
-    await halfWay(landmarkAt(page, 'overview', FLY_IN_START), 'overview', 'fly-in', 2400);
-    let from: PresetId = 'overview';
-    for (const to of ['concourse', 'platform', 'overview'] as const) {
-      const start = screenPoint(page, PRESETS[from], FACILITY_BOXES[LANDMARK[to]].centre);
-      await presetPill(page, to).click();
-      await page.clock.runFor(32);
-      await halfWay(start, to, `${from}-to-${to}`, 1200);
-      from = to;
-    }
   });
 });

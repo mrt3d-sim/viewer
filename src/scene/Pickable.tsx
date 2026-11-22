@@ -15,6 +15,8 @@ export function Pickable({ target, children }: { target: SelectionTarget; childr
   const ref = useRef<Group>(null);
   const key = targetKey(target);
   const targetRef = useRef(target);
+  /** What the last move over this volume hovered, which rank can make another target than its own. */
+  const hovering = useRef<SelectionTarget>(null);
 
   useEffect(() => {
     targetRef.current = target;
@@ -26,6 +28,11 @@ export function Pickable({ target, children }: { target: SelectionTarget; childr
     return registerPick(targetRef.current, obj);
   }, [key]);
 
+  const endHover = (): void => {
+    if (hovering.current) onHoverEnd(hovering.current);
+    hovering.current = null;
+  };
+
   return (
     <group
       ref={ref}
@@ -36,12 +43,18 @@ export function Pickable({ target, children }: { target: SelectionTarget; childr
         const t = resolve(e);
         if (t) onSelect(t);
       }}
-      onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+      // Not onPointerOver: R3F skips that on the same object, where what blocks can change with the mode.
+      onPointerMove={(e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation();
         const t = resolve(e);
-        if (t) onHover(t);
+        if (!t) {
+          endHover();
+          return;
+        }
+        hovering.current = t;
+        onHover(t);
       }}
-      onPointerOut={() => onHoverEnd(target)}
+      onPointerOut={endHover}
     >
       {children}
     </group>
