@@ -8,17 +8,6 @@ const OPTIONS: { lang: Lang; label: MessageKey; short: MessageKey }[] = [
   { lang: 'en', label: 'lang.en', short: 'lang.short.en' },
 ];
 
-const segment = (selected: boolean) =>
-  ({
-    padding: '4px 12px',
-    font: 'inherit',
-    cursor: 'pointer',
-    borderRadius: 'var(--radius-pill)',
-    border: '1px solid var(--color-control-border)',
-    background: selected ? 'var(--color-primary)' : 'transparent',
-    color: selected ? 'var(--color-on-primary)' : 'var(--color-on-sign)',
-  }) as const;
-
 export function LanguageToggle() {
   const { lang, setLang, t } = useI18n();
   const refs = useRef<Record<Lang, HTMLButtonElement | null>>({ id: null, en: null });
@@ -41,7 +30,6 @@ export function LanguageToggle() {
       aria-label={t('lang.group')}
       onKeyDown={onKeyDown}
       className="lang-toggle"
-      style={{ display: 'inline-flex', gap: 0 }}
     >
       {OPTIONS.map((o) => {
         const selected = o.lang === lang;
@@ -56,8 +44,8 @@ export function LanguageToggle() {
             aria-checked={selected}
             aria-label={t(o.label)}
             tabIndex={selected ? 0 : -1}
+            className="lang-toggle-segment"
             onClick={() => setLang(o.lang)}
-            style={segment(selected)}
           >
             {t(o.short)}
           </button>

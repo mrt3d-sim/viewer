@@ -1,0 +1,57 @@
+import { Check, Film, Loader, Pause, WifiOff } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import logo from '../assets/brand/logo-white.png';
+import type { AppConfig } from '../config';
+import { LanguageToggle } from '../i18n/LanguageToggle';
+import { useI18n, type MessageKey } from '../i18n/I18nProvider';
+import type { ConnectionStatus } from '../state/store';
+import { useStation } from '../state/StoreProvider';
+import { StatusBadge, type Tone } from './StatusBadge';
+
+const CONNECTION: Record<ConnectionStatus, { tone: Tone; icon: LucideIcon; label: MessageKey }> = {
+  connected: { tone: 'ok', icon: Check, label: 'conn.connected' },
+  disconnected: { tone: 'bad', icon: WifiOff, label: 'conn.disconnected' },
+  connecting: { tone: 'info', icon: Loader, label: 'conn.connecting' },
+  mock: { tone: 'info', icon: Film, label: 'conn.mock' },
+};
+
+export function SignBand({ config }: { config: AppConfig }) {
+  const { t } = useI18n();
+  const clock = useStation((s) => s.station?.snapshot.clock ?? null);
+  const simTime = useStation((s) => s.station?.snapshot.sim_time ?? null);
+  const connection = useStation((s) => s.connection);
+  const conn = CONNECTION[connection];
+
+  return (
+    <div className="sign-band">
+      <div className="sign-brand">
+        <img src={logo} alt={t('brand.logo_alt')} height={20} />
+        <span className="sign-divider" aria-hidden="true" />
+        <span className="sign-title">{t('app.title')}</span>
+      </div>
+      <div className="sign-status">
+        <span className="sign-clock">{simTime ?? '--:--:--'}</span>
+        {clock ? (
+          <>
+            <span>{t(`daytype.${clock.day_type}`)}</span>
+            <span className="sign-num">{t('hud.speed', { n: clock.multiplier })}</span>
+            {clock.paused ? (
+              <span className="sign-paused">
+                <Pause size={14} aria-hidden="true" />
+                {t('hud.paused')}
+              </span>
+            ) : null}
+          </>
+        ) : null}
+        <StatusBadge tone={conn.tone} icon={conn.icon} label={t(conn.label)} />
+        <a className="sign-link" href={config.webUrl}>
+          {t('nav.web')}
+        </a>
+        <a className="sign-link" href={config.dashboardUrl}>
+          {t('nav.dashboard')}
+        </a>
+        <LanguageToggle />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,30 @@
+import type { PresetId } from '../camera/presets';
+import type { AppConfig } from '../config';
+import { CameraPresets } from './CameraPresets';
+import { DisclaimerChip } from './DisclaimerChip';
+import { MockBanner } from './MockBanner';
+import { SignBand } from './SignBand';
+
+export function Hud({
+  config,
+  preset,
+  onPreset,
+}: {
+  config: AppConfig;
+  preset: PresetId;
+  onPreset(p: PresetId): void;
+}) {
+  return (
+    <div className="hud">
+      <header className="hud-top">
+        <SignBand config={config} />
+        <div className="queue-rule" />
+        {config.mockMode ? <MockBanner config={config} /> : null}
+      </header>
+      <div className="hud-bottom-left">
+        <CameraPresets preset={preset} onPreset={onPreset} />
+      </div>
+      <DisclaimerChip />
+    </div>
+  );
+}
