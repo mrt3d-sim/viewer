@@ -139,7 +139,7 @@ export async function nextFrames(page: Page, count: number): Promise<void> {
 /**
  * Lets a test skip WebGL draws. On CI's software renderer one Peron frame takes seconds and each DOM read waits
  * for it, while state, projections, picking and DOM do not depend on drawing. Leave drawing on while loading
- * if pixels are read later (the environment map is drawn once), and switch it on for every pixel check.
+ * if pixels are read later (the environment map is drawn once), and drawFrames before every pixel check.
  */
 export async function installDrawSwitch(page: Page, drawing = true): Promise<void> {
   await page.addInitScript((initial) => {
@@ -155,12 +155,37 @@ export async function installDrawSwitch(page: Page, drawing = true): Promise<voi
   }, drawing);
 }
 
-/** With `on`, returns once a frame has been drawn in full. */
-export async function setDrawing(page: Page, on: boolean): Promise<void> {
-  await page.evaluate((drawing) => {
-    (window as unknown as { __draw: { drawing: boolean } }).__draw.drawing = drawing;
-  }, on);
-  if (on) await nextFrames(page, 2);
+export async function stopDrawing(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __draw: { drawing: boolean } }).__draw.drawing = false;
+  });
+}
+
+/**
+ * Draws `count` consecutive frames in full, then skips again; the last stays on screen for a screenshot.
+ * While every frame is drawn, a software renderer queues them and one screenshot can wait over 10 s.
+ */
+export async function drawFrames(page: Page, count = 1): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        const state = (window as unknown as { __draw: { drawing: boolean } }).__draw;
+        let left = n;
+        // Registered after R3F's loop, so it runs once that frame has rendered.
+        const rendered = () => {
+          left -= 1;
+          if (left > 0) {
+            requestAnimationFrame(rendered);
+            return;
+          }
+          state.drawing = false;
+          requestAnimationFrame(() => resolve());
+        };
+        state.drawing = true;
+        requestAnimationFrame(rendered);
+      }),
+    count,
+  );
 }
 
 /** Holds matching requests until the returned function is called. */
@@ -371,6 +396,21 @@ export async function clickTrain(page: Page, id: string, track: number): Promise
 
 /** ESC-P2 at its projected pick point, or at its foot while a popup covers that. */
 export async function clickEscalator2(page: Page): Promise<void> {
+  // An open popup scales in, and at 1440 px its edge settles on ESC-P2's centre: choose the point afterwards.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const unplaced = document.querySelectorAll('.popup-anchor:not([data-placed])').length;
+          const entering = document.getAnimations().filter((animation) => {
+            const el = animation.effect instanceof KeyframeEffect ? animation.effect.target : null;
+            return animation.playState === 'running' && el?.classList.contains('popup-card');
+          }).length;
+          return unplaced + entering;
+        }),
+      { message: 'open popups have settled' },
+    )
+    .toBe(0);
   const centre = await project(page, { kind: 'facility', id: 'ESC-P2' });
   expect(centre, 'project(ESC-P2)').not.toBeNull();
   const foot = screenPoint(page, PRESETS.platform, PERON_AIM.escalator2Foot);
@@ -470,7 +510,10 @@ export async function watchMarker(page: Page): Promise<void> {
       const ctx = copy.getContext('2d', { willReadFrequently: true })!;
       const sample = () => {
         const gl = document.querySelector<HTMLCanvasElement>('.scene-slot canvas');
-        if (gl) {
+        // An undrawn frame would repeat the last drawn one and pass for agreement.
+        const undrawn = (window as unknown as { __draw?: { drawing: boolean } }).__draw?.drawing === false;
+        if (gl && undrawn) frames.push({ at: Date.now(), colours: null });
+        else if (gl) {
           const k = gl.width / gl.clientWidth;
           ctx.clearRect(0, 0, area.width, area.height);
           ctx.drawImage(gl, area.x * k, area.y * k, area.width * k, area.height * k, 0, 0, area.width, area.height);
@@ -493,7 +536,7 @@ export async function watchMarker(page: Page): Promise<void> {
 }
 
 /** Consecutive frames that must agree before the marker counts as visible or gone. */
-const SETTLED_FRAMES = 3;
+export const SETTLED_FRAMES = 3;
 
 /**
  * When, after `since`, the marker became visible (or gone) and stayed so on consecutive frames: the time of

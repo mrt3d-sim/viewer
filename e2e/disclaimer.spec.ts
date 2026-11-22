@@ -4,6 +4,7 @@ import {
   clickTrain,
   DISCLAIMER_EN,
   DISCLAIMER_ID,
+  drawFrames,
   expect,
   facilityOutage,
   gotoViewer,
@@ -11,9 +12,9 @@ import {
   holdRequests,
   installDrawSwitch,
   serveFixture,
-  setDrawing,
   setLang,
   snapshotAt,
+  stopDrawing,
   test,
   VIEWPORTS,
   waitScene,
@@ -93,7 +94,7 @@ for (const viewport of VIEWPORTS) {
         await installDrawSwitch(page);
         await gotoViewer(page);
         await waitScene(page);
-        await setDrawing(page, false);
+        await stopDrawing(page);
         await goPreset(page, 'platform');
         await clickTrain(page, 'TS-14', 1);
         await expect(page.locator('.popup-anchor')).toHaveCount(1);
@@ -139,7 +140,7 @@ for (const viewport of VIEWPORTS) {
         }
         await expectDisclaimer(page, chip, lang);
         await expectUncovered(chip);
-        await setDrawing(page, true);
+        await drawFrames(page);
         await shot(page, testInfo, 'popups-and-toasts');
       });
     });

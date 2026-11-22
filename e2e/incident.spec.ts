@@ -4,6 +4,7 @@ import type { Alert, Snapshot } from '../src/contracts/types';
 import type { Vec3 } from '../src/scene/layout';
 import {
   clickEscalator2,
+  drawFrames,
   escalator2MarkerShown,
   expect,
   facilityOutage,
@@ -16,8 +17,9 @@ import {
   popup,
   screenPoint,
   serveFixture,
-  setDrawing,
+  SETTLED_FRAMES,
   snapshotAt,
+  stopDrawing,
   test,
   waitSimTime,
   watchMarker,
@@ -26,24 +28,39 @@ import {
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
+/** Whether the marker is on screen in a frame drawn now. */
+async function markerOnScreen(page: Page): Promise<boolean> {
+  await drawFrames(page);
+  return escalator2MarkerShown(page);
+}
+
+/** Draws consecutive frames until they agree on the marker. */
+async function expectMarkerSettled(page: Page, shown: boolean, since: number): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await drawFrames(page, SETTLED_FRAMES);
+        return markerSettledAt(page, shown, since);
+      },
+      { message: `marker ${shown ? 'visible' : 'gone'} on consecutive frames`, timeout: 10_000 },
+    )
+    .not.toBeNull();
+}
+
 test('ESC-P2 outage is marked, announced in both languages and resolved', async ({ page }, testInfo) => {
   // The recording starts from its beginning once the camera is on Peron, so the whole outage is on screen.
   const start = await holdRequests(page, '**/mock/bhi-weekday-am-peak.ndjson');
   // At 60x the outage lasts 7 s and its toast 11 s, so drawing is on for the marker checks only.
   await installDrawSwitch(page);
   await openViewer(page, { mockRate: 60 });
-  await setDrawing(page, false);
+  await stopDrawing(page);
   await goPreset(page, 'platform');
-  await setDrawing(page, true);
-  expect(await escalator2MarkerShown(page), 'no marker before the incident').toBe(false);
-  await setDrawing(page, false);
+  expect(await markerOnScreen(page), 'no marker before the incident').toBe(false);
   start();
   await waitSimTime(page, '07:05:00');
   const toast = page.locator('.toast');
   await expect(toast.locator('.toast-text')).toHaveText('Eskalator 2, peron tidak beroperasi');
-  await setDrawing(page, true);
-  await expect.poll(() => escalator2MarkerShown(page), { message: 'marker visible', timeout: 10_000 }).toBe(true);
-  await setDrawing(page, false);
+  await expect.poll(() => markerOnScreen(page), { message: 'marker visible', timeout: 10_000 }).toBe(true);
 
   await page.getByRole('radio', { name: 'English', exact: true }).click();
   await expect(toast.locator('.toast-text')).toHaveText('Escalator 2, platform out of service');
@@ -51,15 +68,11 @@ test('ESC-P2 outage is marked, announced in both languages and resolved', async 
 
   await waitSimTime(page, '07:12:00');
   await expect(toast.getByText('Resolved', { exact: true })).toBeVisible();
-  await setDrawing(page, true);
   const clearedDrawnAt = Date.now();
   await watchMarker(page);
-  await expect
-    .poll(() => markerSettledAt(page, false, clearedDrawnAt), { message: 'marker gone on consecutive frames', timeout: 10_000 })
-    .not.toBeNull();
+  await expectMarkerSettled(page, false, clearedDrawnAt);
   expect(await escalator2MarkerShown(page), 'marker gone from the screen').toBe(false);
   await page.screenshot({ path: testInfo.outputPath('resolved.png') });
-  await setDrawing(page, false);
   await expect(toast).toHaveCount(0, { timeout: 15_000 });
 });
 
@@ -75,23 +88,19 @@ test('outage marker and facility popup follow the data', async ({ page }, testIn
   const release = await serveFixture(page, [{ ...withOutages(base, [alert]), incidents: [incident] }], true);
   await installDrawSwitch(page);
   await openViewer(page);
-  await setDrawing(page, false);
+  await stopDrawing(page);
   await goPreset(page, 'platform');
-  await setDrawing(page, true);
-  expect(await escalator2MarkerShown(page), 'no marker before the data').toBe(false);
+  expect(await markerOnScreen(page), 'no marker before the data').toBe(false);
   await watchMarker(page);
   const releasedAt = Date.now();
   release();
-  await expect
-    .poll(() => markerSettledAt(page, true, releasedAt), { message: 'marker visible on consecutive frames', timeout: 10_000 })
-    .not.toBeNull();
+  await expectMarkerSettled(page, true, releasedAt);
   expect(await escalator2MarkerShown(page), 'marker on the screen').toBe(true);
-  await setDrawing(page, false);
   await clickEscalator2(page);
   const box = popup(page, 'facility:ESC-P2');
   await expect(box).toContainText('Tidak beroperasi');
   await expect(box).toContainText('inc-902 · Eskalator 2, peron tidak beroperasi');
-  await setDrawing(page, true);
+  await drawFrames(page);
   await page.screenshot({ path: testInfo.outputPath('marker-and-popup.png') });
 });
 
@@ -110,7 +119,7 @@ test('critical, warning and info toasts read by icon and word; info expires', as
   const release = await serveFixture(page, [{ ...state, alerts: [...outages, info] }], true);
   await installDrawSwitch(page);
   await openViewer(page);
-  await setDrawing(page, false); // toasts are DOM; a slow canvas would eat those 6 s
+  await stopDrawing(page); // toasts are DOM; a slow canvas would eat those 6 s
   await page.evaluate(() => {
     const seen = { at: 0, gone: 0 };
     Object.assign(window, { __infoToast: seen });
@@ -145,8 +154,9 @@ test('critical, warning and info toasts read by icon and word; info expires', as
 
 type Side = 1 | -1;
 
-/** One crop over the lower steps of the given escalators, seen from Peron. */
-function stepsShot(page: Page, ...sides: Side[]): Promise<string> {
+/** One crop over the lower steps of the given escalators in a frame drawn now, seen from Peron. */
+async function stepsShot(page: Page, ...sides: Side[]): Promise<string> {
+  await drawFrames(page);
   const centres = sides.map((side) => screenPoint(page, PRESETS.platform, [-33.5, 1.35, 1.6 * side] as Vec3));
   const xs = centres.map((c) => c.x);
   const ys = centres.map((c) => c.y);
@@ -172,13 +182,12 @@ async function expectStepsStill(page: Page, ...sides: Side[]): Promise<void> {
   }
 }
 
-/** Loads and flies to Peron, drawing only once the camera is there. */
+/** Loads and flies to Peron; from then on a frame is drawn for each check. */
 async function openOnPeron(page: Page): Promise<void> {
   await installDrawSwitch(page);
   await openViewer(page);
-  await setDrawing(page, false);
+  await stopDrawing(page);
   await goPreset(page, 'platform');
-  await setDrawing(page, true);
 }
 
 test('steps move in service and stop during an outage', async ({ page }) => {
