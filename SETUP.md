@@ -26,8 +26,9 @@ sibling folder works.
    `env -u CI pnpm e2e` (log line ends `hard limit`; CI's ends `log only (CI)`). `E2E_BUILD_DIR`
    (default `dist`) and `E2E_OUTPUT_DIR` (default `./test-results/e2e`) set the e2e build/preview and
    output directories. Playwright empties its output directory; Vite does not empty a build directory
-   outside the repo, so use fresh, empty paths. Unsafe values (repo root, ancestors, `test-results`,
-   `.git`, `src`, `public`, `docs`, `e2e`, `node_modules`, shell metacharacters) are refused.
+   outside the repo, so use fresh, empty paths. Allowed: `dist` or `dist-<name>` and `test-results/e2e` or
+   `test-results/e2e-<name>` inside the repo, or a path at least two levels below `/tmp`
+   (`/private/tmp` on macOS); anything else is refused.
 8. Against the api: `pnpm dev` with the stack up (`make up` in `../platform`). In compose, from
    `../platform`: `docker compose --profile viewer build viewer`, then
    `docker compose --profile viewer up -d --no-deps --wait viewer`.
