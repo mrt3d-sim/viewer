@@ -35,12 +35,17 @@ measurements are not recorded yet.
   rate when it is not 1.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
-  `pnpm exec playwright install chromium`). NFR-03 (loading screen gone within 10 s) is a hard
-  assertion locally and only logged in CI (`CI` set; shared runners are slower; the log line reads
-  `NFR-03 loading screen gone after <ms> ms`). Record the local number in the acceptance run.
+  `pnpm exec playwright install chromium`). NFR-03 (loading screen gone within 10 s) is a hard assertion locally and
+  only logged in CI: any non-empty `CI` value, including `false` and `0`, means log-only. The local
+  acceptance run is `env -u CI pnpm e2e`; its log line reads
+  `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends
+  `log only (CI)`, so the recorded number shows which mode produced it.
   `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the e2e web server and
-  `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's output directory; both are emptied
-  by the run, so point them at fresh paths to keep existing ones.
+  `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's output directory. Playwright empties
+  its output directory at the start of a run; Vite does not empty a build directory outside the repo,
+  so give both a fresh, empty path. Empty values mean the default, and the repo root, its ancestors,
+  `test-results` itself, `.git`, `src`, `public`, `docs`, `e2e`, `node_modules` and paths with shell
+  metacharacters are refused.
 - In the compose stack, from `../platform`: `docker compose --profile viewer build viewer` and
   `docker compose --profile viewer up -d --no-deps --wait viewer`; viewer on http://localhost:5174.
   The image takes the station files from `../assets/dist` (compose context `assets`).

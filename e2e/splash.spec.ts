@@ -81,7 +81,7 @@ test(`loading screen is gone (NFR-03 smoke, ${CI ? 'log only (CI), must finish w
   await expect(page.locator('.splash')).toBeVisible();
   await expect(page.locator('.splash')).toHaveCount(0, { timeout: CI ? 60_000 : NFR03_LIMIT_MS });
   const ms = Date.now() - start;
-  console.log(`NFR-03 loading screen gone after ${ms} ms${CI ? ` (limit ${NFR03_LIMIT_MS} ms, log only (CI))` : ''}`);
+  console.log(`NFR-03 loading screen gone after ${ms} ms (limit ${NFR03_LIMIT_MS} ms, ${CI ? 'log only (CI)' : 'hard limit'})`);
   if (!CI) expect(ms).toBeLessThanOrEqual(NFR03_LIMIT_MS);
 });
 
