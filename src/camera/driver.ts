@@ -29,8 +29,8 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
   let flight: { path(t: number): CameraPose; durationMs: number; startedAt: number | null } | null = null;
 
   /**
-   * controls.update() clamps to its limits, so each written pose widens them as far as it needs: the platform
-   * preset (0.4956π) is flatter than MAX_POLAR, and an orbit that cancels a flight must not snap.
+   * controls.update() clamps to its limits, so each written pose widens them as far as it needs: a landed pose
+   * must not shift, and an orbit that cancels a flight mid-way must not snap.
    */
   function write({ eye, target }: CameraPose): void {
     camera.position.set(...eye);

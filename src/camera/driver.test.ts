@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Vec3 } from '../scene/layout';
 import { createCameraDriver, MAX_POLAR, type CameraDriver, type RigControls } from './driver';
 import { FLY_IN_MS, PRESET_MS } from './flight';
-import { FLY_IN_START, PRESETS, type PresetId } from './presets';
+import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
 
 // The controls class drei renders (not three's own), resolved through drei's dependency.
 const fromDrei = createRequire(resolve(process.cwd(), 'node_modules/@react-three/drei/package.json'));
@@ -17,6 +17,9 @@ const { OrbitControls } = (await import(/* @vite-ignore */ pathToFileURL(esm).hr
     setAzimuthalAngle(v: number): void;
   };
 };
+
+/** Flatter than MAX_POLAR (about 0.4956π). */
+const FLAT_POSE: CameraPose = { eye: [12, 1.7, 2.5], target: [40, 1.3, -5.5] };
 
 let camera: PerspectiveCamera;
 let controls: InstanceType<typeof OrbitControls>;
@@ -64,10 +67,12 @@ describe('createCameraDriver', () => {
   it('widens the polar limit only for a pose that needs it', () => {
     land('overview');
     expect(controls.maxPolarAngle).toBe(MAX_POLAR);
-    land('platform');
+    driver.cut(FLAT_POSE);
     expect(controls.maxPolarAngle).toBeGreaterThan(MAX_POLAR);
     expect(controls.maxPolarAngle).toBeLessThan(Math.PI / 2);
-    land('concourse');
+    for (let i = 0; i < 120; i++) frame(i * 16);
+    expectAt(FLAT_POSE.eye, FLAT_POSE.target);
+    land('platform');
     expect(controls.maxPolarAngle).toBe(MAX_POLAR);
   });
 

@@ -7,11 +7,14 @@ export interface CameraPose {
   target: Vec3;
 }
 
-/** Concourse and platform from ../assets/tools/preview/station.html; overview `proposed`. */
+/**
+ * Concourse from ../assets/tools/preview/station.html; overview and platform `proposed`. The platform eye
+ * stands at the foot of ESC-P1/P2: the preview's pose had LFT-1 across 44 % of the frame.
+ */
 export const PRESETS: Record<PresetId, CameraPose> = {
   overview: { eye: [-95, 22, 30], target: [0, 2, 0] },
   concourse: { eye: [-14, 9, 2], target: [-30, 6.3, -6.5] },
-  platform: { eye: [12, 1.7, 2.5], target: [40, 1.3, -5.5] },
+  platform: { eye: [-40.6, 1.7, 0], target: [-20, 0.5, 0] },
 };
 
 /** Above and behind the entrance stub, on the concourse axis. */
