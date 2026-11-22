@@ -12,3 +12,10 @@ coverage
 !.env.example
 public/basis
 public/dotlottie
+.DS_Store
+.claude
+.vite
+.idea
+.vscode
+*.log
+*.tsbuildinfo
