@@ -72,8 +72,8 @@ function blocks(o: Object3D): boolean {
 }
 
 /**
- * Target for a pointer ray: among pickable hits within TRAIN_WINDOW_M of the nearest one the highest rank
- * wins (train > facility > platform), ties by distance; nothing if an opaque non-pickable mesh is nearer.
+ * Target for a pointer ray: among pickable hits in front of the first opaque non-pickable mesh and within
+ * TRAIN_WINDOW_M of the nearest, the highest rank wins (train > facility > platform), ties by distance.
  */
 export function choosePick(hits: readonly PickHit[]): SelectionTarget | null {
   const sorted = [...hits].sort((a, b) => a.distance - b.distance);
@@ -85,13 +85,14 @@ export function choosePick(hits: readonly PickHit[]): SelectionTarget | null {
     else if (blocker === Infinity && blocks(h.object)) blocker = h.distance;
   }
   const nearest = picks[0];
-  if (!nearest) return null;
+  const reach = blocker + BLOCK_EPSILON_M;
+  if (!nearest || nearest.distance > reach) return null;
   let best = nearest;
   for (const p of picks) {
-    if (p.distance > nearest.distance + TRAIN_WINDOW_M) break;
+    if (p.distance > reach || p.distance > nearest.distance + TRAIN_WINDOW_M) break;
     if (RANK[p.target.kind] > RANK[best.target.kind]) best = p;
   }
-  return blocker < best.distance - BLOCK_EPSILON_M ? null : best.target;
+  return best.target;
 }
 
 const raycaster = new Raycaster();

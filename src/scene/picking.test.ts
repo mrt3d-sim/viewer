@@ -62,6 +62,19 @@ describe('choosePick', () => {
     expect(choosePick([hit(e, 4), hit(slab(), 9)])).toEqual(esc);
   });
 
+  it('keeps the platform floor when only the train behind it is under the slab', () => {
+    const pl = pickable(platform);
+    const t = pickable(train);
+    expect(choosePick([hit(pl, 8.9), hit(slab(), 9.1), hit(t, 10.3)])).toEqual(platform);
+  });
+
+  it('does not let a blocked pick win over the visible one by rank', () => {
+    const pl = pickable(platform);
+    const e = pickable(esc);
+    const t = pickable(train);
+    expect(choosePick([hit(pl, 8), hit(e, 8.5), hit(slab(), 9), hit(t, 10)])).toEqual(esc);
+  });
+
   it('platform only', () => {
     const pl = pickable(platform);
     expect(choosePick([hit(pl, 20)])).toEqual(platform);
