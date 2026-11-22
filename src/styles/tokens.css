@@ -78,8 +78,3 @@ body {
   color: var(--color-text);
   font: var(--text-ui);
 }
-
-.lang-toggle button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
