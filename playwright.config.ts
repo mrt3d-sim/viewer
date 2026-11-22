@@ -40,8 +40,7 @@ export default defineConfig({
   outputDir: './test-results/e2e',
   // One WebGL page at a time: the specs time frames, loading and incidents.
   workers: 1,
-  // CI renders on two CPU cores. The limits under test (10 s, 2 s, 0.5 m) are asserted in the specs.
-  timeout: process.env['CI'] ? 180_000 : 90_000,
+  timeout: 90_000,
   expect: { timeout: 10_000 },
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,

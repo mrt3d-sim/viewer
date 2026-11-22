@@ -290,6 +290,15 @@ export function screenPoint(page: Page, pose: CameraPose, world: Vec3): Point {
   return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height };
 }
 
+/** screenPoint, or null where the hook's project() has none: behind the camera or outside the viewport. */
+export function screenPointInView(page: Page, pose: CameraPose, world: Vec3): Point | null {
+  const { width, height } = viewportOf(page);
+  const depth = new Vector3(...world).project(cameraAt(pose, width, height)).z;
+  if (depth <= -1 || depth >= 1) return null;
+  const p = screenPoint(page, pose, world);
+  return p.x < 0 || p.x > width || p.y < 0 || p.y > height ? null : p;
+}
+
 /** CSS pixels per metre at a world point's depth. */
 function pixelsPerMetre(page: Page, pose: CameraPose, world: Vec3): number {
   const { width, height } = viewportOf(page);
@@ -383,7 +392,11 @@ interface Clip {
 
 /** Colours at `points` (CSS px) of a screenshot, decoded by the browser. */
 export async function pixels(page: Page, points: Point[], clip: Clip): Promise<Rgb[]> {
-  const png = await page.screenshot({ clip, scale: 'css' });
+  return pixelsOf(page, await page.screenshot({ clip, scale: 'css' }), points, clip);
+}
+
+/** Colours at `points` of an earlier CSS-scale screenshot of `clip`. */
+export async function pixelsOf(page: Page, png: Buffer, points: Point[], clip: Clip): Promise<Rgb[]> {
   return page.evaluate(
     async ({ data, at }) => {
       const image = new Image();
@@ -407,11 +420,8 @@ const ICON_SIZE_M = 1.4;
 /** The x-octagon is drawn at 72 % of the plate, on a 24-unit grid. */
 const ICON_UNIT = 0.72 / 24;
 
-/**
- * Whether ESC-P2's marker is drawn, seen from the Peron preset: salmon cross and octagon with the dark plate
- * between them. The escalator's red glow alone does not match.
- */
-export async function escalator2MarkerShown(page: Page): Promise<boolean> {
+/** Where ESC-P2's marker has salmon strokes and where the dark plate shows between them, seen from Peron. */
+function markerProbe(page: Page): { points: Point[]; strokes: number; clip: Clip } {
   const pose = PRESETS.platform;
   // The marker sits 3 m above the platform, at the centre of the escalator's hit box.
   const world = FACILITY_BOXES['ESC-P2'].centre;
@@ -422,8 +432,84 @@ export async function escalator2MarkerShown(page: Page): Promise<boolean> {
   const plate = [at(0, -6), at(0, 6), at(-6, 0), at(6, 0)];
   const r = Math.ceil(12 * u);
   const clip = { x: Math.floor(c.x - r), y: Math.floor(c.y - r), width: 2 * r, height: 2 * r };
-  const colours = await pixels(page, [...stroke, ...plate], clip);
-  const salmon = colours.slice(0, stroke.length).every(([red, green]) => red > 100 && red > green + 20);
-  const dark = colours.slice(stroke.length).every((rgb) => Math.max(...rgb) < 90);
+  return { points: [...stroke, ...plate], strokes: stroke.length, clip };
+}
+
+/** The escalator's red glow alone does not match: it has no dark plate between the strokes. */
+function isMarker(colours: Rgb[], strokes: number): boolean {
+  const salmon = colours.slice(0, strokes).every(([red, green]) => red > 100 && red > green + 20);
+  const dark = colours.slice(strokes).every((rgb) => Math.max(...rgb) < 90);
   return salmon && dark;
+}
+
+/** Whether ESC-P2's marker is in a screenshot taken now. */
+export async function escalator2MarkerShown(page: Page): Promise<boolean> {
+  const { points, strokes, clip } = markerProbe(page);
+  return isMarker(await pixels(page, points, clip), strokes);
+}
+
+interface MarkerFrame {
+  at: number;
+  /** null: the drawing buffer could not be read on that frame. */
+  colours: Rgb[] | null;
+}
+
+/**
+ * Samples the marker's pixels from the WebGL canvas on every animation frame. The callback runs after R3F's in
+ * the same task, so the buffer still holds the frame just drawn.
+ */
+export async function watchMarker(page: Page): Promise<void> {
+  const { points, clip } = markerProbe(page);
+  await page.evaluate(
+    ({ at, area }) => {
+      const frames: { at: number; colours: [number, number, number][] | null }[] = [];
+      Object.assign(window, { __markerFrames: frames });
+      const copy = document.createElement('canvas');
+      copy.width = area.width;
+      copy.height = area.height;
+      const ctx = copy.getContext('2d', { willReadFrequently: true })!;
+      const sample = () => {
+        const gl = document.querySelector<HTMLCanvasElement>('.scene-slot canvas');
+        if (gl) {
+          const k = gl.width / gl.clientWidth;
+          ctx.clearRect(0, 0, area.width, area.height);
+          ctx.drawImage(gl, area.x * k, area.y * k, area.width * k, area.height * k, 0, 0, area.width, area.height);
+          const { data } = ctx.getImageData(0, 0, area.width, area.height);
+          let readable = true;
+          const colours = at.map((p) => {
+            const i = (Math.round(p.y - area.y) * area.width + Math.round(p.x - area.x)) * 4;
+            if (data[i + 3] === 0) readable = false;
+            return [data[i], data[i + 1], data[i + 2]] as [number, number, number];
+          });
+          frames.push({ at: Date.now(), colours: readable ? colours : null });
+          if (frames.length > 6000) frames.shift();
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    },
+    { at: points, area: clip },
+  );
+}
+
+/** Consecutive frames that must agree before the marker counts as visible or gone. */
+const SETTLED_FRAMES = 3;
+
+/**
+ * When, after `since`, the marker became visible (or gone) and stayed so on consecutive frames: the time of
+ * the frame after the first of them, by when that one was on screen. null while it has not.
+ */
+export async function markerSettledAt(page: Page, shown: boolean, since: number): Promise<number | null> {
+  const { strokes } = markerProbe(page);
+  const frames = await page.evaluate(
+    (from) => (window as unknown as { __markerFrames: MarkerFrame[] }).__markerFrames.filter((f) => f.at >= from),
+    since,
+  );
+  let run = 0;
+  for (let i = 0; i < frames.length; i++) {
+    const { colours } = frames[i]!;
+    run = colours && isMarker(colours, strokes) === shown ? run + 1 : 0;
+    if (run === SETTLED_FRAMES) return frames[i - SETTLED_FRAMES + 2]!.at;
+  }
+  return null;
 }
