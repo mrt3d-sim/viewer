@@ -4,6 +4,9 @@ const MOCK_PORT = 5174;
 const LIVE_API = process.env['LIVE_API'] === '1';
 const PERF = process.env['PERF'] === '1';
 const baseURL = `http://localhost:${MOCK_PORT}`;
+// Build and preview directory of the web server, and Playwright's output directory: an agent points both at fresh paths.
+const BUILD_DIR = process.env['E2E_BUILD_DIR'] ?? 'dist';
+const OUTPUT_DIR = process.env['E2E_OUTPUT_DIR'] ?? './test-results/e2e';
 // Headless Chromium renders with SwiftShader unless told otherwise; NFR-03 and NFR-07 are measured on the GPU.
 // Linux CI has no GPU and keeps SwiftShader (placeholder scene).
 const gpu = process.platform === 'darwin' ? { launchOptions: { args: ['--use-angle=metal', '--enable-gpu'] } } : {};
@@ -37,7 +40,7 @@ const perf: Project = {
 export default defineConfig({
   testDir: './e2e',
   // Emptied at the start of every run: never test-results itself, which keeps reviewed screenshots.
-  outputDir: './test-results/e2e',
+  outputDir: OUTPUT_DIR,
   // One WebGL page at a time: the specs time frames, loading and incidents.
   workers: 1,
   timeout: 90_000,
@@ -49,7 +52,7 @@ export default defineConfig({
   webServer: LIVE_API
     ? []
     : {
-        command: `VITE_MOCK_MODE=true pnpm exec vite build && pnpm exec vite preview --strictPort --port ${MOCK_PORT}`,
+        command: `VITE_MOCK_MODE=true pnpm exec vite build --outDir "${BUILD_DIR}" && pnpm exec vite preview --outDir "${BUILD_DIR}" --strictPort --port ${MOCK_PORT}`,
         url: baseURL,
         // Never test against a server this run did not start.
         reuseExistingServer: false,
