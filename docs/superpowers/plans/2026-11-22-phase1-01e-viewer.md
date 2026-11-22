@@ -596,7 +596,15 @@ No shared package (ADR 0007).
 - [ ] **Step 3:** Write `docs/acceptance/<date>-m1.6.md`: per VIEW-01…15 and NFR row: check,
   command, output excerpt, screenshots list, open items. Commit
   `chore: add viewer dockerfile` and `docs: record m1.6 acceptance and run instructions`; push.
-- [ ] **Step 4:** Handoff: print the PROGRESS entry (date, sub-lane viewer, closed IDs, vitest /
+  The acceptance doc states clearly that the NFR-02 payload check and the real-asset visuals are
+  verified locally with `../assets` present, not in CI (CI runs placeholder mode).
+- [ ] **Step 4:** Handoff (owner notes 2026-11-22: M1.8 items go in the handoff, never as TODOs in
+  code): (a) track sides (track 1 west / track 2 east) to confirm in the owner's site check
+  (ASSET-02); (b) crowd formula deviates from the VIEW-04 wording because simulator occupancy
+  includes alighting passengers — needs a PRD/simulator decision; (c) assets: door nodes on the
+  scripted Ratangga cars so train doors open with the PSDs, and models for ESC-C1..C4, the lift and
+  the entrance stub to replace the viewer primitives. README "Interpretations" marks
+  `STOP_POSITION_M` 150, track 1 = west and `CROWD_FULL` 150 as `assumption`. Print the PROGRESS entry (date, sub-lane viewer, closed IDs, vitest /
   Playwright / live output, what waits for upstream: ESC-C escalator variant, ASSET-02 freeze,
   splash style match) and, since viewer is the last open M1.x lane, ask the owner who writes
   `../platform/prompts/02-demo-hardening.md` (M1.8). Do not commit in `../platform`.
