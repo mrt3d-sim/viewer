@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-live
+test-results
+playwright-report
+.playwright-mcp
+.git
+.superpowers
+.vitest
+coverage
+.env*
+!.env.example
+public/basis
+public/dotlottie
