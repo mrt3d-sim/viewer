@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../scene/layout';
-import { easeInOutCubic, flightPath, FLY_IN_MS, PRESET_MS } from './flight';
+import { easeInOutCubic, flightPath, FLY_IN_MS, inStation, PRESET_MS } from './flight';
 import { FLY_IN_START, PRESETS, SAFE_Y, type CameraPose } from './presets';
 
 const { overview, concourse, platform } = PRESETS;
@@ -35,12 +35,21 @@ const pairs: [string, CameraPose, CameraPose][] = [
 describe('presets', () => {
   it('holds the brief poses', () => {
     expect(PRESETS).toEqual({
-      overview: { eye: [-95, 22, 30], target: [0, 2, 0] },
+      overview: { eye: [-105, 48, 42], target: [-18, 2, 0] },
       concourse: { eye: [-14, 9, 2], target: [-30, 6.3, -6.5] },
       platform: { eye: [-40.6, 1.7, 0], target: [-20, 0.5, 0] },
     });
-    expect(FLY_IN_START).toEqual({ eye: [-150, 30, 0], target: [-60, 11.5, 0] });
+    expect(FLY_IN_START).toEqual({ eye: [-150, 70, 0], target: [-60, 11.5, 0] });
     expect(SAFE_Y).toBe(14);
+  });
+
+  it('starts the fly-in above and behind the entrance stub and descends to the overview', () => {
+    const [x, y, z] = FLY_IN_START.eye;
+    expect(x).toBeLessThan(overview.eye[0]);
+    expect(z).toBe(0);
+    expect(y).toBeGreaterThan(overview.eye[1]);
+    const ys = sample(FLY_IN_START, overview).map((p) => p.eye[1]);
+    for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeLessThanOrEqual(ys[i - 1]!);
   });
 
   it('uses the DESIGN durations', () => {
@@ -55,6 +64,26 @@ describe('easeInOutCubic', () => {
     for (let i = 1; i <= 100; i++) {
       expect(easeInOutCubic(i / 100)).toBeGreaterThanOrEqual(easeInOutCubic((i - 1) / 100));
     }
+  });
+});
+
+describe('inStation', () => {
+  it.each([
+    ['concourse preset', concourse.eye, true],
+    ['platform preset', platform.eye, true],
+    ['overview', overview.eye, false],
+    ['fly-in start', FLY_IN_START.eye, false],
+    ['trackside', [0, 1, -10], true],
+    ['beyond the side wall', [0, 1, 17], false],
+    ['inside the side wall', [0, 8, -16.75], false],
+    ['beyond the end wall', [151, 1, 0], false],
+    ['beyond the end of the concourse', [105, 8, 0], false],
+    ['end of the platform level', [140, 1, 0], true],
+    ['in the slab', [0, 5.5, 0], false],
+    ['in the roof', [0, 11, 0], false],
+    ['under the trackbed', [0, -3, 8], false],
+  ] as [string, Vec3, boolean][])('%s', (_, eye, inside) => {
+    expect(inStation(new Vector3(...eye))).toBe(inside);
   });
 });
 

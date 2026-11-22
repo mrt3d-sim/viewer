@@ -1,5 +1,5 @@
 import { CurvePath, LineCurve3, QuadraticBezierCurve3, Vector3, type Curve } from 'three';
-import { BOX_WIDTH, CONCOURSE_Y, STREET_Y, type Vec3 } from '../scene/layout';
+import { BOX_LENGTH, BOX_WIDTH, CONCOURSE_LENGTH, CONCOURSE_Y, RAIL_Y, STREET_Y, type Vec3 } from '../scene/layout';
 import { SAFE_Y, type CameraPose } from './presets';
 
 /** DESIGN "Motion": camera fly-in and camera preset. */
@@ -12,6 +12,8 @@ const CONCOURSE_CEILING_Y = 10.5;
 /** Height for leaving a level sideways: over trains and screen doors, under that level's ceiling. */
 const PLATFORM_EXIT_Y = 4.4;
 const CONCOURSE_EXIT_Y: [number, number] = [8, 10];
+/** SHELL-*-walls: 0.3 m inward from the box (dist/shell.glb). */
+const WALL_M = 0.3;
 const CORNER_M = 4;
 /** Vertical legs stand far enough out that a rounded corner is still outside the side wall. */
 const SHAFT_Z = BOX_WIDTH / 2 + CORNER_M + 1;
@@ -27,6 +29,14 @@ function zoneOf(y: number): Zone {
   if (y < CONCOURSE_Y) return 'slab';
   if (y <= CONCOURSE_CEILING_Y) return 'concourse';
   return y < STREET_Y ? 'slab' : 'above';
+}
+
+/** True in the two clear rooms, where the solid shell is what to look at; false outside and within slabs and walls. */
+export function inStation({ x, y, z }: Vector3): boolean {
+  if (Math.abs(z) >= BOX_WIDTH / 2 - WALL_M) return false;
+  const zone = zoneOf(y);
+  if (zone === 'concourse') return Math.abs(x) < CONCOURSE_LENGTH / 2 - WALL_M;
+  return zone === 'platform' && y > RAIL_Y && Math.abs(x) < BOX_LENGTH / 2 - WALL_M;
 }
 
 /** Points from an eye to its place on the safe-height leg; indoors that is out through the side of the box. */

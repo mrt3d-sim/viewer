@@ -139,7 +139,7 @@ export function createPlaceholderAssets(): StationAssets {
   return { mode: 'placeholder', shell: null, signage: null, props, anchors: layoutAnchors() };
 }
 
-/** Shell slabs from layout.ts: platform, trackbeds and concourse floor. */
+/** Shell slabs from layout.ts: platform, trackbeds and concourse floor (named as in the shell, for the cutaway). */
 export function PlaceholderShell() {
   const trackbedWidth = TRACKBED_Z[2][1] - TRACKBED_Z[2][0];
   const platform = MATERIAL_TOKENS.floorPlatform;
@@ -160,7 +160,7 @@ export function PlaceholderShell() {
           <meshStandardMaterial color="#3A3F47" roughness={0.9} />
         </mesh>
       ))}
-      <mesh position={[0, CONCOURSE_Y - 0.5, 0]} receiveShadow>
+      <mesh name="SHELL-concourse-floor" position={[0, CONCOURSE_Y - 0.5, 0]} receiveShadow>
         <boxGeometry args={[CONCOURSE_LENGTH, 1, BOX_WIDTH]} />
         <meshStandardMaterial color={concourse.color} roughness={concourse.roughness} />
       </mesh>
