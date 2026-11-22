@@ -1,20 +1,28 @@
-import { useEffect, useMemo } from 'react';
-import type { Object3D } from 'three';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import type { Mesh, Object3D } from 'three';
+import { outOfService } from '../alerts/outages';
 import type { Anchors } from '../assets/anchors';
 import { disposeObject } from '../assets/useStationAssets';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
+import { useStationStore } from '../state/StoreProvider';
 import { CONCOURSE_Y, ESCALATOR_PRIMITIVE_IDS, ESCALATOR_PROP_IDS, STREET_Y } from './layout';
 import { registerOutline } from './picking';
 import { slopedEscalator } from './Placeholders';
+import { advanceSteps, makeMovingSteps, restoreSteps, updateStepsAxis, type MovingSteps } from './stepsMaterial';
 
-/** Facility id → `escalator-steps` node (ESC-P1..P4 prop and ESC-C1..C4 primitives), for Task 9. */
+/** Facility id → `escalator-steps` node (ESC-P1..P4 prop and ESC-C1..C4 primitives). */
 export const escalatorSteps = new Map<FacilityId, Object3D>();
 
 /**
  * Escalator prop at the ESC-P1..P4 anchors (anchor transform; front +Z, lower landing −X).
  * ESC-C1..C4 (5.5 m rise, no prop) are sloped primitives rising toward +X from the concourse.
+ * Steps scroll while in service and stand still when out of service (VIEW-09).
  */
 export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors }) {
+  const store = useStationStore();
+  const moving = useRef<{ id: FacilityId; steps: MovingSteps }[]>([]);
+  const outages = useRef({ version: -1, ids: new Set<string>() });
   const placed = useMemo(() => {
     const out: { id: FacilityId; object: Object3D }[] = [];
     for (const id of ESCALATOR_PROP_IDS) {
@@ -38,6 +46,35 @@ export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors
     }
     return out;
   }, [anchors]);
+
+  // Declared before the disposal effect: its cleanup must put the original materials back first.
+  useEffect(() => {
+    const list: { id: FacilityId; steps: MovingSteps }[] = [];
+    for (const { id, object } of [...placed, ...primitives]) {
+      object.getObjectByName('escalator-steps')?.traverse((o) => {
+        if ((o as Mesh).isMesh) list.push({ id, steps: makeMovingSteps(o as Mesh) });
+      });
+    }
+    moving.current = list;
+    return () => {
+      moving.current = [];
+      list.forEach(({ steps }) => restoreSteps(steps));
+    };
+  }, [placed, primitives]);
+
+  useFrame((_, delta) => {
+    const seen = outages.current;
+    const version = store.getVersion();
+    if (version !== seen.version) {
+      const station = store.getState().station;
+      seen.version = version;
+      seen.ids = station ? outOfService(station.snapshot) : new Set();
+    }
+    for (const { id, steps } of moving.current) {
+      if (!steps.axisReady) updateStepsAxis(steps);
+      advanceSteps(steps, delta, !seen.ids.has(id));
+    }
+  });
 
   useEffect(() => () => primitives.forEach((p) => disposeObject(p.object)), [primitives]);
 

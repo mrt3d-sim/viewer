@@ -529,8 +529,97 @@ body,
   color: var(--color-status-bad-text);
 }
 
+/*
+ * Toast stack: top-right under the HUD band (and mock banner), bounded above the disclaimer chip; toasts
+ * that do not fit are clipped, so the chip is never covered (--hud-top-h / --disclaimer-h are measured).
+ */
+.toast-stack {
+  position: absolute;
+  top: calc(var(--hud-top-h, 51px) + var(--space-4));
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + var(--disclaimer-h, 64px) + var(--space-4));
+  z-index: var(--z-toast);
+  width: min(360px, calc(100vw - 2 * var(--space-4)));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.toast {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  border-left: 4px solid var(--toast-signal);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  pointer-events: auto;
+  animation: toast-in var(--motion-base) var(--ease-enter);
+}
+
+.toast[data-severity='info'] {
+  --toast-signal: var(--color-sev-info-signal);
+}
+.toast[data-severity='warning'] {
+  --toast-signal: var(--color-sev-warning-signal);
+}
+.toast[data-severity='critical'] {
+  --toast-signal: var(--color-sev-critical-signal);
+}
+.toast[data-cleared='true'] {
+  --toast-signal: var(--color-text-muted);
+}
+
+.toast-icon {
+  flex: none;
+  color: var(--toast-signal);
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-text {
+  margin: 0;
+  font: var(--text-ui);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.toast-meta {
+  margin: var(--space-1) 0 0;
+  font: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.toast-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.toast[data-cleared='true'] .toast-text {
+  color: var(--color-text-muted);
+}
+
+.toast .status-badge {
+  flex: none;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .popup-card {
+  .popup-card,
+  .toast {
     animation: popup-fade-in var(--motion-fade, 120ms) linear;
   }
 

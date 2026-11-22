@@ -1,0 +1,213 @@
+import { Billboard } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import {
+  AdditiveBlending,
+  CanvasTexture,
+  SRGBColorSpace,
+  type Material,
+  type Mesh,
+  type MeshBasicMaterial,
+  type MeshStandardMaterial,
+  type Object3D,
+} from 'three';
+import type { StationFacilityId } from '../assets/facilityIds';
+import type { Severity } from '../contracts/types';
+import { FACILITY_BOXES } from '../scene/layout';
+import { outlineRegistry } from '../scene/picking';
+import { useReducedMotion } from '../scene/useReducedMotion';
+import { useStation } from '../state/StoreProvider';
+import { markerFrame, markerPosition, outageKey, parseOutageKey } from './outages';
+
+/** DESIGN dark tokens: `--color-sev-critical-signal`, `--color-status-bad-text`, `--color-sign`. */
+const SIGNAL = '#E5534B';
+const ICON = '#E8866D';
+const PLATE = '#111721';
+const ICON_SIZE_M = 1.4;
+const RING_SIZE_M = 1.8;
+const TEXTURE_PX = 128;
+/** Drawn last without depth test, so the marker reads through slabs from every preset. */
+const RING_ORDER = 1000;
+const ICON_ORDER = 1001;
+
+const noRaycast = (): void => {};
+const noGlow = (): void => {};
+
+function canvasTexture(draw: (ctx: CanvasRenderingContext2D) => void): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = TEXTURE_PX;
+  canvas.height = TEXTURE_PX;
+  const ctx = canvas.getContext('2d');
+  if (ctx) draw(ctx);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** x-octagon (lucide `octagon-x` geometry, 24 units) on a round sign-colour plate. */
+function drawIcon(ctx: CanvasRenderingContext2D): void {
+  const c = TEXTURE_PX / 2;
+  ctx.fillStyle = PLATE;
+  ctx.beginPath();
+  ctx.arc(c, c, c - 1, 0, 2 * Math.PI);
+  ctx.fill();
+  const unit = (TEXTURE_PX * 0.72) / 24;
+  ctx.translate(c - 12 * unit, c - 12 * unit);
+  ctx.scale(unit, unit);
+  ctx.strokeStyle = ICON;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M8 2h8l6 6v8l-6 6H8l-6-6V8zM15 9l-6 6M9 9l6 6'));
+}
+
+function drawRing(ctx: CanvasRenderingContext2D): void {
+  const c = TEXTURE_PX / 2;
+  ctx.strokeStyle = SIGNAL;
+  ctx.lineWidth = TEXTURE_PX / 10;
+  ctx.beginPath();
+  ctx.arc(c, c, c - ctx.lineWidth, 0, 2 * Math.PI);
+  ctx.stroke();
+}
+
+interface Glow {
+  set(intensity: number): void;
+  restore(): void;
+}
+
+/** Emissive clones of the facility's own materials (shared with its siblings, so never edited in place). */
+function glowOn(roots: readonly Object3D[]): Glow {
+  const clones = new Map<Material, MeshStandardMaterial>();
+  const swapped: { mesh: Mesh; original: Material | Material[]; tinted: Material | Material[] }[] = [];
+  const tint = (m: Material): Material => {
+    if (!(m as MeshStandardMaterial).isMeshStandardMaterial) return m;
+    let c = clones.get(m);
+    if (!c) {
+      c = (m as MeshStandardMaterial).clone();
+      // clone() drops shader hooks; the stopped escalator steps must keep their grooves.
+      c.onBeforeCompile = m.onBeforeCompile;
+      c.customProgramCacheKey = m.customProgramCacheKey;
+      c.emissive.set(SIGNAL);
+      c.emissiveIntensity = 0;
+      clones.set(m, c);
+    }
+    return c;
+  };
+  for (const root of roots) {
+    root.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      const original = mesh.material;
+      const tinted = Array.isArray(original) ? original.map(tint) : tint(original);
+      mesh.material = tinted;
+      swapped.push({ mesh, original, tinted });
+    });
+  }
+  return {
+    set(intensity) {
+      for (const c of clones.values()) c.emissiveIntensity = intensity;
+    },
+    restore() {
+      for (const { mesh, original, tinted } of swapped) if (mesh.material === tinted) mesh.material = original;
+      for (const c of clones.values()) c.dispose();
+    },
+  };
+}
+
+interface MarkerProps {
+  id: StationFacilityId;
+  severity: Severity;
+  icon: CanvasTexture;
+  ring: CanvasTexture;
+}
+
+function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
+  const reduced = useReducedMotion();
+  const ringRef = useRef<Mesh>(null);
+  const boxRef = useRef<Mesh>(null);
+  const setGlow = useRef<(intensity: number) => void>(noGlow);
+  const start = useRef<number | null>(null);
+  const box = FACILITY_BOXES[id];
+
+  useEffect(() => {
+    // Outline-only proxies (stairs) sit off layer 0; those facilities glow as their hit-volume box instead.
+    const roots = (outlineRegistry.get(`facility:${id}`) ?? []).filter((r) => r.layers.isEnabled(0));
+    const volume = boxRef.current;
+    if (roots.length === 0 && volume) {
+      volume.visible = true;
+      const material = volume.material as MeshStandardMaterial;
+      setGlow.current = (v) => {
+        material.emissiveIntensity = v;
+      };
+      return () => {
+        volume.visible = false;
+        setGlow.current = noGlow;
+      };
+    }
+    const g = glowOn(roots);
+    setGlow.current = g.set;
+    return () => {
+      setGlow.current = noGlow;
+      g.restore();
+    };
+  }, [id]);
+
+  useFrame(() => {
+    const now = performance.now();
+    start.current ??= now;
+    const f = markerFrame(now - start.current, severity, reduced.current);
+    const r = ringRef.current;
+    if (r) {
+      r.scale.setScalar(f.ringScale);
+      (r.material as MeshBasicMaterial).opacity = f.ringOpacity;
+    }
+    setGlow.current(f.glow);
+  });
+
+  return (
+    <group name={`outage:${id}`}>
+      <mesh ref={boxRef} visible={false} position={box.centre} raycast={noRaycast}>
+        <boxGeometry args={box.size} />
+        <meshStandardMaterial
+          color="#000000"
+          emissive={SIGNAL}
+          emissiveIntensity={0}
+          transparent
+          opacity={0.3}
+          depthWrite={false}
+        />
+      </mesh>
+      <Billboard position={markerPosition(id)}>
+        <mesh ref={ringRef} renderOrder={RING_ORDER} raycast={noRaycast}>
+          <planeGeometry args={[RING_SIZE_M, RING_SIZE_M]} />
+          <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthTest={false} depthWrite={false} />
+        </mesh>
+        <mesh renderOrder={ICON_ORDER} raycast={noRaycast}>
+          <planeGeometry args={[ICON_SIZE_M, ICON_SIZE_M]} />
+          <meshBasicMaterial map={icon} transparent depthTest={false} depthWrite={false} />
+        </mesh>
+      </Billboard>
+    </group>
+  );
+}
+
+/** One marker per out-of-service facility, mounted on the store version that carries the change (NFR-07). */
+export function OutageMarkers() {
+  const key = useStation((s) => (s.station ? outageKey(s.station.snapshot) : ''));
+  const outages = useMemo(() => parseOutageKey(key), [key]);
+  const textures = useMemo(() => ({ icon: canvasTexture(drawIcon), ring: canvasTexture(drawRing) }), []);
+  useEffect(
+    () => () => {
+      textures.icon.dispose();
+      textures.ring.dispose();
+    },
+    [textures],
+  );
+  return (
+    <group name="outage-markers">
+      {outages.map(({ id, severity }) => (
+        <OutageMarker key={id} id={id} severity={severity} icon={textures.icon} ring={textures.ring} />
+      ))}
+    </group>
+  );
+}
