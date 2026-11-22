@@ -13,6 +13,7 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "sync:upstream": "node scripts/sync-upstream.ts",
     "gen:types": "openapi-typescript ../platform/contracts/openapi.yaml -o src/contracts/schema.d.ts"
   },
   "dependencies": {
