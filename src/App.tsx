@@ -9,12 +9,13 @@ import { I18nProvider } from './i18n/I18nProvider';
 import { useDataSource } from './source/useDataSource';
 import { LoadingScreen } from './splash/LoadingScreen';
 import { StoreProvider } from './state/StoreProvider';
-import { StationCanvas } from './scene/StationCanvas';
+import { StationCanvas, type AssetsMode } from './scene/StationCanvas';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore } from './selection/selection';
 import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
+import { TestHooks } from './testHooks';
 
 const config = readConfig(import.meta.env as Record<string, string | undefined>, window.location.search);
 const store = createStationStore();
@@ -31,7 +32,8 @@ function Shell() {
   const [loading, setLoading] = useState(true);
   const [manifest, setManifest] = useState<StationManifest | null | undefined>(undefined);
   const [progress, setProgress] = useState(0);
-  const [ready, setReady] = useState(false);
+  const [assetsMode, setAssetsMode] = useState<AssetsMode | null>(null);
+  const ready = assetsMode !== null;
 
   useEffect(() => {
     let live = true;
@@ -43,9 +45,9 @@ function Shell() {
     };
   }, []);
 
-  const onReady = useCallback(() => {
+  const onReady = useCallback((mode: AssetsMode) => {
     setProgress(1);
-    setReady(true);
+    setAssetsMode(mode);
   }, []);
 
   return (
@@ -56,6 +58,9 @@ function Shell() {
             <CameraRig started={!loading} request={shot} overlay={crossfade} />
             <PopupTracker />
             <SelectionOutline />
+            {config.testHooks ? (
+              <TestHooks ready={ready} assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')} />
+            ) : null}
           </StationCanvas>
         ) : null}
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />

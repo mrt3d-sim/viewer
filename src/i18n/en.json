@@ -27,8 +27,6 @@
   "facility.type.gate_array": "Ticket gates",
   "facility.type.platform_screen_doors": "Platform screen doors",
   "facility.name": "{type} {n}, {level}",
-  "level.concourse": "Concourse",
-  "level.platform": "Platform",
   "level.inline.concourse": "concourse",
   "level.inline.platform": "platform",
   "train.state.approaching": "Approaching",

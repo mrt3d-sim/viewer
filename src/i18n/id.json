@@ -27,8 +27,6 @@
   "facility.type.gate_array": "Gerbang tiket",
   "facility.type.platform_screen_doors": "Pintu tepi peron",
   "facility.name": "{type} {n}, {level}",
-  "level.concourse": "Concourse",
-  "level.platform": "Peron",
   "level.inline.concourse": "concourse",
   "level.inline.platform": "peron",
   "train.state.approaching": "Mendekat",
