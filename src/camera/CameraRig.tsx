@@ -1,0 +1,103 @@
+import { OrbitControls } from '@react-three/drei';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { trackPointerTravel } from '../scene/clickGuard';
+import { useReducedMotion } from '../scene/useReducedMotion';
+import { createCameraDriver, type CameraDriver } from './driver';
+import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
+
+/** DESIGN "Reduced motion rule": presets and fly-in cut with this crossfade. */
+const CROSSFADE_MS = 200;
+/** After OrbitControls' own update (-1), before the scene's readers such as the popup tracker (0). */
+const CAMERA_PRIORITY = -0.5;
+/** After the effect composer (1): the drawing buffer is readable only in the task that rendered it. */
+const AFTER_RENDER_PRIORITY = 2;
+
+/** A new object per click, so choosing the selected preset again flies back to it. */
+export interface CameraRequest {
+  id: PresetId;
+  durationMs: number;
+}
+
+function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement): void {
+  const context = overlay.getContext('2d');
+  if (!context) return;
+  for (const a of overlay.getAnimations()) a.cancel();
+  overlay.width = source.width;
+  overlay.height = source.height;
+  context.drawImage(source, 0, 0);
+  const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CROSSFADE_MS });
+  fade.onfinish = () => {
+    overlay.width = 0;
+    overlay.height = 0;
+  };
+}
+
+/** Orbit camera, fly-in once `started`, and a flight per request (VIEW-11). */
+export function CameraRig({
+  started,
+  request,
+  overlay,
+}: {
+  started: boolean;
+  request: CameraRequest;
+  overlay: RefObject<HTMLCanvasElement | null>;
+}) {
+  const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const driver = useRef<CameraDriver>(null);
+  const destination = useRef<CameraPose>(null);
+  const pendingCut = useRef<CameraPose>(null);
+  const reduced = useReducedMotion();
+
+  useLayoutEffect(() => {
+    if (!controls.current) return;
+    driver.current = createCameraDriver(camera, controls.current);
+    driver.current.cut(FLY_IN_START);
+  }, [camera]);
+
+  useEffect(() => trackPointerTravel(gl.domElement), [gl]);
+
+  useEffect(() => {
+    if (!started || !driver.current) return;
+    const pose = PRESETS[request.id];
+    destination.current = pose;
+    pendingCut.current = null;
+    if (reduced.current) {
+      driver.current.cancel();
+      pendingCut.current = pose;
+    } else {
+      driver.current.flyTo(pose, request.durationMs);
+    }
+  }, [started, request, reduced]);
+
+  useFrame(() => {
+    const d = driver.current;
+    if (!d) return;
+    if (d.flying && reduced.current) {
+      d.cancel();
+      pendingCut.current = destination.current;
+    }
+    d.step(performance.now());
+  }, CAMERA_PRIORITY);
+
+  useFrame(() => {
+    const pose = pendingCut.current;
+    if (!pose) return;
+    pendingCut.current = null;
+    if (overlay.current) fadeOutFrame(gl.domElement, overlay.current);
+    driver.current?.cut(pose);
+  }, AFTER_RENDER_PRIORITY);
+
+  return (
+    <OrbitControls
+      ref={controls}
+      enableDamping
+      onStart={() => {
+        driver.current?.cancel();
+        pendingCut.current = null;
+      }}
+    />
+  );
+}

@@ -2,6 +2,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { Group } from 'three';
 import { SelectionContext, targetKey, type SelectionTarget } from '../selection/selection';
+import { isDragRelease } from './clickGuard';
 import { blockerHits, choosePick, registerPick } from './picking';
 
 function resolve(e: ThreeEvent<PointerEvent | MouseEvent>): SelectionTarget | null {
@@ -31,6 +32,7 @@ export function Pickable({ target, children }: { target: SelectionTarget; childr
       name={key}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation();
+        if (isDragRelease()) return;
         const t = resolve(e);
         if (t) onSelect(t);
       }}
