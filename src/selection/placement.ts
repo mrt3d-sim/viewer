@@ -24,6 +24,13 @@ export interface PlaceInput {
 
 const GAP = 24;
 const MARGIN = 8;
+/** Cost of a popup over its own anchor, and of one on the other side of the window from it. */
+const ON_ANCHOR = 2000;
+const ACROSS = 150;
+/** A placed popup stays unless another place is at least this much better, so it does not flicker. */
+const STAY = 60;
+const HARD = 1e6;
+const SOFT = 10;
 
 const rectAt = (left: number, top: number, w: number, h: number): Rect => ({
   left,
@@ -44,12 +51,31 @@ const covered = (r: Rect, others: Rect[]): number =>
     0,
   );
 
-/**
- * Popup box up-right of the anchor, flipped/clamped into the safe rect. When that is taken, the nearest box
- * beside what takes it: clear of every avoided rect, covering as little as possible of the preferred ones, off
- * its own anchor, and on the anchor's side of the window so that it leaves the targets across from it free.
- */
-export function placePopup({ anchor, size, viewport, topInset, avoid, prefer = [] }: PlaceInput): Rect {
+export interface PlaceContext {
+  viewport: { width: number; height: number };
+  /** Bottom of the sign band + queue rule (+ mock banner). */
+  topInset: number;
+  /** Rects a popup must never cover (the disclaimer chip). */
+  avoid: Rect[];
+  /** Rects it keeps off while there is room (toasts, which paint over it, and the camera presets). */
+  prefer: Rect[];
+}
+
+export interface PopupRequest {
+  anchor: Point;
+  size: { width: number; height: number };
+  /** Where this popup was on the last frame. */
+  previous?: Rect | undefined;
+}
+
+interface Scored {
+  rect: Rect;
+  cost: number;
+}
+
+/** The best place for one popup, given the rects it must not or should not cover. */
+function placeOne({ anchor, size, previous }: PopupRequest, ctx: PlaceContext, avoid: Rect[]): Scored {
+  const { viewport, topInset, prefer } = ctx;
   const { width: w, height: h } = size;
   const minX = MARGIN;
   const minY = topInset + MARGIN;
@@ -63,34 +89,78 @@ export function placePopup({ anchor, size, viewport, topInset, avoid, prefer = [
   let top = anchor.y - GAP - h;
   if (top < minY) top = anchor.y + GAP;
   const ideal = rectAt(clampX(left), clampY(top), w, h);
-  const taken = [...avoid, ...prefer];
-  if (!taken.some((o) => overlaps(ideal, o))) return ideal;
+  const onLeft = anchor.x < viewport.width / 2;
 
+  const cost = (r: Rect): number => {
+    const onAnchor = anchor.x >= r.left && anchor.x <= r.right && anchor.y >= r.top && anchor.y <= r.bottom;
+    const across = r !== ideal && (r.left + w / 2 < viewport.width / 2) !== onLeft;
+    return (
+      covered(r, avoid) * HARD +
+      covered(r, prefer) * SOFT +
+      (onAnchor && r !== ideal ? ON_ANCHOR : 0) +
+      (across ? ACROSS : 0) +
+      Math.abs(r.left - ideal.left) +
+      Math.abs(r.top - ideal.top)
+    );
+  };
+
+  const taken = [...avoid, ...prefer];
   const xs = [ideal.left, minX, maxX, ...taken.flatMap((o) => [o.left - MARGIN - w, o.right + MARGIN].map(clampX))];
   const ys = [ideal.top, minY, maxY, ...taken.flatMap((o) => [o.top - MARGIN - h, o.bottom + MARGIN].map(clampY))];
-  let best: Rect | undefined;
-  let bestCovered = Infinity;
-  let bestAstray = Infinity;
-  let bestMoved = Infinity;
-  const onLeft = anchor.x < viewport.width / 2;
-  for (const x of xs) {
-    for (const y of ys) {
-      const r = rectAt(x, y, w, h);
-      if (avoid.some((o) => overlaps(r, o))) continue;
-      const area = covered(r, prefer);
-      const onAnchor = anchor.x >= r.left && anchor.x <= r.right && anchor.y >= r.top && anchor.y <= r.bottom;
-      const astray = (onAnchor ? 2 : 0) + (x + w / 2 < viewport.width / 2 === onLeft ? 0 : 1);
-      const moved = Math.abs(x - ideal.left) + Math.abs(y - ideal.top);
-      const order = area - bestCovered || astray - bestAstray || moved - bestMoved;
-      if (best === undefined || order < 0) {
-        best = r;
-        bestCovered = area;
-        bestAstray = astray;
-        bestMoved = moved;
+  let best: Scored = { rect: ideal, cost: cost(ideal) };
+  // Free: follow the anchor exactly, so a popup on a moving train moves with it.
+  if (best.cost === 0) return best;
+  {
+    for (const x of xs) {
+      for (const y of ys) {
+        const rect = rectAt(x, y, w, h);
+        const c = cost(rect);
+        if (c < best.cost) best = { rect, cost: c };
       }
     }
   }
-  return best ?? rectAt(minX, minY, w, h);
+  if (previous && previous.right - previous.left === w && previous.bottom - previous.top === h) {
+    const kept = rectAt(clampX(previous.left), clampY(previous.top), w, h);
+    const c = cost(kept);
+    if (c < HARD && c <= best.cost + STAY) return { rect: kept, cost: c };
+  }
+  return best;
+}
+
+/**
+ * Places the open popups (at most two) clear of the chip and of each other, off the toasts and presets while
+ * there is room, near their anchors and steady from frame to frame. When the later one has no room beside the
+ * earlier one, the other order is tried.
+ */
+export function placePopups(requests: PopupRequest[], ctx: PlaceContext): Rect[] {
+  const run = (order: number[]): { rects: Rect[]; cost: number } => {
+    const rects: Rect[] = new Array(requests.length);
+    const avoid = [...ctx.avoid];
+    let total = 0;
+    for (const i of order) {
+      const { rect, cost } = placeOne(requests[i]!, ctx, avoid);
+      rects[i] = rect;
+      avoid.push(rect);
+      total += cost;
+    }
+    return { rects, cost: total };
+  };
+  const forward = run(requests.map((_, i) => i));
+  if (requests.length < 2 || forward.cost < HARD) return forward.rects;
+  const backward = run(requests.map((_, i) => requests.length - 1 - i));
+  return backward.cost < forward.cost ? backward.rects : forward.rects;
+}
+
+/** One popup on its own (no previous place). */
+export function placePopup({
+  anchor,
+  size,
+  viewport,
+  topInset,
+  avoid,
+  prefer = [],
+}: PopupRequest & Omit<PlaceContext, 'prefer'> & { prefer?: Rect[] }): Rect {
+  return placePopups([{ anchor, size }], { viewport, topInset, avoid, prefer })[0]!;
 }
 
 /** Where the leader line from the anchor meets the popup box. */

@@ -544,7 +544,7 @@ body,
  * Side-by-side demo window, about 720 px (owner decision 2026-11-22, 2A). The band wraps instead of clipping
  * and the presets stand above the disclaimer chip, which keeps its width and its place.
  */
-@media (max-width: 1279px) {
+@media (width < 1280px) {
   .sign-band {
     height: auto;
     min-height: 48px;

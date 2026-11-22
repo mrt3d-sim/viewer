@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leaderEnd, placePopup, type Rect } from './placement';
+import { leaderEnd, placePopup, placePopups, type Rect } from './placement';
 
 const overlaps = (a: Rect, b: Rect) =>
   a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -99,6 +99,79 @@ describe('placePopup beside toasts and presets', () => {
       prefer: [wall],
     });
     expect(overlaps(r, narrowChip)).toBe(false);
+  });
+});
+
+describe('placePopups over time', () => {
+  const card = { width: 280, height: 220 };
+  const wideToasts: Rect[] = [103, 175, 247].map((top) => ({ left: 1064, top, right: 1424, bottom: top + 64 }));
+  const step = (a: Rect, b: Rect) => Math.abs(a.left - b.left) + Math.abs(a.top - b.top);
+
+  it('does not jump when the anchor moves a pixel at a time beside the toasts', () => {
+    const view = { width: 1440, height: 900 };
+    const chip1440: Rect = { left: 987, top: 836, right: 1424, bottom: 884 };
+    let previous: Rect | undefined;
+    for (let x = 700; x <= 900; x += 1) {
+      const [r] = placePopups([{ anchor: { x, y: 330 }, size: card, previous }], {
+        viewport: view,
+        topInset: 87,
+        avoid: [chip1440],
+        prefer: wideToasts,
+      });
+      if (previous) expect(step(previous, r!), `anchor x ${x}`).toBeLessThanOrEqual(64);
+      previous = r;
+    }
+  });
+
+  it('follows a moving anchor exactly while its usual place is free', () => {
+    let previous: Rect | undefined;
+    for (let x = 300; x <= 360; x += 3) {
+      const [r] = placePopups([{ anchor: { x, y: 500 }, size: card, previous }], {
+        viewport: { width: 1280, height: 800 },
+        topInset: 51,
+        avoid: [chip],
+        prefer: [],
+      });
+      expect(r!.left, `anchor x ${x}`).toBe(x + 24);
+      previous = r;
+    }
+  });
+
+  it('holds its place while the anchor wobbles across the middle of a narrow window', () => {
+    const narrow = { width: 720, height: 780 };
+    const chip720: Rect = { left: 267, top: 716, right: 704, bottom: 764 };
+    const toasts: Rect[] = [121, 193, 265].map((top) => ({ left: 344, top, right: 704, bottom: top + 64 }));
+    let previous: Rect | undefined;
+    const seen = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      const [r] = placePopups([{ anchor: { x: i % 2 ? 361 : 359, y: 373 }, size: card, previous }], {
+        viewport: narrow,
+        topInset: 105,
+        avoid: [chip720],
+        prefer: toasts,
+      });
+      if (i > 0) seen.add(`${r!.left},${r!.top}`);
+      previous = r;
+    }
+    expect(seen.size).toBe(1);
+  });
+
+  it('moves the first popup when the second has no room beside it', () => {
+    const narrow = { width: 720, height: 780 };
+    const chip720: Rect = { left: 267, top: 716, right: 704, bottom: 764 };
+    const size = { width: 280, height: 212 };
+    const [a, b] = placePopups(
+      [
+        { anchor: { x: 176, y: 536 }, size },
+        { anchor: { x: 300, y: 536 }, size },
+      ],
+      { viewport: narrow, topInset: 105, avoid: [chip720], prefer: [] },
+    );
+    for (const [r, name] of [[a!, 'first'], [b!, 'second']] as const) {
+      expect(overlaps(r, chip720), `${name} over the chip`).toBe(false);
+      expect(r.left >= 0 && r.right <= 720 && r.top >= 105 && r.bottom <= 780, `${name} inside`).toBe(true);
+    }
+    expect(overlaps(a!, b!), 'the two popups').toBe(false);
   });
 });
 

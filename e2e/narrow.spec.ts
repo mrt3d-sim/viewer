@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { PRESETS } from '../src/camera/presets';
 import type { Snapshot } from '../src/contracts/types';
 import { TRACK_Z } from '../src/scene/layout';
@@ -11,10 +12,10 @@ import {
   goPreset,
   installDrawSwitch,
   NARROW_VIEWPORTS,
+  nextFrames,
   openViewer,
   PERON_AIM,
   popup,
-  presetPill,
   screenPoint,
   serveFixture,
   setLang,
@@ -33,6 +34,24 @@ const LONGEST: Snapshot = {
   ...STOPPED,
   clock: { ...STOPPED.clock, day_type: 'weekend_holiday', multiplier: 60, paused: true },
 };
+const HOUR_MS = 3_600_000;
+const EPOCH = Date.parse('2026-01-01T00:00:00Z');
+
+/** Serves the states an hour apart on a fake clock, so each stays until `advanceState`. */
+async function serveStates(page: Page, states: Snapshot[]): Promise<void> {
+  await page.clock.install({ time: EPOCH });
+  const timeline = [...states, states.at(-1)!].map((state, i) => ({
+    ...state,
+    seq: i + 1,
+    emitted_at: new Date(EPOCH + i * HOUR_MS).toISOString(),
+  }));
+  await serveFixture(page, timeline);
+}
+
+async function advanceState(page: Page): Promise<void> {
+  await page.clock.fastForward(HOUR_MS);
+}
+
 const HUD_PARTS = '.sign-brand > img, .sign-title, .sign-status > *, .mock-banner, .hud-bottom-left, .disclaimer-chip';
 
 for (const viewport of NARROW_VIEWPORTS) {
@@ -128,26 +147,37 @@ for (const viewport of NARROW_VIEWPORTS) {
       await page.screenshot({ path: testInfo.outputPath('peron-popup.png') });
     });
 
-    test('two popups leave the camera presets usable', async ({ page }, testInfo) => {
-      const outages = [facilityOutage('ESC-P2', 'warning', 1)];
-      await serveFixture(page, [withOutages(snapshotAt('07:16:30'), outages)]);
+    test('an open popup steps aside for a toast that arrives', async ({ page }, testInfo) => {
+      await serveStates(page, [STOPPED, withOutages(STOPPED, [facilityOutage('ESC-P2', 'critical', 1)])]);
       await installDrawSwitch(page);
       await openViewer(page);
       await stopDrawing(page);
       await goPreset(page, 'platform');
-      await clickTrain(page, 'TS-14', 1);
-      await expect(page.locator('.popup-anchor')).toHaveCount(1);
-      await clickEscalator2(page);
-      await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(2);
+      const train = STOPPED.trains.find((t) => t.position_m === 150)!;
+      await clickTrain(page, train.id, train.track);
+      await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
+      await advanceState(page);
+      await expect(page.locator('.toast')).toHaveCount(1);
+      await nextFrames(page, 3);
       await drawFrames(page);
-      await page.screenshot({ path: testInfo.outputPath('two-popups.png') });
-      for (const preset of ['overview', 'concourse', 'platform'] as const) {
-        const covered = await presetPill(page, preset).evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-        });
-        expect(covered, `${preset} pill is covered`).toBe(false);
-      }
+      await page.screenshot({ path: testInfo.outputPath('toast-arrived.png') });
+      const card = (await page.locator('.popup-anchor[data-placed] .popup-box').boundingBox())!;
+      const toast = (await page.locator('.toast').boundingBox())!;
+      const apart =
+        card.x >= toast.x + toast.width || toast.x >= card.x + card.width || card.y >= toast.y + toast.height || toast.y >= card.y + card.height;
+      expect(apart, `popup ${JSON.stringify(card)} is clear of the toast ${JSON.stringify(toast)}`).toBe(true);
+    });
+
+    test('a window narrowed after loading gets the wider lens', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await serveFixture(page, [STOPPED]);
+      await installDrawSwitch(page);
+      await openViewer(page);
+      await stopDrawing(page);
+      await waitLanded(page, 'overview');
+      await page.setViewportSize(viewport);
+      await nextFrames(page, 3);
+      await waitLanded(page, 'overview');
     });
   });
 }

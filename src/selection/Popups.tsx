@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { pickRegistry } from '../scene/picking';
 import { projectPickPoint } from '../scene/pickPoint';
-import { placePopup, leaderEnd, type Rect } from './placement';
+import { placePopups, leaderEnd, type Point, type Rect } from './placement';
 import { Popup } from './Popup';
 import { popupElements } from './popupDom';
 import { targetKey } from './selection';
@@ -33,6 +33,8 @@ function insideSafe(a: { x: number; y: number }, vp: { width: number; height: nu
 }
 
 const lastAnchor = new Map<string, { x: number; y: number }>();
+/** Where each popup was last frame, so it stays put unless a clearly better place opens. */
+const lastRect = new Map<string, Rect>();
 
 interface Layout {
   origin: DOMRect;
@@ -54,7 +56,20 @@ function toastRects(stack: HTMLElement | null, origin: DOMRect): Rect[] {
   }).filter((r) => r.bottom > r.top);
 }
 
-/** Layer, canvas, HUD and toast rects; re-read only when they change (no per-frame layout reads). */
+/** Layer, canvas and HUD rects, with the toasts and camera presets popups keep off. */
+export function readLayout(canvas: HTMLElement): Layout {
+  const origin = (document.querySelector('.popup-layer') ?? canvas).getBoundingClientRect();
+  const pills = relRect(document.querySelector('.hud-bottom-left'), origin);
+  return {
+    origin,
+    canvas: canvas.getBoundingClientRect(),
+    hudTop: relRect(document.querySelector('.hud-top'), origin),
+    chip: relRect(document.querySelector('.disclaimer-chip'), origin),
+    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...(pills ? [pills] : [])],
+  };
+}
+
+/** readLayout, re-read only when one of its parts changes (no per-frame layout reads). */
 function useLayoutRects(gl: { domElement: HTMLElement }) {
   const layout = useRef<Layout | null>(null);
   useEffect(() => {
@@ -64,16 +79,7 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     const presets = document.querySelector('.hud-bottom-left');
     const stack = document.querySelector<HTMLElement>('.toast-stack');
     const measure = () => {
-      const origin = (layer ?? gl.domElement).getBoundingClientRect();
-      layout.current = {
-        origin,
-        canvas: gl.domElement.getBoundingClientRect(),
-        hudTop: relRect(hud, origin),
-        chip: relRect(chipEl, origin),
-        prefer: toastRects(stack, origin),
-      };
-      const pills = relRect(presets, origin);
-      if (pills) layout.current.prefer.push(pills);
+      layout.current = readLayout(gl.domElement);
     };
     measure();
     window.addEventListener('resize', measure);
@@ -107,6 +113,7 @@ export function PopupTracker() {
 
   useFrame(() => {
     for (const k of lastAnchor.keys()) if (!popupElements.has(k)) lastAnchor.delete(k);
+    for (const k of lastRect.keys()) if (!popupElements.has(k)) lastRect.delete(k);
     const l = layout.current;
     if (popupElements.size === 0 || !l) return;
     const { origin, canvas, hudTop, chip, prefer } = l;
@@ -122,20 +129,26 @@ export function PopupTracker() {
       if (box && dot && line) entries.push({ key, el, box, dot, line, size: { width: box.offsetWidth, height: box.offsetHeight } });
     }
 
-    const avoid: Rect[] = chip ? [chip] : [];
-    for (const { key, el, box, dot, line, size } of entries) {
+    const anchors = entries.map(({ key }): { live: Point | null; placedAt: Point } => {
       const obj = pickRegistry.get(key);
-      let anchor: { x: number; y: number } | null = null;
+      let live: Point | null = null;
       if (obj) {
         const p = projectPickPoint(obj, camera, canvas);
         if (p) {
           const a = { x: p.x + canvas.left - origin.left, y: p.y + canvas.top - origin.top };
-          if (insideSafe(a, viewport, topInset, chip)) anchor = a;
+          if (insideSafe(a, viewport, topInset, chip)) live = a;
         }
       }
-      const placedAt = anchor ?? lastAnchor.get(key) ?? { x: viewport.width / 2, y: viewport.height / 2 };
-      const r = placePopup({ anchor: placedAt, size, viewport, topInset, avoid, prefer });
-      avoid.push(r);
+      return { live, placedAt: live ?? lastAnchor.get(key) ?? { x: viewport.width / 2, y: viewport.height / 2 } };
+    });
+    const rects = placePopups(
+      entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
+      { viewport, topInset, avoid: chip ? [chip] : [], prefer },
+    );
+    entries.forEach(({ key, el, box, dot, line }, i) => {
+      const r = rects[i]!;
+      const anchor = anchors[i]!.live;
+      lastRect.set(key, r);
       box.style.transform = `translate(${r.left}px, ${r.top}px)`;
       if (anchor) {
         lastAnchor.set(key, anchor);
@@ -150,7 +163,7 @@ export function PopupTracker() {
         el.setAttribute('data-detached', 'true');
       }
       el.setAttribute('data-placed', 'true');
-    }
+    });
   });
 
   return null;
