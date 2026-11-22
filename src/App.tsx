@@ -8,10 +8,15 @@ import { useDataSource } from './source/useDataSource';
 import { LoadingScreen } from './splash/LoadingScreen';
 import { StoreProvider } from './state/StoreProvider';
 import { StationCanvas } from './scene/StationCanvas';
+import { SelectionOutline } from './scene/SelectionOutline';
+import { PopupLayer, PopupTracker } from './selection/Popups';
+import { createSelectionStore } from './selection/selection';
+import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
 
 const config = readConfig(import.meta.env as Record<string, string | undefined>, window.location.search);
 const store = createStationStore();
+const selection = createSelectionStore();
 
 function reducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,9 +49,13 @@ function Shell() {
     <div className="app">
       <main className="scene-slot">
         {manifest !== undefined ? (
-          <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady} />
+          <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady}>
+            <PopupTracker />
+            <SelectionOutline />
+          </StationCanvas>
         ) : null}
       </main>
+      <PopupLayer />
       <Hud config={config} preset={preset} onPreset={setPreset} />
       {loading ? (
         <LoadingScreen
@@ -64,7 +73,9 @@ export function App() {
   return (
     <I18nProvider>
       <StoreProvider store={store}>
-        <Shell />
+        <SelectionProvider store={selection}>
+          <Shell />
+        </SelectionProvider>
       </StoreProvider>
     </I18nProvider>
   );

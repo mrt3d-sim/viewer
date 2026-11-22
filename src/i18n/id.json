@@ -67,6 +67,8 @@
   "popup.field.status": "Status",
   "popup.field.incident": "Insiden",
   "popup.incident.none": "Tidak ada",
+  "popup.incident.value": "{id} · {text}",
+  "popup.occupancy": "Okupansi",
   "nav.web": "Beranda",
   "nav.dashboard": "Dasbor",
   "scene.label": "Tampilan 3D stasiun"

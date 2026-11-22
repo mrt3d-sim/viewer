@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import en from './en.json';
 import id from './id.json';
+import { makeT, type MessageKey, type MessageParams } from './message';
 
+export type { MessageKey, MessageParams } from './message';
 export type Lang = 'id' | 'en';
-export type MessageKey = keyof typeof id;
-export type MessageParams = Record<string, string | number>;
 
 interface I18nValue {
   lang: Lang;
@@ -44,13 +44,7 @@ export function I18nProvider({ children, initialLang }: { children: ReactNode; i
     }
   }, []);
 
-  const t = useCallback(
-    (key: MessageKey, params?: MessageParams) =>
-      catalogs[lang][key].replace(/\{(\w+)\}/g, (m, name: string) =>
-        params && name in params ? String(params[name]) : m,
-      ),
-    [lang],
-  );
+  const t = useMemo(() => makeT(catalogs[lang]), [lang]);
 
   useEffect(() => {
     applyLang(lang);
