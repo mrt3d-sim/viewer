@@ -9,11 +9,13 @@ import {
   facilityOutage,
   goPreset,
   holdRequests,
+  installDrawSwitch,
   nextFrames,
   openViewer,
   popup,
   screenPoint,
   serveFixture,
+  setDrawing,
   snapshotAt,
   test,
   waitSimTime,
@@ -25,15 +27,21 @@ test.use({ viewport: { width: 1280, height: 800 } });
 test('ESC-P2 outage is marked, announced in both languages and resolved', async ({ page }, testInfo) => {
   // The recording starts from its beginning once the camera is on Peron, so the whole outage is on screen.
   const start = await holdRequests(page, '**/mock/bhi-weekday-am-peak.ndjson');
+  // At 60x the outage lasts 7 s and its toast 11 s, so drawing is on for the marker checks only.
+  await installDrawSwitch(page);
   await openViewer(page, { mockRate: 60 });
+  await setDrawing(page, false);
   await goPreset(page, 'platform');
+  await setDrawing(page, true);
   expect(await escalator2MarkerShown(page), 'no marker before the incident').toBe(false);
+  await setDrawing(page, false);
   start();
   await waitSimTime(page, '07:05:00');
   const toast = page.locator('.toast');
   await expect(toast.locator('.toast-text')).toHaveText('Eskalator 2, peron tidak beroperasi');
+  await setDrawing(page, true);
   await expect.poll(() => escalator2MarkerShown(page), { message: 'marker visible', timeout: 10_000 }).toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('outage.png') });
+  await setDrawing(page, false);
 
   await page.getByRole('radio', { name: 'English', exact: true }).click();
   await expect(toast.locator('.toast-text')).toHaveText('Escalator 2, platform out of service');
@@ -41,8 +49,10 @@ test('ESC-P2 outage is marked, announced in both languages and resolved', async 
 
   await waitSimTime(page, '07:12:00');
   await expect(toast.getByText('Resolved', { exact: true })).toBeVisible();
+  await setDrawing(page, true);
   await expect.poll(() => escalator2MarkerShown(page), { message: 'marker gone', timeout: 10_000 }).toBe(false);
   await page.screenshot({ path: testInfo.outputPath('resolved.png') });
+  await setDrawing(page, false);
   await expect(toast).toHaveCount(0, { timeout: 15_000 });
 });
 
@@ -81,7 +91,9 @@ test('critical, warning and info toasts read by icon and word; info expires', as
   const state = withOutages(snapshotAt('07:16:30'), outages);
   // Held, so that the 6 s of the info toast do not run out behind the loading screen.
   const release = await serveFixture(page, [{ ...state, alerts: [...outages, info] }], true);
+  await installDrawSwitch(page);
   await openViewer(page);
+  await setDrawing(page, false); // toasts are DOM; a slow canvas would eat those 6 s
   await page.evaluate(() => {
     const seen = { at: 0, gone: 0 };
     Object.assign(window, { __infoToast: seen });
@@ -93,10 +105,11 @@ test('critical, warning and info toasts read by icon and word; info expires', as
   });
   release();
 
+  // Info first: it is the one that goes away.
   const cases = [
+    { severity: 'info', role: 'status', icon: 'info', word: 'Info' },
     { severity: 'critical', role: 'alert', icon: 'octagon-alert', word: 'Kritis' },
     { severity: 'warning', role: 'status', icon: 'triangle-alert', word: 'Peringatan' },
-    { severity: 'info', role: 'status', icon: 'info', word: 'Info' },
   ];
   for (const c of cases) {
     const toast = page.locator(`.toast[data-severity="${c.severity}"]`);
