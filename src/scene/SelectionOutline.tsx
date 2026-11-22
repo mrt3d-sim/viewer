@@ -1,54 +1,87 @@
+import { useFrame } from '@react-three/fiber';
 import { EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
-import { useMemo } from 'react';
-import type { Mesh, Object3D } from 'three';
+import { ToneMappingMode, type OutlineEffect } from 'postprocessing';
+import { useRef } from 'react';
+import { Vector3, type Mesh, type Object3D } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
-import { useSelection } from '../selection/SelectionProvider';
-import { pickRegistry } from './Pickable';
+import { useSelectionStore } from '../selection/SelectionProvider';
+import { CLIP_X } from '../trains/trackMath';
+import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 
 /** DESIGN `--color-queue-line` (dark), the selected/hovered object outline. */
 export const OUTLINE_COLOR = '#F5C662';
+/**
+ * Occluded edges (behind PSD glass, floors, other props): the queue-line colour at ~35 % on the scene, so a
+ * train behind the screen doors still reads as selected while floors don't show a full-strength outline.
+ */
+export const OUTLINE_HIDDEN_COLOR = '#564526';
+/** Half a Ratangga car (20 m): a car is outlined only while it lies wholly inside the box (x = ±150). */
+const CAR_HALF_M = 10;
 
-/** Hovered + selected keys as one string so the selector result is stable. */
-function outlinedKeys(s: SelectionState): string {
+/** Hovered + selected keys as one string, newest last. */
+export function outlinedKeys(s: SelectionState): string {
   const keys = s.open.map(targetKey);
   if (s.hovered) keys.push(targetKey(s.hovered));
   return [...new Set(keys)].join('|');
 }
 
-function meshesOf(root: Object3D): Mesh[] {
-  const out: Mesh[] = [];
-  root.traverse((o) => {
-    if ((o as Mesh).isMesh) out.push(o as Mesh);
-  });
-  return out;
+interface OutlineRoot {
+  root: Object3D;
+  meshes: Mesh[];
+  /** Train cars: outline only while inside the station box (their materials clip at x = ±150). */
+  clip: boolean;
 }
 
+function rootsFor(keys: string): OutlineRoot[] {
+  if (keys === '') return [];
+  return keys.split('|').flatMap((k) =>
+    (outlineRegistry.get(k) ?? []).map((root) => {
+      const meshes: Mesh[] = [];
+      root.traverse((o) => {
+        if ((o as Mesh).isMesh) meshes.push(o as Mesh);
+      });
+      return { root, meshes, clip: k.startsWith('train:') };
+    }),
+  );
+}
+
+const world = new Vector3();
+
 /**
- * Post-process outline on hovered + selected objects (DESIGN "Selection"). The composer renders to a
- * target, which skips the renderer's tone mapping, so ACES is applied here as the last effect.
+ * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
+ * get the dim OUTLINE_HIDDEN_COLOR. The selection is synced per frame (moving cars enter/leave the box). The composer
+ * renders to a target, which skips the renderer's tone mapping, so ACES is applied here as the last effect.
  */
 export function SelectionOutline() {
-  const keys = useSelection(outlinedKeys);
-  const selection = useMemo(
-    () =>
-      keys === ''
-        ? []
-        : keys.split('|').flatMap((k) => {
-            const obj = pickRegistry.get(k);
-            return obj ? meshesOf(obj) : [];
-          }),
-    [keys],
-  );
+  const selection = useSelectionStore();
+  const effect = useRef<OutlineEffect>(null);
+  const cache = useRef({ keys: '', pickV: -1, outlineV: -1, roots: [] as OutlineRoot[] });
+
+  useFrame(() => {
+    const fx = effect.current;
+    if (!fx) return;
+    const keys = outlinedKeys(selection.getState());
+    const c = cache.current;
+    const pickV = pickRegistryVersion();
+    const outlineV = outlineRegistryVersion();
+    if (keys !== c.keys || pickV !== c.pickV || outlineV !== c.outlineV) {
+      c.keys = keys;
+      c.pickV = pickV;
+      c.outlineV = outlineV;
+      c.roots = rootsFor(keys);
+    }
+    const want = new Set<Mesh>();
+    for (const r of c.roots) {
+      if (r.clip && Math.abs(r.root.getWorldPosition(world).x) + CAR_HALF_M > CLIP_X) continue;
+      for (const m of r.meshes) want.add(m);
+    }
+    for (const o of [...fx.selection]) if (!want.has(o as Mesh)) fx.selection.delete(o);
+    for (const m of want) if (!fx.selection.has(m)) fx.selection.add(m);
+  });
+
   return (
     <EffectComposer autoClear={false} multisampling={4}>
-      <Outline
-        selection={selection}
-        visibleEdgeColor={OUTLINE_COLOR}
-        hiddenEdgeColor={OUTLINE_COLOR}
-        edgeStrength={4}
-        xRay
-      />
+      <Outline ref={effect} visibleEdgeColor={OUTLINE_COLOR} hiddenEdgeColor={OUTLINE_HIDDEN_COLOR} edgeStrength={4} xRay />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   );

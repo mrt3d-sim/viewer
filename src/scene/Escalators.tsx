@@ -4,6 +4,7 @@ import type { Anchors } from '../assets/anchors';
 import { disposeObject } from '../assets/useStationAssets';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
 import { CONCOURSE_Y, ESCALATOR_PRIMITIVE_IDS, ESCALATOR_PROP_IDS, STREET_Y } from './layout';
+import { registerOutline } from './picking';
 import { slopedEscalator } from './Placeholders';
 
 /** Facility id → `escalator-steps` node (ESC-P1..P4 prop and ESC-C1..C4 primitives), for Task 9. */
@@ -39,6 +40,11 @@ export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors
   }, [anchors]);
 
   useEffect(() => () => primitives.forEach((p) => disposeObject(p.object)), [primitives]);
+
+  useEffect(() => {
+    const offs = [...placed, ...primitives].map(({ id, object }) => registerOutline(`facility:${id}`, [object]));
+    return () => offs.forEach((off) => off());
+  }, [placed, primitives]);
 
   useEffect(() => {
     const all = [...placed, ...primitives];

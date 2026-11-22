@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Object3D } from 'three';
 import { useStationStore } from '../state/StoreProvider';
+import { registerOutline } from './picking';
 import { doorsOpen, easeDoor, stepDoor } from '../trains/doors';
 import { PSD_YAW, PSD_Z, psdBayCentres, type Track } from './layout';
 
@@ -88,6 +89,11 @@ export function Psd({ panel }: { panel: Object3D }) {
       }),
     [panel],
   );
+
+  useEffect(() => {
+    const offs = sides.map((s) => registerOutline(`facility:PSD-${s.track}`, s.bays));
+    return () => offs.forEach((off) => off());
+  }, [sides]);
 
   useEffect(() => {
     for (const s of sides) psdLeaves[s.track] = s.leaves;

@@ -108,3 +108,23 @@ describe('Popups', () => {
     expect(screen.getByText('90 %')).toBeTruthy();
   });
 });
+
+describe('Esc handling', () => {
+  it('ignores Esc from editable targets and prevented events', () => {
+    const { selection } = mount();
+    act(() => selection.dispatch({ type: 'open', target: { kind: 'train', id: 'TS-07' } }));
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(selection.getState().open).toHaveLength(1);
+    const e = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    e.preventDefault();
+    act(() => {
+      window.dispatchEvent(e);
+    });
+    expect(selection.getState().open).toHaveLength(1);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(selection.getState().open).toHaveLength(0);
+    input.remove();
+  });
+});

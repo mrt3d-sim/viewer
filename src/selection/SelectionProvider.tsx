@@ -2,6 +2,11 @@ import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, ty
 import { useStationStore } from '../state/StoreProvider';
 import { SelectionContext, type SelectionHandlers, type SelectionState, type SelectionStore } from './selection';
 
+function isEditable(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  return t.isContentEditable || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+}
+
 const SelectionStoreContext = createContext<SelectionStore | null>(null);
 
 /** Real selection handlers for Pickable; prunes removed trains on every store change; Esc closes the newest. */
@@ -19,7 +24,8 @@ export function SelectionProvider({ store, children }: { store: SelectionStore; 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && store.getState().open.length > 0) store.dispatch({ type: 'closeLast' });
+      if (e.key !== 'Escape' || e.defaultPrevented || isEditable(e.target)) return;
+      if (store.getState().open.length > 0) store.dispatch({ type: 'closeLast' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

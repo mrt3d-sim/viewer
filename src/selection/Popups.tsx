@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { Box3, BoxGeometry, Vector3, type Mesh, type Object3D } from 'three';
-import { pickRegistry } from '../scene/Pickable';
+import { useEffect, useRef } from 'react';
+import { Box3, Vector3, type Mesh, type Object3D } from 'three';
+import { pickRegistry } from '../scene/picking';
 import { placePopup, leaderEnd, type Rect } from './placement';
 import { Popup } from './Popup';
 import { popupElements } from './popupDom';
@@ -33,7 +34,7 @@ function pickPointOf(root: Object3D): PickPoint {
   let hit: Mesh | undefined;
   root.traverse((o) => {
     const m = o as Mesh;
-    if (!hit && m.isMesh && m.geometry instanceof BoxGeometry) hit = m;
+    if (!hit && m.isMesh && m.userData['pick'] === true) hit = m;
   });
   let point: PickPoint;
   if (hit) {
@@ -70,29 +71,75 @@ function insideSafe(a: { x: number; y: number }, vp: { width: number; height: nu
 const world = new Vector3();
 const lastAnchor = new Map<string, { x: number; y: number }>();
 
+interface Layout {
+  origin: DOMRect;
+  canvas: DOMRect;
+  hudTop: Rect | null;
+  chip: Rect | null;
+}
+
+/** Layer, canvas, sign band and chip rects; re-read only when one of them resizes (no per-frame layout reads). */
+function useLayoutRects(gl: { domElement: HTMLElement }) {
+  const layout = useRef<Layout | null>(null);
+  useEffect(() => {
+    const layer = document.querySelector('.popup-layer');
+    const hud = document.querySelector('.hud-top');
+    const chipEl = document.querySelector('.disclaimer-chip');
+    const measure = () => {
+      const origin = (layer ?? gl.domElement).getBoundingClientRect();
+      layout.current = {
+        origin,
+        canvas: gl.domElement.getBoundingClientRect(),
+        hudTop: relRect(hud, origin),
+        chip: relRect(chipEl, origin),
+      };
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    for (const el of [layer, hud, chipEl, gl.domElement]) if (el && ro) ro.observe(el);
+    return () => {
+      window.removeEventListener('resize', measure);
+      ro?.disconnect();
+    };
+  }, [gl]);
+  return layout;
+}
+
+interface Entry {
+  key: string;
+  el: HTMLElement;
+  box: HTMLElement;
+  dot: HTMLElement;
+  line: SVGLineElement;
+  size: { width: number; height: number };
+}
+
 /** In-canvas: projects each open target's pick point and writes popup, dot and leader positions to the DOM. */
 export function PopupTracker() {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
+  const layout = useLayoutRects(gl);
 
   useFrame(() => {
     for (const k of lastAnchor.keys()) if (!popupElements.has(k)) lastAnchor.delete(k);
-    if (popupElements.size === 0) return;
-    const first = popupElements.values().next().value;
-    const layer = first?.parentElement;
-    if (!layer) return;
-    const origin = layer.getBoundingClientRect();
-    const canvas = gl.domElement.getBoundingClientRect();
-    const hudTop = relRect(document.querySelector('.hud-top'), origin);
-    const chip = relRect(document.querySelector('.disclaimer-chip'), origin);
-    const avoid: Rect[] = chip ? [chip] : [];
+    const l = layout.current;
+    if (popupElements.size === 0 || !l) return;
+    const { origin, canvas, hudTop, chip } = l;
+    const topInset = hudTop?.bottom ?? 0;
     const viewport = { width: origin.width, height: origin.height };
 
+    // Read every size first, then write: no forced layout between writes.
+    const entries: Entry[] = [];
     for (const [key, el] of popupElements) {
       const box = el.querySelector<HTMLElement>('.popup-box');
       const dot = el.querySelector<HTMLElement>('.popup-dot');
       const line = el.querySelector('line');
-      if (!box || !dot || !line) continue;
+      if (box && dot && line) entries.push({ key, el, box, dot, line, size: { width: box.offsetWidth, height: box.offsetHeight } });
+    }
+
+    const avoid: Rect[] = chip ? [chip] : [];
+    for (const { key, el, box, dot, line, size } of entries) {
       const obj = pickRegistry.get(key);
       let anchor: { x: number; y: number } | null = null;
       if (obj) {
@@ -105,12 +152,11 @@ export function PopupTracker() {
             x: ((world.x + 1) / 2) * canvas.width + canvas.left - origin.left,
             y: ((1 - world.y) / 2) * canvas.height + canvas.top - origin.top,
           };
-          if (insideSafe(a, viewport, hudTop?.bottom ?? 0, chip)) anchor = a;
+          if (insideSafe(a, viewport, topInset, chip)) anchor = a;
         }
       }
-      const size = { width: box.offsetWidth, height: box.offsetHeight };
       const placedAt = anchor ?? lastAnchor.get(key) ?? { x: viewport.width / 2, y: viewport.height / 2 };
-      const r = placePopup({ anchor: placedAt, size, viewport, topInset: hudTop?.bottom ?? 0, avoid });
+      const r = placePopup({ anchor: placedAt, size, viewport, topInset, avoid });
       avoid.push(r);
       box.style.transform = `translate(${r.left}px, ${r.top}px)`;
       if (anchor) {
