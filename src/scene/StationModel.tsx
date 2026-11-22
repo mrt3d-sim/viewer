@@ -10,16 +10,16 @@ import {
   FACILITY_BOXES,
   FACILITY_LAYOUT,
   LIFT_HEIGHT,
-  PLATFORM_2_REACH,
   PLATFORM_HALVES,
   STREET_Y,
   type HitBox,
   type Track,
-  type Vec3,
 } from './layout';
+import { HitVolume } from './HitVolume';
 import { Pickable } from './Pickable';
+import { PlatformVolumes } from './PlatformVolumes';
 import { pickVolume } from './pickVolume';
-import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline, spareRaycast } from './picking';
+import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
 import { useShellCutaway } from './cutaway';
 import { MATERIAL_TOKENS, PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
@@ -28,16 +28,6 @@ import { Crowd } from '../crowd/Crowd';
 import { Trains } from '../trains/Trains';
 
 const TRACKS: readonly Track[] = [1, 2];
-
-/** Invisible (material.visible = false: skipped by every render pass, still raycast) pick volume. */
-function HitVolume({ centre, children }: { centre: Vec3; children: ReactNode }) {
-  return (
-    <mesh position={centre} userData={{ pick: true }}>
-      {children}
-      <meshBasicMaterial visible={false} />
-    </mesh>
-  );
-}
 
 function FacilityVolume({ id }: { id: StationFacilityId }) {
   const geometry = useMemo(() => pickVolume(id), [id]);
@@ -205,19 +195,7 @@ export function StationModel({ assets }: { assets: StationAssets }) {
             <FacilityVolume id={id} />
           </Pickable>
         ))}
-        {TRACKS.map((track) => (
-          <Pickable key={track} target={{ kind: 'platform', track }}>
-            <HitVolume centre={PLATFORM_HALVES[track].centre}>
-              <boxGeometry args={PLATFORM_HALVES[track].size} />
-            </HitVolume>
-            {track === 2 ? (
-              <mesh position={PLATFORM_2_REACH.centre} raycast={spareRaycast} userData={{ spare: true }}>
-                <boxGeometry args={PLATFORM_2_REACH.size} />
-                <meshBasicMaterial visible={false} />
-              </mesh>
-            ) : null}
-          </Pickable>
-        ))}
+        <PlatformVolumes />
       </group>
       <group name="outline-proxies">
         {STAIR_IDS.map((id) => (
