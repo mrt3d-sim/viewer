@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { loadManifest, type StationManifest } from './assets/manifest';
 import type { PresetId } from './camera/presets';
 import { readConfig } from './config';
+import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
 import { I18nProvider } from './i18n/I18nProvider';
 import { useDataSource } from './source/useDataSource';
@@ -57,6 +58,7 @@ function Shell() {
       </main>
       <PopupLayer />
       <Hud config={config} preset={preset} onPreset={setPreset} />
+      <Toasts />
       {loading ? (
         <LoadingScreen
           progress={ready ? 1 : progress}

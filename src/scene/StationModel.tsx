@@ -19,6 +19,7 @@ import { Pickable } from './Pickable';
 import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
 import { MATERIAL_TOKENS, PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
+import { OutageMarkers } from '../alerts/OutageMarkers';
 import { Crowd } from '../crowd/Crowd';
 import { Trains } from '../trains/Trains';
 
@@ -189,6 +190,8 @@ export function StationModel({ assets }: { assets: StationAssets }) {
           <OutlineProxy key={track} outlineKey={`platform:${track}`} box={PLATFORM_HALVES[track]} />
         ))}
       </group>
+      {/* Last: its effects read the outline roots the siblings above register. */}
+      <OutageMarkers />
     </group>
   );
 }

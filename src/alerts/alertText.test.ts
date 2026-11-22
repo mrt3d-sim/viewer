@@ -30,10 +30,12 @@ describe('alertText', () => {
     expect(alertText(tEn, a)).toBe('XYZ-9 out of service');
   });
 
-  it('renders crowded and delayed alerts', () => {
-    expect(alertText(tId, mk({ key: 'alert.platform_crowded', params: { track: '1' } }))).toBe('Peron jalur 1 padat');
-    expect(
-      alertText(tEn, mk({ key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' } })),
-    ).toBe('TS-07 delayed 3 min');
+  it('renders crowded and delayed alerts in ID and EN', () => {
+    const crowded = mk({ key: 'alert.platform_crowded', params: { track: '1' } });
+    expect(alertText(tId, crowded)).toBe('Peron jalur 1 padat');
+    expect(alertText(tEn, crowded)).toBe('Platform track 1 crowded');
+    const delayed = mk({ key: 'alert.train_delayed', params: { train_id: 'TS-07', delay_minutes: '3' } });
+    expect(alertText(tId, delayed)).toBe('TS-07 terlambat 3 menit');
+    expect(alertText(tEn, delayed)).toBe('TS-07 delayed 3 min');
   });
 });

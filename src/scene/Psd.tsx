@@ -5,6 +5,7 @@ import { useStationStore } from '../state/StoreProvider';
 import { registerOutline } from './picking';
 import { doorsOpen, easeDoor, stepDoor } from '../trains/doors';
 import { PSD_YAW, PSD_Z, psdBayCentres, type Track } from './layout';
+import { useReducedMotion } from './useReducedMotion';
 
 export interface PsdLeaf {
   /** Bay index 0..23, ordered by world x (psdBayCentres()). */
@@ -22,21 +23,6 @@ export const psdLeaves: Record<Track, PsdLeaf[]> = { 1: [], 2: [] };
 
 const TRACKS: readonly Track[] = [1, 2];
 const LEAF_NAMES = ['psd-panel-leaf-left', 'psd-panel-leaf-right'];
-
-function useReducedMotion() {
-  const ref = useRef(false);
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = (): void => {
-      ref.current = mq.matches;
-    };
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return ref;
-}
 
 /** Slides each track's leaves open while its train is doors_open/boarding (constraints "Doors"). */
 function PsdDoors() {
