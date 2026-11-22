@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3, type Intersection, type Object3D } from 'three';
 import type { SelectionTarget } from '../selection/selection';
 import {
   choosePick,
@@ -8,7 +8,9 @@ import {
   pickRegistryVersion,
   registerOutline,
   registerPick,
+  spareRaycast,
 } from './picking';
+import { setCutawayActive } from './cutaway';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -22,6 +24,13 @@ function pickable(target: SelectionTarget): Mesh {
   g.add(hit);
   cleanups.push(registerPick(target, g));
   return hit;
+}
+
+/** A pickable volume that only counts where nothing else would open. */
+function spare(target: SelectionTarget): Mesh {
+  const m = pickable(target);
+  m.userData['spare'] = true;
+  return m;
 }
 
 const slab = (): Mesh => new Mesh(new BoxGeometry(), new MeshBasicMaterial());
@@ -104,6 +113,56 @@ describe('choosePick', () => {
     t.add(child);
     expect(choosePick([hit(child, 3)])).toEqual(train);
     expect(choosePick([])).toBeNull();
+  });
+});
+
+describe('choosePick with a spare volume', () => {
+  const platform2: SelectionTarget = { kind: 'platform', track: 2 };
+
+  it('wins where nothing else is hit', () => {
+    expect(choosePick([hit(spare(platform2), 10)])).toEqual(platform2);
+  });
+
+  it('never wins over a real pick, however near', () => {
+    const s = spare(platform2);
+    for (const real of [train, esc, platform]) {
+      const r = pickable(real);
+      expect(choosePick([hit(s, 5), hit(r, 6)])).toEqual(real);
+      expect(choosePick([hit(s, 5), hit(r, 40)])).toEqual(real);
+      expect(choosePick([hit(r, 5), hit(s, 6)])).toEqual(real);
+    }
+  });
+
+  it('is blocked by a nearer opaque mesh', () => {
+    const s = spare(platform2);
+    expect(choosePick([hit(slab(), 4), hit(s, 8)])).toBeNull();
+    expect(choosePick([hit(s, 4), hit(slab(), 8)])).toEqual(platform2);
+  });
+
+  it('wins when the only real pick lies behind a blocker', () => {
+    const s = spare(platform2);
+    const e = pickable(esc);
+    expect(choosePick([hit(s, 4), hit(slab(), 5), hit(e, 8)])).toEqual(platform2);
+  });
+
+  it('is hit by the raycaster only in the cutaway', () => {
+    const m = new Mesh(new BoxGeometry(2, 2, 2), new MeshBasicMaterial({ visible: false }));
+    m.raycast = spareRaycast;
+    m.updateMatrixWorld();
+    const cast = (): Intersection[] => {
+      const hits: Intersection[] = [];
+      const raycaster = new Raycaster(new Vector3(0, 0, 5), new Vector3(0, 0, -1));
+      m.raycast(raycaster, hits);
+      return hits;
+    };
+    try {
+      setCutawayActive(false);
+      expect(cast()).toHaveLength(0);
+      setCutawayActive(true);
+      expect(cast().length).toBeGreaterThan(0);
+    } finally {
+      setCutawayActive(false);
+    }
   });
 });
 

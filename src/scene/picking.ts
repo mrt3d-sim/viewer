@@ -1,5 +1,6 @@
-import { Raycaster, type Material, type Mesh, type Object3D, type Ray } from 'three';
+import { Mesh, Raycaster, type Intersection, type Material, type Object3D, type Ray } from 'three';
 import { targetKey, type SelectionTarget } from '../selection/selection';
+import { cutawayActive } from './cutaway';
 import { shown } from './pickPoint';
 
 /** targetKey → Pickable root, for popups, outlines and test hooks. */
@@ -50,6 +51,11 @@ export const blockerRoots = new Set<Object3D>();
 export const TRAIN_WINDOW_M = 3;
 const BLOCK_EPSILON_M = 0.05;
 
+/** Raycast of a spare pick volume (userData.spare): it exists only while the cutaway is shown. */
+export function spareRaycast(this: Mesh, raycaster: Raycaster, hits: Intersection[]): void {
+  if (cutawayActive()) Mesh.prototype.raycast.call(this, raycaster, hits);
+}
+
 const RANK: Record<SelectionTarget['kind'], number> = { train: 3, facility: 2, platform: 1 };
 
 export interface PickHit {
@@ -75,19 +81,27 @@ function blocks(o: Object3D): boolean {
 /**
  * Target for a pointer ray: among pickable hits in front of the first opaque non-pickable mesh and within
  * TRAIN_WINDOW_M of the nearest, the highest rank wins (train > facility > platform), ties by distance.
+ * A spare hit only counts where no real pick is in reach, and never past a blocker.
  */
 export function choosePick(hits: readonly PickHit[]): SelectionTarget | null {
   const sorted = [...hits].sort((a, b) => a.distance - b.distance);
   const picks: { target: SelectionTarget; distance: number }[] = [];
+  let spare: SelectionTarget | undefined;
+  let spareDistance = Infinity;
   let blocker = Infinity;
   for (const h of sorted) {
     const target = targetOf(h.object);
-    if (target) picks.push({ target, distance: h.distance });
+    if (target && h.object.userData['spare'] === true) {
+      if (!spare) {
+        spare = target;
+        spareDistance = h.distance;
+      }
+    } else if (target) picks.push({ target, distance: h.distance });
     else if (blocker === Infinity && blocks(h.object)) blocker = h.distance;
   }
   const nearest = picks[0];
   const reach = blocker + BLOCK_EPSILON_M;
-  if (!nearest || nearest.distance > reach) return null;
+  if (!nearest || nearest.distance > reach) return spare && spareDistance <= reach ? spare : null;
   let best = nearest;
   for (const p of picks) {
     if (p.distance > reach || p.distance > nearest.distance + TRAIN_WINDOW_M) break;

@@ -238,6 +238,19 @@ async function clickOpens(page: Page, key: string, at: Point): Promise<void> {
   await expect(page.locator('.popup-anchor')).toHaveCount(0);
 }
 
+/** Clicks along platform 2 and counts those that open it. */
+async function platform2Opened(page: Page): Promise<number> {
+  let opened = 0;
+  for (let i = 0; i < 10; i++) {
+    await clickScene(page, screenPoint(page, overview, [-63 + 14 * i, 0, 2.5]));
+    await nextFrames(page, 2);
+    if ((await popup(page, 'platform:2').count()) === 1) opened++;
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.popup-anchor')).toHaveCount(0);
+  }
+  return opened;
+}
+
 async function clickOpensNothing(page: Page, at: Point): Promise<void> {
   await clickScene(page, at);
   await nextFrames(page, 3);
@@ -288,6 +301,14 @@ for (const viewport of VIEWPORTS) {
       }
       // With a train standing at each edge the platform floor between them still opens its platform.
       for (const [key, world] of Object.entries(FLOOR_AIM)) await clickOpens(page, key, screenPoint(page, overview, world));
+    });
+
+    test('platform 2 is easy to hit from the overview, with and without trains', async ({ page }) => {
+      await serveStates(page, [EMPTY, BUSY]);
+      await openOverview(page);
+      expect.soft(await platform2Opened(page), 'platform 2 opens, no trains').toBeGreaterThanOrEqual(8);
+      await advance(page);
+      expect.soft(await platform2Opened(page), 'platform 2 opens, a train at each edge').toBeGreaterThanOrEqual(8);
     });
 
     test('only the drawn part of a train past the end wall is clickable', async ({ page }) => {
