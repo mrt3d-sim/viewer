@@ -501,8 +501,10 @@ No shared package (ADR 0007).
 
 **Interfaces:**
 - Produces: `PRESETS: Record<PresetId, { eye: Vec3; target: Vec3 }>` — overview eye (−95, 22, 30)
-  target (0, 2, 0); concourse eye (−14, 9, 2) target (−30, 6.3, −6.5); platform eye (12, 1.7, 2.5)
-  target (40, 1.3, −5.5) (concourse/platform from `../assets/tools/preview/station.html`, overview
+  target (0, 2, 0); concourse eye (−14, 9, 2) target (−30, 6.3, −6.5); platform eye (−40.6, 1.7, 0)
+  target (−20, 0.5, 0) (concourse from `../assets/tools/preview/station.html`; platform `proposed`:
+  at the foot of ESC-P1/P2 with both PSD lines and the ESC-P2 demo incident in view, because the
+  preview pose (12, 1.7, 2.5) → (40, 1.3, −5.5) had LFT-1 over about 44 % of the frame; overview
   `proposed`); `FLY_IN_START = { eye: (−150, 30, 0), target: (−60, 11.5, 0) }` (above-behind the
   entrance stub, along the concourse axis); `SAFE_Y = 14`.
 - Produces: `flightPath(from: CameraPose, to: CameraPose): (t: number) => CameraPose` — cubic

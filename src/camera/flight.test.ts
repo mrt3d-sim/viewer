@@ -37,7 +37,7 @@ describe('presets', () => {
     expect(PRESETS).toEqual({
       overview: { eye: [-95, 22, 30], target: [0, 2, 0] },
       concourse: { eye: [-14, 9, 2], target: [-30, 6.3, -6.5] },
-      platform: { eye: [12, 1.7, 2.5], target: [40, 1.3, -5.5] },
+      platform: { eye: [-40.6, 1.7, 0], target: [-20, 0.5, 0] },
     });
     expect(FLY_IN_START).toEqual({ eye: [-150, 30, 0], target: [-60, 11.5, 0] });
     expect(SAFE_Y).toBe(14);
