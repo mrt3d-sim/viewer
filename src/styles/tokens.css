@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+
+  --color-brand-blue: #24478c;
+  --color-brand-green: #4aab48;
+  --color-primary: #84a9ff;
+  --color-on-primary: #111721;
+  --color-sign: #111721;
+  --color-on-sign: #ffffff;
+  --color-on-sign-muted: #a9b4c4;
+  --color-queue-line: #f5c662;
+  --color-bg: #111721;
+  --color-surface: #1a2230;
+  --color-surface-raised: #232d3e;
+  --color-text: #f4f6f8;
+  --color-text-muted: #a9b4c4;
+  --color-divider: #2a3447;
+  --color-control-border: #7d8ba3;
+  --color-focus: #84a9ff;
+
+  --color-crowd-normal-signal: #2ca51f;
+  --color-crowd-busy-signal: #e08600;
+  --color-crowd-crowded-signal: #e5534b;
+  --color-sev-info-signal: #0088cc;
+  --color-sev-warning-signal: #e08600;
+  --color-sev-critical-signal: #e5534b;
+  --color-status-ok-text: #91e374;
+  --color-status-warn-text: #f5c662;
+  --color-status-bad-text: #e8866d;
+  --color-status-info-text: #62daf5;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-pill: 999px;
+  --shadow-raised: none;
+
+  --font-heading: 'Barlow', system-ui, sans-serif;
+  --font-body: 'Public Sans Variable', system-ui, sans-serif;
+
+  --text-h2: 600 24px / 30px var(--font-heading);
+  --text-h3: 600 18px / 24px var(--font-heading);
+  --text-ui: 400 14px / 20px var(--font-body);
+  --text-small: 500 12px / 16px var(--font-body);
+  --text-stat: 500 28px / 32px var(--font-heading);
+  --text-clock: 500 21px / 24px var(--font-heading);
+
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-highlight: 600ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-highlight: 0ms;
+    --motion-fade: 120ms;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: var(--text-ui);
+}
+
+.lang-toggle button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
