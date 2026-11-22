@@ -21,10 +21,13 @@ sibling folder works.
    without assets still works. CI runs placeholder mode; the NFR-02 payload check and the real-asset
    visuals are verified locally with `../assets` present.
 7. Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
-   `pnpm exec playwright install chromium`). NFR-03 (loading screen within 10 s) is a hard assertion
-   locally and log-only in CI (`CI` set). `E2E_BUILD_DIR` (default `dist`) and `E2E_OUTPUT_DIR`
-   (default `./test-results/e2e`) set the e2e build/preview and output directories; both are emptied
-   by the run, so use fresh paths to keep existing ones.
+   `pnpm exec playwright install chromium`). NFR-03 (loading screen within 10 s) is a hard assertion locally and
+   log-only in CI: any non-empty `CI` value, including `false` and `0`. The local acceptance run is
+   `env -u CI pnpm e2e` (log line ends `hard limit`; CI's ends `log only (CI)`). `E2E_BUILD_DIR`
+   (default `dist`) and `E2E_OUTPUT_DIR` (default `./test-results/e2e`) set the e2e build/preview and
+   output directories. Playwright empties its output directory; Vite does not empty a build directory
+   outside the repo, so use fresh, empty paths. Unsafe values (repo root, ancestors, `test-results`,
+   `.git`, `src`, `public`, `docs`, `e2e`, `node_modules`, shell metacharacters) are refused.
 8. Against the api: `pnpm dev` with the stack up (`make up` in `../platform`). In compose, from
    `../platform`: `docker compose --profile viewer build viewer`, then
    `docker compose --profile viewer up -d --no-deps --wait viewer`.

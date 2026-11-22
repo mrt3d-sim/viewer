@@ -1,12 +1,15 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices, type Project } from '@playwright/test';
+import { resolveE2eDir } from './vite-plugins/e2eDirs.ts';
 
 const MOCK_PORT = 5174;
 const LIVE_API = process.env['LIVE_API'] === '1';
 const PERF = process.env['PERF'] === '1';
 const baseURL = `http://localhost:${MOCK_PORT}`;
 // Build and preview directory of the web server, and Playwright's output directory: an agent points both at fresh paths.
-const BUILD_DIR = process.env['E2E_BUILD_DIR'] ?? 'dist';
-const OUTPUT_DIR = process.env['E2E_OUTPUT_DIR'] ?? './test-results/e2e';
+const REPO = fileURLToPath(new URL('.', import.meta.url));
+const BUILD_DIR = resolveE2eDir('E2E_BUILD_DIR', process.env['E2E_BUILD_DIR'], 'dist', REPO);
+const OUTPUT_DIR = resolveE2eDir('E2E_OUTPUT_DIR', process.env['E2E_OUTPUT_DIR'], './test-results/e2e', REPO);
 // Headless Chromium renders with SwiftShader unless told otherwise; NFR-03 and NFR-07 are measured on the GPU.
 // Linux CI has no GPU and keeps SwiftShader (placeholder scene).
 const gpu = process.platform === 'darwin' ? { launchOptions: { args: ['--use-angle=metal', '--enable-gpu'] } } : {};
