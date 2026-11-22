@@ -541,6 +541,35 @@ body,
 }
 
 /*
+ * Side-by-side demo window, about 720 px (owner decision 2026-11-22, 2A). The band wraps instead of clipping
+ * and the presets stand above the disclaimer chip, which keeps its width and its place.
+ */
+@media (max-width: 1279px) {
+  .sign-band {
+    height: auto;
+    min-height: 48px;
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .sign-title,
+  .sign-status > * {
+    white-space: nowrap;
+  }
+
+  .sign-status {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  .hud-bottom-left {
+    bottom: calc(var(--space-4) + var(--disclaimer-h, 64px) + var(--space-2));
+  }
+}
+
+/*
  * Toast stack: top-right under the HUD band (and mock banner), bounded above the disclaimer chip; toasts
  * that do not fit are clipped, so the chip is never covered (--hud-top-h / --disclaimer-h are measured).
  */

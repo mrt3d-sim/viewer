@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { fovFor } from '../src/camera/fov';
 import { PRESETS, type CameraPose, type PresetId } from '../src/camera/presets';
 import type { Alert, Snapshot, StreamMessage } from '../src/contracts/types';
 import { FACILITY_BOXES, type Vec3 } from '../src/scene/layout';
@@ -36,6 +37,12 @@ export const DISCLAIMER_ID = 'Konsep/demo — bukan produk resmi MRT Jakarta; da
 export const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },
+];
+
+/** Each window of the side-by-side demo on a 1440 px screen (owner decision 2A). */
+export const NARROW_VIEWPORTS = [
+  { width: 720, height: 780 },
+  { width: 720, height: 900 },
 ];
 
 const LOCAL = new Set(['localhost', '127.0.0.1']);
@@ -291,11 +298,8 @@ export function withOutages(snapshot: Snapshot, alerts: Alert[]): Snapshot {
   };
 }
 
-/** StationCanvas camera at the supported full-width viewports. */
-const FOV = 50;
-
 function cameraAt(pose: CameraPose, width: number, height: number): PerspectiveCamera {
-  const camera = new PerspectiveCamera(FOV, width / height, 0.1, 2000);
+  const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
   camera.position.set(...pose.eye);
   camera.lookAt(...pose.target);
   camera.updateMatrixWorld();
@@ -328,7 +332,7 @@ export function screenPointInView(page: Page, pose: CameraPose, world: Vec3): Po
 function pixelsPerMetre(page: Page, pose: CameraPose, world: Vec3): number {
   const { width, height } = viewportOf(page);
   const depth = -new Vector3(...world).applyMatrix4(cameraAt(pose, width, height).matrixWorldInverse).z;
-  return height / (2 * depth * Math.tan((FOV * Math.PI) / 360));
+  return height / (2 * depth * Math.tan((fovFor(width, height) * Math.PI) / 360));
 }
 
 /** A facility each preset has on screen, used to see where the camera is. */

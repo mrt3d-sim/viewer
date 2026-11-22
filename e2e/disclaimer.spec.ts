@@ -11,6 +11,7 @@ import {
   goPreset,
   holdRequests,
   installDrawSwitch,
+  NARROW_VIEWPORTS,
   serveFixture,
   setLang,
   snapshotAt,
@@ -60,7 +61,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 }
 
-for (const viewport of VIEWPORTS) {
+for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS]) {
   for (const lang of ['id', 'en'] as const) {
     test.describe(`${viewport.width}x${viewport.height} ${lang}`, () => {
       test.use({ viewport });
@@ -128,6 +129,16 @@ for (const viewport of VIEWPORTS) {
               r.x >= room.x && r.y >= room.y && r.x + r.width <= room.x + room.width && r.y + r.height <= room.y + room.height;
             expect(whole, `${JSON.stringify(r)} is whole inside ${JSON.stringify(room)}`).toBe(true);
             await expect(el).toBeVisible();
+          }
+        }
+
+        // Toasts paint over popups, so a popup under one cannot be read or closed.
+        for (const card of await popups.all()) {
+          const a = (await card.boundingBox())!;
+          for (const toast of await toasts.all()) {
+            const b = (await toast.boundingBox())!;
+            const apart = a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+            expect(apart, `popup ${JSON.stringify(a)} is clear of toast ${JSON.stringify(b)}`).toBe(true);
           }
         }
 

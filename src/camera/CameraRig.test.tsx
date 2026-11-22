@@ -49,10 +49,10 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean) {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
-  r3f.state = { camera, gl: { domElement: document.createElement('canvas') } };
+  r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
   const overlay = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
@@ -69,10 +69,17 @@ function mount(reduced: boolean) {
     return rendered;
   };
   const go = (id: PresetId) => act(() => view.rerender(ui(true, { id, durationMs: PRESET_MS })));
-  return { frame, go };
+  return { frame, go, camera };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
+
+describe('CameraRig lens', () => {
+  it('follows the canvas aspect', () => {
+    expect(mount(false).camera.fov).toBe(50);
+    expect(mount(false, { width: 720, height: 900 }).camera.fov).toBeCloseTo(86, 1);
+  });
+});
 
 describe('CameraRig cutaway', () => {
   it('is open while it holds above the station during the splash', () => {

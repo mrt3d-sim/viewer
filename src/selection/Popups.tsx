@@ -39,15 +39,30 @@ interface Layout {
   canvas: DOMRect;
   hudTop: Rect | null;
   chip: Rect | null;
+  /** Toasts and camera presets. */
+  prefer: Rect[];
 }
 
-/** Layer, canvas, sign band and chip rects; re-read only when one of them resizes (no per-frame layout reads). */
+/** A toast's settled box: offsets leave out the transform it slides in with. */
+function toastRects(stack: HTMLElement | null, origin: DOMRect): Rect[] {
+  if (!stack) return [];
+  const box = stack.getBoundingClientRect();
+  return Array.from(stack.querySelectorAll<HTMLElement>('.toast'), (el) => {
+    const left = box.left - origin.left + el.offsetLeft;
+    const top = box.top - origin.top + el.offsetTop;
+    return { left, top, right: left + el.offsetWidth, bottom: Math.min(top + el.offsetHeight, box.bottom - origin.top) };
+  }).filter((r) => r.bottom > r.top);
+}
+
+/** Layer, canvas, HUD and toast rects; re-read only when they change (no per-frame layout reads). */
 function useLayoutRects(gl: { domElement: HTMLElement }) {
   const layout = useRef<Layout | null>(null);
   useEffect(() => {
     const layer = document.querySelector('.popup-layer');
     const hud = document.querySelector('.hud-top');
     const chipEl = document.querySelector('.disclaimer-chip');
+    const presets = document.querySelector('.hud-bottom-left');
+    const stack = document.querySelector<HTMLElement>('.toast-stack');
     const measure = () => {
       const origin = (layer ?? gl.domElement).getBoundingClientRect();
       layout.current = {
@@ -55,13 +70,19 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
         canvas: gl.domElement.getBoundingClientRect(),
         hudTop: relRect(hud, origin),
         chip: relRect(chipEl, origin),
+        prefer: toastRects(stack, origin),
       };
+      const pills = relRect(presets, origin);
+      if (pills) layout.current.prefer.push(pills);
     };
     measure();
     window.addEventListener('resize', measure);
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    for (const el of [layer, hud, chipEl, gl.domElement]) if (el && ro) ro.observe(el);
+    for (const el of [layer, hud, chipEl, presets, stack, gl.domElement]) if (el && ro) ro.observe(el);
+    const mo = stack ? new MutationObserver(measure) : null;
+    if (stack) mo?.observe(stack, { childList: true, characterData: true, subtree: true });
     return () => {
+      mo?.disconnect();
       window.removeEventListener('resize', measure);
       ro?.disconnect();
     };
@@ -88,7 +109,7 @@ export function PopupTracker() {
     for (const k of lastAnchor.keys()) if (!popupElements.has(k)) lastAnchor.delete(k);
     const l = layout.current;
     if (popupElements.size === 0 || !l) return;
-    const { origin, canvas, hudTop, chip } = l;
+    const { origin, canvas, hudTop, chip, prefer } = l;
     const topInset = hudTop?.bottom ?? 0;
     const viewport = { width: origin.width, height: origin.height };
 
@@ -113,7 +134,7 @@ export function PopupTracker() {
         }
       }
       const placedAt = anchor ?? lastAnchor.get(key) ?? { x: viewport.width / 2, y: viewport.height / 2 };
-      const r = placePopup({ anchor: placedAt, size, viewport, topInset, avoid });
+      const r = placePopup({ anchor: placedAt, size, viewport, topInset, avoid, prefer });
       avoid.push(r);
       box.style.transform = `translate(${r.left}px, ${r.top}px)`;
       if (anchor) {

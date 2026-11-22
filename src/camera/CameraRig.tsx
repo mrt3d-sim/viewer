@@ -1,10 +1,12 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
 import { setCutawayActive } from '../scene/cutaway';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
+import { fovFor } from './fov';
 import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
 
 /** DESIGN "Reduced motion rule": presets and fly-in cut with this crossfade. */
@@ -46,6 +48,8 @@ export function CameraRig({
 }) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
+  const get = useThree((s) => s.get);
+  const { width, height } = useThree((s) => s.size);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const driver = useRef<CameraDriver>(null);
   const destination = useRef<CameraPose>(null);
@@ -59,6 +63,12 @@ export function CameraRig({
   }, [camera]);
 
   useEffect(() => trackPointerTravel(gl.domElement), [gl]);
+
+  useLayoutEffect(() => {
+    const lens = get().camera as PerspectiveCamera;
+    lens.fov = fovFor(width, height);
+    lens.updateProjectionMatrix();
+  }, [get, camera, width, height]);
 
   useEffect(() => {
     if (!started || !driver.current) return;
