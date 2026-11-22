@@ -307,3 +307,236 @@ body,
   background: var(--color-sign);
   color: var(--color-on-sign);
 }
+
+.popup-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-popup);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.popup-anchor {
+  position: absolute;
+  inset: 0;
+}
+
+.popup-anchor:not([data-placed]) {
+  visibility: hidden;
+}
+
+.popup-anchor[data-detached] .popup-leader,
+.popup-anchor[data-detached] .popup-dot {
+  display: none;
+}
+
+.popup-leader {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.popup-leader line {
+  stroke: var(--color-queue-line);
+  stroke-width: 1;
+}
+
+.popup-dot {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-queue-line);
+}
+
+.popup-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 280px;
+  pointer-events: auto;
+}
+
+.popup-card {
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  transform-origin: left bottom;
+  animation: popup-in var(--motion-base) var(--ease-enter);
+}
+
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes popup-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.popup-header > svg {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.popup-title {
+  flex: 1;
+  margin: 0;
+  font: var(--text-h2);
+  overflow-wrap: anywhere;
+}
+
+.popup-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+
+.popup-close:hover {
+  background: var(--color-divider);
+}
+
+.popup-close:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.popup-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.popup-row {
+  display: contents;
+}
+
+.popup-row dt {
+  align-self: center;
+  color: var(--color-text-muted);
+  font: var(--text-small);
+}
+
+.popup-row dd {
+  margin: 0;
+  justify-self: end;
+  text-align: right;
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+}
+
+.popup-stat {
+  font: var(--text-stat);
+  font-variant-numeric: tabular-nums;
+}
+
+.popup-row dd[data-changed='true'] {
+  animation: value-changed var(--motion-highlight) var(--ease-standard);
+}
+
+@keyframes value-changed {
+  from {
+    background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+.popup-crowd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.crowd-meter-track {
+  position: relative;
+  width: 120px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-divider);
+}
+
+.crowd-meter-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width var(--motion-base) var(--ease-standard);
+}
+
+.crowd-meter[data-level='normal'] .crowd-meter-fill {
+  background: var(--color-crowd-normal-signal);
+}
+.crowd-meter[data-level='busy'] .crowd-meter-fill {
+  background: var(--color-crowd-busy-signal);
+}
+.crowd-meter[data-level='crowded'] .crowd-meter-fill {
+  background: var(--color-crowd-crowded-signal);
+}
+
+.crowd-meter-tick {
+  position: absolute;
+  top: -2px;
+  width: 1px;
+  height: 12px;
+  background: var(--color-text-muted);
+}
+
+.crowd-meter-read {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--text-ui);
+}
+
+.crowd-meter-read[data-tone='ok'] {
+  color: var(--color-status-ok-text);
+}
+.crowd-meter-read[data-tone='warn'] {
+  color: var(--color-status-warn-text);
+}
+.crowd-meter-read[data-tone='bad'] {
+  color: var(--color-status-bad-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup-card {
+    animation: popup-fade-in var(--motion-fade, 120ms) linear;
+  }
+
+  .popup-row dd[data-changed='true'] {
+    animation: none;
+    text-decoration: underline 2px var(--color-primary);
+    text-underline-offset: 3px;
+  }
+}

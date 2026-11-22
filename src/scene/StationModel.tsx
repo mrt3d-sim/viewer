@@ -23,12 +23,15 @@ import { Trains } from '../trains/Trains';
 
 const TRACKS: readonly Track[] = [1, 2];
 
-/** Invisible (material.visible = false: not drawn, still raycast) pick volume. */
+/**
+ * Pick volume that writes neither colour nor depth: invisible in the scene but still raycast, and
+ * drawn by the outline mask pass (a material with visible = false would be skipped there).
+ */
 function HitVolume({ box }: { box: HitBox }) {
   return (
     <mesh position={box.centre}>
       <boxGeometry args={box.size} />
-      <meshBasicMaterial visible={false} />
+      <meshBasicMaterial colorWrite={false} depthWrite={false} />
     </mesh>
   );
 }

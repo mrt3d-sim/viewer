@@ -67,6 +67,8 @@
   "popup.field.status": "Status",
   "popup.field.incident": "Incident",
   "popup.incident.none": "None",
+  "popup.incident.value": "{id} · {text}",
+  "popup.occupancy": "Occupancy",
   "nav.web": "Home",
   "nav.dashboard": "Dashboard",
   "scene.label": "3D station view"

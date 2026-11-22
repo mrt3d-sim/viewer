@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import type { Alert, Platform, Train } from '../contracts/types';
+import en from '../i18n/en.json';
+import id from '../i18n/id.json';
+import { makeT, resolveMsg } from '../i18n/message';
+import { makeSnapshot } from '../state/testMessages';
+import { facilityPopup, platformPopup, trainPopup, type PopupModel } from './popupModels';
+
+const tId = makeT(id);
+const tEn = makeT(en);
+
+const train = (over: Partial<Train> = {}): Train => ({
+  id: 'TS-07',
+  state: 'boarding',
+  track: 1,
+  load: 0.92,
+  delay_s: 180,
+  position_m: 0,
+  scheduled_departure: '07:05:00',
+  ...over,
+});
+
+const platform = (over: Partial<Platform> = {}): Platform => ({
+  track: 1,
+  waiting: 42,
+  occupancy: 0.72,
+  crowd_level: 'busy',
+  ...over,
+});
+
+const alert: Alert = {
+  id: 'alr-0002',
+  key: 'alert.facility_out_of_service',
+  params: { facility_id: 'ESC-P2' },
+  severity: 'critical',
+  subject: { kind: 'facility', id: 'ESC-P2' },
+  raised_at: '07:10:00',
+  incident_id: 'inc-0001',
+};
+
+function row(m: PopupModel | null, label: string) {
+  const r = m?.rows.find((x) => x.label === label);
+  if (!r) throw new Error(`no row ${label}`);
+  return r;
+}
+
+const text = (m: PopupModel | null, label: string, t = tId) => resolveMsg(t, row(m, label).value);
+
+describe('trainPopup', () => {
+  it('formats load, delay, state and track like the dashboard', () => {
+    const m = trainPopup(makeSnapshot(1, { trains: [train()] }), 'TS-07');
+    expect(resolveMsg(tId, m!.title)).toBe('Kereta TS-07');
+    expect(resolveMsg(tEn, m!.title)).toBe('Train TS-07');
+    expect(m!.icon).toBe('train');
+    expect(text(m, 'popup.field.load')).toBe('92 %');
+    expect(row(m, 'popup.field.load').key).toBe(true);
+    expect(text(m, 'popup.field.delay')).toBe('3:00');
+    expect(text(m, 'popup.field.state')).toBe('Naik turun penumpang');
+    expect(text(m, 'popup.field.state', tEn)).toBe('Boarding');
+    expect(text(m, 'popup.field.track')).toBe('1');
+  });
+
+  it('shows an em dash for zero delay', () => {
+    const m = trainPopup(makeSnapshot(1, { trains: [train({ delay_s: 0 })] }), 'TS-07');
+    expect(text(m, 'popup.field.delay')).toBe('—');
+  });
+
+  it('returns null for an unknown train', () => {
+    expect(trainPopup(makeSnapshot(1), 'TS-07')).toBeNull();
+  });
+});
+
+describe('platformPopup', () => {
+  it('shows waiting as the key figure, crowd level with icon, word and meter', () => {
+    const m = platformPopup(makeSnapshot(1, { platforms: [platform({ next_departure: '07:06:00' })] }), 1);
+    expect(resolveMsg(tId, m!.title)).toBe('Peron jalur 1');
+    expect(text(m, 'popup.field.waiting')).toBe('42');
+    expect(row(m, 'popup.field.waiting').key).toBe(true);
+    const crowd = row(m, 'popup.field.crowd');
+    expect(resolveMsg(tId, crowd.value)).toBe('Ramai');
+    expect(crowd.status).toBe('warn');
+    expect(crowd.icon).toBe('crowd-busy');
+    expect(crowd.meter).toEqual({ occupancy: 0.72, level: 'busy' });
+    expect(text(m, 'popup.field.next_departure')).toBe('07:06:00');
+  });
+
+  it('shows an em dash without next_departure', () => {
+    const m = platformPopup(makeSnapshot(1, { platforms: [platform()] }), 1);
+    expect(text(m, 'popup.field.next_departure')).toBe('—');
+  });
+
+  it('returns null for a platform not in the stream', () => {
+    expect(platformPopup(makeSnapshot(1), 2)).toBeNull();
+  });
+});
+
+describe('facilityPopup', () => {
+  it('ESC-P2 with an incident is bad with the alert text', () => {
+    const s = makeSnapshot(1, {
+      facilities: [{ id: 'ESC-P2', status: 'out_of_service', incident_id: 'inc-0001' }],
+      incidents: [{ id: 'inc-0001', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '07:10:00' }],
+      alerts: [alert],
+    });
+    const m = facilityPopup(s, 'ESC-P2');
+    expect(resolveMsg(tId, m!.title)).toBe('Eskalator 2, peron');
+    expect(resolveMsg(tEn, m!.title)).toBe('Escalator 2, platform');
+    expect(m!.icon).toBe('escalator');
+    expect(text(m, 'popup.field.type')).toBe('Eskalator');
+    const status = row(m, 'popup.field.status');
+    expect(status.status).toBe('bad');
+    expect(status.icon).toBe('out-of-service');
+    expect(resolveMsg(tId, status.value)).toBe('Tidak beroperasi');
+    const incident = text(m, 'popup.field.incident');
+    expect(incident).toContain('inc-0001');
+    expect(incident).toContain('Eskalator 2, peron tidak beroperasi');
+  });
+
+  it('in service without incident', () => {
+    const m = facilityPopup(makeSnapshot(1, { facilities: [{ id: 'GATE-1', status: 'in_service' }] }), 'GATE-1');
+    expect(row(m, 'popup.field.status').status).toBe('ok');
+    expect(row(m, 'popup.field.status').icon).toBe('in-service');
+    expect(text(m, 'popup.field.incident')).toBe('Tidak ada');
+    expect(text(m, 'popup.field.incident', tEn)).toBe('None');
+  });
+
+  it('treats a facility absent from the stream as in service', () => {
+    expect(row(facilityPopup(makeSnapshot(1), 'LFT-1'), 'popup.field.status').status).toBe('ok');
+  });
+
+  it('shows the incident id alone when its alert is not in the stream', () => {
+    const s = makeSnapshot(1, {
+      facilities: [{ id: 'ESC-P2', status: 'out_of_service', incident_id: 'inc-0009' }],
+    });
+    expect(text(facilityPopup(s, 'ESC-P2'), 'popup.field.incident')).toBe('inc-0009');
+  });
+});

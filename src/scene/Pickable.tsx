@@ -7,7 +7,7 @@ import { SelectionContext, targetKey, type SelectionTarget } from '../selection/
 export const pickRegistry = new Map<string, Object3D>();
 
 export function Pickable({ target, children }: { target: SelectionTarget; children: ReactNode }) {
-  const { onSelect, onHover } = useContext(SelectionContext);
+  const { onSelect, onHover, onHoverEnd } = useContext(SelectionContext);
   const ref = useRef<Group>(null);
   const key = targetKey(target);
 
@@ -32,7 +32,7 @@ export function Pickable({ target, children }: { target: SelectionTarget; childr
         e.stopPropagation();
         onHover(target);
       }}
-      onPointerOut={() => onHover(null)}
+      onPointerOut={() => onHoverEnd(target)}
     >
       {children}
     </group>
