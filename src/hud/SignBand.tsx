@@ -43,7 +43,7 @@ export function SignBand({ config }: { config: AppConfig }) {
             ) : null}
           </>
         ) : null}
-        <StatusBadge tone={conn.tone} icon={conn.icon} label={t(conn.label)} />
+        <StatusBadge tone={conn.tone} icon={conn.icon} label={t(conn.label)} dot />
         <a className="sign-link" href={config.webUrl}>
           {t('nav.web')}
         </a>

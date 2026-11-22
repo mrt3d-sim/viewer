@@ -77,6 +77,14 @@ describe('Hud', () => {
     expect(screen.getByText('Kecepatan putar ulang 4×')).toBeTruthy();
   });
 
+  it('chip is outside the .hud stacking context and connection has a dot', () => {
+    mount();
+    const chip = document.querySelector('.disclaimer-chip') as HTMLElement;
+    const hud = document.querySelector('.hud') as HTMLElement;
+    expect(hud.contains(chip)).toBe(false);
+    expect(document.querySelector('.sign-band .status-dot')).not.toBeNull();
+  });
+
   it('has links to web and dashboard', () => {
     mount();
     expect(screen.getByRole('link', { name: id['nav.web'] }).getAttribute('href')).toBe('http://web');
