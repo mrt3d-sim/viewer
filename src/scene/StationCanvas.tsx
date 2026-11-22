@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ACESFilmicToneMapping, SRGBColorSpace } from 'three';
 import type { StationManifest } from '../assets/manifest';
 import { disposeObject, useStationAssets, type StationAssets } from '../assets/useStationAssets';
+import { FLY_IN_START } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { Lighting } from './Lighting';
 import { createPlaceholderAssets } from './Placeholders';
@@ -16,10 +17,6 @@ interface StationCanvasProps {
   onReady(mode: AssetsMode): void;
   children?: ReactNode;
 }
-
-/** Start pose until Task 10's camera rig: plan overview eye/target (proposed). */
-const START_EYE: [number, number, number] = [-95, 22, 30];
-const START_TARGET: [number, number, number] = [0, 2, 0];
 
 function Station({ manifest, onProgress, onReady }: Omit<StationCanvasProps, 'children'>) {
   const loaded = useStationAssets(manifest, onProgress);
@@ -53,10 +50,10 @@ export function StationCanvas({ manifest, onProgress, onReady, children }: Stati
       shadows="percentage"
       dpr={[1, 2]}
       gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
-      camera={{ position: START_EYE, fov: 50, near: 0.1, far: 2000 }}
+      camera={{ position: FLY_IN_START.eye, fov: 50, near: 0.1, far: 2000 }}
       onCreated={({ gl, camera }) => {
         gl.localClippingEnabled = true;
-        camera.lookAt(...START_TARGET);
+        camera.lookAt(...FLY_IN_START.target);
       }}
       role="img"
       aria-label={t('scene.label')}

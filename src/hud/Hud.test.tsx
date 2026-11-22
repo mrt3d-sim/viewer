@@ -109,5 +109,7 @@ describe('Hud', () => {
       fireEvent.keyDown(group, { key: 'ArrowRight' });
     });
     expect(picked).toEqual(['concourse']);
+    fireEvent.click(overview);
+    expect(picked).toEqual(['concourse', 'overview']);
   });
 });

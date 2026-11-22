@@ -23,6 +23,7 @@ body,
  * the loading screen, which carries its own disclaimer bar.
  */
 :root {
+  --z-crossfade: 1;
   --z-hud: 10;
   --z-popup: 20;
   --z-toast: 30;
@@ -33,6 +34,16 @@ body,
 .scene-slot {
   position: absolute;
   inset: 0;
+}
+
+.camera-crossfade {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-crossfade);
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .hud {

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadManifest, type StationManifest } from './assets/manifest';
-import type { PresetId } from './camera/presets';
+import { CameraRig, type CameraRequest } from './camera/CameraRig';
+import { FLY_IN_MS, PRESET_MS } from './camera/flight';
 import { readConfig } from './config';
 import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
@@ -25,7 +26,8 @@ function reducedMotion(): boolean {
 
 function Shell() {
   useDataSource(config, store);
-  const [preset, setPreset] = useState<PresetId>('overview');
+  const [shot, setShot] = useState<CameraRequest>({ id: 'overview', durationMs: FLY_IN_MS });
+  const crossfade = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
   const [manifest, setManifest] = useState<StationManifest | null | undefined>(undefined);
   const [progress, setProgress] = useState(0);
@@ -51,13 +53,19 @@ function Shell() {
       <main className="scene-slot">
         {manifest !== undefined ? (
           <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady}>
+            <CameraRig started={!loading} request={shot} overlay={crossfade} />
             <PopupTracker />
             <SelectionOutline />
           </StationCanvas>
         ) : null}
+        <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
       </main>
       <PopupLayer />
-      <Hud config={config} preset={preset} onPreset={setPreset} />
+      <Hud
+        config={config}
+        preset={shot.id}
+        onPreset={(id) => setShot({ id, durationMs: loading ? FLY_IN_MS : PRESET_MS })}
+      />
       <Toasts />
       {loading ? (
         <LoadingScreen
