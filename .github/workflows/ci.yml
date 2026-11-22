@@ -1,12 +1,46 @@
 name: ci
+
 on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
 jobs:
-  lint:
+  check:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: viewer
     steps:
-      - uses: actions/checkout@v4
-      - name: Lint placeholder
-        run: echo "lint, tests and check-secrets arrive in Phase 1"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: viewer
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: mrt3d-sim/platform
+          path: platform
+          persist-credentials: false
+          token: ${{ secrets.PLATFORM_READ_TOKEN }}
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.9.0
+          package_json_file: viewer/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+          cache-dependency-path: viewer/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Generated types are up to date
+        run: pnpm gen:types && git diff --exit-code
+      - run: bash ../platform/scripts/check-secrets.sh .
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e --pass-with-no-tests
