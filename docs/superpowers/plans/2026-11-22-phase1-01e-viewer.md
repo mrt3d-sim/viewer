@@ -615,7 +615,9 @@ No shared package (ADR 0007).
   never edit `../dashboard` here; (e) the dashboard `fixtureSource.ts` has the replay-drift bug
   fixed here in 3128e28; (f) the incident: a subagent overwrote and deleted `/tmp/x` without
   permission; (g) the owner's decisions of 2026-11-22 (Tasks 13–15), including the ~720 px exception
-  to NFR-20, for platform to record. README "Interpretations" marks
+  to NFR-20, for platform to record; (h) overview click targets STR-C1 and STR-P5 are small (1 of 11
+  sampled points each): M1.8, no change now; (i) platform `scripts/check-secrets.sh` prints OK when
+  its `mktemp` fails (it then scans nothing). README "Interpretations" marks
   `STOP_POSITION_M` 150, track 1 = west and `CROWD_FULL` 150 as `assumption`. Print the PROGRESS entry (date, sub-lane viewer, closed IDs, vitest /
   Playwright / live output, what waits for upstream: ESC-C escalator variant, ASSET-02 freeze,
   splash style match) and, since viewer is the last open M1.x lane, ask the owner who writes
