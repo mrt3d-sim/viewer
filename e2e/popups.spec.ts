@@ -6,6 +6,7 @@ import {
   clickEscalator2,
   clickScene,
   clickTrain,
+  drawFrames,
   expect,
   goPreset,
   installDrawSwitch,
@@ -16,9 +17,9 @@ import {
   recordingBetween,
   screenPoint,
   serveFixture,
-  setDrawing,
   snapshotAt,
   snapshotsDuring,
+  stopDrawing,
   test,
   VIEWPORTS,
 } from './helpers';
@@ -64,13 +65,12 @@ function readPopup(page: Page, key: string): Promise<{ time: string; rows: Recor
 async function openUndrawn(page: Page, query: Record<string, number> = {}): Promise<void> {
   await installDrawSwitch(page);
   await openViewer(page, query);
-  await setDrawing(page, false);
+  await stopDrawing(page);
 }
 
 async function drawnShot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
-  await setDrawing(page, true);
+  await drawFrames(page);
   await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
-  await setDrawing(page, false);
 }
 
 for (const viewport of VIEWPORTS) {
