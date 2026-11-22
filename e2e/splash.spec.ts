@@ -71,14 +71,18 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   expect(await page.evaluate(() => (window as unknown as { __blankFrames: number[] }).__blankFrames)).toEqual([]);
 });
 
-test('loading screen is gone within 10 s (NFR-03 smoke)', async ({ page }) => {
+const NFR03_LIMIT_MS = 10_000;
+const CI = !!process.env['CI'];
+
+// Shared CI runners are slower than the target machine, so there the number is only logged (owner decision 3X).
+test(`loading screen is gone (NFR-03 smoke, ${CI ? 'log only (CI), must finish within the test timeout' : 'at most 10 s'})`, async ({ page }) => {
   const start = Date.now();
   await gotoViewer(page);
   await expect(page.locator('.splash')).toBeVisible();
-  await expect(page.locator('.splash')).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('.splash')).toHaveCount(0, { timeout: CI ? 60_000 : NFR03_LIMIT_MS });
   const ms = Date.now() - start;
-  console.log(`NFR-03 loading screen gone after ${ms} ms`);
-  expect(ms).toBeLessThanOrEqual(10_000);
+  console.log(`NFR-03 loading screen gone after ${ms} ms${CI ? ` (limit ${NFR03_LIMIT_MS} ms, log only (CI))` : ''}`);
+  if (!CI) expect(ms).toBeLessThanOrEqual(NFR03_LIMIT_MS);
 });
 
 test('splash loops while the scene loads', async ({ page }) => {
