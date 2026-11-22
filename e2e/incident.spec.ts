@@ -17,6 +17,7 @@ import {
   popup,
   screenPoint,
   serveFixture,
+  simTime,
   SETTLED_FRAMES,
   snapshotAt,
   stopDrawing,
@@ -216,16 +217,19 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
     Object.assign(window, { __links: links });
     const link = WebGL2RenderingContext.prototype.linkProgram;
     WebGL2RenderingContext.prototype.linkProgram = function (program: WebGLProgram) {
-      links.push(window.__viewer?.simTime() ?? 'loading');
+      links.push(window.__viewer?.simTime() ?? '');
       link.call(this, program);
     };
   });
-  const links = () => page.evaluate(() => (window as unknown as { __links: string[] }).__links.length);
+  const links = () => page.evaluate(() => (window as unknown as { __links: string[] }).__links);
+  // Held until the camera is on Peron, so the baseline is taken before the outage however slow the load.
+  const start = await holdRequests(page, '**/mock/bhi-weekday-am-peak.ndjson');
   await openViewer(page, { mockRate: 60 });
-  await page.waitForTimeout(1_000);
-  const ready = await links();
-  await waitSimTime(page, '07:06:00');
-  await page.waitForTimeout(1_000);
-  expect(await page.locator('.toast').count(), 'incident toast shown').toBeGreaterThan(0);
-  expect(await links(), 'programs linked after the scene was ready').toBe(ready);
+  await goPreset(page, 'platform');
+  expect(await simTime(page), 'held before the outage').not.toMatch(/^07:(0[5-9]|[1-5])/);
+  start();
+  await waitSimTime(page, '07:05:00');
+  await expect.poll(() => escalator2MarkerShown(page), { message: 'marker drawn', timeout: 10_000 }).toBe(true);
+  // Trains and crowd may compile when the held recording starts; the outage itself must not.
+  expect((await links()).filter((t) => t >= '07:05:00'), 'programs linked once the outage began').toEqual([]);
 });
