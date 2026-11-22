@@ -146,6 +146,9 @@ export const PLATFORM_HALVES: Record<Track, HitBox> = {
   2: { size: [PLATFORM_LENGTH, 0.05, PLATFORM_EDGE], centre: [0, 0.025, PLATFORM_EDGE / 2] },
 };
 
+/** Track 2 only, cutaway only: up to the top of its screen-door rail (dist/shell.glb: y 2.704, z 5.003). */
+export const PLATFORM_2_REACH: HitBox = { size: [PLATFORM_LENGTH, 2.75, 5.05], centre: [0, 1.375, 2.525] };
+
 /** placements.json bench (x 8, z −2.5, yaw 180 facing the west track), mirrored for track 2; assumption. */
 export const BENCHES: readonly { position: Vec3; yaw: number }[] = [
   { position: [8, 0, -2.5], yaw: Math.PI },

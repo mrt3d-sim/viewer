@@ -10,6 +10,7 @@ import {
   FACILITY_BOXES,
   FACILITY_LAYOUT,
   LIFT_HEIGHT,
+  PLATFORM_2_REACH,
   PLATFORM_HALVES,
   STREET_Y,
   type HitBox,
@@ -18,7 +19,7 @@ import {
 } from './layout';
 import { Pickable } from './Pickable';
 import { pickVolume } from './pickVolume';
-import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
+import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline, spareRaycast } from './picking';
 import { useShellCutaway } from './cutaway';
 import { MATERIAL_TOKENS, PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
@@ -209,6 +210,12 @@ export function StationModel({ assets }: { assets: StationAssets }) {
             <HitVolume centre={PLATFORM_HALVES[track].centre}>
               <boxGeometry args={PLATFORM_HALVES[track].size} />
             </HitVolume>
+            {track === 2 ? (
+              <mesh position={PLATFORM_2_REACH.centre} raycast={spareRaycast} userData={{ spare: true }}>
+                <boxGeometry args={PLATFORM_2_REACH.size} />
+                <meshBasicMaterial visible={false} />
+              </mesh>
+            ) : null}
           </Pickable>
         ))}
       </group>
