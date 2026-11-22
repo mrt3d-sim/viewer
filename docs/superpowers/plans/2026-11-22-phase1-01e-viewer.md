@@ -592,9 +592,14 @@ No shared package (ADR 0007).
 - [ ] **Step 1:** `docker compose --profile viewer build viewer && docker compose --profile viewer up -d --wait viewer`
   (from `../platform`) → healthy; `curl -s http://127.0.0.1:5174/healthz` → 200;
   `curl -sI http://127.0.0.1:5174/assets/manifest.json` → 200.
-- [ ] **Step 2:** Live run: `make up` (simulator, api, dashboard, viewer), `make demo-reset`,
-  `LIVE_API=1 pnpm exec playwright test --project live-api` → all pass; `PERF=1` run → record fps.
-  Manual demo steps 3–6 in two Chrome windows; record stopwatch NFR-03 and NFR-07 (5 trials).
+- [ ] **Step 2 (after Tasks 13–15):** Live run in a compose project of its own
+  (`COMPOSE_PROJECT_NAME=viewer-m16-accept`, with `make up` / `make demo-reset`), so no existing
+  container, image tag or volume is recreated or removed; afterwards stop only that project.
+  `LIVE_API=1 pnpm exec playwright test --project live-api` → all pass (the spec's api restart
+  targets the same project). `PERF=1` → record fps including overview cutaway, flights and the
+  incident. Local acceptance run without `CI` set: NFR-03 is a hard ≤ 10 s pass, number recorded.
+  10 arrivals and departures from logged rendered positions; doors within one tick. Manual demo
+  steps 3–6 in two Chrome windows at ~720 px each; record stopwatch NFR-03 and NFR-07 (5 trials).
 - [ ] **Step 3:** Write `docs/acceptance/<date>-m1.6.md`: per VIEW-01…15 and NFR row: check,
   command, output excerpt, screenshots list, open items. Commit
   `chore: add viewer dockerfile` and `docs: record m1.6 acceptance and run instructions`; push.
@@ -605,11 +610,93 @@ No shared package (ADR 0007).
   (ASSET-02); (b) crowd formula deviates from the VIEW-04 wording because simulator occupancy
   includes alighting passengers — needs a PRD/simulator decision; (c) assets: door nodes on the
   scripted Ratangga cars so train doors open with the PSDs, and models for ESC-C1..C4, the lift and
-  the entrance stub to replace the viewer primitives. README "Interpretations" marks
+  the entrance stub to replace the viewer primitives; (d) the dashboard must be checked at the same
+  ~720 px width (disclaimer visible, controls usable), since the demo shows both side by side —
+  never edit `../dashboard` here; (e) the dashboard `fixtureSource.ts` has the replay-drift bug
+  fixed here in 3128e28; (f) the incident: a subagent overwrote and deleted `/tmp/x` without
+  permission; (g) the owner's decisions of 2026-11-22 (Tasks 13–15), including the ~720 px exception
+  to NFR-20, for platform to record. README "Interpretations" marks
   `STOP_POSITION_M` 150, track 1 = west and `CROWD_FULL` 150 as `assumption`. Print the PROGRESS entry (date, sub-lane viewer, closed IDs, vitest /
   Playwright / live output, what waits for upstream: ESC-C escalator variant, ASSET-02 freeze,
   splash style match) and, since viewer is the last open M1.x lane, ask the owner who writes
   `../platform/prompts/02-demo-hardening.md` (M1.8). Do not commit in `../platform`.
+
+---
+
+Tasks 13–15 implement the owner's decisions of 2026-11-22 ("1 A X"). They run in this order before
+Task 12 Steps 2–4.
+
+File safety for every task (owner, 2026-11-22): each agent writes only inside the repo or its
+scratchpad and deletes only what it created. Build and test output that a tool empties first goes
+to a fresh directory of that agent's own.
+
+### Task 13: NFR-03 log-only in CI, per-run output directories (owner decision 3X)
+
+**Files:**
+- Modify: `e2e/splash.spec.ts`, `playwright.config.ts`, `README.md`, `SETUP.md`
+
+**Interfaces:**
+- NFR-03 smoke: without `CI`, a hard `≤ 10_000` ms assertion; with `CI`, the number is only logged
+  (labelled `log only (CI)`), while the loading screen must still finish within the test timeout.
+  Both modes always print the measured ms. No other assertion, limit, retry or skip changes.
+- `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the Playwright web server;
+  `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's outputDir. An agent sets both to
+  fresh scratchpad paths, so a run empties only its own output.
+- [ ] **Step 1:** RED: with the loading held past 10 s, the spec fails locally and, before the
+  change, also with `CI=1`.
+- [ ] **Step 2:** Implement; GREEN: the held load fails locally and passes with `CI=1`, logging the
+  number; a load that never finishes fails in both modes.
+- [ ] **Step 3:** Gates + e2e in the new directories; document the rule and both variables.
+  Commit `test: log nfr-03 loading time only in ci`; push; CI green.
+
+### Task 14: Overview cutaway (owner decision 1)
+
+**Files:**
+- Create: `src/scene/cutaway.ts`, `src/scene/cutaway.test.ts`, `e2e/cutaway.spec.ts`
+- Modify: `src/camera/{presets,driver}.ts`, `src/camera/CameraRig.tsx`, `src/scene/StationModel.tsx`,
+  `src/scene/Placeholders.tsx`, `src/scene/picking.ts` (if needed), `e2e/perf.spec.ts`, `README.md`
+
+**Interfaces:**
+- Cutaway as probed: hide `SHELL-baffles`, `SHELL-concourse-ceiling`, `SHELL-platform-ceiling`,
+  `SHELL-led-strips`; `SHELL-concourse-floor`, `SHELL-concourse-walls`, `SHELL-platform-walls` at
+  opacity 0.12 without depth write. Placeholder mode: the equivalent slabs.
+- Active in the overview and during every flight, including the fly-in and a flight cancelled
+  outside the station interior; concourse and platform presets land in the solid interior. Switched
+  from `useFrame` with refs; materials cloned once and disposed; no frame > 100 ms on the switch.
+- `PRESETS.overview` = eye (−105, 48, 42), target (−18, 2, 0). `FLY_IN_START` moves (`proposed`)
+  so the fly-in still starts above and behind the entrance stub and descends to the overview.
+- Picking in cutaway: hidden and ghosted shell surfaces do not block; trains, both platforms and
+  facilities open by real clicks. In solid mode clicks still do not pass through floors.
+- [ ] **Step 1:** RED unit tests: the mode per camera state, restore to the exact solid materials,
+  picking in both modes. RED e2e at 1280×800 and 1440×900: gates, both tracks, a train and crowd
+  are visible in the overview; real clicks on a train, each platform and each facility type from
+  the overview; the solid interior after landing on concourse and platform; mid-flight not blank.
+- [ ] **Step 2:** Implement; GREEN with assets and in placeholder mode; screenshots reviewed; report
+  which of the 20 facilities are clickable from the overview.
+- [ ] **Step 3:** `perf.spec.ts`: the 60 s capture spans overview cutaway, flights both ways and the
+  whole incident (run in Task 12 Step 2).
+- [ ] **Step 4:** Commit `feat(viewer): show station cutaway in overview and flights`; push.
+
+### Task 15: ~720 px side-by-side support (owner decision 2A)
+
+**Files:**
+- Create: `src/camera/fov.ts`, `src/camera/fov.test.ts`, `e2e/narrow.spec.ts`
+- Modify: `src/camera/CameraRig.tsx`, `src/styles/app.css`, `src/hud/*`, `src/selection/placement.ts`,
+  `e2e/helpers.ts`, `README.md`
+
+**Interfaces:**
+- `fovFor(width: number, height: number): number`: exactly 50 at 1280×800 and 1440×900; widens as
+  the aspect narrows (86 at 720×900, as probed); applied on resize, shared with the e2e helpers.
+- Compact HUD from 720 px up to 1279 px: no clipped or overlapping element, no horizontal scroll;
+  logo, title, clock, day type, speed, connection icon + word, language toggle, nav and presets
+  stay usable and keyboard reachable. No change at ≥ 1280 px.
+- Disclaimer verbatim and fully visible at 720 px, never covered, clear of the preset control, on
+  the scene and the loading screen; popups and toasts fit.
+- [ ] **Step 1:** RED tests: `fovFor`; e2e at 720×780 and 720×900 × ID/EN: disclaimer, no
+  clipping/overlap, three toasts + two popups clear of the chip, real clicks from Peron on a train,
+  the platform and ESC-P2, and from the overview on a train.
+- [ ] **Step 2:** Implement; GREEN including every existing 1280/1440 spec; screenshots reviewed.
+- [ ] **Step 3:** Commit `feat(viewer): support 720 px side-by-side layout`; push.
 
 ---
 
