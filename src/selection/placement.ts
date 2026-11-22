@@ -73,8 +73,13 @@ interface Scored {
   cost: number;
 }
 
-/** The best place for one popup, given the rects it must not or should not cover. */
-function placeOne({ anchor, size, previous }: PopupRequest, ctx: PlaceContext, avoid: Rect[]): Scored {
+/** Places for one popup, cheapest first: the best one, and every candidate for a joint search. */
+function candidatesFor(
+  { anchor, size, previous }: PopupRequest,
+  ctx: PlaceContext,
+  avoid: Rect[],
+  everyPlace = false,
+): { best: Scored; all: Scored[] } {
   const { viewport, topInset, prefer } = ctx;
   const { width: w, height: h } = size;
   const minX = MARGIN;
@@ -108,23 +113,25 @@ function placeOne({ anchor, size, previous }: PopupRequest, ctx: PlaceContext, a
   const xs = [ideal.left, minX, maxX, ...taken.flatMap((o) => [o.left - MARGIN - w, o.right + MARGIN].map(clampX))];
   const ys = [ideal.top, minY, maxY, ...taken.flatMap((o) => [o.top - MARGIN - h, o.bottom + MARGIN].map(clampY))];
   let best: Scored = { rect: ideal, cost: cost(ideal) };
+  const all: Scored[] = [best];
   // Free: follow the anchor exactly, so a popup on a moving train moves with it.
-  if (best.cost === 0) return best;
-  {
-    for (const x of xs) {
-      for (const y of ys) {
-        const rect = rectAt(x, y, w, h);
-        const c = cost(rect);
-        if (c < best.cost) best = { rect, cost: c };
-      }
+  if (best.cost === 0 && !everyPlace) return { best, all };
+  for (const x of xs) {
+    for (const y of ys) {
+      const rect = rectAt(x, y, w, h);
+      const scored = { rect, cost: cost(rect) };
+      all.push(scored);
+      if (scored.cost < best.cost) best = scored;
     }
   }
-  if (previous && previous.right - previous.left === w && previous.bottom - previous.top === h) {
+  // Its place last frame, at its size now: a popup whose text re-wraps stays where it was.
+  if (previous) {
     const kept = rectAt(clampX(previous.left), clampY(previous.top), w, h);
-    const c = cost(kept);
-    if (c < HARD && c <= best.cost + STAY) return { rect: kept, cost: c };
+    const scored = { rect: kept, cost: cost(kept) };
+    all.push(scored);
+    if (scored.cost < HARD && scored.cost <= best.cost + STAY) best = scored;
   }
-  return best;
+  return { best, all };
 }
 
 /**
@@ -138,7 +145,7 @@ export function placePopups(requests: PopupRequest[], ctx: PlaceContext): Rect[]
     const avoid = [...ctx.avoid];
     let total = 0;
     for (const i of order) {
-      const { rect, cost } = placeOne(requests[i]!, ctx, avoid);
+      const { rect, cost } = candidatesFor(requests[i]!, ctx, avoid).best;
       rects[i] = rect;
       avoid.push(rect);
       total += cost;
@@ -148,7 +155,19 @@ export function placePopups(requests: PopupRequest[], ctx: PlaceContext): Rect[]
   const forward = run(requests.map((_, i) => i));
   if (requests.length < 2 || forward.cost < HARD) return forward.rects;
   const backward = run(requests.map((_, i) => requests.length - 1 - i));
-  return backward.cost < forward.cost ? backward.rects : forward.rects;
+  const greedy = backward.cost < forward.cost ? backward : forward;
+  if (requests.length !== 2 || greedy.cost < HARD) return greedy.rects;
+  // Neither order leaves room: search the two popups' places together.
+  const [first, second] = requests.map((r) => candidatesFor(r, ctx, ctx.avoid, true).all);
+  let pair = { rects: greedy.rects, cost: greedy.cost };
+  for (const a of first!) {
+    if (a.cost >= HARD) continue;
+    for (const b of second!) {
+      const cost = a.cost + b.cost + (overlaps(a.rect, b.rect) ? HARD : 0);
+      if (cost < pair.cost) pair = { rects: [a.rect, b.rect], cost };
+    }
+  }
+  return pair.rects;
 }
 
 /** One popup on its own (no previous place). */

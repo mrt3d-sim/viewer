@@ -156,6 +156,39 @@ describe('placePopups over time', () => {
     expect(seen.size).toBe(1);
   });
 
+  it('finds room for two popups whose anchors are close together', () => {
+    const narrow = { width: 720, height: 780 };
+    const chip720: Rect = { left: 267, top: 716, right: 704, bottom: 764 };
+    const size = { width: 280, height: 212 };
+    for (let y = 500; y <= 580; y += 10) {
+      for (const gap of [0, 10, 30, 60]) {
+        const [a, b] = placePopups(
+          [
+            { anchor: { x: 200, y }, size },
+            { anchor: { x: 200 + gap, y }, size },
+          ],
+          { viewport: narrow, topInset: 105, avoid: [chip720], prefer: [] },
+        );
+        const at = `anchors y ${y}, ${gap} px apart`;
+        expect(overlaps(a!, b!), `${at}: the two popups`).toBe(false);
+        expect(overlaps(a!, chip720) || overlaps(b!, chip720), `${at}: the chip`).toBe(false);
+      }
+    }
+  });
+
+  it('keeps its place when its height changes', () => {
+    const narrow = { width: 720, height: 780 };
+    const chip720: Rect = { left: 267, top: 716, right: 704, bottom: 764 };
+    const toasts: Rect[] = [121, 193, 265].map((top) => ({ left: 344, top, right: 704, bottom: top + 64 }));
+    const ctx = { viewport: narrow, topInset: 105, avoid: [chip720], prefer: toasts };
+    const [first] = placePopups([{ anchor: { x: 361, y: 373 }, size: { width: 280, height: 212 } }], ctx);
+    const [held] = placePopups(
+      [{ anchor: { x: 359, y: 373 }, size: { width: 280, height: 214 }, previous: first }],
+      ctx,
+    );
+    expect({ left: held!.left, top: held!.top }).toEqual({ left: first!.left, top: first!.top });
+  });
+
   it('moves the first popup when the second has no room beside it', () => {
     const narrow = { width: 720, height: 780 };
     const chip720: Rect = { left: 267, top: 716, right: 704, bottom: 764 };
