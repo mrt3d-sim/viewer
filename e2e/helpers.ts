@@ -136,6 +136,33 @@ export async function nextFrames(page: Page, count: number): Promise<void> {
   );
 }
 
+/**
+ * Lets a test skip WebGL draws. On CI's software renderer one Peron frame takes seconds and each DOM read waits
+ * for it, while state, projections, picking and DOM do not depend on drawing. Leave drawing on while loading
+ * if pixels are read later (the environment map is drawn once), and switch it on for every pixel check.
+ */
+export async function installDrawSwitch(page: Page, drawing = true): Promise<void> {
+  await page.addInitScript((initial) => {
+    const state = { drawing: initial };
+    Object.assign(window, { __draw: state });
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => void>;
+    for (const name of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'blitFramebuffer', 'clear']) {
+      const original = gl[name]!;
+      gl[name] = function (this: unknown, ...args: unknown[]) {
+        if (state.drawing) original.apply(this, args);
+      };
+    }
+  }, drawing);
+}
+
+/** With `on`, returns once a frame has been drawn in full. */
+export async function setDrawing(page: Page, on: boolean): Promise<void> {
+  await page.evaluate((drawing) => {
+    (window as unknown as { __draw: { drawing: boolean } }).__draw.drawing = drawing;
+  }, on);
+  if (on) await nextFrames(page, 2);
+}
+
 /** Holds matching requests until the returned function is called. */
 export async function holdRequests(page: Page, glob: string): Promise<() => void> {
   let release = (): void => {};

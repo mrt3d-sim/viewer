@@ -9,7 +9,9 @@ import {
   gotoViewer,
   goPreset,
   holdRequests,
+  installDrawSwitch,
   serveFixture,
+  setDrawing,
   setLang,
   snapshotAt,
   test,
@@ -87,8 +89,11 @@ for (const viewport of VIEWPORTS) {
           facilityOutage('GATE-1', 'critical', 3),
         ];
         await serveFixture(page, [withOutages(snapshotAt('07:16:30'), alerts)]);
+        // Only layout and stacking are read; the canvas is drawn for the screenshot.
+        await installDrawSwitch(page);
         await gotoViewer(page);
         await waitScene(page);
+        await setDrawing(page, false);
         await goPreset(page, 'platform');
         await clickTrain(page, 'TS-14', 1);
         await expect(page.locator('.popup-anchor')).toHaveCount(1);
@@ -134,6 +139,7 @@ for (const viewport of VIEWPORTS) {
         }
         await expectDisclaimer(page, chip, lang);
         await expectUncovered(chip);
+        await setDrawing(page, true);
         await shot(page, testInfo, 'popups-and-toasts');
       });
     });

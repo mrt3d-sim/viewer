@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, gotoViewer, openViewer, recordingBetween, serveFixture, test, toSeconds } from './helpers';
+import { expect, gotoViewer, installDrawSwitch, openViewer, recordingBetween, serveFixture, test, toSeconds } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -32,11 +32,7 @@ const EPOCH = Date.parse('2026-01-01T00:00:00Z');
 async function openOnFrameClock(page: Page, from: string): Promise<void> {
   await page.clock.install({ time: EPOCH });
   await page.clock.pauseAt(EPOCH + 1000);
-  await page.addInitScript(() => {
-    const gl = WebGL2RenderingContext.prototype;
-    const draws = ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced', 'blitFramebuffer', 'clear'] as const;
-    for (const draw of draws) gl[draw] = () => {};
-  });
+  await installDrawSwitch(page, false);
   await gotoViewer(page, { mockRate: 1 });
   await expect
     .poll(
