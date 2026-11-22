@@ -1,0 +1,402 @@
+import { readFileSync } from 'node:fs';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { PRESETS, type CameraPose, type PresetId } from '../src/camera/presets';
+import type { Alert, Snapshot, StreamMessage } from '../src/contracts/types';
+import { FACILITY_BOXES, type Vec3 } from '../src/scene/layout';
+import { applyMessage, type StationState } from '../src/state/reducer';
+
+export type Target =
+  | { kind: 'train'; id: string }
+  | { kind: 'platform'; track: number }
+  | { kind: 'facility'; id: string };
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+declare global {
+  interface Window {
+    __viewer?: {
+      readonly ready: boolean;
+      readonly assetsMode: 'manifest' | 'placeholder';
+      project(t: Target): Point | null;
+      trainX(id: string): number | null;
+      startFrameLog(id: string): void;
+      stopFrameLog(): number[];
+      simTime(): string | null;
+    };
+  }
+}
+
+export const DISCLAIMER_EN = 'Concept/demo — not an official MRT Jakarta product; data simulated.';
+export const DISCLAIMER_ID = 'Konsep/demo — bukan produk resmi MRT Jakarta; data disimulasikan.';
+
+export const VIEWPORTS = [
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+];
+
+const LOCAL = new Set(['localhost', '127.0.0.1']);
+
+/** Every test fails on a request or socket to another host, and on an uncaught page error. */
+export const test = base.extend<{ guards: void }>({
+  guards: [
+    async ({ context, page }, use) => {
+      const external: string[] = [];
+      const errors: string[] = [];
+      await context.route(
+        (url) => url.protocol.startsWith('http') && !LOCAL.has(url.hostname),
+        async (route) => {
+          external.push(route.request().url());
+          await route.abort();
+        },
+      );
+      page.on('websocket', (ws) => {
+        if (!LOCAL.has(new URL(ws.url()).hostname)) external.push(ws.url());
+      });
+      page.on('pageerror', (e) => errors.push(e.message));
+      await use();
+      expect(external, 'requests to non-local hosts').toEqual([]);
+      expect(errors, 'uncaught page errors').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };
+
+export async function setLang(page: Page, lang: 'id' | 'en'): Promise<void> {
+  await page.addInitScript((l) => localStorage.setItem('lang', l), lang);
+}
+
+export function catalog(lang: 'id' | 'en'): Record<string, string> {
+  return JSON.parse(readFileSync(new URL(`../src/i18n/${lang}.json`, import.meta.url), 'utf8')) as Record<string, string>;
+}
+
+export async function gotoViewer(page: Page, query: Record<string, string | number> = {}): Promise<void> {
+  const params = new URLSearchParams({ testHooks: '1' });
+  for (const [k, v] of Object.entries(query)) params.set(k, String(v));
+  await page.goto(`/?${params.toString()}`);
+}
+
+export async function waitHooks(page: Page): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => typeof window.__viewer), {
+      message: 'window.__viewer (test hooks) is missing',
+      timeout: 15_000,
+    })
+    .toBe('object');
+  await expect
+    .poll(() => page.evaluate(() => window.__viewer?.ready), { message: '__viewer.ready', timeout: 30_000 })
+    .toBe(true);
+}
+
+/** Scene ready and loading screen gone, which is when the fly-in starts. */
+export async function waitScene(page: Page): Promise<void> {
+  await waitHooks(page);
+  await page.waitForFunction(() => !document.querySelector('.splash'), undefined, { polling: 50, timeout: 30_000 });
+}
+
+export async function openViewer(page: Page, query: Record<string, string | number> = {}): Promise<void> {
+  await gotoViewer(page, query);
+  await waitScene(page);
+}
+
+export function simTime(page: Page): Promise<string> {
+  return page.evaluate(() => window.__viewer?.simTime() ?? '');
+}
+
+export function toSeconds(time: string): number {
+  return time.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+}
+
+export async function waitSimTime(page: Page, time: string, timeout = 30_000): Promise<void> {
+  await page.waitForFunction((t) => (window.__viewer?.simTime() ?? '') >= t, time, { polling: 100, timeout });
+}
+
+export function project(page: Page, target: Target): Promise<Point | null> {
+  return page.evaluate((t) => window.__viewer?.project(t) ?? null, target);
+}
+
+export async function nextFrames(page: Page, count: number): Promise<void> {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let left = n;
+        const step = () => {
+          left -= 1;
+          if (left <= 0) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    count,
+  );
+}
+
+/** Holds matching requests until the returned function is called. */
+export async function holdRequests(page: Page, glob: string): Promise<() => void> {
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(glob, async (route) => {
+    await held;
+    await route.continue();
+  });
+  return () => release();
+}
+
+const FIXTURE_FILE = new URL('../public/mock/bhi-weekday-am-peak.ndjson', import.meta.url);
+const FIXTURE_GLOB = '**/mock/bhi-weekday-am-peak.ndjson';
+
+interface Recorded {
+  message: StreamMessage;
+  state: StationState;
+}
+
+let recording: Recorded[] | undefined;
+
+function recorded(): Recorded[] {
+  if (recording) return recording;
+  let state: StationState | null = null;
+  const out: Recorded[] = [];
+  for (const line of readFileSync(FIXTURE_FILE, 'utf8').split('\n')) {
+    if (line.trim() === '') continue;
+    const message = JSON.parse(line) as StreamMessage;
+    const result = applyMessage(state, message);
+    if (result.kind !== 'applied') throw new Error(`fixture message ${message.seq} does not apply: ${result.kind}`);
+    state = result.state;
+    out.push({ message, state });
+  }
+  recording = out;
+  return out;
+}
+
+/** The recording's state after the last message at or before `time`, as a snapshot. */
+export function snapshotAt(time: string): Snapshot {
+  const at = recorded().filter((r) => r.message.sim_time <= time).at(-1);
+  if (!at) throw new Error(`nothing recorded at or before ${time}`);
+  return structuredClone(at.state.snapshot);
+}
+
+/** Every state the recording passes through at `time` (some sim seconds carry several messages). */
+export function snapshotsDuring(time: string): Snapshot[] {
+  return recorded()
+    .filter((r) => r.message.sim_time === time)
+    .map((r) => r.state.snapshot);
+}
+
+/** The recording between two sim times: a snapshot, then its unchanged deltas. */
+export function recordingBetween(from: string, to: string): StreamMessage[] {
+  const first = snapshotAt(from);
+  const rest = recorded()
+    .filter((r) => r.message.seq > first.seq && r.message.sim_time <= to)
+    .map((r) => r.message);
+  return [first, ...rest];
+}
+
+/**
+ * Serves `messages` in place of the mock fixture; a single snapshot replays unchanged, so the scene stays still.
+ * With `hold`, the data only arrives when the returned function is called.
+ */
+export async function serveFixture(page: Page, messages: StreamMessage[], hold = false): Promise<() => void> {
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  if (!hold) release();
+  const body = messages.map((m) => JSON.stringify(m)).join('\n');
+  await page.route(FIXTURE_GLOB, async (route) => {
+    await held;
+    await route.fulfill({ body, contentType: 'application/x-ndjson' });
+  });
+  return () => release();
+}
+
+export function facilityOutage(facility: string, severity: Alert['severity'], n: number): Alert {
+  return {
+    id: `alr-90${n}`,
+    key: 'alert.facility_out_of_service',
+    params: { facility_id: facility },
+    severity,
+    subject: { kind: 'facility', id: facility },
+    raised_at: '07:16:00',
+    incident_id: `inc-90${n}`,
+  } as Alert;
+}
+
+export function withOutages(snapshot: Snapshot, alerts: Alert[]): Snapshot {
+  const out = new Map(alerts.map((a) => [a.params['facility_id'], a.incident_id]));
+  return {
+    ...snapshot,
+    facilities: snapshot.facilities.map((f) =>
+      out.has(f.id) ? ({ ...f, status: 'out_of_service', incident_id: out.get(f.id) } as typeof f) : f,
+    ),
+    alerts,
+  };
+}
+
+/** StationCanvas camera at the supported full-width viewports. */
+const FOV = 50;
+
+function cameraAt(pose: CameraPose, width: number, height: number): PerspectiveCamera {
+  const camera = new PerspectiveCamera(FOV, width / height, 0.1, 2000);
+  camera.position.set(...pose.eye);
+  camera.lookAt(...pose.target);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+function viewportOf(page: Page): { width: number; height: number } {
+  const size = page.viewportSize();
+  if (!size) throw new Error('the page has no viewport');
+  return size;
+}
+
+/** Where a world point lands on screen with the camera at `pose`. */
+export function screenPoint(page: Page, pose: CameraPose, world: Vec3): Point {
+  const { width, height } = viewportOf(page);
+  const v = new Vector3(...world).project(cameraAt(pose, width, height));
+  return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height };
+}
+
+/** CSS pixels per metre at a world point's depth. */
+function pixelsPerMetre(page: Page, pose: CameraPose, world: Vec3): number {
+  const { width, height } = viewportOf(page);
+  const depth = -new Vector3(...world).applyMatrix4(cameraAt(pose, width, height).matrixWorldInverse).z;
+  return height / (2 * depth * Math.tan((FOV * Math.PI) / 360));
+}
+
+/** A facility each preset has on screen, used to see where the camera is. */
+export const LANDMARK = {
+  overview: 'GATE-1',
+  concourse: 'GATE-1',
+  platform: 'ESC-P2',
+} as const satisfies Record<PresetId, keyof typeof FACILITY_BOXES>;
+
+export const LANDED_PX = 1;
+
+export function distance(a: Point | null, b: Point | null): number {
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity;
+}
+
+export function landmarkAt(page: Page, preset: PresetId, pose: CameraPose = PRESETS[preset]): Point {
+  return screenPoint(page, pose, FACILITY_BOXES[LANDMARK[preset]].centre);
+}
+
+/** Waits until the hook projects the preset's landmark where that preset pose puts it. */
+export async function waitLanded(page: Page, preset: PresetId): Promise<void> {
+  const expected = landmarkAt(page, preset);
+  await expect
+    .poll(async () => distance(await project(page, { kind: 'facility', id: LANDMARK[preset] }), expected), {
+      message: `camera lands on the ${preset} preset`,
+      timeout: 30_000,
+    })
+    .toBeLessThanOrEqual(LANDED_PX);
+}
+
+export function presetPill(page: Page, preset: PresetId): Locator {
+  return page.locator('.camera-presets').getByRole('radio').nth(['overview', 'concourse', 'platform'].indexOf(preset));
+}
+
+export async function goPreset(page: Page, preset: PresetId): Promise<void> {
+  await presetPill(page, preset).click();
+  await waitLanded(page, preset);
+}
+
+/**
+ * Points on parts visible from the Peron preset. The pick points of the platforms and of a stopped train are
+ * hidden behind the escalators from there, as they would be for a person clicking.
+ */
+export const PERON_AIM = {
+  trainBody: (trainX: number, track: number): Vec3 => [trainX - 32, 1.6, track === 1 ? -5.1 : 5.1],
+  platformFloor: (track: 1 | 2): Vec3 => [-33, 0.05, track === 1 ? -4.4 : 4.4],
+  escalator2Foot: [-35.5, 1, 2] as Vec3,
+};
+
+/** True when the 3D canvas, not the HUD, a popup or a toast, is topmost at the point. */
+export function onScene(page: Page, p: Point): Promise<boolean> {
+  return page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.scene-slot') != null, p);
+}
+
+export async function clickScene(page: Page, p: Point): Promise<void> {
+  expect(await onScene(page, p), `scene is uncovered at ${p.x},${p.y}`).toBe(true);
+  await page.mouse.click(p.x, p.y);
+}
+
+export async function clickTrain(page: Page, id: string, track: number): Promise<void> {
+  const x = await page.evaluate((t) => window.__viewer?.trainX(t) ?? null, id);
+  expect(x, `trainX(${id})`).not.toBeNull();
+  await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.trainBody(x!, track)));
+}
+
+/** ESC-P2 at its projected pick point, or at its foot while a popup covers that. */
+export async function clickEscalator2(page: Page): Promise<void> {
+  const centre = await project(page, { kind: 'facility', id: 'ESC-P2' });
+  expect(centre, 'project(ESC-P2)').not.toBeNull();
+  const foot = screenPoint(page, PRESETS.platform, PERON_AIM.escalator2Foot);
+  await clickScene(page, (await onScene(page, centre!)) ? centre! : foot);
+}
+
+export function popup(page: Page, key: string): Locator {
+  return page.locator(`.popup-anchor[data-target="${key}"]`);
+}
+
+type Rgb = [red: number, green: number, blue: number];
+
+interface Clip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Colours at `points` (CSS px) of a screenshot, decoded by the browser. */
+export async function pixels(page: Page, points: Point[], clip: Clip): Promise<Rgb[]> {
+  const png = await page.screenshot({ clip, scale: 'css' });
+  return page.evaluate(
+    async ({ data, at }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      return at.map((p) => {
+        const d = ctx.getImageData(Math.round(p.x), Math.round(p.y), 1, 1).data;
+        return [d[0], d[1], d[2]] as [number, number, number];
+      });
+    },
+    { data: png.toString('base64'), at: points.map((p) => ({ x: p.x - clip.x, y: p.y - clip.y })) },
+  );
+}
+
+const ICON_SIZE_M = 1.4;
+/** The x-octagon is drawn at 72 % of the plate, on a 24-unit grid. */
+const ICON_UNIT = 0.72 / 24;
+
+/**
+ * Whether ESC-P2's marker is drawn, seen from the Peron preset: salmon cross and octagon with the dark plate
+ * between them. The escalator's red glow alone does not match.
+ */
+export async function escalator2MarkerShown(page: Page): Promise<boolean> {
+  const pose = PRESETS.platform;
+  // The marker sits 3 m above the platform, at the centre of the escalator's hit box.
+  const world = FACILITY_BOXES['ESC-P2'].centre;
+  const c = screenPoint(page, pose, world);
+  const u = pixelsPerMetre(page, pose, world) * ICON_SIZE_M * ICON_UNIT;
+  const at = (dx: number, dy: number): Point => ({ x: c.x + dx * u, y: c.y + dy * u });
+  const stroke = [at(0, 0), at(-2, -2), at(2, -2), at(-2, 2), at(2, 2), at(0, -10), at(0, 10), at(-10, 0), at(10, 0)];
+  const plate = [at(0, -6), at(0, 6), at(-6, 0), at(6, 0)];
+  const r = Math.ceil(12 * u);
+  const clip = { x: Math.floor(c.x - r), y: Math.floor(c.y - r), width: 2 * r, height: 2 * r };
+  const colours = await pixels(page, [...stroke, ...plate], clip);
+  const salmon = colours.slice(0, stroke.length).every(([red, green]) => red > 100 && red > green + 20);
+  const dark = colours.slice(stroke.length).every((rgb) => Math.max(...rgb) < 90);
+  return salmon && dark;
+}

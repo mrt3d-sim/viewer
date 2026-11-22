@@ -16,5 +16,18 @@
     "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "scripts", "e2e", "vite-plugins"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "scripts",
+    "e2e",
+    "vite-plugins",
+    "src/assets/facilityIds.ts",
+    "src/camera/presets.ts",
+    "src/contracts/schema.d.ts",
+    "src/contracts/types.ts",
+    "src/scene/layout.ts",
+    "src/state/reducer.ts",
+    "src/trains/trackMath.ts"
+  ]
 }

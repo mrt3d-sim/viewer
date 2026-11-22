@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import { Box3, Vector3, type Mesh, type Object3D } from 'three';
 import { pickRegistry } from '../scene/picking';
+import { projectPickPoint } from '../scene/pickPoint';
 import { placePopup, leaderEnd, type Rect } from './placement';
 import { Popup } from './Popup';
 import { popupElements } from './popupDom';
@@ -20,42 +20,6 @@ export function PopupLayer() {
   );
 }
 
-interface PickPoint {
-  object: Object3D;
-  local: Vector3;
-}
-
-const pickPoints = new WeakMap<Object3D, PickPoint>();
-
-/** Centre of the target's hit box (or of its bounds), in a descendant's local frame so moving trains carry it. */
-function pickPointOf(root: Object3D): PickPoint {
-  const cached = pickPoints.get(root);
-  if (cached) return cached;
-  let hit: Mesh | undefined;
-  root.traverse((o) => {
-    const m = o as Mesh;
-    if (!hit && m.isMesh && m.userData['pick'] === true) hit = m;
-  });
-  let point: PickPoint;
-  if (hit) {
-    const g = hit.geometry;
-    if (!g.boundingBox) g.computeBoundingBox();
-    const b = g.boundingBox as Box3;
-    point = { object: hit, local: b.getCenter(new Vector3()) };
-  } else {
-    root.updateWorldMatrix(true, true);
-    const b = new Box3().setFromObject(root);
-    point = { object: root, local: root.worldToLocal(b.getCenter(new Vector3())) };
-  }
-  pickPoints.set(root, point);
-  return point;
-}
-
-function shown(o: Object3D | null): boolean {
-  for (let p = o; p; p = p.parent) if (!p.visible) return false;
-  return true;
-}
-
 function relRect(el: Element | null, origin: DOMRect): Rect | null {
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -68,7 +32,6 @@ function insideSafe(a: { x: number; y: number }, vp: { width: number; height: nu
   return !chip || a.x < chip.left || a.x > chip.right || a.y < chip.top || a.y > chip.bottom;
 }
 
-const world = new Vector3();
 const lastAnchor = new Map<string, { x: number; y: number }>();
 
 interface Layout {
@@ -143,15 +106,9 @@ export function PopupTracker() {
       const obj = pickRegistry.get(key);
       let anchor: { x: number; y: number } | null = null;
       if (obj) {
-        const pp = pickPointOf(obj);
-        world.copy(pp.local);
-        pp.object.localToWorld(world);
-        world.project(camera);
-        if (shown(pp.object) && world.z > -1 && world.z < 1) {
-          const a = {
-            x: ((world.x + 1) / 2) * canvas.width + canvas.left - origin.left,
-            y: ((1 - world.y) / 2) * canvas.height + canvas.top - origin.top,
-          };
+        const p = projectPickPoint(obj, camera, canvas);
+        if (p) {
+          const a = { x: p.x + canvas.left - origin.left, y: p.y + canvas.top - origin.top };
           if (insideSafe(a, viewport, topInset, chip)) anchor = a;
         }
       }

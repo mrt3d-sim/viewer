@@ -1,0 +1,154 @@
+import { PRESETS } from '../src/camera/presets';
+import type { Platform, Train } from '../src/contracts/types';
+import type { Page } from '@playwright/test';
+import {
+  catalog,
+  clickEscalator2,
+  clickScene,
+  clickTrain,
+  expect,
+  goPreset,
+  openViewer,
+  PERON_AIM,
+  popup,
+  project,
+  recordingBetween,
+  screenPoint,
+  serveFixture,
+  snapshotAt,
+  snapshotsDuring,
+  test,
+  VIEWPORTS,
+} from './helpers';
+
+const ID = catalog('id');
+const EMPTY = '—';
+
+const percent = (fraction: number) => `${Math.round(fraction * 100)} %`;
+
+function delay(seconds: number): string {
+  return seconds === 0 ? EMPTY : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function trainRows(t: Train): Record<string, string> {
+  return {
+    Muatan: percent(t.load),
+    Status: ID[`train.state.${t.state}`]!,
+    Jalur: String(t.track),
+    Keterlambatan: delay(t.delay_s),
+  };
+}
+
+function platformRows(p: Platform): Record<string, string> {
+  return {
+    Menunggu: String(p.waiting),
+    Kepadatan: `${percent(p.occupancy)}·${ID[`crowd.${p.crowd_level}`]}`,
+    'Keberangkatan berikutnya': p.next_departure ?? EMPTY,
+  };
+}
+
+/** The popup's rows and the HUD clock, read in one task so both show the same store update. */
+function readPopup(page: Page, key: string): Promise<{ time: string; rows: Record<string, string> }> {
+  return page.evaluate((k) => {
+    const rows: Record<string, string> = {};
+    for (const row of Array.from(document.querySelectorAll(`[data-target="${k}"] .popup-row`))) {
+      rows[row.querySelector('dt')?.textContent ?? ''] = row.querySelector('dd')?.textContent ?? '';
+    }
+    return { time: document.querySelector('.sign-clock')?.textContent ?? '', rows };
+  }, key);
+}
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test('train, platform and escalator from Peron; the third replaces the oldest', async ({ page }, testInfo) => {
+      const state = snapshotAt('07:16:30');
+      await serveFixture(page, [state]);
+      await openViewer(page);
+      await goPreset(page, 'platform');
+
+      const train = state.trains.find((t) => t.id === 'TS-14')!;
+      await clickTrain(page, train.id, train.track);
+      await expect(popup(page, 'train:TS-14').locator('.popup-title')).toHaveText('Kereta TS-14');
+      expect((await readPopup(page, 'train:TS-14')).rows).toEqual(trainRows(train));
+      await page.screenshot({ path: testInfo.outputPath('train.png') });
+
+      // A train stands at this edge: the floor in front of it must still select the platform.
+      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platformFloor(1)));
+      await expect(popup(page, 'platform:1').locator('.popup-title')).toHaveText('Peron jalur 1');
+      expect((await readPopup(page, 'platform:1')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 1)!));
+      await expect(page.locator('.popup-anchor')).toHaveCount(2);
+
+      await clickEscalator2(page);
+      await expect(popup(page, 'facility:ESC-P2').locator('.popup-title')).toHaveText('Eskalator 2, peron');
+      await expect(popup(page, 'train:TS-14')).toHaveCount(0);
+      await expect(popup(page, 'platform:1')).toHaveCount(1);
+      await expect(page.locator('.popup-anchor')).toHaveCount(2);
+      expect((await readPopup(page, 'facility:ESC-P2')).rows).toEqual({
+        Jenis: 'Eskalator',
+        Status: 'Beroperasi',
+        Insiden: 'Tidak ada',
+      });
+      await page.screenshot({ path: testInfo.outputPath('third-replaces-oldest.png') });
+
+      await page.keyboard.press('Escape');
+      await expect(popup(page, 'facility:ESC-P2')).toHaveCount(0);
+      await expect(popup(page, 'platform:1')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.popup-anchor')).toHaveCount(0);
+    });
+
+    test('gate from the concourse preset', async ({ page }, testInfo) => {
+      await serveFixture(page, [snapshotAt('07:16:30')]);
+      await openViewer(page);
+      await goPreset(page, 'concourse');
+      const at = await project(page, { kind: 'facility', id: 'GATE-1' });
+      expect(at, 'project(GATE-1)').not.toBeNull();
+      await clickScene(page, at!);
+      await expect(popup(page, 'facility:GATE-1').locator('.popup-title')).toHaveText('Gerbang tiket 1, concourse');
+      expect((await readPopup(page, 'facility:GATE-1')).rows).toEqual({
+        Jenis: 'Gerbang tiket',
+        Status: 'Beroperasi',
+        Insiden: 'Tidak ada',
+      });
+      await page.screenshot({ path: testInfo.outputPath('gate.png') });
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.popup-anchor')).toHaveCount(0);
+    });
+
+    test('load changes during boarding without reopening', async ({ page }) => {
+      await serveFixture(page, recordingBetween('06:58:15', '06:58:55'));
+      await openViewer(page, { mockRate: 4 });
+      await goPreset(page, 'platform');
+      await clickTrain(page, 'TS-11', 2);
+      const box = popup(page, 'train:TS-11');
+      await expect(box.locator('.popup-title')).toHaveText('Kereta TS-11');
+
+      // The highlight lasts 600 ms, shorter than a slow poll, so it is recorded in the page.
+      await box.evaluate((el) => {
+        el.setAttribute('data-e2e-opened', 'true');
+        new MutationObserver((records) => {
+          for (const r of records) {
+            const cell = r.target as HTMLElement;
+            if (cell.tagName !== 'DD' || cell.getAttribute('data-changed') !== 'true') continue;
+            if (cell.previousElementSibling?.textContent === 'Muatan') el.setAttribute('data-e2e-changed', 'true');
+          }
+        }).observe(el, { subtree: true, attributes: true, attributeFilter: ['data-changed'] });
+      });
+
+      const before = await readPopup(page, 'train:TS-11');
+      await expect
+        .poll(async () => (await readPopup(page, 'train:TS-11')).rows['Muatan'], { timeout: 20_000 })
+        .not.toBe(before.rows['Muatan']);
+      await expect(box).toHaveAttribute('data-e2e-changed', 'true');
+      await expect(box).toHaveAttribute('data-e2e-opened', 'true');
+
+      const after = await readPopup(page, 'train:TS-11');
+      for (const seen of [before, after]) {
+        const stored = snapshotsDuring(seen.time).map((s) => trainRows(s.trains.find((t) => t.id === 'TS-11')!));
+        expect(stored, `popup values at ${seen.time}`).toContainEqual(seen.rows);
+      }
+    });
+  });
+}
