@@ -263,6 +263,13 @@ const PLATFORM_SHOWN: Record<1 | 2, Vec3[]> = {
   2: PLATFORM_MIDDLE[2],
 };
 
+/** 11 points along a stair's length at the height and depth of its overview aim. */
+const alongStair = (id: 'STR-C1' | 'STR-P5'): Vec3[] => {
+  const { centre, size } = FACILITY_BOXES[id];
+  const [, y, z] = OVERVIEW_AIM[`facility:${id}`];
+  return Array.from({ length: 11 }, (_, i) => [centre[0] - size[0] / 2 + (size[0] * i) / 10, y, z]);
+};
+
 async function clickOpensNothing(page: Page, at: Point): Promise<void> {
   await clickScene(page, at);
   await nextFrames(page, 3);
@@ -331,6 +338,17 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
+    // Covered, not small: the entrance canopy blocks STR-C1 and STR-C2 stands in front of STR-P5 (owner, M1.8 V2).
+    test('STR-C1 and STR-P5 open from the overview where they show', async ({ page }) => {
+      await serveStates(page, [EMPTY]);
+      await openOverview(page);
+      const least = { 'STR-C1': 1, 'STR-P5': 8 } as const;
+      for (const id of ['STR-C1', 'STR-P5'] as const) {
+        const opened = await opensAt(page, `facility:${id}`, alongStair(id));
+        console.log(`facility:${id} overview ${viewport.width}x${viewport.height}: ${opened}/11`);
+        expect.soft(opened, `${id} opens`).toBeGreaterThanOrEqual(least[id]);
+      }
+    });
 
     test('only the drawn part of a train past the end wall is clickable', async ({ page }) => {
       await serveFixture(page, [AT_END_WALL]);
