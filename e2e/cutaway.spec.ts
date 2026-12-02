@@ -333,7 +333,10 @@ for (const viewport of VIEWPORTS) {
           const shown = await opensAt(page, key, PLATFORM_SHOWN[track]);
           const middle = await opensAt(page, key, PLATFORM_MIDDLE[track]);
           console.log(`${key} overview ${size}, ${state}: ${shown}/10 where shown, ${middle}/10 on the middle line`);
-          expect.soft(shown, `${key} opens, ${state}`).toBeGreaterThanOrEqual(8);
+          // The placeholder scene (CI, no manifest) has no screen-door rail, so a track 1 train shows on that line.
+          if (track === 2 || (await page.evaluate(() => window.__viewer!.assetsMode)) === 'manifest') {
+            expect.soft(shown, `${key} opens, ${state}`).toBeGreaterThanOrEqual(8);
+          }
         }
       });
     }
