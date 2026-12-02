@@ -1,11 +1,11 @@
 import { HitVolume } from './HitVolume';
-import { PLATFORM_2_REACH, PLATFORM_HALVES, type Track } from './layout';
+import { PLATFORM_HALVES, PLATFORM_REACH, type Track } from './layout';
 import { PickArea, Pickable } from './Pickable';
 import { spareRaycast } from './picking';
 
 const TRACKS: readonly Track[] = [1, 2];
 
-/** Each platform's floor half, and platform 2's raised volume for the cutaway. */
+/** Each platform's floor half, and its raised volume for the cutaway. */
 export function PlatformVolumes() {
   return (
     <>
@@ -14,14 +14,12 @@ export function PlatformVolumes() {
           <HitVolume centre={PLATFORM_HALVES[track].centre}>
             <boxGeometry args={PLATFORM_HALVES[track].size} />
           </HitVolume>
-          {track === 2 ? (
-            <PickArea>
-              <mesh position={PLATFORM_2_REACH.centre} raycast={spareRaycast} userData={{ spare: true }}>
-                <boxGeometry args={PLATFORM_2_REACH.size} />
-                <meshBasicMaterial visible={false} />
-              </mesh>
-            </PickArea>
-          ) : null}
+          <PickArea>
+            <mesh position={PLATFORM_REACH[track].centre} raycast={spareRaycast} userData={{ spare: true }}>
+              <boxGeometry args={PLATFORM_REACH[track].size} />
+              <meshBasicMaterial visible={false} />
+            </mesh>
+          </PickArea>
         </Pickable>
       ))}
     </>
