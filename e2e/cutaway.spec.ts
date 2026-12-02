@@ -238,18 +238,30 @@ async function clickOpens(page: Page, key: string, at: Point): Promise<void> {
   await expect(page.locator('.popup-anchor')).toHaveCount(0);
 }
 
-/** Clicks along platform 2 and counts those that open it. */
-async function platform2Opened(page: Page): Promise<number> {
+/** Clicks each point in the overview and counts those that open `key`. */
+async function opensAt(page: Page, key: string, world: Vec3[]): Promise<number> {
   let opened = 0;
-  for (let i = 0; i < 10; i++) {
-    await clickScene(page, screenPoint(page, overview, [-63 + 14 * i, 0, 2.5]));
+  for (const w of world) {
+    await clickScene(page, screenPoint(page, overview, w));
     await nextFrames(page, 2);
-    if ((await popup(page, 'platform:2').count()) === 1) opened++;
+    if ((await popup(page, key).count()) === 1) opened++;
     await page.keyboard.press('Escape');
     await expect(page.locator('.popup-anchor')).toHaveCount(0);
   }
   return opened;
 }
+
+const ALONG_PLATFORM = Array.from({ length: 10 }, (_, i) => -63 + 14 * i);
+/** The M1.6 sampling: each platform's middle line. Platform 1's lies behind the centre stairs and escalators. */
+const PLATFORM_MIDDLE: Record<1 | 2, Vec3[]> = {
+  1: ALONG_PLATFORM.map((x) => [x, 0, -2.5]),
+  2: ALONG_PLATFORM.map((x) => [x, 0, 2.5]),
+};
+/** Where each platform shows beyond the centre facilities: platform 1 up to its far screen-door rail. */
+const PLATFORM_SHOWN: Record<1 | 2, Vec3[]> = {
+  1: ALONG_PLATFORM.map((x) => [x, 2.6, -4.9]),
+  2: PLATFORM_MIDDLE[2],
+};
 
 async function clickOpensNothing(page: Page, at: Point): Promise<void> {
   await clickScene(page, at);
@@ -303,13 +315,22 @@ for (const viewport of VIEWPORTS) {
       for (const [key, world] of Object.entries(FLOOR_AIM)) await clickOpens(page, key, screenPoint(page, overview, world));
     });
 
-    test('platform 2 is easy to hit from the overview, with and without trains', async ({ page }) => {
-      await serveStates(page, [EMPTY, BUSY]);
-      await openOverview(page);
-      expect.soft(await platform2Opened(page), 'platform 2 opens, no trains').toBeGreaterThanOrEqual(8);
-      await advance(page);
-      expect.soft(await platform2Opened(page), 'platform 2 opens, a train at each edge').toBeGreaterThanOrEqual(8);
-    });
+    for (const track of [1, 2] as const) {
+      test(`platform ${track} is easy to hit from the overview, with and without trains`, async ({ page }) => {
+        await serveStates(page, [EMPTY, BUSY]);
+        await openOverview(page);
+        const key = `platform:${track}`;
+        const size = `${viewport.width}x${viewport.height}`;
+        for (const state of ['no trains', 'a train at each edge']) {
+          if (state !== 'no trains') await advance(page);
+          const shown = await opensAt(page, key, PLATFORM_SHOWN[track]);
+          const middle = await opensAt(page, key, PLATFORM_MIDDLE[track]);
+          console.log(`${key} overview ${size}, ${state}: ${shown}/10 where shown, ${middle}/10 on the middle line`);
+          expect.soft(shown, `${key} opens, ${state}`).toBeGreaterThanOrEqual(8);
+        }
+      });
+    }
+
 
     test('only the drawn part of a train past the end wall is clickable', async ({ page }) => {
       await serveFixture(page, [AT_END_WALL]);
