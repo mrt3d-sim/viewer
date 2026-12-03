@@ -3,6 +3,8 @@ import { loadManifest, type StationManifest } from './assets/manifest';
 import { CameraRig, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
 import { readConfig } from './config';
+import { AppBoundary } from './errors/AppBoundary';
+import { SceneBoundary } from './errors/SceneBoundary';
 import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
 import { I18nProvider } from './i18n/I18nProvider';
@@ -33,6 +35,7 @@ function Shell() {
   const [manifest, setManifest] = useState<StationManifest | null | undefined>(undefined);
   const [progress, setProgress] = useState(0);
   const [assetsMode, setAssetsMode] = useState<AssetsMode | null>(null);
+  const [sceneFailed, setSceneFailed] = useState(false);
   const ready = assetsMode !== null;
 
   useEffect(() => {
@@ -53,16 +56,18 @@ function Shell() {
   return (
     <div className="app">
       <main className="scene-slot">
-        {manifest !== undefined ? (
-          <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady}>
-            <CameraRig started={!loading} request={shot} overlay={crossfade} />
-            <PopupTracker />
-            <SelectionOutline />
-            {config.testHooks ? (
-              <TestHooks ready={ready} assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')} />
-            ) : null}
-          </StationCanvas>
-        ) : null}
+        <SceneBoundary onFail={() => setSceneFailed(true)}>
+          {manifest !== undefined ? (
+            <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady}>
+              <CameraRig started={!loading} request={shot} overlay={crossfade} />
+              <PopupTracker />
+              <SelectionOutline />
+              {config.testHooks ? (
+                <TestHooks ready={ready} assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')} />
+              ) : null}
+            </StationCanvas>
+          ) : null}
+        </SceneBoundary>
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
       </main>
       <PopupLayer />
@@ -72,7 +77,7 @@ function Shell() {
         onPreset={(id) => setShot({ id, durationMs: loading ? FLY_IN_MS : PRESET_MS })}
       />
       <Toasts />
-      {loading ? (
+      {loading && !sceneFailed ? (
         <LoadingScreen
           progress={ready ? 1 : progress}
           ready={ready}
@@ -86,12 +91,14 @@ function Shell() {
 
 export function App() {
   return (
-    <I18nProvider>
-      <StoreProvider store={store}>
-        <SelectionProvider store={selection}>
-          <Shell />
-        </SelectionProvider>
-      </StoreProvider>
-    </I18nProvider>
+    <AppBoundary>
+      <I18nProvider>
+        <StoreProvider store={store}>
+          <SelectionProvider store={selection}>
+            <Shell />
+          </SelectionProvider>
+        </StoreProvider>
+      </I18nProvider>
+    </AppBoundary>
   );
 }
