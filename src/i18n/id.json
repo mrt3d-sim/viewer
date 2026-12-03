@@ -44,6 +44,8 @@
   "hud.speed": "{n}×",
   "hud.speed_label": "Kecepatan simulasi {n}×",
   "hud.paused": "Dijeda",
+  "hud.crowd.group": "Kepadatan peron",
+  "hud.crowd.track": "Peron jalur {track}",
   "splash.progress": "Memuat stasiun… {pct} %",
   "alert.severity.info": "Info",
   "alert.severity.warning": "Peringatan",

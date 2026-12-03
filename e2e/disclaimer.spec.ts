@@ -151,6 +151,19 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS]) {
         }
         await expectDisclaimer(page, chip, lang);
         await expectUncovered(chip);
+
+        // Decision 74: each platform's crowd level stays readable, whole and clear of popups, toasts and the chip.
+        const labels = page.locator('.crowd-labels');
+        await expect(labels.locator('dt')).toHaveText(lang === 'id' ? ['Peron jalur 1', 'Peron jalur 2'] : ['Platform track 1', 'Platform track 2']);
+        await expect(labels.locator('dd svg')).toHaveCount(2);
+        await expectUncovered(labels);
+        const l = (await labels.boundingBox())!;
+        expect(l.x >= 0 && l.y >= 0 && l.x + l.width <= viewport.width && l.y + l.height <= viewport.height, 'labels on screen').toBe(true);
+        for (const el of [...(await popups.all()), ...(await toasts.all()), chip]) {
+          const r = (await el.boundingBox())!;
+          const apart = r.x >= l.x + l.width || l.x >= r.x + r.width || r.y >= l.y + l.height || l.y >= r.y + r.height;
+          expect(apart, `${JSON.stringify(r)} is clear of the crowd labels ${JSON.stringify(l)}`).toBe(true);
+        }
         await drawFrames(page);
         await shot(page, testInfo, 'popups-and-toasts');
       });

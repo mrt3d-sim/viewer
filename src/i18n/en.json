@@ -44,6 +44,8 @@
   "hud.speed": "{n}×",
   "hud.speed_label": "Simulation speed {n}×",
   "hud.paused": "Paused",
+  "hud.crowd.group": "Platform crowding",
+  "hud.crowd.track": "Platform track {track}",
   "splash.progress": "Loading station… {pct} %",
   "alert.severity.info": "Info",
   "alert.severity.warning": "Warning",

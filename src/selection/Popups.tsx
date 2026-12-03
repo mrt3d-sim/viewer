@@ -41,6 +41,8 @@ interface Layout {
   canvas: DOMRect;
   hudTop: Rect | null;
   chip: Rect | null;
+  /** Always-visible platform crowd labels (decision 74): never covered, like the chip. */
+  labels: Rect | null;
   /** Toasts and camera presets. */
   prefer: Rect[];
 }
@@ -65,6 +67,7 @@ export function readLayout(canvas: HTMLElement): Layout {
     canvas: canvas.getBoundingClientRect(),
     hudTop: relRect(document.querySelector('.hud-top'), origin),
     chip: relRect(document.querySelector('.disclaimer-chip'), origin),
+    labels: relRect(document.querySelector('.crowd-labels'), origin),
     prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...(pills ? [pills] : [])],
   };
 }
@@ -77,6 +80,7 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     const hud = document.querySelector('.hud-top');
     const chipEl = document.querySelector('.disclaimer-chip');
     const presets = document.querySelector('.hud-bottom-left');
+    const labels = document.querySelector('.crowd-labels');
     const stack = document.querySelector<HTMLElement>('.toast-stack');
     const measure = () => {
       layout.current = readLayout(gl.domElement);
@@ -84,7 +88,7 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     measure();
     window.addEventListener('resize', measure);
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    for (const el of [layer, hud, chipEl, presets, stack, gl.domElement]) if (el && ro) ro.observe(el);
+    for (const el of [layer, hud, chipEl, presets, labels, stack, gl.domElement]) if (el && ro) ro.observe(el);
     const mo = stack ? new MutationObserver(measure) : null;
     if (stack) mo?.observe(stack, { childList: true, characterData: true, subtree: true });
     return () => {
@@ -116,7 +120,7 @@ export function PopupTracker() {
     for (const k of lastRect.keys()) if (!popupElements.has(k)) lastRect.delete(k);
     const l = layout.current;
     if (popupElements.size === 0 || !l) return;
-    const { origin, canvas, hudTop, chip, prefer } = l;
+    const { origin, canvas, hudTop, chip, labels, prefer } = l;
     const topInset = hudTop?.bottom ?? 0;
     const viewport = { width: origin.width, height: origin.height };
 
@@ -143,7 +147,7 @@ export function PopupTracker() {
     });
     const rects = placePopups(
       entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
-      { viewport, topInset, avoid: chip ? [chip] : [], prefer },
+      { viewport, topInset, avoid: [chip, labels].filter((r) => r !== null), prefer },
     );
     entries.forEach(({ key, el, box, dot, lines }, i) => {
       const r = rects[i]!;
