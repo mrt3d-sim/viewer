@@ -15,6 +15,7 @@ import {
   nextFrames,
   openViewer,
   popup,
+  recordingBetween,
   screenPoint,
   serveFixture,
   simTime,
@@ -26,6 +27,8 @@ import {
   watchMarker,
   withOutages,
 } from './helpers';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -222,8 +225,17 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
     };
   });
   const links = () => page.evaluate(() => (window as unknown as { __links: string[] }).__links);
-  // Held until the camera is on Peron, so the baseline is taken before the outage however slow the load.
-  const start = await holdRequests(page, '**/mock/bhi-weekday-am-peak.ndjson');
+  // Held until the camera is on Peron, so the baseline is taken before the outage however slow the load. The
+  // outage arrives as a delta and then lasts: in the recording it clears after 7 s at 60x, too soon for a slow
+  // software renderer to be sampled while it shows.
+  const recording = recordingBetween('06:55:00', '07:05:00');
+  const last = recording.at(-1)!;
+  const lasting: Snapshot = {
+    ...snapshotAt('07:05:00'),
+    seq: last.seq + 1,
+    emitted_at: new Date(Date.parse(last.emitted_at) + DAY_MS).toISOString(),
+  };
+  const start = await serveFixture(page, [...recording, lasting], true);
   await openViewer(page, { mockRate: 60 });
   await goPreset(page, 'platform');
   expect(await simTime(page), 'held before the outage').not.toMatch(/^07:(0[5-9]|[1-5])/);
