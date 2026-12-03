@@ -52,7 +52,7 @@ async function advanceState(page: Page): Promise<void> {
   await page.clock.fastForward(HOUR_MS);
 }
 
-const HUD_PARTS = '.sign-brand > img, .sign-title, .sign-status > *, .mock-banner, .hud-bottom-left, .disclaimer-chip';
+const HUD_PARTS = '.sign-brand > img, .sign-title, .sign-status > *, .sign-nav > *, .mock-banner, .hud-bottom-left, .disclaimer-chip';
 
 for (const viewport of NARROW_VIEWPORTS) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {

@@ -254,7 +254,8 @@ for (const speed of NFR07_SPEEDS) {
     const dashboard = await openDashboard(page);
     const controls = dashboard.locator('[data-area=controls]');
     await controls.getByRole('radio', { name: `${speed}×`, exact: true }).click();
-    for (const p of [page, dashboard]) await expect(p.locator('.sign-status .sign-num')).toHaveText(`${speed}×`);
+    await expect(page.locator('.sign-status .sign-num [aria-hidden]')).toHaveText(`${speed}×`);
+    await expect(dashboard.locator('.sign-status .sign-num')).toHaveText(`${speed}×`);
 
     await goPreset(page, 'platform');
     await watchMarker(page);
