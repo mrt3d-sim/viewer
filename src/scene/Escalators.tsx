@@ -3,57 +3,54 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Mesh, Object3D } from 'three';
 import { outOfService } from '../alerts/outages';
 import type { Anchors } from '../assets/anchors';
-import { disposeObject } from '../assets/useStationAssets';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
 import { useStationStore } from '../state/StoreProvider';
-import { CONCOURSE_Y, ESCALATOR_PRIMITIVE_IDS, ESCALATOR_PROP_IDS, STREET_Y } from './layout';
+import { ESCALATOR_CONCOURSE_IDS, ESCALATOR_PROP_IDS } from './layout';
 import { registerOutline } from './picking';
-import { slopedEscalator } from './Placeholders';
 import { advanceSteps, makeMovingSteps, restoreSteps, updateStepsAxis, type MovingSteps } from './stepsMaterial';
 import { useReducedMotion } from './useReducedMotion';
 
-/** Facility id → `escalator-steps` node (ESC-P1..P4 prop and ESC-C1..C4 primitives). */
+/** Facility id → steps node (`escalator-steps` / `escalator-concourse-steps`) of every placed escalator. */
 export const escalatorSteps = new Map<FacilityId, Object3D>();
 
+interface Placed {
+  id: FacilityId;
+  object: Object3D;
+  steps: Object3D | undefined;
+}
+
 /**
- * Escalator prop at the ESC-P1..P4 anchors (anchor transform; front +Z, lower landing −X).
- * ESC-C1..C4 (5.5 m rise, no prop) are sloped primitives rising toward +X from the concourse.
+ * Escalator props at their anchors (front +Z, lower landing −X): `escalator` at ESC-P1..P4 (6.0 m rise),
+ * `escalator-concourse` at ESC-C1..C4 (5.5 m, concourse to street).
  * Steps scroll only while in service (VIEW-09) and never under reduced motion (DESIGN exempts trains only).
  */
-export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors }) {
+export function Escalators({ platform, concourse, anchors }: { platform: Object3D; concourse: Object3D; anchors: Anchors }) {
   const store = useStationStore();
   const reduced = useReducedMotion();
   const moving = useRef<{ id: FacilityId; steps: MovingSteps }[]>([]);
   const outages = useRef({ version: -1, ids: new Set<string>() });
   const placed = useMemo(() => {
-    const out: { id: FacilityId; object: Object3D }[] = [];
-    for (const id of ESCALATOR_PROP_IDS) {
-      const anchor = anchors.get(id);
-      if (!anchor) continue;
-      const c = prop.clone(true);
-      c.applyMatrix4(anchor);
-      out.push({ id, object: c });
+    const out: Placed[] = [];
+    const sets = [
+      [platform, ESCALATOR_PROP_IDS, 'escalator-steps'],
+      [concourse, ESCALATOR_CONCOURSE_IDS, 'escalator-concourse-steps'],
+    ] as const;
+    for (const [prop, ids, stepsName] of sets) {
+      for (const id of ids) {
+        const anchor = anchors.get(id);
+        if (!anchor) continue;
+        const object = prop.clone(true);
+        object.applyMatrix4(anchor);
+        out.push({ id, object, steps: object.getObjectByName(stepsName) });
+      }
     }
     return out;
-  }, [prop, anchors]);
+  }, [platform, concourse, anchors]);
 
-  const primitives = useMemo(() => {
-    const out: { id: FacilityId; object: Object3D }[] = [];
-    for (const id of ESCALATOR_PRIMITIVE_IDS) {
-      const anchor = anchors.get(id);
-      if (!anchor) continue;
-      const e = slopedEscalator(id, STREET_Y - CONCOURSE_Y);
-      e.applyMatrix4(anchor);
-      out.push({ id, object: e });
-    }
-    return out;
-  }, [anchors]);
-
-  // Declared before the disposal effect: its cleanup must put the original materials back first.
   useEffect(() => {
     const list: { id: FacilityId; steps: MovingSteps }[] = [];
-    for (const { id, object } of [...placed, ...primitives]) {
-      object.getObjectByName('escalator-steps')?.traverse((o) => {
+    for (const { id, steps } of placed) {
+      steps?.traverse((o) => {
         if ((o as Mesh).isMesh) list.push({ id, steps: makeMovingSteps(o as Mesh) });
       });
     }
@@ -62,7 +59,7 @@ export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors
       moving.current = [];
       list.forEach(({ steps }) => restoreSteps(steps));
     };
-  }, [placed, primitives]);
+  }, [placed]);
 
   useFrame((_, delta) => {
     const seen = outages.current;
@@ -78,27 +75,21 @@ export function Escalators({ prop, anchors }: { prop: Object3D; anchors: Anchors
     }
   });
 
-  useEffect(() => () => primitives.forEach((p) => disposeObject(p.object)), [primitives]);
-
   useEffect(() => {
-    const offs = [...placed, ...primitives].map(({ id, object }) => registerOutline(`facility:${id}`, [object]));
+    const offs = placed.map(({ id, object }) => registerOutline(`facility:${id}`, [object]));
     return () => offs.forEach((off) => off());
-  }, [placed, primitives]);
+  }, [placed]);
 
   useEffect(() => {
-    const all = [...placed, ...primitives];
-    for (const { id, object } of all) {
-      const steps = object.getObjectByName('escalator-steps');
-      if (steps) escalatorSteps.set(id, steps);
-    }
+    for (const { id, steps } of placed) if (steps) escalatorSteps.set(id, steps);
     return () => {
-      for (const { id } of all) escalatorSteps.delete(id);
+      for (const { id } of placed) escalatorSteps.delete(id);
     };
-  }, [placed, primitives]);
+  }, [placed]);
 
   return (
     <group name="escalators">
-      {[...placed, ...primitives].map(({ id, object }) => (
+      {placed.map(({ id, object }) => (
         <primitive key={id} object={object} />
       ))}
     </group>

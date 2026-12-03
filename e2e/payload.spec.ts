@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Response } from '@playwright/test';
+import { ASSET_IDS } from '../src/assets/manifest';
 import { expect, gotoViewer, test, waitHooks } from './helpers';
 
 const MAX_BYTES = 40_000_000;
@@ -21,7 +22,7 @@ test('initial payload is at most 40 MB and same-host only (NFR-02)', async ({ pa
   expect(await page.evaluate(() => window.__viewer!.assetsMode), 'a served manifest loads every asset').toBe('manifest');
 
   const untilReady = responses.filter((r) => r.url().startsWith('http'));
-  expect(untilReady.filter((r) => r.url().endsWith('.glb')).length, 'station models loaded').toBeGreaterThanOrEqual(8);
+  expect(untilReady.filter((r) => r.url().endsWith('.glb')).length, 'station models loaded').toBeGreaterThanOrEqual(ASSET_IDS.length);
   let bytes = 0;
   for (const r of untilReady) bytes += (await r.body()).length;
   console.log(`NFR-02 payload until ready: ${bytes} B in ${untilReady.length} responses`);

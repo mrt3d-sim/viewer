@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import type { Mesh, WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
+import { Group, type Mesh, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FacilityState } from '../contracts/types';
 import { StoreProvider } from '../state/StoreProvider';
@@ -45,15 +45,19 @@ function setReduced(value: boolean): void {
   });
 }
 
-/** Runs the component's hooks without a WebGL root; returns a reader of ESC-P2's step phase. */
-function mount(status: FacilityState['status']): () => number {
+/** Runs the component's hooks without a WebGL root; returns a reader of the escalator's step phase. */
+function mount(status: FacilityState['status'], id: 'ESC-P2' | 'ESC-C3' = 'ESC-P2'): () => number {
   const store = createStationStore();
-  store.receive(makeSnapshot(1, { facilities: [{ id: 'ESC-P2', status }] }));
+  store.receive(makeSnapshot(1, { facilities: [{ id, status }] }));
   const { props, anchors } = createPlaceholderAssets();
-  renderHook(() => Escalators({ prop: props.escalator, anchors }), {
+  // Like GLTFLoader's gltf.scene: an unnamed group above the node named after the prop.
+  const asLoaded = (o: Object3D) => new Group().add(o);
+  const platform = asLoaded(props.escalator);
+  const concourse = asLoaded(props['escalator-concourse']);
+  renderHook(() => Escalators({ platform, concourse, anchors }), {
     wrapper: ({ children }) => <StoreProvider store={store}>{children}</StoreProvider>,
   });
-  const mesh = escalatorSteps.get('ESC-P2') as Mesh;
+  const mesh = escalatorSteps.get(id) as Mesh;
   const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' } as WebGLProgramParametersWithUniforms;
   const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   material?.onBeforeCompile(shader, {} as WebGLRenderer);
@@ -78,6 +82,18 @@ describe('Escalators steps', () => {
     const phase = mount('out_of_service');
     loop.frame({}, 0.1);
     expect(phase()).toBe(0);
+  });
+
+  it('stand still on a concourse escalator out of service, like ESC-P', () => {
+    const stopped = mount('out_of_service', 'ESC-C3');
+    loop.frame({}, 0.1);
+    expect(stopped()).toBe(0);
+  });
+
+  it('advance on a concourse escalator in service', () => {
+    const phase = mount('in_service', 'ESC-C3');
+    loop.frame({}, 0.1);
+    expect(phase()).toBeCloseTo(0.05);
   });
 
   it('follow a change of the reduced-motion setting', () => {
