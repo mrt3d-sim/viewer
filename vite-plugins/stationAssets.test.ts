@@ -104,7 +104,7 @@ describe('stationAssets', () => {
     rmSync(out, { recursive: true, force: true });
   });
 
-  it('closeBundle writes nothing when a dev server, a preview or Vitest closes', () => {
+  it('closeBundle writes nothing when a development server, a preview or Vitest closes', () => {
     const out = mkdtempSync(join(tmpdir(), 'station-serve-'));
     const p = stationAssets({ dir, base: '/assets' });
     (p.configResolved as (c: unknown) => void)({ command: 'serve', root: out, build: { outDir: 'dist' } });
