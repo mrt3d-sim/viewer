@@ -69,5 +69,10 @@
   "popup.occupancy": "Occupancy",
   "nav.web": "Home",
   "nav.dashboard": "Dashboard",
-  "scene.label": "3D station view"
+  "scene.label": "3D station view",
+  "error.scene.title": "The 3D view can’t be shown",
+  "error.scene.body": "Something went wrong drawing the station. Reload the page to try again.",
+  "error.app.title": "The simulation can’t be shown",
+  "error.app.body": "Something unexpected went wrong. Reload the page to try again.",
+  "error.reload": "Reload"
 }
