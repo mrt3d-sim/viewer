@@ -452,7 +452,9 @@ test.describe('1280x800', () => {
     const plain = await drawnShot(page);
     const roof = screenPoint(page, overview, [5, 2.5, TRACK_Z[2]]);
     await page.mouse.move(roof.x, roof.y);
-    await expect.poll(() => page.evaluate(() => document.body.style.cursor)).toBe('pointer');
+    // V6: the cursor the user sees over the canvas, not only the body style.
+    const shown = () => page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, roof);
+    await expect.poll(shown).toBe('pointer');
     await nextFrames(page, 3);
     const outlined = await drawnShot(page, testInfo.outputPath('outline.png'));
     // Behind a depth-writing slab every edge takes the dim colour and none gains this much.
@@ -463,6 +465,7 @@ test.describe('1280x800', () => {
     await page.keyboard.press('Space');
     await waitFlightOver(page, 'platform');
     await expect.poll(() => page.evaluate(() => document.body.style.cursor)).toBe('');
+    await expect.poll(shown).toBe('auto');
   });
 
   for (const [from, to] of [['overview', 'platform'], ['platform', 'overview']] as const) {
