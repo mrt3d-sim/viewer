@@ -1,6 +1,7 @@
 {
-  "url": "https://www.jakartamrt.co.id/assets/logo-white-DZ62P-M6.png",
-  "accessed": "2026-11-22",
-  "sha256": "3de641db3ab92f703d78909b59167a4b0baecadb6f86b4d589a85c0a64e4e9a9",
-  "note": "public site logo file referenced by docs/DESIGN.md Brand table"
+  "name": "MRT3D Sim project mark",
+  "note": "original project mark",
+  "generator": "scripts/splash/brand.ts",
+  "font": "https://raw.githubusercontent.com/google/fonts/869789e84da92782c144d83d69b64cec54905b5f/ofl/barlow/Barlow-SemiBold.ttf",
+  "sha256": "c3650b63d3b0451f7095898f04650523a293faceeeebe9193ad894f5f11e4708"
 }
