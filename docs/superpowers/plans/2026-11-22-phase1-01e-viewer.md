@@ -1,5 +1,7 @@
 # Viewer (M1.6) Implementation Plan
 
+Edited 2026-12-03 for public release; decisions unchanged.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 > Concept/demo — not an official MRT Jakarta product; data simulated.
@@ -96,7 +98,6 @@ vite.config.ts                 port 5174, assetsDir 'app', stationAssets plugin,
 vite-plugins/stationAssets.ts  serve/copy ../assets/dist at /assets (dev, preview, build)
 scripts/sync-upstream.ts       copy+drift-check fixture, splash; marker check vs manifest
 scripts/copy-decoders.ts       copy three basis transcoder + dotLottie wasm into public/ (gitignored)
-scripts/fetch-logo.sh          one-time public logo download + provenance (as dashboard)
 src/main.tsx, App.tsx, config.ts
 src/contracts/schema.d.ts (generated), types.ts
 src/i18n/{I18nProvider.tsx, LanguageToggle.tsx, id.json, en.json}
@@ -248,7 +249,7 @@ No shared package (ADR 0007).
 
 **Files:**
 - Create: `src/hud/{Hud,SignBand,DisclaimerChip,DisclaimerBar,MockBanner,CameraPresets,StatusBadge}.tsx`,
-  `src/splash/{LoadingScreen.tsx,markers.ts,wasm.ts}`, `scripts/fetch-logo.sh`,
+  `src/splash/{LoadingScreen.tsx,markers.ts,wasm.ts}`,
   `src/assets/brand/logo-white.png` + `logo-white.provenance.json`
 - Modify: `src/App.tsx`, `src/styles/app.css`
 - Test: `src/hud/Hud.test.tsx`, `src/splash/LoadingScreen.test.tsx`
@@ -278,8 +279,7 @@ No shared package (ADR 0007).
   `outro` then `onDone` after `ready`; reduced motion → `setFrame(72)`, no loop, progress bar only;
   disclaimer bar pinned at bottom; region `aria-busy="true"` with `aria-label` "Memuat".
 - [ ] **Step 2:** `pnpm test` → FAIL.
-- [ ] **Step 3:** Implement; `fetch-logo.sh` ported from dashboard (public site URL from DESIGN
-  Brand table), run once, commit PNG + provenance.
+- [ ] **Step 3:** Implement; copy the reversed project mark PNG + provenance, commit them.
 - [ ] **Step 4:** `pnpm test` → PASS.
 - [ ] **Step 5:** Commit `feat(viewer): add hud, disclaimer chip and loading screen`; push.
 

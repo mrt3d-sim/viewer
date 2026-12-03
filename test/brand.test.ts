@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const PNG = 'src/assets/brand/logo-white.png';
@@ -30,7 +30,7 @@ describe('brand mark', () => {
   });
 
   it('has no logo download script', () => {
-    expect(existsSync('scripts/fetch-logo.sh')).toBe(false);
+    expect(readdirSync('scripts').filter((f) => /logo/i.test(f))).toEqual([]);
   });
 
   it('alt text names the project mark in both catalogs', () => {

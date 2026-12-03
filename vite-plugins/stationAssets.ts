@@ -68,7 +68,7 @@ export function stationAssets(options: Options): Plugin {
     configResolved(config) {
       outDir = config.command === 'build' ? resolve(config.root, config.build.outDir) : null;
     },
-    // Also runs when a dev server or Vitest closes; only `vite build` owns the output directory.
+    // Also runs when a development server or Vitest closes; only `vite build` owns the output directory.
     closeBundle() {
       if (outDir === null) return;
       const src = resolve(options.dir);

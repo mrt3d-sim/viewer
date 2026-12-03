@@ -112,7 +112,7 @@ async function preflight(browser: Browser, request: APIRequestContext): Promise<
   for (const { url, script, only } of builds) {
     const html = await (await request.get(`${url}/`, { timeout: 5000 })).text();
     expect(html, `${url} is not this project's build`).toContain(script);
-    expect(html, `${url} is a dev server`).not.toContain('/@vite/client');
+    expect(html, `${url} is a development server`).not.toContain('/@vite/client');
 
     const page = await browser.newPage({ baseURL: url, viewport: { width: 1280, height: 800 } });
     try {
