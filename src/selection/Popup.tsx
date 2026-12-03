@@ -169,6 +169,7 @@ export function Popup({ target }: { target: SelectionTarget }) {
   return (
     <div className="popup-anchor" ref={register} data-target={key}>
       <svg className="popup-leader" aria-hidden="true">
+        <line className="popup-leader-halo" />
         <line />
       </svg>
       <span className="popup-dot" aria-hidden="true" />

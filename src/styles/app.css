@@ -431,6 +431,12 @@ body,
   stroke-width: 1;
 }
 
+/* Dark halo under the 1 px leader: the queue-line yellow alone vanishes on the light platform floor. */
+.popup-leader .popup-leader-halo {
+  stroke: var(--color-sign);
+  stroke-width: 3;
+}
+
 .popup-dot {
   position: absolute;
   top: -3px;
@@ -439,6 +445,7 @@ body,
   height: 6px;
   border-radius: 50%;
   background: var(--color-queue-line);
+  box-shadow: 0 0 0 1.5px var(--color-sign);
 }
 
 .popup-box {
