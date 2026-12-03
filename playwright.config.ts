@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, devices, type Project } from '@playwright/test';
 import { resolveE2eDir } from './vite-plugins/e2eDirs.ts';
 
-const MOCK_PORT = 5174;
+const MOCK_PORT = Number(process.env['PW_MOCK_PORT'] ?? 5174);
 const LIVE_API = process.env['LIVE_API'] === '1';
 const PERF = process.env['PERF'] === '1';
 const baseURL = `http://localhost:${MOCK_PORT}`;
