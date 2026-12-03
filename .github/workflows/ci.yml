@@ -42,6 +42,8 @@ jobs:
         run: pnpm gen:types && git diff --exit-code
       - run: pnpm sync:upstream --check
       - run: bash ../platform/scripts/check-secrets.sh .
+        env:
+          CHECK_SECRETS_EXTRA: ${{ secrets.CHECK_SECRETS_EXTRA }}
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
