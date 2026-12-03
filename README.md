@@ -50,6 +50,7 @@ measurements are not recorded yet.
   acceptance run is `env -u CI pnpm e2e`; its log line reads
   `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends
   `log only (CI)`, so the recorded number shows which mode produced it.
+  `PW_MOCK_PORT` (default 5174) moves the mock preview to a free port when 5174 is taken locally.
   `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the e2e web server and
   `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's output directory. Playwright empties
   its output directory at the start of a run; Vite does not empty a build directory outside the repo,
