@@ -17,58 +17,68 @@ interface Capture {
   maxFrameMs: number;
   wholeIncident: boolean;
   renderer: string;
+  /** Canvas drawing-buffer pixels per CSS pixel at the end of the run (the adaptive dpr's last step). */
+  canvasDpr: number;
 }
 
-test.use({ viewport: { width: 1280, height: 800 } });
 test.describe.configure({ retries: 0, timeout: 150_000 });
 
-test('60 s at 60x across the cutaway, flights and the incident keeps 55 fps (NFR-01)', async ({ page }, testInfo) => {
-  await openViewer(page, { mockRate: 60 });
-  await page.evaluate((ms) => {
-    const state = { running: true, result: null as Promise<Capture> | null };
-    Object.assign(window, { __perf: state });
-    const gl = document.querySelector<HTMLCanvasElement>('.scene-slot canvas')?.getContext('webgl2');
-    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
-    const renderer = gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown';
-    state.result = new Promise<Capture>((done) => {
-      let first = 0;
-      let last = 0;
-      let frames = 0;
-      let maxFrameMs = 0;
-      let incident: 'unseen' | 'before' | 'during' | 'whole' = 'unseen';
-      const step = (now: number) => {
-        if (first === 0) first = now;
-        else {
-          frames += 1;
-          maxFrameMs = Math.max(maxFrameMs, now - last);
-        }
-        last = now;
-        const t = window.__viewer?.simTime() ?? '';
-        if (incident === 'unseen' && t !== '' && t < '07:05:00') incident = 'before';
-        else if (incident === 'before' && t >= '07:05:00' && t < '07:12:00') incident = 'during';
-        else if (incident === 'during' && t >= '07:12:00') incident = 'whole';
-        if (now - first < ms) {
-          requestAnimationFrame(step);
-          return;
-        }
-        state.running = false;
-        done({ frames, avgFps: (frames * 1000) / (now - first), maxFrameMs, wholeIncident: incident === 'whole', renderer });
-      };
-      requestAnimationFrame(step);
-    });
-  }, RUN_MS);
+// 2 is what a Retina MacBook shows (decision 78); 1 stays as a second data point.
+for (const deviceScaleFactor of [2, 1]) {
+  test.describe(`deviceScaleFactor ${deviceScaleFactor}`, () => {
+    test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor });
 
-  await waitLanded(page, 'overview');
-  for (const preset of ROUTE) {
-    await page.waitForTimeout(DWELL_MS);
-    await goPreset(page, preset);
-  }
-  const routeInRun = await page.evaluate(() => (window as unknown as { __perf: { running: boolean } }).__perf.running);
-  const r = await page.evaluate(() => (window as unknown as { __perf: { result: Promise<Capture> } }).__perf.result);
-  console.log(`NFR-01 ${JSON.stringify({ ...r, routeInRun })}`);
-  writeFileSync(testInfo.outputPath('perf.json'), JSON.stringify({ ...r, routeInRun }, null, 2));
-  expect(routeInRun, 'the run spans the overview cutaway and the flights both ways').toBe(true);
-  expect(r.wholeIncident, 'the run spans the whole incident').toBe(true);
-  expect(r.avgFps).toBeGreaterThanOrEqual(MIN_AVG_FPS);
-  expect(r.maxFrameMs).toBeLessThanOrEqual(MAX_FRAME_MS);
-});
+    test(`60 s at 60x across the cutaway, flights and the incident keeps 55 fps at dpr ${deviceScaleFactor} (NFR-01)`, async ({ page }, testInfo) => {
+      await openViewer(page, { mockRate: 60 });
+      await page.evaluate((ms) => {
+        const state = { running: true, result: null as Promise<Capture> | null };
+        Object.assign(window, { __perf: state });
+        const gl = document.querySelector<HTMLCanvasElement>('.scene-slot canvas')?.getContext('webgl2');
+        const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+        const renderer = gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+        state.result = new Promise<Capture>((done) => {
+          let first = 0;
+          let last = 0;
+          let frames = 0;
+          let maxFrameMs = 0;
+          let incident: 'unseen' | 'before' | 'during' | 'whole' = 'unseen';
+          const step = (now: number) => {
+            if (first === 0) first = now;
+            else {
+              frames += 1;
+              maxFrameMs = Math.max(maxFrameMs, now - last);
+            }
+            last = now;
+            const t = window.__viewer?.simTime() ?? '';
+            if (incident === 'unseen' && t !== '' && t < '07:05:00') incident = 'before';
+            else if (incident === 'before' && t >= '07:05:00' && t < '07:12:00') incident = 'during';
+            else if (incident === 'during' && t >= '07:12:00') incident = 'whole';
+            if (now - first < ms) {
+              requestAnimationFrame(step);
+              return;
+            }
+            state.running = false;
+            const canvas = document.querySelector<HTMLCanvasElement>('.scene-slot canvas');
+            const canvasDpr = canvas ? canvas.width / canvas.clientWidth : 0;
+            done({ frames, avgFps: (frames * 1000) / (now - first), maxFrameMs, wholeIncident: incident === 'whole', renderer, canvasDpr });
+          };
+          requestAnimationFrame(step);
+        });
+      }, RUN_MS);
+
+      await waitLanded(page, 'overview');
+      for (const preset of ROUTE) {
+        await page.waitForTimeout(DWELL_MS);
+        await goPreset(page, preset);
+      }
+      const routeInRun = await page.evaluate(() => (window as unknown as { __perf: { running: boolean } }).__perf.running);
+      const r = await page.evaluate(() => (window as unknown as { __perf: { result: Promise<Capture> } }).__perf.result);
+      console.log(`NFR-01 ${JSON.stringify({ deviceScaleFactor, ...r, routeInRun })}`);
+      writeFileSync(testInfo.outputPath('perf.json'), JSON.stringify({ ...r, routeInRun }, null, 2));
+      expect(routeInRun, 'the run spans the overview cutaway and the flights both ways').toBe(true);
+      expect(r.wholeIncident, 'the run spans the whole incident').toBe(true);
+      expect(r.avgFps).toBeGreaterThanOrEqual(MIN_AVG_FPS);
+      expect(r.maxFrameMs).toBeLessThanOrEqual(MAX_FRAME_MS);
+    });
+  });
+}
