@@ -1414,7 +1414,7 @@ export interface operations {
                  * @example {
                  *       "seed": 42,
                  *       "day_type": "weekday",
-                 *       "time": "06:55:00",
+                 *       "time": "07:35:00",
                  *       "multiplier": 1
                  *     }
                  */
