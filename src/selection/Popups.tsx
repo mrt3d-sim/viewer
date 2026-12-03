@@ -101,7 +101,7 @@ interface Entry {
   el: HTMLElement;
   box: HTMLElement;
   dot: HTMLElement;
-  line: SVGLineElement;
+  lines: SVGLineElement[];
   size: { width: number; height: number };
 }
 
@@ -125,8 +125,8 @@ export function PopupTracker() {
     for (const [key, el] of popupElements) {
       const box = el.querySelector<HTMLElement>('.popup-box');
       const dot = el.querySelector<HTMLElement>('.popup-dot');
-      const line = el.querySelector('line');
-      if (box && dot && line) entries.push({ key, el, box, dot, line, size: { width: box.offsetWidth, height: box.offsetHeight } });
+      const lines = Array.from(el.querySelectorAll('line'));
+      if (box && dot && lines.length) entries.push({ key, el, box, dot, lines, size: { width: box.offsetWidth, height: box.offsetHeight } });
     }
 
     const anchors = entries.map(({ key }): { live: Point | null; placedAt: Point } => {
@@ -145,7 +145,7 @@ export function PopupTracker() {
       entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
       { viewport, topInset, avoid: chip ? [chip] : [], prefer },
     );
-    entries.forEach(({ key, el, box, dot, line }, i) => {
+    entries.forEach(({ key, el, box, dot, lines }, i) => {
       const r = rects[i]!;
       const anchor = anchors[i]!.live;
       lastRect.set(key, r);
@@ -154,10 +154,12 @@ export function PopupTracker() {
         lastAnchor.set(key, anchor);
         const end = leaderEnd(anchor, r);
         dot.style.transform = `translate(${anchor.x}px, ${anchor.y}px)`;
-        line.setAttribute('x1', String(anchor.x));
-        line.setAttribute('y1', String(anchor.y));
-        line.setAttribute('x2', String(end.x));
-        line.setAttribute('y2', String(end.y));
+        for (const line of lines) {
+          line.setAttribute('x1', String(anchor.x));
+          line.setAttribute('y1', String(anchor.y));
+          line.setAttribute('x2', String(end.x));
+          line.setAttribute('y2', String(end.y));
+        }
         el.removeAttribute('data-detached');
       } else {
         el.setAttribute('data-detached', 'true');

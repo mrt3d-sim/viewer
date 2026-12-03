@@ -94,6 +94,21 @@ for (const viewport of VIEWPORTS) {
       await expect(popup(page, 'platform:1').locator('.popup-title')).toHaveText('Peron jalur 1');
       expect((await readPopup(page, 'platform:1')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 1)!));
       await expect(page.locator('.popup-anchor')).toHaveCount(2);
+      // V5: the 1 px leader rides on a dark halo along the same path, and the dot has a dark ring.
+      const leader = await popup(page, 'platform:1').evaluate((el) => {
+        const [halo, core] = Array.from(el.querySelectorAll('line'), (l) => ({
+          at: ['x1', 'y1', 'x2', 'y2'].map((a) => l.getAttribute(a)),
+          width: parseFloat(getComputedStyle(l).strokeWidth),
+          stroke: getComputedStyle(l).stroke,
+        }));
+        return { halo, core, ring: getComputedStyle(el.querySelector('.popup-dot')!).boxShadow };
+      });
+      expect(leader.core!.width).toBe(1);
+      expect(leader.halo!.width).toBeGreaterThan(leader.core!.width);
+      expect(leader.halo!.stroke).toBe('rgb(17, 23, 33)');
+      expect(leader.halo!.at).toEqual(leader.core!.at);
+      expect(leader.core!.at.every((v) => v !== null)).toBe(true);
+      expect(leader.ring).toContain('rgb(17, 23, 33)');
 
       await clickEscalator2(page);
       await expect(popup(page, 'facility:ESC-P2').locator('.popup-title')).toHaveText('Eskalator 2, peron');
