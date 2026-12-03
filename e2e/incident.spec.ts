@@ -227,8 +227,7 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
   });
   const links = () => page.evaluate(() => (window as unknown as { __links: string[] }).__links);
   // Held until the camera is on Peron, so the baseline is taken before the outage however slow the load. The
-  // outage arrives as a delta and then lasts: in the recording it clears after 7 s at 60x, too soon for a slow
-  // software renderer to be sampled while it shows.
+  // outage arrives as a delta and then lasts, so the check does not race its end at 07:12.
   const recording = recordingBetween('06:55:00', '07:05:00');
   const last = recording.at(-1)!;
   const lasting: Snapshot = {
@@ -237,7 +236,11 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
     emitted_at: new Date(Date.parse(last.emitted_at) + DAY_MS).toISOString(),
   };
   const start = await serveFixture(page, [...recording, lasting], true);
+  // Draw calls are skipped and frames drawn on demand (programs still link as the scene renders): with every
+  // frame drawn, CI's software renderer queues them and one screenshot can wait over 10 s.
+  await installDrawSwitch(page);
   await openViewer(page, { mockRate: 60 });
+  await stopDrawing(page);
   await goPreset(page, 'platform');
   expect(await simTime(page), 'held before the outage').not.toMatch(/^07:(0[5-9]|[1-5])/);
   start();
@@ -245,6 +248,7 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
   // Logged so that a failure on CI's software renderer shows what each sample saw and how long it took.
   const sample = async (): Promise<boolean> => {
     const t0 = Date.now();
+    await drawFrames(page);
     const { shown, colours } = await escalator2MarkerSample(page);
     console.log(`marker sample at ${await simTime(page)} in ${Date.now() - t0} ms: ${shown} ${JSON.stringify(colours)}`);
     return shown;
