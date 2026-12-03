@@ -22,6 +22,9 @@ const trimmed = {
     lod0('ratangga-middle', 'prop', 'props/ratangga-middle.lod0.glb', 5),
     lod0('bench', 'prop', 'props/bench.lod0.glb', 6),
     lod0('sign-frame', 'prop', 'props/sign-frame.lod0.glb', 7),
+    lod0('escalator-concourse', 'prop', 'props/escalator-concourse.lod0.glb', 8),
+    lod0('lift', 'prop', 'props/lift.lod0.glb', 9),
+    lod0('entrance-stub', 'prop', 'props/entrance-stub.lod0.glb', 10),
   ],
 };
 
@@ -31,6 +34,9 @@ describe('parseManifest', () => {
     expect(m).not.toBeNull();
     expect(m?.urls.shell).toBe('/assets/shell.glb');
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
+    expect(m?.urls['escalator-concourse']).toBe('/assets/props/escalator-concourse.lod0.glb');
+    expect(m?.urls.lift).toBe('/assets/props/lift.lod0.glb');
+    expect(m?.urls['entrance-stub']).toBe('/assets/props/entrance-stub.lod0.glb');
     expect(m?.payloadBytes).toBeGreaterThan(0);
   });
 
@@ -39,11 +45,15 @@ describe('parseManifest', () => {
     expect(m?.urls.shell).toBe('/assets/shell.glb');
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
     expect(m?.urls.bench).toBe('/assets/props/bench.lod0.glb');
-    expect(m?.payloadBytes).toBe(100 + 10 + 1 + 2 + 3 + 4 + 5 + 6);
+    expect(m?.payloadBytes).toBe(100 + 10 + 1 + 2 + 3 + 4 + 5 + 6 + 8 + 9 + 10);
   });
 
   it('joins a custom base url', () => {
     expect(parseManifest(trimmed, 'https://cdn.example/a')?.urls.shell).toBe('https://cdn.example/a/shell.glb');
+  });
+
+  it('rejects a manifest from before the ESC-C, lift and entrance-stub props', () => {
+    expect(parseManifest({ ...trimmed, assets: trimmed.assets.filter((a) => a.id !== 'lift') })).toBeNull();
   });
 
   it('rejects a manifest without the shell', () => {

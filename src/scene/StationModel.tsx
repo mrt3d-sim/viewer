@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Group, Mesh, Object3D } from 'three';
-import { FACILITY_IDS, type StationFacilityId } from '../assets/anchors';
+import { ENTRANCE_IDS, FACILITY_IDS, type Anchors, type EntranceId, type StationFacilityId } from '../assets/anchors';
+import type { FacilityId } from '../contracts/types';
 import type { StationAssets } from '../assets/useStationAssets';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
 import {
   BENCHES,
-  ESCALATOR_PRIMITIVE_IDS,
   FACILITY_BOXES,
   FACILITY_LAYOUT,
-  LIFT_HEIGHT,
   PLATFORM_HALVES,
-  STREET_Y,
   type HitBox,
   type Track,
 } from './layout';
@@ -21,7 +19,7 @@ import { PlatformVolumes } from './PlatformVolumes';
 import { pickVolume } from './pickVolume';
 import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
 import { useShellCutaway } from './cutaway';
-import { MATERIAL_TOKENS, PlaceholderShell } from './Placeholders';
+import { PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
 import { OutageMarkers } from '../alerts/OutageMarkers';
 import { Crowd } from '../crowd/Crowd';
@@ -112,59 +110,43 @@ function Benches({ bench }: { bench: Object3D }) {
   );
 }
 
-/** Glass lift shaft at LFT-1, platform to concourse (no prop exists; constraints). */
-function Lift() {
-  const ref = useRef<Group>(null);
-  useEffect(() => {
-    const g = ref.current;
-    return g ? registerOutline('facility:LFT-1', [g]) : undefined;
-  }, []);
-  const f = FACILITY_LAYOUT['LFT-1'];
-  const [x, y, z] = f.position;
-  const glass = MATERIAL_TOKENS.glass;
-  const steel = MATERIAL_TOKENS.stainless;
+/** One clone of `prop` per anchor present (clones share geometry and materials with the prototype). */
+function useAnchored(prop: Object3D, anchors: Anchors, ids: readonly (FacilityId | EntranceId)[]): Object3D[] {
+  return useMemo(
+    () =>
+      ids.flatMap((id) => {
+        const anchor = anchors.get(id);
+        if (!anchor) return [];
+        const c = prop.clone(true);
+        c.applyMatrix4(anchor);
+        return [c];
+      }),
+    [prop, anchors, ids],
+  );
+}
+
+const LIFT_IDS = ['LFT-1'] as const;
+
+/** Lift prop at LFT-1 (door side +Z, turned by the anchor). */
+function Lift({ prop, anchors }: { prop: Object3D; anchors: Anchors }) {
+  const placed = useAnchored(prop, anchors, LIFT_IDS);
+  useEffect(() => registerOutline('facility:LFT-1', placed), [placed]);
   return (
-    <group ref={ref} name="lift" position={[x, y, z]}>
-      <mesh position={[0, LIFT_HEIGHT / 2, 0]}>
-        <boxGeometry args={[f.length, LIFT_HEIGHT, f.width]} />
-        <meshStandardMaterial color={glass.color} roughness={glass.roughness} transparent opacity={glass.opacity} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 1.2, 0]} castShadow>
-        <boxGeometry args={[f.length - 0.3, 2.4, f.width - 0.3]} />
-        <meshStandardMaterial color={steel.color} metalness={steel.metalness} roughness={steel.roughness} />
-      </mesh>
+    <group name="lift">
+      {placed.map((o, i) => (
+        <primitive key={i} object={o} />
+      ))}
     </group>
   );
 }
 
-/** Entrance stub: street-level plate and canopy over each ESC-C pair's upper (+X) end. */
-function EntranceStubs() {
-  const steel = MATERIAL_TOKENS.stainless;
-  const stubs = useMemo(() => {
-    const xs = new Set(ESCALATOR_PRIMITIVE_IDS.map((id) => FACILITY_LAYOUT[id].position[0]));
-    return [...xs].map((x) => x + FACILITY_LAYOUT['ESC-C1'].length / 2);
-  }, []);
+/** Entrance-stub prop at the street entrance anchors ENT-1/ENT-2, over each ESC-C pair. */
+function EntranceStubs({ prop, anchors }: { prop: Object3D; anchors: Anchors }) {
+  const placed = useAnchored(prop, anchors, ENTRANCE_IDS);
   return (
     <group name="entrance-stubs">
-      {stubs.map((x) => (
-        <group key={x} position={[x + 2, STREET_Y, 0]}>
-          <mesh position={[0, -0.15, 0]} receiveShadow>
-            <boxGeometry args={[6, 0.3, 9]} />
-            <meshStandardMaterial color="#8A8D92" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 3.2, 0]} castShadow>
-            <boxGeometry args={[7, 0.3, 10]} />
-            <meshStandardMaterial color={steel.color} metalness={steel.metalness} roughness={steel.roughness} />
-          </mesh>
-          {[-1, 1].flatMap((sx) =>
-            [-1, 1].map((sz) => (
-              <mesh key={`${sx}${sz}`} position={[sx * 3.2, 1.55, sz * 4.7]}>
-                <boxGeometry args={[0.2, 3.1, 0.2]} />
-                <meshStandardMaterial color={steel.color} metalness={steel.metalness} roughness={steel.roughness} />
-              </mesh>
-            )),
-          )}
-        </group>
+      {placed.map((o, i) => (
+        <primitive key={i} object={o} />
       ))}
     </group>
   );
@@ -180,14 +162,14 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       {assets.signage ? <primitive object={assets.signage} /> : null}
       <Psd panel={props['psd-panel']} />
       <Gates cabinet={props['ticket-gate']} />
-      <Escalators prop={props.escalator} anchors={anchors} />
+      <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
       <Benches bench={props.bench} />
-      <Lift />
+      <Lift prop={props.lift} anchors={anchors} />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
       <Crowd />
       {/* Above the roof, so it stands in front of the station in the cutaway. */}
       <Blocker>
-        <EntranceStubs />
+        <EntranceStubs prop={props['entrance-stub']} anchors={anchors} />
       </Blocker>
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (

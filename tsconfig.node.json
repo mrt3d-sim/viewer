@@ -23,6 +23,7 @@
     "e2e",
     "vite-plugins",
     "src/assets/facilityIds.ts",
+    "src/assets/manifest.ts",
     "src/camera/fov.ts",
     "src/camera/presets.ts",
     "src/contracts/schema.d.ts",

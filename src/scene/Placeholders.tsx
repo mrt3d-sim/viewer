@@ -9,6 +9,7 @@ import {
   PLATFORM_EDGE,
   PLATFORM_LENGTH,
   RAIL_Y,
+  STREET_Y,
   TRACKBED_Z,
   type Vec3,
 } from './layout';
@@ -49,7 +50,7 @@ function box(name: string, size: Vec3, position: Vec3, material: Material): Mesh
 
 /**
  * Sloped stainless escalator primitive in the prop convention (12 x 1.6 m footprint centred on the
- * root, lower end −X at y 0, upper end +X at `rise`), with an `escalator-steps` node like the prop.
+ * root, lower end −X at y 0, upper end +X at `rise`), with a `<name>-steps` node like the props.
  */
 export function slopedEscalator(name: string, rise: number, length = 12): Group {
   const root = new Group();
@@ -63,7 +64,7 @@ export function slopedEscalator(name: string, rise: number, length = 12): Group 
   const dark = tokenMaterial('signPanel');
   slope.add(
     box(`${name}-truss`, [run, 0.6, 1.6], [0, -0.3, 0], stainless),
-    box('escalator-steps', [run, 0.04, 1.0], [0, 0.02, 0], tokenMaterial('baffle')),
+    box(`${name}-steps`, [run, 0.04, 1.0], [0, 0.02, 0], tokenMaterial('baffle')),
     box(`${name}-balustrade-l`, [run, 0.9, 0.04], [0, 0.45, -0.75], glass),
     box(`${name}-balustrade-r`, [run, 0.9, 0.04], [0, 0.45, 0.75], glass),
     box(`${name}-handrail-l`, [run, 0.06, 0.08], [0, 0.93, -0.75], dark),
@@ -115,6 +116,30 @@ function bench(): Group {
   return root;
 }
 
+/** Glass shaft 2 x 2 m from the platform to the concourse floor with the car at the platform; doors +Z. */
+function lift(): Group {
+  const root = new Group();
+  root.name = 'lift';
+  const shaft = CONCOURSE_Y;
+  root.add(
+    box('lift-glass', [2, shaft, 2], [0, shaft / 2, 0], tokenMaterial('glass')),
+    box('lift-car', [1.7, 2.4, 1.7], [0, 1.2, 0], tokenMaterial('stainless')),
+  );
+  return root;
+}
+
+/** 14 x 3.5 x 8 m street entrance over one ESC-C pair: posts and a canopy, open +X end. */
+function entranceStub(): Group {
+  const root = new Group();
+  root.name = 'entrance-stub';
+  const steel = tokenMaterial('stainless');
+  root.add(box('entrance-stub-canopy', [14, 0.3, 8], [0, 3.35, 0], tokenMaterial('wallPanel')));
+  for (const x of [-6.9, 6.9]) {
+    for (const z of [-3.9, 3.9]) root.add(box(`entrance-stub-post`, [0.2, 3.2, 0.2], [x, 1.6, z], steel));
+  }
+  return root;
+}
+
 /** Car 20 x 3.7 x 3.0 m on the rail (y 0), floor 1.15 m (assets README "Ratangga cars"). */
 function car(name: string): Group {
   const root = new Group();
@@ -130,6 +155,9 @@ function car(name: string): Group {
 export function createPlaceholderAssets(): StationAssets {
   const props: Record<PropId, Group> = {
     escalator: slopedEscalator('escalator', CONCOURSE_Y),
+    'escalator-concourse': slopedEscalator('escalator-concourse', STREET_Y - CONCOURSE_Y),
+    lift: lift(),
+    'entrance-stub': entranceStub(),
     'psd-panel': psdPanel(),
     'ticket-gate': ticketGate(),
     'ratangga-head': car('ratangga-head'),

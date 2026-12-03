@@ -61,8 +61,8 @@ export function gateCabinets(gate: 'GATE-1' | 'GATE-2'): Vector3[] {
 
 /** The escalator prop fits only the 6.0 m platform rise (assets README "Prop placement convention"). */
 export const ESCALATOR_PROP_IDS = ['ESC-P1', 'ESC-P2', 'ESC-P3', 'ESC-P4'] as const satisfies readonly FacilityId[];
-/** Concourse-to-street escalators drawn as primitives (no prop, constraints "ESC-C1..C4"). */
-export const ESCALATOR_PRIMITIVE_IDS = ['ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4'] as const satisfies readonly FacilityId[];
+/** Concourse-to-street escalators (5.5 m rise): the escalator-concourse prop. */
+export const ESCALATOR_CONCOURSE_IDS = ['ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4'] as const satisfies readonly FacilityId[];
 
 type FacilityKind = 'escalator' | 'stair' | 'lift' | 'gate' | 'psd';
 
@@ -98,7 +98,7 @@ export const FACILITY_LAYOUT: Record<FacilityId, FacilityLayout> = {
   'STR-P3': fac('stair', 'platform', 0, 0, 8, 2.4),
   'STR-P4': fac('stair', 'platform', 45, 0, 8, 2.4),
   'STR-P5': fac('stair', 'platform', 55, 0, 8, 2.4),
-  'LFT-1': fac('lift', 'platform', 15, 0, 2, 2),
+  'LFT-1': fac('lift', 'platform', 15, 0, 2, 2, -90),
   'GATE-1': fac('gate', 'concourse', -30, -8, 8, 3, 90),
   'GATE-2': fac('gate', 'concourse', -30, 8, 8, 3, 90),
   'PSD-1': fac('psd', 'platform', 0, -PLATFORM_EDGE, 120, 0.3),

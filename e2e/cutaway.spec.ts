@@ -442,8 +442,8 @@ test.describe('1280x800', () => {
   test('the entrance canopy blocks what is under it', async ({ page }) => {
     await serveFixture(page, [EMPTY]);
     await openOverview(page);
-    // On the canopy, in front of STR-C1.
-    await clickOpensNothing(page, screenPoint(page, overview, [-52, 14.85, 3.5]));
+    // On the canopy top (entrance-stub 14 x 3.5 x 8 m at ENT-1), above ESC-C2 and in front of STR-C1.
+    await clickOpensNothing(page, screenPoint(page, overview, [-54, 15, 3]));
   });
 
   test('outline is full strength through the ghosted slab, and hover clears when the mode switches', async ({ page }, testInfo) => {

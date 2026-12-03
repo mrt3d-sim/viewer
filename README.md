@@ -92,7 +92,7 @@ public source.
 | Next departure | `Platform.next_departure` from the stream; no REST timetable | contract |
 | Splash | Played on every load (it is the loading screen): `intro`, `loop` until the scene is ready, `outro`, then fly-in. Not skippable. Reduced motion: frame 72 plus progress bar | DESIGN "Splash" Duration (viewer) row |
 | Assets absent | Manifest fetch fails: placeholder scene (same IDs), console warning, test hook `assetsMode: 'placeholder'` | NFR-17 fresh clone |
-| ESC-C1..C4, lift, entrance stub | Primitive meshes in the viewer (no prop exists) | M1.5 notes; VIEW-02 entrance stub is not in the shell |
+| ESC-C1..C4, lift, entrance stub | Manifest props `escalator-concourse` (at ESC-C1..C4), `lift` (at LFT-1, door side −X by the anchor's −90°) and `entrance-stub` (at the shell's street anchors ENT-1/ENT-2). The lift car stays at the platform landing. Positions `assumption` until the owner site check. Placeholder mode draws primitives in the same convention | assets README "Manifest contract", platform decision 53 |
 | Alert toasts | `toastQueue` raises a toast again when a cleared alert becomes active again | VIEW-10 alerts; a repeat incident must be visible |
 | Reduced motion | Escalator steps stop under reduced motion | `prefers-reduced-motion` |
 | Side-by-side window | From 720 px wide the viewer is supported beside the dashboard (an exception to NFR-20's 1280 px floor). Below an aspect of 16:10 the vertical field of view widens so that the presets keep what 1280×800 shows from side to side (86° at 720×900, at most 100°). Below 1280 px the sign band wraps and the camera presets stand above the disclaimer chip | owner decision 2026-11-22 (2A), PRD Demo script steps 3–6 |
