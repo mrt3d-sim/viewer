@@ -20,6 +20,12 @@ multi-service system.
 
 VIEW-01 … VIEW-15 (Phase 1), VIEW-16 and VIEW-17 (later phases). Details in `CLAUDE.md`.
 
+## Licence
+
+Public repo; no deploy, no hosting. Code: MIT ([LICENSE](LICENSE)). Docs, Markdown and generated
+assets: CC BY 4.0 ([LICENSE-docs](LICENSE-docs)). Third-party sources keep their own licence.
+Concept/demo — not an official MRT Jakarta product; data simulated.
+
 ## Status
 
 Phase 1 viewer is built: scene, trains, crowd, popups, alerts, camera presets, HUD, splash, ID/EN,
