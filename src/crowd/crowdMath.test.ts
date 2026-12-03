@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '../contracts/types';
-import { CROWD_COLOR, CROWD_FULL, CROWD_MAX, CROWD_RIM, crowdMarkerCount, crowdSlots } from './crowdMath';
+import { CROWD_FULL, CROWD_MAX, crowdMarkerCount, crowdSlots } from './crowdMath';
 
 const p = (waiting: number, occupancy: number): Platform =>
   ({ track: 1, waiting, occupancy, crowd_level: 'normal' }) as Platform;
@@ -40,16 +39,5 @@ describe('crowdSlots', () => {
     const a = crowdSlots(1);
     const xs = Array.from({ length: 50 }, (_, i) => a[i * 2]!);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(80);
-  });
-});
-
-describe('crowd colours', () => {
-  it('equal the tokens', () => {
-    const css = readFileSync('src/styles/tokens.css', 'utf8');
-    const tok = (n: string) => new RegExp(`--color-crowd-${n}-signal:\\s*(#[0-9a-fA-F]{6})`).exec(css)![1]!.toLowerCase();
-    expect(CROWD_COLOR.normal.toLowerCase()).toBe(tok('normal'));
-    expect(CROWD_COLOR.busy.toLowerCase()).toBe(tok('busy'));
-    expect(CROWD_COLOR.crowded.toLowerCase()).toBe(tok('crowded'));
-    expect(CROWD_RIM.toLowerCase()).toBe(/--color-sign:\s*(#[0-9a-fA-F]{6})/.exec(css)![1]!.toLowerCase());
   });
 });

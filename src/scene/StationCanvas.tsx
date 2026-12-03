@@ -8,6 +8,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { Lighting } from './Lighting';
 import { createPlaceholderAssets } from './Placeholders';
 import { StationModel } from './StationModel';
+import { TOKENS } from '../styles/tokens';
 
 export type AssetsMode = StationAssets['mode'];
 
@@ -58,7 +59,7 @@ export function StationCanvas({ manifest, onProgress, onReady, children }: Stati
       role="img"
       aria-label={t('scene.label')}
     >
-      <color attach="background" args={['#111721']} />
+      <color attach="background" args={[TOKENS['color-bg']]} />
       <Lighting />
       <Station manifest={manifest} onProgress={onProgress} onReady={onReady} />
       {children}

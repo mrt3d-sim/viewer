@@ -19,11 +19,12 @@ import { outlineRegistry } from '../scene/picking';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useStation } from '../state/StoreProvider';
 import { markerFrame, markerPosition, outageKey, parseOutageKey } from './outages';
+import { TOKENS } from '../styles/tokens';
 
 /** DESIGN dark tokens: `--color-sev-critical-signal`, `--color-status-bad-text`, `--color-sign`. */
-const SIGNAL = '#E5534B';
-const ICON = '#E8866D';
-const PLATE = '#111721';
+const SIGNAL = TOKENS['color-sev-critical-signal'];
+const ICON = TOKENS['color-status-bad-text'];
+const PLATE = TOKENS['color-sign'];
 const ICON_SIZE_M = 1.4;
 const RING_SIZE_M = 1.8;
 const TEXTURE_PX = 128;

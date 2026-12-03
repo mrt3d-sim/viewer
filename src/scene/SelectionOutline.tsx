@@ -8,9 +8,10 @@ import { useSelectionStore } from '../selection/SelectionProvider';
 import { CLIP_X } from '../trains/trackMath';
 import { cutawayActive, withoutGhosts } from './cutaway';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
+import { TOKENS } from '../styles/tokens';
 
 /** DESIGN `--color-queue-line` (dark), the selected/hovered object outline. */
-export const OUTLINE_COLOR = '#F5C662';
+export const OUTLINE_COLOR = TOKENS['color-queue-line'];
 /**
  * Occluded edges (behind PSD glass, floors, other props): the queue-line colour at ~35 % on the scene, so a
  * train behind the screen doors still reads as selected while floors don't show a full-strength outline.

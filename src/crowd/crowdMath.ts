@@ -1,16 +1,17 @@
 import type { CrowdLevel, Platform } from '../contracts/types';
 import type { Track } from '../scene/layout';
+import { TOKENS } from '../styles/tokens';
 
 export const CROWD_MAX = 600;
 /** Markers shown at occupancy 1.0 (`assumption`). */
 export const CROWD_FULL = 150;
 
 export const CROWD_COLOR: Record<CrowdLevel, string> = {
-  normal: '#2CA51F',
-  busy: '#E08600',
-  crowded: '#E5534B',
+  normal: TOKENS['color-crowd-normal-signal'],
+  busy: TOKENS['color-crowd-busy-signal'],
+  crowded: TOKENS['color-crowd-crowded-signal'],
 };
-export const CROWD_RIM = '#111721';
+export const CROWD_RIM = TOKENS['color-sign'];
 
 const X_HALF = 58;
 const Z_MIN = 2.7;
