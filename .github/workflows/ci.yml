@@ -47,3 +47,5 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
+      - name: Docker build stage
+        run: docker build --target build .
