@@ -5,6 +5,7 @@ import type { Vec3 } from '../src/scene/layout';
 import {
   clickEscalator2,
   drawFrames,
+  escalator2MarkerSample,
   escalator2MarkerShown,
   expect,
   facilityOutage,
@@ -241,7 +242,14 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
   expect(await simTime(page), 'held before the outage').not.toMatch(/^07:(0[5-9]|[1-5])/);
   start();
   await waitSimTime(page, '07:05:00');
-  await expect.poll(() => escalator2MarkerShown(page), { message: 'marker drawn', timeout: 10_000 }).toBe(true);
+  // Logged so that a failure on CI's software renderer shows what each sample saw and how long it took.
+  const sample = async (): Promise<boolean> => {
+    const t0 = Date.now();
+    const { shown, colours } = await escalator2MarkerSample(page);
+    console.log(`marker sample at ${await simTime(page)} in ${Date.now() - t0} ms: ${shown} ${JSON.stringify(colours)}`);
+    return shown;
+  };
+  await expect.poll(sample, { message: 'marker drawn', timeout: 10_000 }).toBe(true);
   // Trains and crowd may compile when the held recording starts; the outage itself must not.
   expect((await links()).filter((t) => t >= '07:05:00'), 'programs linked once the outage began').toEqual([]);
 });

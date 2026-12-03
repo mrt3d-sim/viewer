@@ -486,10 +486,16 @@ function isMarker(colours: Rgb[], strokes: number): boolean {
   return salmon && dark;
 }
 
+/** ESC-P2's marker probe colours in a screenshot taken now, and whether they show the marker. */
+export async function escalator2MarkerSample(page: Page): Promise<{ shown: boolean; colours: Rgb[] }> {
+  const { points, strokes, clip } = markerProbe(page);
+  const colours = await pixels(page, points, clip);
+  return { shown: isMarker(colours, strokes), colours };
+}
+
 /** Whether ESC-P2's marker is in a screenshot taken now. */
 export async function escalator2MarkerShown(page: Page): Promise<boolean> {
-  const { points, strokes, clip } = markerProbe(page);
-  return isMarker(await pixels(page, points, clip), strokes);
+  return (await escalator2MarkerSample(page)).shown;
 }
 
 interface MarkerFrame {
