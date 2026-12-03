@@ -36,6 +36,83 @@ body,
   inset: 0;
 }
 
+.scene-boundary {
+  position: absolute;
+  inset: 0;
+}
+
+/* Clear of the sign band above and the disclaimer chip below. */
+.scene-fallback {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: calc(var(--hud-top-h, 48px) + var(--space-4)) var(--space-4) calc(var(--disclaimer-h, 56px) + var(--space-6));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+
+.app-fallback {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-sign);
+  color: var(--color-on-sign);
+}
+
+.app-fallback-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+}
+
+.error-panel {
+  max-width: 440px;
+  box-sizing: border-box;
+  padding: var(--space-5);
+  border-left: 4px solid var(--color-sev-critical-signal);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+}
+
+.error-panel h2 {
+  margin: var(--space-2) 0 var(--space-2);
+  font: var(--text-h3);
+}
+
+.error-panel p {
+  margin: 0 0 var(--space-4);
+}
+
+.error-panel-icon {
+  color: var(--color-status-bad-text);
+}
+
+.error-panel-reload {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: var(--text-ui);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.error-panel-reload:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .camera-crossfade {
   position: absolute;
   inset: 0;
