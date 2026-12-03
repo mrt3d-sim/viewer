@@ -34,7 +34,10 @@ export function SignBand({ config }: { config: AppConfig }) {
         {clock ? (
           <>
             <span>{t(`daytype.${clock.day_type}`)}</span>
-            <span className="sign-num">{t('hud.speed', { n: clock.multiplier })}</span>
+            <span className="sign-num" title={t('hud.speed_label', { n: clock.multiplier })}>
+              <span className="sr-only">{t('hud.speed_label', { n: clock.multiplier })}</span>
+              <span aria-hidden="true">{t('hud.speed', { n: clock.multiplier })}</span>
+            </span>
             {clock.paused ? (
               <span className="sign-paused">
                 <Pause size={14} aria-hidden="true" />
@@ -44,6 +47,8 @@ export function SignBand({ config }: { config: AppConfig }) {
           </>
         ) : null}
         <StatusBadge tone={conn.tone} icon={conn.icon} label={t(conn.label)} dot />
+      </div>
+      <nav className="sign-nav" aria-label={t('nav.group')}>
         <a className="sign-link" href={config.webUrl}>
           {t('nav.web')}
         </a>
@@ -51,7 +56,7 @@ export function SignBand({ config }: { config: AppConfig }) {
           {t('nav.dashboard')}
         </a>
         <LanguageToggle />
-      </div>
+      </nav>
     </div>
   );
 }
