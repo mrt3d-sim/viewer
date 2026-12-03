@@ -14,7 +14,10 @@ multi-service system.
 ## How it fits
 
 `simulator` -> RabbitMQ -> `api` -> WebSocket -> `viewer` (and `dashboard`). 3D files come from
-`assets`. Runs alone in mock mode (plays a recorded fixture, no API).
+`assets`. Runs alone in mock mode (plays a recorded fixture, no API). Message types are generated
+from `../platform/contracts` and the fixture is copied from `../platform/contracts/fixtures/`;
+`platform` is the private companion repo (members only), and the copies committed here are enough
+to run, test and build.
 
 ## Owned requirements
 
@@ -39,7 +42,8 @@ measurements are not recorded yet.
   (viewport 1280×800 or larger, or about 720 px wide beside the dashboard). No API needed.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the fixture at 10x; the banner shows the
   rate when it is not 1.
-- Against the api: `pnpm dev` with the stack up (`make up` in `../platform`).
+- Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion
+  repo `platform`, members only).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
   `pnpm exec playwright install chromium`). NFR-03 (loading screen gone within 10 s) is a hard assertion locally and
   only logged in CI: any non-empty `CI` value, including `false` and `0`, means log-only. The local
@@ -98,5 +102,6 @@ public source.
 ## Links
 
 - Setup: `SETUP.md`
-- Platform docs (sibling clone): `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
+- Platform docs (private companion repo `platform`, members only; sibling clone):
+  `../platform/docs/PRD.md`, `../platform/docs/ARCHITECTURE.md`,
   `../platform/docs/DESIGN.md`

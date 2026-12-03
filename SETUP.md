@@ -2,10 +2,12 @@
 
 > Concept/demo — not an official MRT Jakarta product; data simulated.
 
-Runs this repo alone. Whole-system setup: `../platform/docs/SETUP-MACBOOK.md`.
+Runs this repo alone. Public repo; no deploy, no hosting. Whole-system setup:
+`../platform/docs/SETUP-MACBOOK.md` in the private companion repo `platform` (members only).
 
-Clone `platform` and `viewer` as siblings in one folder. Recommended `~/code/mrt3d-sim/`; any
-sibling folder works.
+Mock mode needs only this repo. Members clone `platform` and `viewer` as siblings in one folder
+(`platform` is needed for `pnpm gen:types`, `pnpm sync:upstream`, check-secrets and the stack).
+Recommended `~/code/mrt3d-sim/`; any sibling folder works.
 
 1. Install Homebrew, then `brew install git gh git-lfs node pnpm` and `gh auth login`. Node must be
    >= 26.13.1 (the scripts run TypeScript natively); pnpm 11.9.0 is pinned in `package.json`. No
