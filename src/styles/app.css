@@ -199,9 +199,35 @@ body,
   color: var(--color-status-warn-text);
 }
 
+.sign-status {
+  margin-left: auto;
+}
+
+/* Links and the toggle, set off from the status readouts by the same rule as the brand divider. */
+.sign-nav {
+  display: flex;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-on-sign-muted);
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--text-ui);
+}
+
 .sign-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--color-on-sign);
   text-underline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sign-link:focus-visible,
@@ -639,13 +665,20 @@ body,
   }
 
   .sign-title,
-  .sign-status > * {
+  .sign-status > *,
+  .sign-nav > * {
     white-space: nowrap;
   }
 
   .sign-status {
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-2);
+  }
+
+  /* Wraps to its own row here, where a leading rule would read as a stray mark. */
+  .sign-nav {
+    padding-left: 0;
+    border-left: 0;
   }
 
   .hud-bottom-left {

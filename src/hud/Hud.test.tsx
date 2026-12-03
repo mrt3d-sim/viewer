@@ -85,6 +85,22 @@ describe('Hud', () => {
     expect(document.querySelector('.sign-band .status-dot')).not.toBeNull();
   });
 
+  it('speed is labelled for pointer and screen reader (V7)', () => {
+    mount();
+    const speed = screen.getByTitle('Kecepatan simulasi 60×');
+    expect(speed.textContent).toBe('Kecepatan simulasi 60×60×');
+    expect(screen.getByText('Kecepatan simulasi 60×').className).toBe('sr-only');
+    expect(screen.getByText('60×').getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('links sit in a nav group with the language toggle, out of the status cluster (V7)', () => {
+    mount();
+    const nav = screen.getByRole('navigation');
+    expect(nav.querySelectorAll('a')).toHaveLength(2);
+    expect(nav.querySelector('[role="radiogroup"]')).not.toBeNull();
+    expect(document.querySelector('.sign-status a')).toBeNull();
+  });
+
   it('has links to web and dashboard', () => {
     mount();
     expect(screen.getByRole('link', { name: id['nav.web'] }).getAttribute('href')).toBe('http://web');
