@@ -95,6 +95,10 @@ for (const viewport of VIEWPORTS) {
       expect((await readPopup(page, 'platform:1')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 1)!));
       await expect(page.locator('.popup-anchor')).toHaveCount(2);
       // V5: the 1 px leader rides on a dark halo along the same path, and the dot has a dark ring.
+      // The tracker writes the line on the next frame after the popup mounts.
+      await expect
+        .poll(() => popup(page, 'platform:1').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
+        .toBe(true);
       const leader = await popup(page, 'platform:1').evaluate((el) => {
         const [halo, core] = Array.from(el.querySelectorAll('line'), (l) => ({
           at: ['x1', 'y1', 'x2', 'y2'].map((a) => l.getAttribute(a)),
@@ -107,7 +111,6 @@ for (const viewport of VIEWPORTS) {
       expect(leader.halo!.width).toBeGreaterThan(leader.core!.width);
       expect(leader.halo!.stroke).toBe('rgb(17, 23, 33)');
       expect(leader.halo!.at).toEqual(leader.core!.at);
-      expect(leader.core!.at.every((v) => v !== null)).toBe(true);
       expect(leader.ring).toContain('rgb(17, 23, 33)');
 
       await clickEscalator2(page);
