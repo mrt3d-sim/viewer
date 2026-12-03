@@ -2,6 +2,7 @@ import { useRef } from "react";
 import type { PresetId } from "../camera/presets";
 import type { AppConfig } from "../config";
 import { CameraPresets } from "./CameraPresets";
+import { CrowdLabels } from "./CrowdLabels";
 import { DisclaimerChip } from "./DisclaimerChip";
 import { useHeightVar } from "./heightVar";
 import { MockBanner } from "./MockBanner";
@@ -27,6 +28,7 @@ export function Hud({
           {config.mockMode ? <MockBanner config={config} /> : null}
         </header>
         <div className="hud-bottom-left">
+          <CrowdLabels />
           <CameraPresets preset={preset} onPreset={onPreset} />
         </div>
       </div>

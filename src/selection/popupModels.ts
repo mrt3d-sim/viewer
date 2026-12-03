@@ -24,7 +24,7 @@ export interface PopupModel {
   rows: PopupRow[];
 }
 
-const CROWD_STATUS: Record<CrowdLevel, RowStatus> = { normal: 'ok', busy: 'warn', crowded: 'bad' };
+export const CROWD_STATUS: Record<CrowdLevel, RowStatus> = { normal: 'ok', busy: 'warn', crowded: 'bad' };
 
 export function trainPopup(s: Snapshot, id: string): PopupModel | null {
   const tr = s.trains.find((t) => t.id === id);

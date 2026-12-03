@@ -38,7 +38,7 @@ const HEADER_ICON: Record<PopupModel['icon'], LucideIcon> = {
   platform_screen_doors: DoorOpen,
 };
 
-const ROW_ICON: Record<RowIcon, LucideIcon> = {
+export const ROW_ICON: Record<RowIcon, LucideIcon> = {
   'crowd-normal': User,
   'crowd-busy': Users,
   'crowd-crowded': UsersRound,
