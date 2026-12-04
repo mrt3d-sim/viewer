@@ -36,7 +36,8 @@ export function disposeObject(root: Object3D): void {
     for (const m of [mesh.material].flat()) materials.add(m);
   });
   for (const m of materials) {
-    for (const v of Object.values(m)) if (isTexture(v)) v.dispose();
+    // envMap is the scene environment, owned by Lighting.
+    for (const [k, v] of Object.entries(m)) if (isTexture(v) && k !== 'envMap') v.dispose();
     m.dispose();
   }
 }
@@ -56,6 +57,7 @@ export function useStationAssets(
   onProgress?: (progress: number) => void,
 ): StationAssetsState {
   const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   const [state, setState] = useState<StationAssetsState>({ status: 'loading', assets: null });
   const progressRef = useRef(onProgress);
 
@@ -96,7 +98,7 @@ export function useStationAssets(
         if (cancelled) return;
         const scenes = Object.fromEntries(entries) as unknown as Record<AssetId, Object3D>;
         const { shell, signage, ...props } = scenes;
-        applyLightmaps(shell);
+        applyLightmaps(shell, scene.environment);
         setShadows(shell, false, true);
         setShadows(signage, false, false);
         for (const p of Object.values(props)) setShadows(p, true, true);
@@ -116,7 +118,7 @@ export function useStationAssets(
       for (const root of loadedRoots) disposeObject(root);
       loadedRoots.length = 0;
     };
-  }, [manifest, gl]);
+  }, [manifest, gl, scene]);
 
   return state;
 }
