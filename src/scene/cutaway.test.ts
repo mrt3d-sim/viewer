@@ -245,6 +245,11 @@ describe('outage glow', () => {
     const glow = glowOn([facility]);
     glow.set(1.5);
     expect((facility.material as MeshStandardMaterial).emissiveIntensity).toBe(1.5);
+    // The base colour leans red too, so the glow does not wash to white on the bright, env-lit scene (V3).
+    const { r, g, b } = (facility.material as MeshStandardMaterial).color;
+    expect(r).toBeGreaterThan(g * 4);
+    expect(r).toBeGreaterThan(b * 4);
+    expect(steel.color.getHex(), 'the shared material is untouched').toBe(0xffffff);
     cutaway.set(!startsOpen);
     expect((facility.material as MeshStandardMaterial).emissiveIntensity, 'glow survives the switch').toBe(1.5);
     glow.restore();

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
   CanvasTexture,
+  Color,
   type Group,
   SRGBColorSpace,
   type Material,
@@ -23,6 +24,7 @@ import { TOKENS } from '../styles/tokens';
 
 /** DESIGN dark tokens: `--color-sev-critical-signal`, `--color-status-bad-text`, `--color-sign`. */
 const SIGNAL = TOKENS['color-sev-critical-signal'];
+const SIGNAL_COLOR = new Color(SIGNAL);
 const ICON = TOKENS['color-status-bad-text'];
 const PLATE = TOKENS['color-sign'];
 const ICON_SIZE_M = 1.4;
@@ -91,6 +93,8 @@ export function glowOn(roots: readonly Object3D[]): Glow {
       c.customProgramCacheKey = m.customProgramCacheKey;
       c.emissive.set(SIGNAL);
       c.emissiveIntensity = 0;
+      // Emissive alone washes to white on the bright, env-lit scene (V3): lean the base colour red too.
+      c.color.multiply(SIGNAL_COLOR);
       clones.set(m, c);
     }
     return c;
