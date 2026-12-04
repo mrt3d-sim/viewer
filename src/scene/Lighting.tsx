@@ -2,11 +2,17 @@ import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import { PMREMGenerator } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { TOKENS } from '../styles/tokens';
+import { MATERIAL_TOKENS } from './Placeholders';
 
 /** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
 const SHADOW_EXTENT = 80;
 
-/** DESIGN "3D look" Lighting: hemisphere, one shadow-casting directional, procedural PMREM env. */
+/**
+ * DESIGN "3D look" Lighting: hemisphere, one shadow-casting directional, procedural PMREM env.
+ * The baked shell gets its diffuse light from the lightmap (applyLightmaps), so the hemisphere is
+ * halved from DESIGN's 0.6 (assets README) and the env, which the props' stainless relies on, is raised (V3).
+ */
 export function Lighting() {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
@@ -19,7 +25,7 @@ export function Lighting() {
     pmrem.dispose();
     const { scene } = get();
     scene.environment = env;
-    scene.environmentIntensity = 0.6;
+    scene.environmentIntensity = 1.2;
     return () => {
       scene.environment = null;
       env.dispose();
@@ -28,7 +34,7 @@ export function Lighting() {
 
   return (
     <>
-      <hemisphereLight args={['#F4F6F8', '#7A6A60', 0.6]} />
+      <hemisphereLight args={[TOKENS['color-text'], MATERIAL_TOKENS.floorConcourse.color, 0.3]} />
       <directionalLight
         position={[8, 30, 6]}
         intensity={0.8}

@@ -1,6 +1,6 @@
 import { BoxGeometry, Mesh, MeshStandardMaterial, NoColorSpace, Object3D, SRGBColorSpace, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
-import { applyLightmaps } from './lightmap';
+import { applyLightmaps, LIGHTMAP_INTENSITY } from './lightmap';
 
 describe('applyLightmaps', () => {
   it('moves the baked aoMap into lightMap on materials with lightMap extras', () => {
@@ -22,7 +22,7 @@ describe('applyLightmaps', () => {
     expect(ao.channel).toBe(1);
     expect(ao.colorSpace).toBe(NoColorSpace);
     expect(baked.aoMap).toBeNull();
-    expect(baked.lightMapIntensity).toBeCloseTo(Math.PI);
+    expect(baked.lightMapIntensity).toBe(LIGHTMAP_INTENSITY);
     expect(baked.version).toBeGreaterThan(versionBefore);
     expect(plain.lightMap).toBeNull();
     expect(plain.aoMap).not.toBeNull();
@@ -35,5 +35,20 @@ describe('applyLightmaps', () => {
     const root = new Object3D();
     root.add(new Mesh(new BoxGeometry(), mat), new Mesh(new BoxGeometry(), mat));
     expect(applyLightmaps(root)).toBe(1);
+  });
+
+  it('zeroes the scene env on non-metal lightmapped materials, keeps it on metallic ones', () => {
+    const env = new Texture();
+    const floor = new MeshStandardMaterial({ aoMap: new Texture(), metalness: 0 });
+    floor.userData = { lightMap: 'x' };
+    const panel = new MeshStandardMaterial({ aoMap: new Texture(), metalness: 0.6 });
+    panel.userData = { lightMap: 'x' };
+    const root = new Object3D();
+    root.add(new Mesh(new BoxGeometry(), [floor, panel]));
+    applyLightmaps(root, env);
+    // three applies scene.environmentIntensity to any material without its own envMap.
+    expect(floor.envMap).toBe(env);
+    expect(floor.envMapIntensity).toBe(0);
+    expect(panel.envMap).toBeNull();
   });
 });
