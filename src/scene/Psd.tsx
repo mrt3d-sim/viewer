@@ -3,19 +3,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Object3D } from 'three';
 import { useStationStore } from '../state/StoreProvider';
 import { registerOutline } from './picking';
-import { doorsOpen, easeDoor, stepDoor } from '../trains/doors';
+import { doorsOpen, placeLeaves, stepDoor, type DoorLeaf } from '../trains/doors';
 import { PSD_YAW, PSD_Z, psdBayCentres, type Track } from './layout';
 import { useReducedMotion } from './useReducedMotion';
 
-export interface PsdLeaf {
+/** Leaf node (slides along its local X, panel frame; slideDistance ±1 m) of one bay. */
+export interface PsdLeaf extends DoorLeaf {
   /** Bay index 0..23, ordered by world x (psdBayCentres()). */
   bay: number;
-  /** Leaf node; slide it along its local X (panel frame). */
-  object: Object3D;
-  /** Local x when closed. */
-  closedX: number;
-  /** Node extras slideDistance (±1 m): open = closedX + slideDistance. */
-  slideDistance: number;
 }
 
 /** Door leaves per track for Task 6; filled while <Psd> is mounted. */
@@ -44,8 +39,7 @@ function PsdDoors() {
       const next = stepDoor(prev, open.current[track], delta * 1000, reduced.current);
       if (next === prev) continue;
       fraction.current[track] = next;
-      const e = easeDoor(next);
-      for (const leaf of psdLeaves[track]) leaf.object.position.x = leaf.closedX + leaf.slideDistance * e;
+      placeLeaves(psdLeaves[track], next);
     }
   });
 

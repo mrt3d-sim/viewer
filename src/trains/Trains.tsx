@@ -5,6 +5,8 @@ import type { Track } from '../scene/layout';
 import { useStation, useStationStore } from '../state/StoreProvider';
 import type { StoreState } from '../state/store';
 import { Consist } from './Consist';
+import { placeLeaves, stepDoor, trainDoorsOpen, type DoorLeaf } from './doors';
+import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator, type TrainSample } from './interpolator';
 import { asTrack, CLIP_X, isConsistVisible } from './trackMath';
 
@@ -49,6 +51,12 @@ function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
   return { head: proto(head), middle: proto(middle), materials: [...cache.values()] };
 }
 
+interface Placed {
+  group: Group;
+  /** Platform-side door leaves (Consist). */
+  doors: DoorLeaf[];
+}
+
 function place(group: Group, s: TrainSample | undefined): void {
   if (s) group.position.x = s.x;
   group.visible = s !== undefined && isConsistVisible(s.x);
@@ -59,8 +67,12 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
   const store = useStationStore();
   const key = useStation(trainKey);
   const [interpolator] = useState(() => new TrainInterpolator());
-  const groups = useRef(new Map<string, Group>());
+  const groups = useRef(new Map<string, Placed>());
+  const open = useRef(new Set<string>());
+  /** Door open fraction 0..1 per train. */
+  const fractions = useRef(new Map<string, number>());
   const version = useRef(-1);
+  const reduced = useReducedMotion();
 
   const trains = useMemo(
     () =>
@@ -78,21 +90,32 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
     for (const m of protos.materials) m.dispose();
   }, [protos]);
 
-  const register = useCallback((id: string, group: Group | null) => {
-    if (group) groups.current.set(id, group);
+  const register = useCallback((id: string, group: Group | null, doors: DoorLeaf[] = []) => {
+    fractions.current.delete(id);
+    if (group) groups.current.set(id, { group, doors });
     else groups.current.delete(id);
   }, []);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const now = performance.now();
     const v = store.getVersion();
     if (v !== version.current) {
       version.current = v;
       const snapshot = store.getState().station?.snapshot;
-      interpolator.update(snapshot?.trains ?? [], now, snapshot?.clock.paused ?? false);
+      const trains = snapshot?.trains ?? [];
+      interpolator.update(trains, now, snapshot?.clock.paused ?? false);
+      open.current = new Set(trains.filter((t) => trainDoorsOpen(t.state)).map((t) => t.id));
     }
     const samples = interpolator.sample(now);
-    for (const [id, group] of groups.current) place(group, samples.get(id));
+    for (const [id, p] of groups.current) {
+      place(p.group, samples.get(id));
+      // Same step and easing as the PSD leaves (Psd.tsx), so both slide together.
+      const prev = fractions.current.get(id) ?? 0;
+      const next = stepDoor(prev, open.current.has(id), delta * 1000, reduced.current);
+      if (next === prev) continue;
+      fractions.current.set(id, next);
+      placeLeaves(p.doors, next);
+    }
   });
 
   return (

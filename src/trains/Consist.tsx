@@ -4,6 +4,7 @@ import { DoubleSide, FrontSide, Mesh as ThreeMesh } from 'three';
 import { RAIL_Y, TRACK_Z, type Track } from '../scene/layout';
 import { Pickable } from '../scene/Pickable';
 import { registerOutline } from '../scene/picking';
+import { platformLeaves, platformSide, type DoorLeaf } from './doors';
 import { CAR_OFFSETS, CLIP_X } from './trackMath';
 
 /** Car body size (assets README "Ratangga cars"): 6 × 20 m long, 3.7 m high, 3.0 m wide. */
@@ -26,7 +27,7 @@ interface ConsistProps {
   /** Clipped prototypes from Trains (clones share their geometry and materials). */
   head: Object3D;
   middle: Object3D;
-  register(id: string, group: Group | null): void;
+  register(id: string, group: Group | null, doors?: DoorLeaf[]): void;
 }
 
 /** Six-car Ratangga: head (nose +X) + 4 middle + head turned π; track 2 consist yawed π. */
@@ -48,6 +49,7 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
       }),
     [head, middle],
   );
+  const doors = useMemo(() => cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), [cars, track]);
 
   const hitSide = useMemo(() => drawnSide(middle), [middle]);
   const hitRaycast = useMemo(
@@ -68,9 +70,9 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
     g.visible = false;
     g.position.set(0, RAIL_Y, TRACK_Z[track]);
     g.rotation.y = track === 2 ? Math.PI : 0;
-    register(id, g);
+    register(id, g, doors);
     return () => register(id, null);
-  }, [id, track, register]);
+  }, [id, track, register, doors]);
 
   useEffect(() => registerOutline(`train:${id}`, cars), [id, cars]);
 
