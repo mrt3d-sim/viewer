@@ -27,6 +27,8 @@ declare global {
       startFrameLog(id: string): void;
       stopFrameLog(): number[];
       simTime(): string | null;
+      doorLeaves(id: string): { name: string; slide: number; x: number; z: number }[];
+      psdSlides(track: 1 | 2): number[];
     };
   }
 }

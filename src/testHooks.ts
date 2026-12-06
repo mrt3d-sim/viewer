@@ -2,7 +2,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Vector3 } from 'three';
 import type { AssetsMode } from './scene/StationCanvas';
+import type { Track } from './scene/layout';
 import { pickRegistry } from './scene/picking';
+import { psdLeaves } from './scene/Psd';
 import { projectPickPoint } from './scene/pickPoint';
 import { targetKey, type SelectionTarget } from './selection/selection';
 import { useStationStore } from './state/StoreProvider';
@@ -21,6 +23,10 @@ export interface ViewerTestHooks {
   /** That x on each rendered frame since startFrameLog. */
   stopFrameLog(): number[];
   simTime(): string | null;
+  /** The train's moved door leaves: name, local slide and the world x/z of the leaf panel. */
+  doorLeaves(id: string): { name: string; slide: number; x: number; z: number }[];
+  /** Local slide of each PSD leaf of a track. */
+  psdSlides(track: Track): number[];
 }
 
 declare global {
@@ -81,6 +87,19 @@ export function TestHooks(props: Props) {
         return xs;
       },
       simTime: () => store.getState().station?.snapshot.sim_time ?? null,
+      doorLeaves(id: string) {
+        const out: { name: string; slide: number; x: number; z: number }[] = [];
+        const consist = pickRegistry.get(`${TRAIN_KEY}${id}`)?.getObjectByName(`consist-${id}`);
+        consist?.updateMatrixWorld(true);
+        consist?.traverse((o) => {
+          const panel = o.children[0];
+          if (!/-door-(left|right)-\d[ab]$/.test(o.name) || o.position.x === 0 || !panel) return;
+          const p = panel.getWorldPosition(new Vector3());
+          out.push({ name: o.name, slide: o.position.x, x: p.x, z: p.z });
+        });
+        return out;
+      },
+      psdSlides: (track: Track) => psdLeaves[track].map((l) => l.object.position.x - l.closedX),
     });
     Object.defineProperty(window, '__viewer', { value: hooks, configurable: true });
     return () => {

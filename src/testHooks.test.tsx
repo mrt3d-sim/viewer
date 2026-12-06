@@ -93,7 +93,7 @@ describe('window.__viewer', () => {
     expect(Object.isFrozen(h)).toBe(true);
     expect(() => Object.assign(window, { __viewer: {} })).toThrow(TypeError);
     expect(Object.keys(h).sort()).toEqual(
-      ['assetsMode', 'project', 'ready', 'simTime', 'startFrameLog', 'stopFrameLog', 'trainX'].sort(),
+      ['assetsMode', 'doorLeaves', 'project', 'psdSlides', 'ready', 'simTime', 'startFrameLog', 'stopFrameLog', 'trainX'].sort(),
     );
   });
 
