@@ -25,6 +25,16 @@ const trimmed = {
     lod0('escalator-concourse', 'prop', 'props/escalator-concourse.lod0.glb', 8),
     lod0('lift', 'prop', 'props/lift.lod0.glb', 9),
     lod0('entrance-stub', 'prop', 'props/entrance-stub.lod0.glb', 10),
+    lod0('tvm', 'prop', 'props/tvm.lod0.glb', 11),
+    lod0('service-booth', 'prop', 'props/service-booth.lod0.glb', 12),
+    lod0('waste-bin', 'prop', 'props/waste-bin.lod0.glb', 13),
+    lod0('planter', 'prop', 'props/planter.lod0.glb', 14),
+    lod0('extinguisher-cabinet', 'prop', 'props/extinguisher-cabinet.lod0.glb', 15),
+    ...['crowd-office', 'crowd-hijab', 'crowd-student', 'crowd-elder'].map((id) => ({
+      id,
+      kind: 'prop',
+      lods: [0, 1, 2].map((level) => ({ level, path: `props/${id}.lod${level}.glb`, bytes: 100 + level })),
+    })),
   ],
 };
 
@@ -37,6 +47,7 @@ describe('parseManifest', () => {
     expect(m?.urls['escalator-concourse']).toBe('/assets/props/escalator-concourse.lod0.glb');
     expect(m?.urls.lift).toBe('/assets/props/lift.lod0.glb');
     expect(m?.urls['entrance-stub']).toBe('/assets/props/entrance-stub.lod0.glb');
+    expect(m?.crowdUrls['crowd-office'][2]).toBe('/assets/props/crowd-office.lod2.glb');
     expect(m?.payloadBytes).toBeGreaterThan(0);
   });
 
@@ -45,7 +56,15 @@ describe('parseManifest', () => {
     expect(m?.urls.shell).toBe('/assets/shell.glb');
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
     expect(m?.urls.bench).toBe('/assets/props/bench.lod0.glb');
-    expect(m?.payloadBytes).toBe(100 + 10 + 1 + 2 + 3 + 4 + 5 + 6 + 8 + 9 + 10);
+    expect(m?.urls.tvm).toBe('/assets/props/tvm.lod0.glb');
+    expect(m?.crowdUrls['crowd-hijab']).toEqual([0, 1, 2].map((l) => `/assets/props/crowd-hijab.lod${l}.glb`));
+    expect(m?.payloadBytes).toBe(100 + 10 + 1 + 2 + 3 + 4 + 5 + 6 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 4 * 303);
+  });
+
+  it('rejects a manifest from before the Studio batch or without every crowd LOD', () => {
+    expect(parseManifest({ ...trimmed, assets: trimmed.assets.filter((a) => a.id !== 'planter') })).toBeNull();
+    const assets = trimmed.assets.map((a) => (a.id === 'crowd-elder' ? { ...a, lods: a.lods.slice(0, 2) } : a));
+    expect(parseManifest({ ...trimmed, assets })).toBeNull();
   });
 
   it('joins a custom base url', () => {

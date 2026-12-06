@@ -4,7 +4,7 @@ import { LoadingManager, type Material, type Mesh, type Object3D, type Texture }
 import { applyLightmaps } from './lightmap';
 import { readAnchors, type Anchors } from './anchors';
 import { createGltfLoader } from './loaders';
-import { ASSET_IDS, type AssetId, type StationManifest } from './manifest';
+import { ASSET_IDS, CROWD_IDS, type AssetId, type CrowdId, type StationManifest } from './manifest';
 
 export type PropId = Exclude<AssetId, 'shell' | 'signage'>;
 
@@ -15,6 +15,8 @@ export interface StationAssets {
   signage: Object3D | null;
   /** Prototypes in the prop placement convention; place clones (shared geometry/materials). */
   props: Record<PropId, Object3D>;
+  /** Per crowd figure, its LOD 0, 1, 2 roots (one mesh each, in the prop convention). */
+  crowd: Record<CrowdId, Object3D[]>;
   anchors: Anchors;
 }
 
@@ -51,7 +53,7 @@ function setShadows(root: Object3D, cast: boolean, receive: boolean): void {
   });
 }
 
-/** Loads every level-0 glb listed in the manifest with one LoadingManager; progress by bytes, 0..1. */
+/** Loads every glb the manifest parse lists (level 0, all crowd LODs) with one LoadingManager; progress by bytes, 0..1. */
 export function useStationAssets(
   manifest: StationManifest | null,
   onProgress?: (progress: number) => void,
@@ -70,7 +72,7 @@ export function useStationAssets(
     let cancelled = false;
     const manager = new LoadingManager();
     const loader = createGltfLoader(gl, manager);
-    const bytes = new Map<AssetId, number>();
+    const bytes = new Map<string, number>();
     const loadedRoots: Object3D[] = [];
     let reported = 0;
     const report = (): void => {
@@ -82,27 +84,30 @@ export function useStationAssets(
         progressRef.current?.(p);
       }
     };
+    const load = async (url: string): Promise<Object3D> => {
+      const gltf = await loader.loadAsync(url, (e) => {
+        bytes.set(url, e.loaded);
+        report();
+      });
+      if (cancelled) disposeObject(gltf.scene);
+      else loadedRoots.push(gltf.scene);
+      return gltf.scene;
+    };
 
-    Promise.all(
-      ASSET_IDS.map(async (id) => {
-        const gltf = await loader.loadAsync(manifest.urls[id], (e) => {
-          bytes.set(id, e.loaded);
-          report();
-        });
-        if (cancelled) disposeObject(gltf.scene);
-        else loadedRoots.push(gltf.scene);
-        return [id, gltf.scene] as const;
-      }),
-    )
-      .then((entries) => {
+    Promise.all([
+      Promise.all(ASSET_IDS.map(async (id) => [id, await load(manifest.urls[id])] as const)),
+      Promise.all(CROWD_IDS.map(async (id) => [id, await Promise.all(manifest.crowdUrls[id].map(load))] as const)),
+    ])
+      .then(([entries, crowdEntries]) => {
         if (cancelled) return;
         const scenes = Object.fromEntries(entries) as unknown as Record<AssetId, Object3D>;
         const { shell, signage, ...props } = scenes;
+        const crowd = Object.fromEntries(crowdEntries) as unknown as Record<CrowdId, Object3D[]>;
         applyLightmaps(shell, scene.environment);
         setShadows(shell, false, true);
         setShadows(signage, false, false);
         for (const p of Object.values(props)) setShadows(p, true, true);
-        const assets: StationAssets = { mode: 'manifest', shell, signage, props, anchors: readAnchors(shell) };
+        const assets: StationAssets = { mode: 'manifest', shell, signage, props, crowd, anchors: readAnchors(shell) };
         progressRef.current?.(1);
         setState({ status: 'ready', assets });
       })

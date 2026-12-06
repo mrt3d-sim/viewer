@@ -1,0 +1,47 @@
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Object3D, type InstancedMesh } from 'three';
+import { AMBIENT_PROPS, type AmbientPropId } from './layout';
+import { meshPart } from './meshPart';
+
+const IDS = Object.keys(AMBIENT_PROPS) as AmbientPropId[];
+const noRaycast = (): void => {};
+
+function PropInstances({ id, root }: { id: AmbientPropId; root: Object3D }) {
+  const part = useMemo(() => meshPart(root), [root]);
+  const placements = AMBIENT_PROPS[id];
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const o = new Object3D();
+    placements.forEach((p, i) => {
+      o.position.set(...p.position);
+      o.rotation.set(0, p.yaw, 0);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix.multiply(part.matrix));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [part, placements]);
+  return (
+    <instancedMesh
+      ref={ref}
+      name={id}
+      args={[part.geometry, part.material, placements.length]}
+      raycast={noRaycast}
+      castShadow
+      receiveShadow
+    />
+  );
+}
+
+/** Static, non-pickable ambient props (no facility IDs): one instanced draw per prop. */
+export function AmbientProps({ props }: { props: Record<AmbientPropId, Object3D> }) {
+  return (
+    <group name="ambient-props">
+      {IDS.map((id) => (
+        <PropInstances key={id} id={id} root={props[id]} />
+      ))}
+    </group>
+  );
+}

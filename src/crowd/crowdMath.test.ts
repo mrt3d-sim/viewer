@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '../contracts/types';
-import { CROWD_FULL, CROWD_MAX, crowdMarkerCount, crowdSlots } from './crowdMath';
+import { CROWD_FULL, CROWD_LOD_M, CROWD_MAX, crowdLod, crowdLook, crowdMarkerCount, crowdSlots } from './crowdMath';
 
 const p = (waiting: number, occupancy: number): Platform =>
   ({ track: 1, waiting, occupancy, crowd_level: 'normal' }) as Platform;
@@ -39,5 +39,28 @@ describe('crowdSlots', () => {
     const a = crowdSlots(1);
     const xs = Array.from({ length: 50 }, (_, i) => a[i * 2]!);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe('crowdLod', () => {
+  it('steps down at the LOD distances', () => {
+    expect(crowdLod(0)).toBe(0);
+    expect(crowdLod(CROWD_LOD_M[0] - 0.01)).toBe(0);
+    expect(crowdLod(CROWD_LOD_M[0])).toBe(1);
+    expect(crowdLod(CROWD_LOD_M[1])).toBe(2);
+    expect(crowdLod(500)).toBe(2);
+  });
+});
+
+describe('crowdLook', () => {
+  it('is deterministic, uses every variant and keeps yaw and scale within the jitter', () => {
+    const a = crowdLook(1, 4);
+    expect(crowdLook(1, 4)).toEqual(a);
+    expect(new Set(a.variant)).toEqual(new Set([0, 1, 2, 3]));
+    for (let i = 0; i < CROWD_MAX; i++) {
+      expect(Math.abs(a.yaw[i]! - Math.PI)).toBeLessThanOrEqual(0.4 + 1e-6);
+      expect(Math.abs(a.scale[i]! - 1)).toBeLessThanOrEqual(0.06 + 1e-6);
+    }
+    expect(Math.abs(crowdLook(2, 4).yaw[0]!)).toBeLessThanOrEqual(0.4 + 1e-6);
   });
 });

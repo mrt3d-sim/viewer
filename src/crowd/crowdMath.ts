@@ -11,7 +11,6 @@ export const CROWD_COLOR: Record<CrowdLevel, string> = {
   busy: TOKENS['color-crowd-busy-signal'],
   crowded: TOKENS['color-crowd-crowded-signal'],
 };
-export const CROWD_RIM = TOKENS['color-sign'];
 
 const X_HALF = 58;
 const Z_MIN = 2.7;
@@ -51,4 +50,37 @@ export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
     out[i * 2 + 1] = z;
   });
   return out;
+}
+
+/** Camera distance (m) where a figure drops to LOD 1 and to LOD 2 (`assumption`, tuned on the presets). */
+export const CROWD_LOD_M = [20, 50] as const;
+
+export function crowdLod(distance: number): 0 | 1 | 2 {
+  return distance < CROWD_LOD_M[0] ? 0 : distance < CROWD_LOD_M[1] ? 1 : 2;
+}
+
+const YAW_JITTER = 0.4;
+const SCALE_JITTER = 0.06;
+
+export interface CrowdLook {
+  variant: Uint8Array;
+  yaw: Float32Array;
+  scale: Float32Array;
+}
+
+/** Per slot: figure variant, yaw (facing the slot's track, ± jitter) and uniform scale; deterministic. */
+export function crowdLook(track: Track, variants: number, seed = 7 + track): CrowdLook {
+  const rand = mulberry32(seed);
+  const facing = track === 1 ? Math.PI : 0;
+  const look: CrowdLook = {
+    variant: new Uint8Array(CROWD_MAX),
+    yaw: new Float32Array(CROWD_MAX),
+    scale: new Float32Array(CROWD_MAX),
+  };
+  for (let i = 0; i < CROWD_MAX; i++) {
+    look.variant[i] = Math.floor(rand() * variants);
+    look.yaw[i] = facing + (rand() * 2 - 1) * YAW_JITTER;
+    look.scale[i] = 1 + (rand() * 2 - 1) * SCALE_JITTER;
+  }
+  return look;
 }

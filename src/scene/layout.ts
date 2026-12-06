@@ -157,3 +157,32 @@ export const BENCHES: readonly { position: Vec3; yaw: number }[] = [
   { position: [8, 0, -2.5], yaw: Math.PI },
   { position: [8, 0, 2.5], yaw: 0 },
 ];
+
+export type AmbientPropId = 'tvm' | 'service-booth' | 'waste-bin' | 'planter' | 'extinguisher-cabinet';
+
+const DEG = Math.PI / 180;
+const at = (x: number, y: number, z: number, yawDeg: number) => ({ position: [x, y, z] as Vec3, yaw: yawDeg * DEG });
+
+/**
+ * Static ambient props, copied from ../assets/tools/preview/placements.json (repeats expanded). Every position
+ * is `assumption` (platform decision 84, owner 2026-12-06; not from a site survey). Yaw turns the +Z front.
+ */
+export const AMBIENT_PROPS: Record<AmbientPropId, readonly { position: Vec3; yaw: number }[]> = {
+  tvm: [at(-36, 6, -16.1, 0), at(-34.8, 6, -16.1, 0), at(-36, 6, 16.1, 180), at(-34.8, 6, 16.1, 180)],
+  'service-booth': [at(-40, 6, -15.66, 0)],
+  'waste-bin': [
+    at(-32.5, 6, -13, -90),
+    at(-32.5, 6, 13, -90),
+    at(9.8, 0, -2.5, 180),
+    at(-9.8, 0, -2.5, 180),
+    at(9.8, 0, 2.5, 0),
+    at(-9.8, 0, 2.5, 0),
+  ],
+  planter: [at(-16, 6, -16.06, 0), at(8, 6, -16.06, 0), at(-16, 6, 16.06, 180), at(8, 6, 16.06, 180)],
+  'extinguisher-cabinet': [
+    at(-44, 6.9, -16.41, 0),
+    at(-44, 6.9, 16.41, 180),
+    at(20, 6.9, -16.41, 0),
+    at(20, 6.9, 16.41, 180),
+  ],
+};

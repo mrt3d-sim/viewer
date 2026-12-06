@@ -1,5 +1,6 @@
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Material } from 'three';
+import { BoxGeometry, CapsuleGeometry, Group, Mesh, MeshStandardMaterial, type Material } from 'three';
 import { layoutAnchors } from '../assets/anchors';
+import { CROWD_IDS, CROWD_LODS } from '../assets/manifest';
 import type { PropId, StationAssets } from '../assets/useStationAssets';
 import {
   BOX_LENGTH,
@@ -151,6 +152,24 @@ function car(name: string): Group {
   return root;
 }
 
+/** One box of the prop's budget size (assets config/budget.yaml), base on y 0. */
+function block(name: string, size: Vec3, token: Token): Group {
+  const root = new Group();
+  root.name = name;
+  root.add(box(`${name}-body`, size, [0, size[1] / 2, 0], tokenMaterial(token)));
+  return root;
+}
+
+/** Capsule figure 1.7 m tall standing on y 0, the old crowd marker. */
+function figure(): Group {
+  const root = new Group();
+  root.name = 'crowd-figure';
+  const mesh = new Mesh(new CapsuleGeometry(0.22, 1.26, 2, 6), tokenMaterial('wallPanel'));
+  mesh.position.y = 0.85;
+  root.add(mesh);
+  return root;
+}
+
 /** Placeholder mode (no manifest): primitive props in the same convention and layout anchors. */
 export function createPlaceholderAssets(): StationAssets {
   const props: Record<PropId, Group> = {
@@ -163,8 +182,15 @@ export function createPlaceholderAssets(): StationAssets {
     'ratangga-head': car('ratangga-head'),
     'ratangga-middle': car('ratangga-middle'),
     bench: bench(),
+    tvm: block('tvm', [1.0, 1.9, 0.9], 'wallPanel'),
+    'service-booth': block('service-booth', [1.95, 2.5, 1.6], 'wallPanel'),
+    'waste-bin': block('waste-bin', [0.6, 0.95, 0.5], 'stainless'),
+    planter: block('planter', [1.0, 1.4, 1.0], 'signPanel'),
+    'extinguisher-cabinet': block('extinguisher-cabinet', [0.6, 0.9, 0.35], 'signPanel'),
   };
-  return { mode: 'placeholder', shell: null, signage: null, props, anchors: layoutAnchors() };
+  const lods = CROWD_LODS.map(figure);
+  const crowd = Object.fromEntries(CROWD_IDS.map((id) => [id, lods])) as unknown as StationAssets['crowd'];
+  return { mode: 'placeholder', shell: null, signage: null, props, crowd, anchors: layoutAnchors() };
 }
 
 /** Shell slabs from layout.ts: platform, trackbeds and concourse floor (named as in the shell, for the cutaway). */

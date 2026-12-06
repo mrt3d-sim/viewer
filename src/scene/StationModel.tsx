@@ -3,6 +3,7 @@ import type { Group, Mesh, Object3D } from 'three';
 import { ENTRANCE_IDS, FACILITY_IDS, type Anchors, type EntranceId, type StationFacilityId } from '../assets/anchors';
 import type { FacilityId } from '../contracts/types';
 import type { StationAssets } from '../assets/useStationAssets';
+import { AmbientProps } from './AmbientProps';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
 import {
@@ -166,7 +167,8 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Benches bench={props.bench} />
       <Lift prop={props.lift} anchors={anchors} />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
-      <Crowd />
+      <AmbientProps props={props} />
+      <Crowd figures={assets.crowd} />
       {/* Above the roof, so it stands in front of the station in the cutaway. */}
       <Blocker>
         <EntranceStubs prop={props['entrance-stub']} anchors={anchors} />

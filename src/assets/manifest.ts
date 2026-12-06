@@ -10,13 +10,25 @@ export const ASSET_IDS = [
   'ratangga-head',
   'ratangga-middle',
   'bench',
+  'tvm',
+  'service-booth',
+  'waste-bin',
+  'planter',
+  'extinguisher-cabinet',
 ] as const;
 
 export type AssetId = (typeof ASSET_IDS)[number];
 
+/** Crowd figures: loaded at every LOD, instanced by the viewer (assets README "Outputs"). */
+export const CROWD_IDS = ['crowd-office', 'crowd-hijab', 'crowd-student', 'crowd-elder'] as const;
+export type CrowdId = (typeof CROWD_IDS)[number];
+export const CROWD_LODS = [0, 1, 2] as const;
+
 export interface StationManifest {
   urls: Record<AssetId, string>;
-  /** Sum of the level-0 bytes of the assets above: what the viewer downloads. */
+  /** LOD 0, 1, 2 urls per crowd figure. */
+  crowdUrls: Record<CrowdId, string[]>;
+  /** Sum of the bytes of every file above: what the viewer downloads. */
   payloadBytes: number;
 }
 
@@ -24,10 +36,10 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function levelZero(asset: Record<string, unknown>): { path: string; bytes: number } | null {
+function lodAt(asset: Record<string, unknown>, level: number): { path: string; bytes: number } | null {
   if (!Array.isArray(asset['lods'])) return null;
   for (const lod of asset['lods'] as unknown[]) {
-    if (!isRecord(lod) || lod['level'] !== 0) continue;
+    if (!isRecord(lod) || lod['level'] !== level) continue;
     const path = lod['path'];
     const bytes = lod['bytes'];
     if (typeof path !== 'string' || path === '' || typeof bytes !== 'number' || !(bytes >= 0)) return null;
@@ -43,16 +55,27 @@ export function parseManifest(raw: unknown, baseUrl = '/assets'): StationManifes
     if (isRecord(a) && typeof a['id'] === 'string') byId.set(a['id'], a);
   }
   const base = baseUrl.replace(/\/+$/, '');
-  const urls = {} as Record<AssetId, string>;
   let payloadBytes = 0;
-  for (const id of ASSET_IDS) {
+  const url = (id: string, level: number): string | null => {
     const asset = byId.get(id);
-    const lod = asset ? levelZero(asset) : null;
+    const lod = asset ? lodAt(asset, level) : null;
     if (!lod) return null;
-    urls[id] = `${base}/${lod.path.replace(/^\/+/, '')}`;
     payloadBytes += lod.bytes;
+    return `${base}/${lod.path.replace(/^\/+/, '')}`;
+  };
+  const urls = {} as Record<AssetId, string>;
+  for (const id of ASSET_IDS) {
+    const u = url(id, 0);
+    if (!u) return null;
+    urls[id] = u;
   }
-  return { urls, payloadBytes };
+  const crowdUrls = {} as Record<CrowdId, string[]>;
+  for (const id of CROWD_IDS) {
+    const lods = CROWD_LODS.map((level) => url(id, level));
+    if (lods.some((u) => u === null)) return null;
+    crowdUrls[id] = lods as string[];
+  }
+  return { urls, crowdUrls, payloadBytes };
 }
 
 export async function loadManifest(baseUrl: string): Promise<StationManifest | null> {
