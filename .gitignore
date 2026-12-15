@@ -19,3 +19,4 @@ playwright-report/
 dist-live/
 .vitest/
 .playwright-mcp/
+work/
