@@ -128,4 +128,38 @@ describe('Hud', () => {
     fireEvent.click(overview);
     expect(picked).toEqual(['concourse', 'overview']);
   });
+
+  it('more views: a labelled select of the paid area, entrances A-F and the scissors crossing', () => {
+    const picked: string[] = [];
+    const store = createStationStore();
+    const view = render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <Hud config={config} preset="overview" onPreset={(p) => picked.push(p)} />
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    const select = screen.getByRole('combobox', { name: id['camera.more'] }) as HTMLSelectElement;
+    const options = screen.getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual([
+      id['camera.paid'],
+      ...['A', 'B', 'C', 'D', 'E', 'F'].map((l) => id['camera.ent'].replace('{letter}', l)),
+      id['camera.scissors'],
+    ]);
+    expect(options[1]!.textContent).toBe('Pintu Masuk A');
+    expect(select.value).toBe('');
+    fireEvent.change(select, { target: { value: 'ent-b' } });
+    expect(picked).toEqual(['ent-b']);
+    view.rerender(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <Hud config={config} preset="ent-b" onPreset={(p) => picked.push(p)} />
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    expect(select.value).toBe('ent-b');
+    for (const radio of screen.getAllByRole('radio', { name: /Ikhtisar|Concourse|Peron/ })) {
+      expect(radio.getAttribute('aria-checked')).toBe('false');
+    }
+  });
 });

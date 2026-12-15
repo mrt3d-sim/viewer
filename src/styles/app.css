@@ -359,6 +359,22 @@ body,
   background: color-mix(in srgb, var(--color-sign) 88%, transparent);
 }
 
+.camera-pills {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+/* The chosen view reads as its own label in the select, the fill only repeats it (NFR-22). */
+.camera-more[data-active='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.camera-more option {
+  background: var(--color-sign);
+  color: var(--color-on-sign);
+}
+
 .disclaimer-chip {
   position: fixed;
   right: var(--space-4);

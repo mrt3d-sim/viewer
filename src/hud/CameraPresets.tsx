@@ -9,10 +9,21 @@ const OPTIONS: { id: PresetId; label: MessageKey }[] = [
   { id: 'platform', label: 'camera.platform' },
 ];
 
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+/** The views behind the "more" select: paid area, the six entrances, the scissors crossing. */
+const MORE: PresetId[] = ['paid', ...LETTERS.map((l) => `ent-${l.toLowerCase()}` as PresetId), 'scissors'];
+
 export function CameraPresets({ preset, onPreset }: { preset: PresetId; onPreset(p: PresetId): void }) {
   const { t } = useI18n();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = OPTIONS.findIndex((o) => o.id === preset);
+  const more = MORE.includes(preset) ? preset : '';
+
+  const label = (id: PresetId): string => {
+    if (id === 'paid') return t('camera.paid');
+    if (id === 'scissors') return t('camera.scissors');
+    return t('camera.ent', { letter: id.slice(-1).toUpperCase() });
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const dir =
@@ -27,23 +38,43 @@ export function CameraPresets({ preset, onPreset }: { preset: PresetId; onPreset
   };
 
   return (
-    <div role="radiogroup" aria-label={t('camera.group')} onKeyDown={onKeyDown} className="camera-presets">
-      {OPTIONS.map((o, i) => (
-        <button
-          key={o.id}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          type="button"
-          role="radio"
-          aria-checked={i === selected}
-          tabIndex={i === Math.max(selected, 0) ? 0 : -1}
-          onClick={() => onPreset(o.id)}
-          className="pill"
-        >
-          {t(o.label)}
-        </button>
-      ))}
+    <div className="camera-presets">
+      <div role="radiogroup" aria-label={t('camera.group')} onKeyDown={onKeyDown} className="camera-pills">
+        {OPTIONS.map((o, i) => (
+          <button
+            key={o.id}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={i === selected}
+            tabIndex={i === Math.max(selected, 0) ? 0 : -1}
+            onClick={() => onPreset(o.id)}
+            className="pill"
+          >
+            {t(o.label)}
+          </button>
+        ))}
+      </div>
+      <select
+        aria-label={t('camera.more')}
+        className="pill camera-more"
+        data-active={more !== ''}
+        value={more}
+        onChange={(e) => {
+          if (e.target.value) onPreset(e.target.value as PresetId);
+        }}
+      >
+        <option value="" disabled hidden>
+          {t('camera.more')}
+        </option>
+        {MORE.map((id) => (
+          <option key={id} value={id}>
+            {label(id)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

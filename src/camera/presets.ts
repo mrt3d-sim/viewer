@@ -1,6 +1,17 @@
 import type { Vec3 } from '../scene/layout';
 
-export type PresetId = 'overview' | 'concourse' | 'platform';
+export type PresetId =
+  | 'overview'
+  | 'concourse'
+  | 'platform'
+  | 'paid'
+  | 'ent-a'
+  | 'ent-b'
+  | 'ent-c'
+  | 'ent-d'
+  | 'ent-e'
+  | 'ent-f'
+  | 'scissors';
 
 export interface CameraPose {
   eye: Vec3;
@@ -8,18 +19,26 @@ export interface CameraPose {
 }
 
 /**
- * Concourse from ../assets/tools/preview/station.html; overview as the owner approved it with the cutaway
- * (2026-11-22); platform `proposed`. The platform eye stands at the foot of ESC-P1/P2: the preview's pose
- * had LFT-1 across 44 % of the frame.
+ * ../assets/work/layout-v2-phase1-report.md "Suggested camera targets" (concourse = the concourse hall at the
+ * GATE-1 line, platform = the foot of group 1). Scissors `proposed`: from the trackway south of the platform,
+ * looking at the crossing (shell.yaml track.scissors x_centre −128).
  */
 export const PRESETS: Record<PresetId, CameraPose> = {
-  overview: { eye: [-105, 48, 42], target: [-18, 2, 0] },
-  concourse: { eye: [-14, 9, 2], target: [-30, 6.3, -6.5] },
-  platform: { eye: [-40.6, 1.7, 0], target: [-20, 0.5, 0] },
+  overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
+  concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
+  platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
+  paid: { eye: [0, 14, 9], target: [0, 8, -2] },
+  'ent-a': { eye: [-200, 9.6, 21], target: [-221, 12, 22] },
+  'ent-b': { eye: [57, 9.6, 12], target: [63.22, 12, 30] },
+  'ent-c': { eye: [-180, 9.6, 1.5], target: [-180.16, 11, -25] },
+  'ent-d': { eye: [-63, 9.6, -21], target: [-97, 12, -21.5] },
+  'ent-e': { eye: [-55, 9.6, -22], target: [-30, 12, -22] },
+  'ent-f': { eye: [58, 9.6, -16], target: [80, 12, -20.3] },
+  scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
 };
 
-/** `proposed`: above and behind the entrance stub on the concourse axis, higher than the overview. */
-export const FLY_IN_START: CameraPose = { eye: [-150, 70, 0], target: [-60, 11.5, 0] };
+/** Layout v2 report: above and behind the south end of the box, looking along it at the street datum. */
+export const FLY_IN_START: CameraPose = { eye: [-300, 80, 0], target: [-56.8, 18, 0] };
 
-/** Clear of the box roof and the concourse ceiling (y 11.5). */
-export const SAFE_Y = 14;
+/** Clear of the entrance canopies (roof top 21.0) and the box roof and street plinth (18). */
+export const SAFE_Y = 22;

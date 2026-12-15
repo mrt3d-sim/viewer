@@ -1,24 +1,42 @@
 import { CurvePath, LineCurve3, QuadraticBezierCurve3, Vector3, type Curve } from 'three';
-import { BOX_LENGTH, BOX_WIDTH, CONCOURSE_LENGTH, CONCOURSE_Y, RAIL_Y, STREET_Y, type Vec3 } from '../scene/layout';
+import {
+  BOX_CENTRE_X,
+  BOX_LENGTH,
+  BOX_WIDTH,
+  CONCOURSE_PUBLIC,
+  CONCOURSE_Y,
+  PASSAGES,
+  RAIL_Y,
+  STREET_Y,
+  inRect,
+  type EntranceLetter,
+  type Rect,
+  type Vec3,
+} from '../scene/layout';
 import { SAFE_Y, type CameraPose } from './presets';
 
 /** DESIGN "Motion": camera fly-in and camera preset. */
 export const FLY_IN_MS = 2400;
 export const PRESET_MS = 1200;
 
-/** SHELL-platform-ceiling underside and SHELL-concourse-ceiling underside (dist/shell.glb). */
-const PLATFORM_CEILING_Y = 4.97;
-const CONCOURSE_CEILING_Y = 10.5;
+/** B2 ceiling underside (platform_height 5.0, panels 0.05) and B1 ceiling (concourse_ffl 8 + height 4.5). */
+const PLATFORM_CEILING_Y = 4.95;
+const CONCOURSE_CEILING_Y = 12.5;
 /** Height for leaving a level sideways: over trains and screen doors, under that level's ceiling. */
 const PLATFORM_EXIT_Y = 4.4;
-const CONCOURSE_EXIT_Y: [number, number] = [8, 10];
+const CONCOURSE_EXIT_Y: [number, number] = [10, 12];
 /** SHELL-*-walls: 0.3 m inward from the box (dist/shell.glb). */
 const WALL_M = 0.3;
 const CORNER_M = 4;
 /** Vertical legs stand far enough out that a rounded corner is still outside the side wall. */
 const SHAFT_Z = BOX_WIDTH / 2 + CORNER_M + 1;
+const BOX_X: [number, number] = [BOX_CENTRE_X - BOX_LENGTH / 2, BOX_CENTRE_X + BOX_LENGTH / 2];
 
 type Zone = 'platform' | 'concourse' | 'above' | 'slab';
+/** A clear room of the station: the platform level, the public concourse, or the passage of an entrance. */
+export type Room = 'platform' | 'concourse' | EntranceLetter;
+
+const PASSAGE_ROOMS = Object.entries(PASSAGES) as [EntranceLetter, readonly Rect[]][];
 
 export function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -31,22 +49,40 @@ function zoneOf(y: number): Zone {
   return y < STREET_Y ? 'slab' : 'above';
 }
 
-/** True in the two clear rooms, where the solid shell is what to look at; false outside and within slabs and walls. */
-export function inStation({ x, y, z }: Vector3): boolean {
-  if (Math.abs(z) >= BOX_WIDTH / 2 - WALL_M) return false;
-  const zone = zoneOf(y);
-  if (zone === 'concourse') return Math.abs(x) < CONCOURSE_LENGTH / 2 - WALL_M;
-  return zone === 'platform' && y > RAIL_Y && Math.abs(x) < BOX_LENGTH / 2 - WALL_M;
+function passageOf(x: number, z: number): EntranceLetter | null {
+  for (const [letter, rects] of PASSAGE_ROOMS) if (rects.some((r) => inRect(r, x, z))) return letter;
+  return null;
 }
 
-/** Points from an eye to its place on the safe-height leg; indoors that is out through the side of the box. */
+/** The room the eye is in; null outside, within slabs and walls, and in back-of-house space. */
+export function roomOf({ x, y, z }: Vector3): Room | null {
+  const zone = zoneOf(y);
+  if (zone === 'concourse') {
+    if (CONCOURSE_PUBLIC.some((r) => inRect(r, x, z))) return 'concourse';
+    return passageOf(x, z);
+  }
+  const inBox = x > BOX_X[0] + WALL_M && x < BOX_X[1] - WALL_M && Math.abs(z) < BOX_WIDTH / 2 - WALL_M;
+  return zone === 'platform' && y > RAIL_Y && inBox ? 'platform' : null;
+}
+
+/** True in the station's clear rooms, where the solid shell is what to look at; false outside and within slabs and walls. */
+export function inStation(eye: Vector3): boolean {
+  return roomOf(eye) !== null;
+}
+
+/**
+ * Points from an eye to its place on the safe-height leg. In the box's platform level or public concourse that
+ * is out through the side of the box; from a passage, a slab or outside, straight up (the cutaway hides the
+ * passage ceiling and the street once the eye has left the room).
+ */
 function climb(eye: Vec3, side: number): Vector3[] {
   const [x, y, z] = eye;
   const start = new Vector3(x, y, z);
   if (y >= SAFE_Y) return [start];
-  if (y >= STREET_Y || Math.abs(z) >= SHAFT_Z) return [start, new Vector3(x, SAFE_Y, z)];
+  const room = roomOf(start);
+  if (room !== 'platform' && room !== 'concourse') return [start, new Vector3(x, SAFE_Y, z)];
   const [low, high] = CONCOURSE_EXIT_Y;
-  const exitY = y < CONCOURSE_Y ? PLATFORM_EXIT_Y : Math.min(high, Math.max(low, y));
+  const exitY = room === 'platform' ? PLATFORM_EXIT_Y : Math.min(high, Math.max(low, y));
   return [
     start,
     new Vector3(x, exitY, z),
@@ -75,14 +111,15 @@ function roundedPath(waypoints: Vector3[]): Curve<Vector3> {
 }
 
 /**
- * Eased pose at t in [0, 1]. A flight within one level is straight. Between levels it leaves over the trains
- * through the side wall, goes up to SAFE_Y, across, then down, so it never passes through a floor or ceiling.
+ * Eased pose at t in [0, 1]. A flight within one room, or above the street, is straight. Otherwise it leaves
+ * its room (sideways out of the box, or up out of a passage), crosses at SAFE_Y, then comes down the same way
+ * into the other, so it never passes through a floor, ceiling or wall of a room it is in.
  */
 export function flightPath(from: CameraPose, to: CameraPose): (t: number) => CameraPose {
   const a = new Vector3(...from.eye);
   const b = new Vector3(...to.eye);
-  const zone = zoneOf(a.y);
-  const straight = zone !== 'slab' && zone === zoneOf(b.y);
+  const room = roomOf(a);
+  const straight = room !== null ? room === roomOf(b) : zoneOf(a.y) === 'above' && zoneOf(b.y) === 'above';
   const side = b.z < 0 ? -1 : 1;
   const curve =
     straight || a.equals(b)

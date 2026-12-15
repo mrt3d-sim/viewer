@@ -1,8 +1,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../scene/layout';
-import { easeInOutCubic, flightPath, FLY_IN_MS, inStation, PRESET_MS } from './flight';
-import { FLY_IN_START, PRESETS, SAFE_Y, type CameraPose } from './presets';
+import { easeInOutCubic, flightPath, FLY_IN_MS, inStation, PRESET_MS, roomOf } from './flight';
+import { FLY_IN_START, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
 const { overview, concourse, platform } = PRESETS;
 const SAMPLES = 1500;
@@ -12,38 +12,50 @@ function sample(from: CameraPose, to: CameraPose): CameraPose[] {
   return Array.from({ length: SAMPLES + 1 }, (_, i) => path(i / SAMPLES));
 }
 
-/** Eyes inside a slab of the box: B2 ceiling to B1 floor, and the concourse roof. */
-function inSlab(poses: CameraPose[]): Vec3[] {
+const near = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.5;
+
+/**
+ * Eyes inside a slab of the box (x −256.8…143.2, |z| < 10): B2 ceiling to B1 floor, and the B1 ceiling up to
+ * the street. The vertical leg over or under an end of the flight does not count: an eye that starts in a
+ * slab, or in a passage, goes straight up (see flight.ts climb).
+ */
+function inSlab(poses: CameraPose[], ends: Vec3[] = []): Vec3[] {
   return poses
     .map((p) => p.eye)
-    .filter(([x, y, z]) => {
-      if (Math.abs(x) >= 150 || Math.abs(z) >= 16.9) return false;
-      return (y > 4.97 && y < 6) || (y > 10.5 && y < 11.5);
+    .filter((eye) => {
+      const [x, y, z] = eye;
+      if (x <= -256.8 || x >= 143.2 || Math.abs(z) >= 10) return false;
+      if (ends.some((e) => near(e, eye))) return false;
+      return (y > 4.95 && y < 8) || (y > 12.5 && y < 18);
     });
 }
 
+const IDS = Object.keys(PRESETS) as PresetId[];
 const pairs: [string, CameraPose, CameraPose][] = [
   ['fly-in', FLY_IN_START, overview],
-  ['overview to concourse', overview, concourse],
-  ['overview to platform', overview, platform],
-  ['concourse to overview', concourse, overview],
-  ['concourse to platform', concourse, platform],
-  ['platform to overview', platform, overview],
-  ['platform to concourse', platform, concourse],
+  ...IDS.flatMap((a) => IDS.filter((b) => b !== a).map((b) => [`${a} to ${b}`, PRESETS[a], PRESETS[b]] as [string, CameraPose, CameraPose])),
 ];
 
 describe('presets', () => {
-  it('holds the brief poses', () => {
+  it('holds the layout v2 report poses', () => {
     expect(PRESETS).toEqual({
-      overview: { eye: [-105, 48, 42], target: [-18, 2, 0] },
-      concourse: { eye: [-14, 9, 2], target: [-30, 6.3, -6.5] },
-      platform: { eye: [-40.6, 1.7, 0], target: [-20, 0.5, 0] },
+      overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
+      concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
+      platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
+      paid: { eye: [0, 14, 9], target: [0, 8, -2] },
+      'ent-a': { eye: [-200, 9.6, 21], target: [-221, 12, 22] },
+      'ent-b': { eye: [57, 9.6, 12], target: [63.22, 12, 30] },
+      'ent-c': { eye: [-180, 9.6, 1.5], target: [-180.16, 11, -25] },
+      'ent-d': { eye: [-63, 9.6, -21], target: [-97, 12, -21.5] },
+      'ent-e': { eye: [-55, 9.6, -22], target: [-30, 12, -22] },
+      'ent-f': { eye: [58, 9.6, -16], target: [80, 12, -20.3] },
+      scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
     });
-    expect(FLY_IN_START).toEqual({ eye: [-150, 70, 0], target: [-60, 11.5, 0] });
-    expect(SAFE_Y).toBe(14);
+    expect(FLY_IN_START).toEqual({ eye: [-300, 80, 0], target: [-56.8, 18, 0] });
+    expect(SAFE_Y).toBe(22);
   });
 
-  it('starts the fly-in above and behind the entrance stub and descends to the overview', () => {
+  it('starts the fly-in above and behind the south end of the box and descends to the overview', () => {
     const [x, y, z] = FLY_IN_START.eye;
     expect(x).toBeLessThan(overview.eye[0]);
     expect(z).toBe(0);
@@ -73,14 +85,21 @@ describe('inStation', () => {
     ['platform preset', platform.eye, true],
     ['overview', overview.eye, false],
     ['fly-in start', FLY_IN_START.eye, false],
-    ['trackside', [0, 1, -10], true],
-    ['beyond the side wall', [0, 1, 17], false],
-    ['inside the side wall', [0, 8, -16.75], false],
-    ['beyond the end wall', [151, 1, 0], false],
-    ['beyond the end of the concourse', [105, 8, 0], false],
+    ['entrance A passage', [-221, 9.6, 21], true],
+    ['entrance C link, inside the box', [-180, 9.6, 1.5], true],
+    ['paid view, in the B1 ceiling', [0, 14, 9], false],
+    ['scissors view', [-150, 3.2, -1], true],
+    ['trackside', [0, 1, -9], true],
+    ['beyond the side wall', [0, 1, 11], false],
+    ['inside the side wall', [0, 9, -9.85], false],
+    ['beyond the north end wall', [144, 1, 0], false],
+    ['beyond the south end wall', [-257, 1, 0], false],
     ['end of the platform level', [140, 1, 0], true],
-    ['in the slab', [0, 5.5, 0], false],
-    ['in the roof', [0, 11, 0], false],
+    ['south end of the platform level', [-255, 1, 0], true],
+    ['beyond the north end of the concourse', [70, 9, 0], false],
+    ['back of house on the concourse level', [-100, 9, -5], false],
+    ['in the slab', [0, 6, 0], false],
+    ['in the roof', [0, 14, 0], false],
     ['under the trackbed', [0, -3, 8], false],
   ] as [string, Vec3, boolean][])('%s', (_, eye, inside) => {
     expect(inStation(new Vector3(...eye))).toBe(inside);
@@ -97,7 +116,23 @@ describe('flightPath', () => {
   });
 
   it.each(pairs)('%s never puts the eye in a slab', (_, from, to) => {
-    expect(inSlab(sample(from, to))).toEqual([]);
+    expect(inSlab(sample(from, to), [from.eye, to.eye])).toEqual([]);
+  });
+
+  it.each(pairs)('%s passes through no room but its own two', (_, from, to) => {
+    const own = [roomOf(new Vector3(...from.eye)), roomOf(new Vector3(...to.eye))];
+    const strays = sample(from, to)
+      .map((p) => new Vector3(...p.eye))
+      .filter((eye) => !own.includes(roomOf(eye)) && roomOf(eye) !== null);
+    expect(strays.map((e) => `${roomOf(e)} at ${e.toArray().map((v) => v.toFixed(1))}`)).toEqual([]);
+  });
+
+  it.each(pairs)('%s never stands in a room at a slab height', (_, from, to) => {
+    const bad = sample(from, to).filter(({ eye: [x, y, z] }) => {
+      if (!inStation(new Vector3(x, y, z))) return false;
+      return (y > 4.95 && y < 8) || (y > 12.5 && y < 18);
+    });
+    expect(bad).toEqual([]);
   });
 
   it.each(pairs)('%s has no jumps', (_, from, to) => {
@@ -125,7 +160,7 @@ describe('flightPath', () => {
 
   it('clears trains and screen doors on the way out of the platform', () => {
     const over = sample(platform, concourse).filter(
-      ({ eye: [, y, z] }) => Math.abs(z) > 4.7 && Math.abs(z) < 8.5 && y < 4.97,
+      ({ eye: [, y, z] }) => Math.abs(z) > 4.7 && Math.abs(z) < 8.5 && y < 4.95,
     );
     expect(over.length).toBeGreaterThan(0);
     for (const p of over) expect(p.eye[1]).toBeGreaterThan(3);
@@ -149,13 +184,14 @@ describe('flightPath', () => {
 
   it('keeps every preset flight out of the slabs from any orbited eye', () => {
     const bad: string[] = [];
-    for (const x of [-120, -14, 12, 70]) {
-      for (const y of [1, 4.8, 6.2, 9, 10.3, 11.6, 13, 25]) {
+    for (const x of [-220, -120, -14, 12, 70]) {
+      for (const y of [1, 4.8, 6.2, 9, 12.3, 13, 17, 25]) {
         for (const z of [-25, -12, 0, 2.5, 16, 25]) {
           for (const [id, to] of Object.entries(PRESETS)) {
-            const path = flightPath({ eye: [x, y, z], target: [0, 2, 0] }, to);
+            const eye: Vec3 = [x, y, z];
+            const path = flightPath({ eye, target: [0, 2, 0] }, to);
             const poses = Array.from({ length: 301 }, (_, i) => path(i / 300));
-            if (inSlab(poses).length > 0) bad.push(`${x},${y},${z} to ${id}`);
+            if (inSlab(poses, [eye, to.eye]).length > 0) bad.push(`${x},${y},${z} to ${id}`);
           }
         }
       }
@@ -167,5 +203,7 @@ describe('flightPath', () => {
     const path = flightPath({ eye: [0, 5.2, 0], target: [10, 2, 0] }, platform);
     expect(path(1)).toEqual(platform);
     expect(inSlab([path(0.5), path(0.9)])).toEqual([]);
+    const up = sample({ eye: [0, 5.2, 0], target: [10, 2, 0] }, platform).map((p) => p.eye[1]);
+    expect(Math.max(...up)).toBeCloseTo(SAFE_Y);
   });
 });
