@@ -1,14 +1,15 @@
 import type { Page } from '@playwright/test';
-import { FLY_IN_START, PRESETS, type PresetId } from '../src/camera/presets';
+import { FLY_IN_START, PRESETS } from '../src/camera/presets';
 import type { Snapshot, Train } from '../src/contracts/types';
 import { FACILITY_BOXES, gateCabinets, TRACK_Z, type Vec3 } from '../src/scene/layout';
 import {
   clickScene,
   distance,
   drawFrames,
-  escalator2MarkerShown,
+  escalatorMarkerShown,
   expect,
   facilityOutage,
+  goMoreView,
   goPreset,
   gotoViewer,
   installDrawSwitch,
@@ -32,6 +33,7 @@ import {
   waitLanded,
   withOutages,
   type Point,
+  type PillPreset,
 } from './helpers';
 
 const { overview } = PRESETS;
@@ -56,7 +58,7 @@ const BUSY_WITH_OUTAGES = withOutages(
   (['GATE-1', 'GATE-2', 'STR-C2'] as const).map((id, i) => facilityOutage(id, 'info', i + 1)),
 );
 
-/** Both trains centred on the end wall at +150: 60 m of each is drawn, 60 m clipped. */
+/** Both trains centred at x 150, 6.8 m past the north end wall (143.2): 53.2 m of each is drawn. */
 const AT_END_WALL: Snapshot = { ...EMPTY, trains: BUSY.trains.map((t) => ({ ...t, position_m: 0 })) };
 
 const HOUR_MS = 3_600_000;
@@ -81,7 +83,7 @@ async function advance(page: Page): Promise<void> {
 }
 
 /** waitLanded is satisfied a few frames before the flight ends; the last frame writes the pose exactly. */
-async function waitFlightOver(page: Page, preset: PresetId): Promise<void> {
+async function waitFlightOver(page: Page, preset: PillPreset): Promise<void> {
   const end = landmarkAt(page, preset);
   await expect
     .poll(async () => distance(await project(page, { kind: 'facility', id: LANDMARK[preset] }), end), {
@@ -92,7 +94,7 @@ async function waitFlightOver(page: Page, preset: PresetId): Promise<void> {
   await nextFrames(page, 2);
 }
 
-async function land(page: Page, preset: PresetId): Promise<void> {
+async function land(page: Page, preset: PillPreset): Promise<void> {
   await goPreset(page, preset);
   await waitFlightOver(page, preset);
 }
@@ -180,53 +182,66 @@ function sceneArea(page: Page): Area {
   return { x: 0, y: 100, width, height: height - 200 };
 }
 
-/** Upper body of a stopped train where it shows over the screen doors, clear of the gaps between cars. */
+/**
+ * Upper body of a stopped train where it shows over the screen doors, clear of the gaps between cars. Track 1:
+ * its south end, the only part that the track 2 train and group 1 do not stand in front of since layout v2.
+ */
 const TRAIN_BODY: Record<1 | 2, Vec3[]> = {
-  1: [-16, -12, -7, 5, 12, 27].map((x) => [x, 2.5, -5.9]),
+  1: [-59, -57, -55, -53, -51, -49].map((x) => [x, 2.5, -5.9]),
   2: [-16, -12, -7, 5, 12, 27].map((x) => [x, 1.9, TRACK_Z[2]]),
 };
 /** Cabinets off the outage marker, which draws through everything. */
 const cabinets = (gate: 'GATE-1' | 'GATE-2'): Vec3[] =>
   gateCabinets(gate)
+    .map((c) => c.position)
     .filter((c) => Math.abs(c.z - FACILITY_BOXES[gate].centre[2]) > 2)
     .map((c) => [c.x, c.y + 0.8, c.z]);
-/** The outage box of STR-C2, off its marker. */
-const STAIR_OUTAGE: Vec3 = [47, 10.5, 3.5];
-
-const FLOOR_AIM = { 'platform:1': [-7, 0.05, -3.2], 'platform:2': [-7, 0.05, 1.8] } as const satisfies Record<string, Vec3>;
+/** GATE-2's outage glow on its +Z end cabinet, seen from Peron over the solid ceiling beside the group 2 void. */
+const GATE2_OUTAGE: Vec3 = [45.6, 8.8, 3.6];
 
 /**
- * A point of what is drawn for each target, not of its box: steps, cabinet tops, glass, floor. Of STR-C1 only
- * a corner shows beside the entrance canopy, of STR-P5 only its side below STR-C2.
+ * Platform floor between the trains. Platform 1 shows from the overview only past the partition's south end
+ * (layout v2: the partition hides it elsewhere), where no train stands beside it.
+ */
+const FLOOR_AIM = { 'platform:1': [-65, 0.05, -2.5], 'platform:2': [-10, 0.05, 2.5] } as const satisfies Record<string, Vec3>;
+
+/**
+ * A point of what is drawn for each target, not of its box: steps, cabinet tops, glass, floor. ESC-C1 and
+ * STR-C1 (Entrance A, x −221) are behind the overview eye since layout v2: they are clicked from the Entrance A
+ * view instead (ENTRANCE_A_AIM).
  */
 const OVERVIEW_AIM = {
   ...FLOOR_AIM,
-  'facility:ESC-C1': [-60, 8.82, -2.5],
-  'facility:ESC-C2': [-60, 8.82, 2.5],
-  'facility:ESC-C3': [60, 8.82, -2.5],
-  'facility:ESC-C4': [60, 8.82, 2.5],
-  'facility:ESC-P1': [-29.69, 3.1, -1.6],
-  'facility:ESC-P2': [-29.69, 3.1, 1.6],
-  'facility:ESC-P3': [30.31, 3.1, -1.6],
-  'facility:ESC-P4': [30.31, 3.1, 1.6],
-  'facility:STR-C1': [-42.64, 7.74, -1.3],
-  'facility:STR-C2': [45, 8.8, 2.5],
-  'facility:STR-P1': [-55, 3.05, 0],
-  'facility:STR-P2': [-45, 3.05, 0],
-  'facility:STR-P3': [0, 3.05, 0],
-  'facility:STR-P4': [45.74, 3.58, 0],
-  'facility:STR-P5': [52.57, 2.19, 1.2],
-  'facility:LFT-1': [15, 5.95, 0],
-  'facility:GATE-1': [-30, 7, -8],
-  'facility:GATE-2': [-30, 7, 8],
-  'facility:PSD-1': [9, 1.5, -4.8],
-  'facility:PSD-2': [19, 1.5, 4.95],
+  'facility:ESC-C2': [63.22, 13.1, 30],
+  'facility:ESC-C3': [-97, 13.1, -21.46],
+  'facility:ESC-C4': [-39.3, 13.1, -21],
+  'facility:ESC-P1': [-31.16, 4.1, -2.4],
+  'facility:ESC-P2': [-3.38, 4.1, -2.4],
+  'facility:ESC-P3': [-31.16, 4.1, -0.4],
+  'facility:ESC-P4': [-3.38, 4.1, -0.4],
+  'facility:STR-C2': [33.64, 13.1, 29.5],
+  'facility:STR-P1': [-31.16, 3.6, 2],
+  'facility:STR-P2': [-3.38, 4.1, 2],
+  'facility:STR-P3': [33.22, 4.1, 0],
+  'facility:STR-P4': [33.22, 4.1, -2.4],
+  'facility:STR-P5': [33.22, 4.1, 2.4],
+  'facility:LFT-1': [19.36, 7, 0],
+  'facility:GATE-1': [-44.3, 8.9, -3.56],
+  'facility:GATE-2': [45.6, 8.9, -3.6],
+  'facility:PSD-1': [-50, 1.5, -4.8],
+  'facility:PSD-2': [-50, 1.5, 4.95],
 } as const satisfies Record<string, Vec3>;
+
+/** Points along ESC-C1 and STR-C1 (both rising toward −X) seen from the Entrance A view. */
+const ENTRANCE_A_AIM: Record<'ESC-C1' | 'STR-C1', Vec3[]> = {
+  'ESC-C1': [-227, -224, -221, -218].map((x) => [x, 12, 21.06]),
+  'STR-C1': [-226.5, -223.5, -220.5, -217.5].map((x) => [x, 12, 23.46]),
+};
 
 /** Steps that the empty half of a neighbour's box lies in front of. */
 const STEPS_BEHIND_A_BOX: [key: string, steps: Vec3][] = [
-  ['facility:STR-P1', [-53.2, 4.6, 0]],
-  ['facility:ESC-P1', [-30.4, 2.6, -1.6]],
+  ['facility:ESC-P1', [-31.16, 5.1, -2.4]],
+  ['facility:STR-P3', [33.22, 4.2, 0]],
 ];
 
 /** A real click that must open exactly this popup. */
@@ -257,17 +272,13 @@ const PLATFORM_MIDDLE: Record<1 | 2, Vec3[]> = {
   1: ALONG_PLATFORM.map((x) => [x, 0, -2.5]),
   2: ALONG_PLATFORM.map((x) => [x, 0, 2.5]),
 };
-/** Where each platform shows beyond the centre facilities: platform 1 up to its far screen-door rail. */
+/**
+ * Where each platform shows beyond the centre facilities. Layout v2: the partition hides platform 1 from the
+ * overview except past its ends; platform 2 shows between the facility groups.
+ */
 const PLATFORM_SHOWN: Record<1 | 2, Vec3[]> = {
-  1: ALONG_PLATFORM.map((x) => [x, 2.6, -4.9]),
-  2: PLATFORM_MIDDLE[2],
-};
-
-/** 11 points along a stair's length at the height and depth of its overview aim. */
-const alongStair = (id: 'STR-C1' | 'STR-P5'): Vec3[] => {
-  const { centre, size } = FACILITY_BOXES[id];
-  const [, y, z] = OVERVIEW_AIM[`facility:${id}`];
-  return Array.from({ length: 11 }, (_, i) => [centre[0] - size[0] / 2 + (size[0] * i) / 10, y, z]);
+  1: [-69, -68, -67, -66, -65, -64, -63, -62, 67, 69].map((x) => [x, 0.05, -2.5]),
+  2: [-65, -55, -48, -18, -14, 8, 12, 15, 50, 60].map((x) => [x, 0.05, 2.5]),
 };
 
 async function clickOpensNothing(page: Page, at: Point): Promise<void> {
@@ -341,15 +352,14 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    // Covered, not small: the entrance canopy blocks STR-C1 and STR-C2 stands in front of STR-P5 (owner, M1.8 V2).
-    test('STR-C1 and STR-P5 open from the overview where they show', async ({ page }) => {
+    // Layout v2: Entrance A is behind the overview eye; its escalator and stair open from its own view.
+    test('ESC-C1 and STR-C1 open from the Entrance A view', async ({ page }) => {
       await serveStates(page, [EMPTY]);
       await openOverview(page);
-      const least = { 'STR-C1': 1, 'STR-P5': 8 } as const;
-      for (const id of ['STR-C1', 'STR-P5'] as const) {
-        const opened = await opensAt(page, `facility:${id}`, alongStair(id));
-        console.log(`facility:${id} overview ${viewport.width}x${viewport.height}: ${opened}/11`);
-        expect.soft(opened, `${id} opens`).toBeGreaterThanOrEqual(least[id]);
+      await goMoreView(page, 'ent-a', 'ESC-C1');
+      await nextFrames(page, 2);
+      for (const [id, world] of Object.entries(ENTRANCE_A_AIM)) {
+        for (const w of world) await clickOpens(page, `facility:${id}`, screenPoint(page, PRESETS['ent-a'], w));
       }
     });
 
@@ -371,17 +381,20 @@ for (const viewport of VIEWPORTS) {
           await serveStates(page, [EMPTY, BUSY_WITH_OUTAGES, EMPTY, BUSY_WITH_OUTAGES]);
           await openOverview(page);
 
-          const hidden: [PresetId, Vec3[], Vec3][] = [
-            // The train on track 1, and the platform, under the concourse floor.
-            ['concourse', [-30, -33].map((x) => [x, 2.5, TRACK_Z[1]]), [-36, 0.05, -3.5]],
-            // The concourse stair's outage box, above the Peron ceiling.
-            ['platform', [STAIR_OUTAGE], [45, 8.75, 3.6]],
+          const hidden: [PillPreset, Vec3[], Vec3][] = [
+            // The train on track 2, and the platform, under the concourse floor beside the group 1 void.
+            ['concourse', [-55, -58].map((x) => [x, 2.5, TRACK_Z[2]]), [-60, 0.05, 4]],
+            // GATE-2's outage glow, above the Peron ceiling.
+            ['platform', [GATE2_OUTAGE], [45.6, 8.6, 3.6]],
           ];
           for (const [preset, world, behind] of hidden) {
             await land(page, preset);
             await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
             const before = await drawnShot(page);
             await advance(page);
+            // The outages' info toasts (6 s) cover the right of the frame, where GATE-2 is seen from Peron.
+            await page.clock.runFor(7000);
+            await nextFrames(page, 3);
             const after = await drawnShot(page, testInfo.outputPath(`${preset}.png`));
             const points = world.map((w) => screenPoint(page, PRESETS[preset], w));
             for (const p of points) expect(await onScene(page, p), `${preset} point is uncovered`).toBe(true);
@@ -410,7 +423,7 @@ for (const viewport of VIEWPORTS) {
         .toBe(true);
 
       /** One frame drawn half way through the flight, with the clock paused. */
-      const halfWay = async (from: Point, preset: PresetId, name: string, flightMs: number) => {
+      const halfWay = async (from: Point, preset: PillPreset, name: string, flightMs: number) => {
         await page.clock.runFor(flightMs / 2);
         const at = await project(page, { kind: 'facility', id: LANDMARK[preset] });
         expect(distance(at, from), `${name} has started`).toBeGreaterThan(LANDED_PX);
@@ -424,7 +437,7 @@ for (const viewport of VIEWPORTS) {
       };
 
       await halfWay(landmarkAt(page, 'overview', FLY_IN_START), 'overview', 'fly-in', 2400);
-      let from: PresetId = 'overview';
+      let from: PillPreset = 'overview';
       for (const to of ['concourse', 'platform', 'overview'] as const) {
         const start = screenPoint(page, PRESETS[from], FACILITY_BOXES[LANDMARK[to]].centre);
         await presetPill(page, to).click();
@@ -439,11 +452,12 @@ for (const viewport of VIEWPORTS) {
 test.describe('1280x800', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('the entrance canopy blocks what is under it', async ({ page }) => {
+  // Layout v2: the canopies are part of SHELL-street, which the overview cutaway hides with the passage ceiling.
+  test('the hidden street and canopy do not block what is under them', async ({ page }) => {
     await serveFixture(page, [EMPTY]);
     await openOverview(page);
-    // On the canopy top (entrance-stub 14 x 3.5 x 8 m at ENT-1), above ESC-C2 and in front of STR-C1.
-    await clickOpensNothing(page, screenPoint(page, overview, [-54, 15, 3]));
+    // ESC-C2's upper end, under the Entrance B east canopy (z 38.5…44.5, roof top y 21).
+    await clickOpens(page, 'facility:ESC-C2', screenPoint(page, overview, [63.22, 17, 39.5]));
   });
 
   test('outline is full strength through the ghosted slab, and hover clears when the mode switches', async ({ page }, testInfo) => {
@@ -457,8 +471,9 @@ test.describe('1280x800', () => {
     await expect.poll(shown).toBe('pointer');
     await nextFrames(page, 3);
     const outlined = await drawnShot(page, testInfo.outputPath('outline.png'));
-    // Behind a depth-writing slab every edge takes the dim colour and none gains this much.
-    expect(await countBrightened(page, plain, outlined, sceneArea(page)), 'full-strength outline pixels').toBeGreaterThan(100);
+    // Behind a depth-writing slab every edge takes the dim colour and none gains this much. Layout v2: the
+    // overview stands further off (121 m from its target), so the train's outline covers fewer pixels.
+    expect(await countBrightened(page, plain, outlined, sceneArea(page)), 'full-strength outline pixels').toBeGreaterThan(20);
 
     // The keyboard moves the camera without moving the pointer.
     await presetPill(page, 'platform').focus();
@@ -478,7 +493,7 @@ test.describe('1280x800', () => {
         if (from !== 'overview') await land(page, from);
         // R3F sees no new object here: the escalator's own volume is the nearest one in both presets.
         const aim = (preset: 'overview' | 'platform') =>
-          screenPoint(page, PRESETS[preset], preset === 'overview' ? OVERVIEW_AIM['facility:ESC-P2'] : PERON_AIM.escalator2Foot);
+          screenPoint(page, PRESETS[preset], preset === 'overview' ? OVERVIEW_AIM['facility:ESC-P3'] : PERON_AIM.escalatorFoot);
         const cursor = () => page.evaluate(() => document.body.style.cursor);
         const start = aim(from);
         await page.mouse.move(start.x, start.y);
@@ -507,14 +522,14 @@ test.describe('1280x800', () => {
     test.use({ reducedMotion: 'reduce' });
 
     test('an outage glows and restores across both switches', async ({ page }, testInfo) => {
-      const out = withOutages(EMPTY, [facilityOutage('ESC-P2', 'warning', 2)]);
+      const out = withOutages(EMPTY, [facilityOutage('ESC-P3', 'warning', 2)]);
       await serveStates(page, [EMPTY, out, EMPTY, out, EMPTY]);
       await openOverview(page);
       // The escalator's lower half, where only the glow turns red.
-      const crop = async (preset: PresetId, name?: string) => {
+      const crop = async (preset: PillPreset, name?: string) => {
         await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
         await drawFrames(page);
-        const c = screenPoint(page, PRESETS[preset], [-34, 1.6, 1.6]);
+        const c = screenPoint(page, PRESETS[preset], PERON_AIM.escalatorFoot);
         const clip = { x: Math.round(c.x - 22), y: Math.round(c.y - 22), width: 44, height: 44 };
         const png = await page.screenshot({ scale: 'css', ...(name ? { path: testInfo.outputPath(name) } : {}) });
         const part = await page.screenshot({ clip, scale: 'css' });
@@ -530,7 +545,7 @@ test.describe('1280x800', () => {
       expect((await crop('overview', 'outage-cutaway.png')).red, 'glow in the cutaway').toBeGreaterThan(cutawayClear.red + 50);
       await land(page, 'platform');
       expect((await crop('platform', 'outage-solid.png')).red, 'glow after the switch to solid').toBeGreaterThan(solidClear.red + 50);
-      expect(await escalator2MarkerShown(page), 'marker after the switch to solid').toBe(true);
+      expect(await escalatorMarkerShown(page, 'ESC-P3'), 'marker after the switch to solid').toBe(true);
       await advance(page); // clears in solid
       expect((await crop('platform')).image, 'solid restored').toBe(solidClear.image);
 

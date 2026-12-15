@@ -1,13 +1,12 @@
 import { writeFileSync } from 'node:fs';
-import type { PresetId } from '../src/camera/presets';
-import { expect, goPreset, openViewer, test, waitLanded } from './helpers';
+import { expect, goPreset, openViewer, test, waitLanded, type PillPreset } from './helpers';
 
 // Opt-in (PERF=1): headed Chrome on the GPU. The numbers go into the acceptance doc (NFR-01).
 const RUN_MS = 60_000;
 const MIN_AVG_FPS = 55;
 const MAX_FRAME_MS = 100;
 /** After the fly-in to the overview: flights out of and back into the cutaway, through both solid presets. */
-const ROUTE: PresetId[] = ['platform', 'overview', 'concourse', 'overview'];
+const ROUTE: PillPreset[] = ['platform', 'overview', 'concourse', 'overview'];
 /** Long enough that at 60x the incident starts in the overview, short enough that the route fits the run. */
 const DWELL_MS = 11_000;
 

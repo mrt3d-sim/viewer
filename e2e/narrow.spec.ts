@@ -3,7 +3,7 @@ import { PRESETS } from '../src/camera/presets';
 import type { Snapshot } from '../src/contracts/types';
 import { TRACK_Z } from '../src/scene/layout';
 import {
-  clickEscalator2,
+  clickPeronEscalator,
   clickScene,
   clickTrain,
   drawFrames,
@@ -15,6 +15,7 @@ import {
   nextFrames,
   openViewer,
   PERON_AIM,
+  PERON_ESCALATOR,
   popup,
   screenPoint,
   serveFixture,
@@ -116,7 +117,7 @@ for (const viewport of NARROW_VIEWPORTS) {
       });
     }
 
-    test('real clicks on a train, the platform and ESC-P2 from Peron, and a train from the overview', async ({ page }, testInfo) => {
+    test('real clicks on a train, a platform and an escalator from Peron, and a train from the overview', async ({ page }, testInfo) => {
       await serveFixture(page, [STOPPED]);
       await installDrawSwitch(page);
       await openViewer(page);
@@ -136,13 +137,14 @@ for (const viewport of NARROW_VIEWPORTS) {
       await page.keyboard.press('Escape');
       await expect(page.locator('.popup-anchor')).toHaveCount(0);
 
-      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platformFloor(track)));
-      await expect(popup(page, `platform:${track}`)).toHaveCount(1);
+      // Platform 1 is behind group 1 from Peron since layout v2: the floor click is on platform 2.
+      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
+      await expect(popup(page, 'platform:2')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(page.locator('.popup-anchor')).toHaveCount(0);
 
-      await clickEscalator2(page);
-      await expect(popup(page, 'facility:ESC-P2')).toHaveCount(1);
+      await clickPeronEscalator(page);
+      await expect(popup(page, `facility:${PERON_ESCALATOR}`)).toHaveCount(1);
       await drawFrames(page);
       await page.screenshot({ path: testInfo.outputPath('peron-popup.png') });
     });

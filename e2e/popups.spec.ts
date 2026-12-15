@@ -3,7 +3,7 @@ import type { Platform, Train } from '../src/contracts/types';
 import type { Page, TestInfo } from '@playwright/test';
 import {
   catalog,
-  clickEscalator2,
+  clickPeronEscalator,
   clickScene,
   clickTrain,
   drawFrames,
@@ -89,17 +89,17 @@ for (const viewport of VIEWPORTS) {
       expect((await readPopup(page, 'train:TS-14')).rows).toEqual(trainRows(train));
       await drawnShot(page, testInfo, 'train');
 
-      // A train stands at this edge: the floor in front of it must still select the platform.
-      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platformFloor(1)));
-      await expect(popup(page, 'platform:1').locator('.popup-title')).toHaveText('Peron jalur 1');
-      expect((await readPopup(page, 'platform:1')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 1)!));
+      // Platform 1, where TS-14 stands, is behind group 1 from Peron since layout v2: the floor click is on platform 2.
+      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
+      await expect(popup(page, 'platform:2').locator('.popup-title')).toHaveText('Peron jalur 2');
+      expect((await readPopup(page, 'platform:2')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 2)!));
       await expect(page.locator('.popup-anchor')).toHaveCount(2);
       // V5: the 1 px leader rides on a dark halo along the same path, and the dot has a dark ring.
       // The tracker writes the line on the next frame after the popup mounts.
       await expect
-        .poll(() => popup(page, 'platform:1').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
+        .poll(() => popup(page, 'platform:2').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
         .toBe(true);
-      const leader = await popup(page, 'platform:1').evaluate((el) => {
+      const leader = await popup(page, 'platform:2').evaluate((el) => {
         const [halo, core] = Array.from(el.querySelectorAll('line'), (l) => ({
           at: ['x1', 'y1', 'x2', 'y2'].map((a) => l.getAttribute(a)),
           width: parseFloat(getComputedStyle(l).strokeWidth),
@@ -113,12 +113,12 @@ for (const viewport of VIEWPORTS) {
       expect(leader.halo!.at).toEqual(leader.core!.at);
       expect(leader.ring).toContain('rgb(17, 23, 33)');
 
-      await clickEscalator2(page);
-      await expect(popup(page, 'facility:ESC-P2').locator('.popup-title')).toHaveText('Eskalator 2, peron');
+      await clickPeronEscalator(page);
+      await expect(popup(page, 'facility:ESC-P3').locator('.popup-title')).toHaveText('Eskalator 3, peron');
       await expect(popup(page, 'train:TS-14')).toHaveCount(0);
-      await expect(popup(page, 'platform:1')).toHaveCount(1);
+      await expect(popup(page, 'platform:2')).toHaveCount(1);
       await expect(page.locator('.popup-anchor')).toHaveCount(2);
-      expect((await readPopup(page, 'facility:ESC-P2')).rows).toEqual({
+      expect((await readPopup(page, 'facility:ESC-P3')).rows).toEqual({
         Jenis: 'Eskalator',
         Status: 'Beroperasi',
         Insiden: 'Tidak ada',
@@ -126,8 +126,8 @@ for (const viewport of VIEWPORTS) {
       await drawnShot(page, testInfo, 'third-replaces-oldest');
 
       await page.keyboard.press('Escape');
-      await expect(popup(page, 'facility:ESC-P2')).toHaveCount(0);
-      await expect(popup(page, 'platform:1')).toHaveCount(1);
+      await expect(popup(page, 'facility:ESC-P3')).toHaveCount(0);
+      await expect(popup(page, 'platform:2')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(page.locator('.popup-anchor')).toHaveCount(0);
     });

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { FLY_IN_START, PRESETS, type PresetId } from '../src/camera/presets';
+import { FLY_IN_START, PRESETS } from '../src/camera/presets';
 import { FACILITY_BOXES } from '../src/scene/layout';
 import {
   distance,
@@ -19,12 +19,13 @@ import {
   waitLanded,
   waitScene,
   type Point,
+  type PillPreset,
 } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
 /** Records the preset landmark's projection on every animation frame until stopped. */
-async function recordLandmark(page: Page, preset: PresetId): Promise<() => Promise<Point[]>> {
+async function recordLandmark(page: Page, preset: PillPreset): Promise<() => Promise<Point[]>> {
   await page.evaluate((id) => {
     const track = { points: [] as { x: number; y: number }[], on: true };
     Object.assign(window, { __landmark: track });
@@ -91,7 +92,7 @@ test('a press during the fly-in cancels it and orbit works', async ({ page }) =>
 test('an orbit drag that starts on a facility opens no popup', async ({ page }) => {
   await openViewer(page);
   await goPreset(page, 'platform');
-  const c = screenPoint(page, PRESETS.platform, FACILITY_BOXES['ESC-P2'].centre);
+  const c = screenPoint(page, PRESETS.platform, FACILITY_BOXES['ESC-P3'].centre);
   await page.mouse.move(c.x, c.y);
   await page.mouse.down();
   await page.mouse.move(c.x + 30, c.y, { steps: 3 });

@@ -3,7 +3,9 @@ import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import { PerspectiveCamera, Vector3 } from 'three';
 import { fovFor } from '../src/camera/fov';
 import { PRESETS, type CameraPose, type PresetId } from '../src/camera/presets';
+import type { StationFacilityId } from '../src/assets/facilityIds';
 import type { Alert, Snapshot, StreamMessage } from '../src/contracts/types';
+import { markerPosition } from '../src/alerts/outages';
 import { FACILITY_BOXES, type Vec3 } from '../src/scene/layout';
 import { applyMessage, type StationState } from '../src/state/reducer';
 
@@ -337,12 +339,15 @@ function pixelsPerMetre(page: Page, pose: CameraPose, world: Vec3): number {
   return height / (2 * depth * Math.tan((fovFor(width, height) * Math.PI) / 360));
 }
 
+/** The presets with a HUD pill; the others are in the "more views" select. */
+export type PillPreset = 'overview' | 'concourse' | 'platform';
+
 /** A facility each preset has on screen, used to see where the camera is. */
 export const LANDMARK = {
   overview: 'GATE-1',
   concourse: 'GATE-1',
-  platform: 'ESC-P2',
-} as const satisfies Record<PresetId, keyof typeof FACILITY_BOXES>;
+  platform: 'ESC-P3',
+} as const satisfies Record<PillPreset, keyof typeof FACILITY_BOXES>;
 
 export const LANDED_PX = 1;
 
@@ -350,12 +355,12 @@ export function distance(a: Point | null, b: Point | null): number {
   return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity;
 }
 
-export function landmarkAt(page: Page, preset: PresetId, pose: CameraPose = PRESETS[preset]): Point {
+export function landmarkAt(page: Page, preset: PillPreset, pose: CameraPose = PRESETS[preset]): Point {
   return screenPoint(page, pose, FACILITY_BOXES[LANDMARK[preset]].centre);
 }
 
 /** Waits until the hook projects the preset's landmark where that preset pose puts it. */
-export async function waitLanded(page: Page, preset: PresetId): Promise<void> {
+export async function waitLanded(page: Page, preset: PillPreset): Promise<void> {
   const expected = landmarkAt(page, preset);
   await expect
     .poll(async () => distance(await project(page, { kind: 'facility', id: LANDMARK[preset] }), expected), {
@@ -365,23 +370,43 @@ export async function waitLanded(page: Page, preset: PresetId): Promise<void> {
     .toBeLessThanOrEqual(LANDED_PX);
 }
 
-export function presetPill(page: Page, preset: PresetId): Locator {
+export function presetPill(page: Page, preset: PillPreset): Locator {
   return page.locator('.camera-presets').getByRole('radio').nth(['overview', 'concourse', 'platform'].indexOf(preset));
 }
 
-export async function goPreset(page: Page, preset: PresetId): Promise<void> {
+export async function goPreset(page: Page, preset: PillPreset): Promise<void> {
   await presetPill(page, preset).click();
   await waitLanded(page, preset);
 }
 
+/** Chooses a view from the "more views" select and waits until `landmark` projects where that pose puts it. */
+export async function goMoreView(page: Page, view: Exclude<PresetId, PillPreset>, landmark: StationFacilityId): Promise<void> {
+  await page.getByRole('combobox').selectOption(view);
+  const expected = screenPoint(page, PRESETS[view], FACILITY_BOXES[landmark].centre);
+  await expect
+    .poll(async () => distance(await project(page, { kind: 'facility', id: landmark }), expected), {
+      message: `camera lands on the ${view} view`,
+      timeout: 30_000,
+    })
+    .toBeLessThan(1e-6);
+}
+
+/**
+ * The escalator the Peron preset faces (group 1, in front of ESC-P1). ESC-P2, the demo incident, stands behind
+ * group 1 from there since layout v2 and only its marker shows.
+ */
+export const PERON_ESCALATOR = 'ESC-P3';
+
 /**
  * Points on parts visible from the Peron preset. The pick points of the platforms and of a stopped train are
- * hidden behind the escalators from there, as they would be for a person clicking.
+ * hidden behind group 1 from there, as they would be for a person clicking. A track 1 train shows only in the
+ * gap between its screen doors and ESC-P1, and platform 1 not at all: the floor aim is on platform 2.
  */
 export const PERON_AIM = {
-  trainBody: (trainX: number, track: number): Vec3 => [trainX - 32, 1.6, track === 1 ? -5.1 : 5.1],
-  platformFloor: (track: 1 | 2): Vec3 => [-33, 0.05, track === 1 ? -4.4 : 4.4],
-  escalator2Foot: [-35.5, 1, 2] as Vec3,
+  trainBody: (trainX: number, track: number): Vec3 =>
+    track === 1 ? [trainX - 38, 1.6, -5.1] : [trainX - 30, 2.5, 6.6],
+  platform2Floor: [-10, 0.05, 4.4] as Vec3,
+  escalatorFoot: [-36, 1.1, -0.4] as Vec3,
 };
 
 /** True when the 3D canvas, not the HUD, a popup or a toast, is topmost at the point. */
@@ -400,9 +425,9 @@ export async function clickTrain(page: Page, id: string, track: number): Promise
   await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.trainBody(x!, track)));
 }
 
-/** ESC-P2 at its projected pick point, or at its foot while a popup covers that. */
-export async function clickEscalator2(page: Page): Promise<void> {
-  // An open popup scales in, and at 1440 px its edge settles on ESC-P2's centre: choose the point afterwards.
+/** PERON_ESCALATOR at its projected pick point, or at its foot while a popup covers that. */
+export async function clickPeronEscalator(page: Page): Promise<void> {
+  // An open popup scales in, and its edge may settle on the escalator's centre: choose the point afterwards.
   await expect
     .poll(
       () =>
@@ -417,9 +442,9 @@ export async function clickEscalator2(page: Page): Promise<void> {
       { message: 'open popups have settled' },
     )
     .toBe(0);
-  const centre = await project(page, { kind: 'facility', id: 'ESC-P2' });
-  expect(centre, 'project(ESC-P2)').not.toBeNull();
-  const foot = screenPoint(page, PRESETS.platform, PERON_AIM.escalator2Foot);
+  const centre = await project(page, { kind: 'facility', id: PERON_ESCALATOR });
+  expect(centre, `project(${PERON_ESCALATOR})`).not.toBeNull();
+  const foot = screenPoint(page, PRESETS.platform, PERON_AIM.escalatorFoot);
   await clickScene(page, (await onScene(page, centre!)) ? centre! : foot);
 }
 
@@ -466,11 +491,14 @@ const ICON_SIZE_M = 1.4;
 /** The x-octagon is drawn at 72 % of the plate, on a 24-unit grid. */
 const ICON_UNIT = 0.72 / 24;
 
-/** Where ESC-P2's marker has salmon strokes and where the dark plate shows between them, seen from Peron. */
-function markerProbe(page: Page): { points: Point[]; strokes: number; clip: Clip } {
+/** An escalator whose outage marker the specs read; the demo incident is on ESC-P2. */
+type MarkedEscalator = 'ESC-P2' | 'ESC-P3';
+
+/** Where an escalator's marker has salmon strokes and where the dark plate shows between them, seen from Peron. */
+function markerProbe(page: Page, id: MarkedEscalator): { points: Point[]; strokes: number; clip: Clip } {
   const pose = PRESETS.platform;
-  // The marker sits 3 m above the platform, at the centre of the escalator's hit box.
-  const world = FACILITY_BOXES['ESC-P2'].centre;
+  // The marker sits 3 m above the platform, over the centre of the escalator's hit box.
+  const world = markerPosition(id);
   const c = screenPoint(page, pose, world);
   const u = pixelsPerMetre(page, pose, world) * ICON_SIZE_M * ICON_UNIT;
   const at = (dx: number, dy: number): Point => ({ x: c.x + dx * u, y: c.y + dy * u });
@@ -488,16 +516,16 @@ function isMarker(colours: Rgb[], strokes: number): boolean {
   return salmon && dark;
 }
 
-/** ESC-P2's marker probe colours in a screenshot taken now, and whether they show the marker. */
-export async function escalator2MarkerSample(page: Page): Promise<{ shown: boolean; colours: Rgb[] }> {
-  const { points, strokes, clip } = markerProbe(page);
+/** An escalator's marker probe colours in a screenshot taken now, and whether they show the marker. */
+export async function escalatorMarkerSample(page: Page, id: MarkedEscalator = 'ESC-P2'): Promise<{ shown: boolean; colours: Rgb[] }> {
+  const { points, strokes, clip } = markerProbe(page, id);
   const colours = await pixels(page, points, clip);
   return { shown: isMarker(colours, strokes), colours };
 }
 
-/** Whether ESC-P2's marker is in a screenshot taken now. */
-export async function escalator2MarkerShown(page: Page): Promise<boolean> {
-  return (await escalator2MarkerSample(page)).shown;
+/** Whether an escalator's marker is in a screenshot taken now. */
+export async function escalatorMarkerShown(page: Page, id: MarkedEscalator = 'ESC-P2'): Promise<boolean> {
+  return (await escalatorMarkerSample(page, id)).shown;
 }
 
 interface MarkerFrame {
@@ -510,8 +538,8 @@ interface MarkerFrame {
  * Samples the marker's pixels from the WebGL canvas on every animation frame. The callback runs after R3F's in
  * the same task, so the buffer still holds the frame just drawn.
  */
-export async function watchMarker(page: Page): Promise<void> {
-  const { points, clip } = markerProbe(page);
+export async function watchMarker(page: Page, id: MarkedEscalator = 'ESC-P2'): Promise<void> {
+  const { points, clip } = markerProbe(page, id);
   await page.evaluate(
     ({ at, area }) => {
       const frames: { at: number; colours: [number, number, number][] | null }[] = [];
@@ -554,8 +582,8 @@ export const SETTLED_FRAMES = 3;
  * When, after `since`, the marker became visible (or gone) and stayed so on consecutive frames: the time of
  * the frame after the first of them, by when that one was on screen. null while it has not.
  */
-export async function markerSettledAt(page: Page, shown: boolean, since: number): Promise<number | null> {
-  const { strokes } = markerProbe(page);
+export async function markerSettledAt(page: Page, shown: boolean, since: number, id: MarkedEscalator = 'ESC-P2'): Promise<number | null> {
+  const { strokes } = markerProbe(page, id);
   const frames = await page.evaluate(
     (from) => (window as unknown as { __markerFrames: MarkerFrame[] }).__markerFrames.filter((f) => f.at >= from),
     since,

@@ -1,6 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import {
-  clickEscalator2,
+  clickPeronEscalator,
   clickTrain,
   DISCLAIMER_EN,
   DISCLAIMER_ID,
@@ -99,7 +99,7 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS]) {
         await goPreset(page, 'platform');
         await clickTrain(page, 'TS-14', 1);
         await expect(page.locator('.popup-anchor')).toHaveCount(1);
-        await clickEscalator2(page);
+        await clickPeronEscalator(page);
 
         const popups = page.locator('.popup-anchor[data-placed] .popup-box');
         const toasts = page.locator('.toast');
