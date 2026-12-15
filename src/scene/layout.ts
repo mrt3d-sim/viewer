@@ -260,9 +260,23 @@ const row = (x: number, y: number, z: number, yawDeg: number, count: number, dx:
 const benches = (x: number, count: number): Pose[] => [...row(x, 0, 0.56, 0, count, 3), ...row(x, 0, -0.56, 180, count, 3)];
 
 /**
+ * Wheelchair users (assumption, layout v2 phase 1): two beside LFT-1's door (anchor −90 turns the door +Z to −X),
+ * one at each street-lift door (LIFT-STREET-B door −X, LIFT-STREET-DE door +Z) and one on the unpaid side of each
+ * wide gate, each facing the door or gate.
+ */
+export const WHEELCHAIRS: readonly Pose[] = [
+  at(17.3, PLATFORM_Y, 0.9, 90),
+  at(17.3, PLATFORM_Y, -0.9, 90),
+  at(46.6, CONCOURSE_Y, 27.15, 90),
+  at(-59.24, CONCOURSE_Y, -20.1, 180),
+  at(-46.5, CONCOURSE_Y, -5.1, 90),
+  at(47.8, CONCOURSE_Y, -5.1, -90),
+];
+
+/**
  * Static ambient props, copied from ../assets/tools/preview/placements.json (layout v2, repeats expanded). Every
  * position is `assumption` (platform decision 84; not from a site survey). Yaw turns the +Z front.
- * crowd-wheelchair: slots arrive with the crowd work (Group 2).
+ * crowd-wheelchair: WHEELCHAIRS below (not in placements.json).
  */
 export const AMBIENT_PROPS: Record<AmbientPropId, readonly Pose[]> = {
   tvm: [...row(-49, 8, -9.2, 0, 2, 1.2), ...row(-60, 8, 9.2, 180, 2, 1.2), ...row(64.5, 8, -9.2, 0, 2, 1.2)],
@@ -283,5 +297,125 @@ export const AMBIENT_PROPS: Record<AmbientPropId, readonly Pose[]> = {
     at(67, 8.9, -9.515, 0),
   ],
   'platform-bench': [...benches(-58.955, 6), ...benches(-17.27, 1), ...benches(10.365, 2), ...benches(46.11, 5)],
-  'crowd-wheelchair': [],
+  'crowd-wheelchair': WHEELCHAIRS,
 };
+
+/** Floor footprint [x, z] before yaw: ../assets/config/budget.yaml sizes; the wheelchair as measured on its glb. */
+export const AMBIENT_FOOTPRINT: Record<AmbientPropId, [number, number]> = {
+  tvm: [1.0, 0.9],
+  'service-booth': [1.95, 1.6],
+  'waste-bin': [0.6, 0.5],
+  planter: [1.0, 1.0],
+  'extinguisher-cabinet': [0.6, 0.35],
+  'platform-bench': [1.8, 0.7],
+  'crowd-wheelchair': [0.73, 1.15],
+};
+
+/** Footprint rect of a prop of `size` [x, z] centred at (x, z), turned by a multiple of 90°. */
+export function footprint(x: number, z: number, size: [number, number], yaw = 0): Rect {
+  const turned = Math.abs(Math.round(Math.sin(yaw))) === 1;
+  const [hx, hz] = turned ? [size[1] / 2, size[0] / 2] : [size[0] / 2, size[1] / 2];
+  return rect(x - hx, x + hx, z - hz, z + hz);
+}
+
+export function grow(r: Rect, m: number): Rect {
+  return rect(r.x[0] - m, r.x[1] + m, r.z[0] - m, r.z[1] + m);
+}
+
+export function overlaps(a: Rect, b: Rect): boolean {
+  return a.x[0] < b.x[1] && b.x[0] < a.x[1] && a.z[0] < b.z[1] && b.z[0] < a.z[1];
+}
+
+export function containsRect(outer: Rect, inner: Rect): boolean {
+  return inner.x[0] >= outer.x[0] && inner.x[1] <= outer.x[1] && inner.z[0] >= outer.z[0] && inner.z[1] <= outer.z[1];
+}
+
+function facilityRect(id: FacilityId): Rect {
+  const { size, centre } = FACILITY_BOXES[id];
+  return footprint(centre[0], centre[2], [size[0], size[2]]);
+}
+
+const PLATFORM_FACILITY_IDS = (Object.keys(FACILITY_LAYOUT) as FacilityId[]).filter(
+  (id) => FACILITY_LAYOUT[id].position[1] === PLATFORM_Y && FACILITY_LAYOUT[id].kind !== 'psd',
+);
+const CONCOURSE_FACILITY_IDS = (Object.keys(FACILITY_LAYOUT) as FacilityId[]).filter(
+  (id) => FACILITY_LAYOUT[id].position[1] === CONCOURSE_Y,
+);
+
+function ambientRects(level: (y: number) => boolean): Rect[] {
+  const ids = (Object.keys(AMBIENT_PROPS) as AmbientPropId[]).filter((id) => id !== 'crowd-wheelchair');
+  return ids.flatMap((id) =>
+    AMBIENT_PROPS[id].filter((p) => level(p.position[1])).map((p) => footprint(p.position[0], p.position[2], AMBIENT_FOOTPRINT[id], p.yaw)),
+  );
+}
+
+/** WHEELCHAIRS footprints; crowd slots keep clear of them as of the obstacles. */
+export const WHEELCHAIR_RECTS: readonly Rect[] = WHEELCHAIRS.map((p) =>
+  footprint(p.position[0], p.position[2], AMBIENT_FOOTPRINT['crowd-wheelchair'], p.yaw),
+);
+
+/** Peron preset eye (camera/presets.ts [−45, 1.8, 3.5]) kept clear so no figure stands in front of the lens. */
+const PERON_EYE_CLEAR = rect(-45.7, -44.3, 2.8, 4.2);
+
+/**
+ * Where no platform figure may stand (assumption, layout v2 phase 1). PSD-n are left out: the slot band ends at
+ * |z| 4.5, inside the screen-door rail.
+ */
+export const PLATFORM_OBSTACLES: readonly Rect[] = [
+  // shell.yaml facilities: ESC-P, STR-P and LFT-1 footprints plus 0.4 m approach.
+  ...PLATFORM_FACILITY_IDS.map((id) => grow(facilityRect(id), 0.4)),
+  // assets README "Partition": spans on the centreline (0.3 m thick, 0.05 m spare).
+  ...([[-60, -42.91], [-19.41, -15.13], [8.37, 15.36], [44.22, 60]] as const).map(([x0, x1]) => rect(x0, x1, -0.2, 0.2)),
+  // placements.json platform-bench and waste-bin (y 0); WHEELCHAIRS are kept apart (WHEELCHAIR_RECTS).
+  ...ambientRects((y) => y === PLATFORM_Y),
+  PERON_EYE_CLEAR,
+];
+
+/** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a concourse-floor void. */
+const RAILING_OUT = 0.15;
+const PAID_FENCE_Z = 6.74;
+const FENCE_HALF = 0.3;
+const GATE_X = [FACILITY_LAYOUT['GATE-1'].position[0], FACILITY_LAYOUT['GATE-2'].position[0]] as const;
+
+/** Where no concourse figure may stand (assumption, layout v2 phase 1; `shell.yaml` = ../assets/params/shell.yaml). */
+export const CONCOURSE_OBSTACLES: readonly Rect[] = [
+  // shell.yaml voids: ESC-P / STR-P / LFT-1 footprints pierce the concourse floor; glass railings round them.
+  ...PLATFORM_FACILITY_IDS.map((id) => grow(facilityRect(id), RAILING_OUT)),
+  // shell.yaml facilities: GATE-1/2 footprints (z −6.15..4.05 × 3 m), ESC-C / STR-C plus 0.4 m approach.
+  ...CONCOURSE_FACILITY_IDS.map((id) => (FACILITY_LAYOUT[id].kind === 'gate' ? facilityRect(id) : grow(facilityRect(id), 0.4))),
+  // shell.yaml entrances[].wells (street escalators and stairs) and street_lifts plus 0.4 m.
+  ...[
+    rect(-231.5, -210.5, 20.26, 24.66),
+    rect(32.44, 34.84, 19.5, 39.5),
+    rect(62.42, 64.02, 19.5, 40.5),
+    rect(-181.36, -178.96, -32, -12),
+    rect(-107.5, -86.5, -22.26, -20.66),
+    rect(-49.8, -28.8, -24.4, -20.2),
+    rect(63.6, 83.6, -21.55, -19.15),
+  ].map((r) => grow(r, 0.4)),
+  ...Object.values(STREET_LIFTS).map((l) => grow(footprint(l.position[0], l.position[2], [2, 2]), 0.4)),
+  // shell.yaml ticket_offices (4.0 × 2.4 m + 0.35 m counter), amenities and retail_units: rooms on the walls.
+  rect(-69, -66.25, -2.5, 1.5),
+  rect(66.21, 68.96, 0.2, 4.2),
+  rect(-16.5, 1.5, -9.7, -6.0),
+  rect(1.5, 7.5, -9.7, -6.0),
+  rect(-129, -121, 2.5, 5.0),
+  rect(-118.5, -113.5, 2.5, 5.0),
+  rect(-98, -92, 7.2, 9.7),
+  rect(-90, -84, 7.2, 9.7),
+  // shell.yaml kiosks (vending 1.0 × 0.8, atm 0.8 × 0.8, topup 0.6 × 0.5) and info_points (1.6 × 0.6), 0.05 m off the wall.
+  rect(-150.5, -149.5, 8.85, 9.65),
+  rect(-149.3, -148.3, 8.85, 9.65),
+  rect(-140.4, -139.6, 8.85, 9.65),
+  rect(-139.4, -138.6, 8.85, 9.65),
+  rect(-132.3, -131.7, 9.15, 9.65),
+  rect(48, 49, 8.85, 9.65),
+  rect(66.1, 66.9, 8.85, 9.65),
+  rect(-41.8, -40.2, -9.65, -9.05),
+  rect(50.7, 52.3, -9.65, -9.05),
+  // placements.json concourse props (y 8, extinguisher cabinets at 8.9).
+  ...ambientRects((y) => y >= CONCOURSE_Y),
+  // shell.yaml paid_area: side fence z 6.74 between the gates, gate-line fences from the -Z wall and to the side fence.
+  rect(GATE_X[0], GATE_X[1], PAID_FENCE_Z - FENCE_HALF, PAID_FENCE_Z + FENCE_HALF),
+  ...GATE_X.flatMap((x) => [rect(x - FENCE_HALF, x + FENCE_HALF, -9.7, -6.15), rect(x - FENCE_HALF, x + FENCE_HALF, 4.05, PAID_FENCE_Z)]),
+];

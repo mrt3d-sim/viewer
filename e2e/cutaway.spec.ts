@@ -203,7 +203,7 @@ const GATE2_OUTAGE: Vec3 = [45.6, 8.8, 3.6];
  * Platform floor between the trains. Platform 1 shows from the overview only past the partition's south end
  * (layout v2: the partition hides it elsewhere), where no train stands beside it.
  */
-const FLOOR_AIM = { 'platform:1': [-65, 0.05, -2.5], 'platform:2': [-10, 0.05, 2.5] } as const satisfies Record<string, Vec3>;
+const FLOOR_AIM = { 'platform:1': [-65, 0.05, -2.5], 'platform:2': [-16, 0.05, 2.5] } as const satisfies Record<string, Vec3>;
 
 /**
  * A point of what is drawn for each target, not of its box: steps, cabinet tops, glass, floor. ESC-C1 and

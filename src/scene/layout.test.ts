@@ -101,7 +101,7 @@ describe('layout', () => {
     expect(AMBIENT_PROPS['platform-bench']).toHaveLength(28);
     expect(AMBIENT_PROPS.tvm).toHaveLength(6);
     expect(AMBIENT_PROPS.planter).toHaveLength(4);
-    expect(AMBIENT_PROPS['crowd-wheelchair']).toEqual([]);
+    expect(AMBIENT_PROPS['crowd-wheelchair']).toHaveLength(6);
     for (const [id, poses] of Object.entries(AMBIENT_PROPS)) {
       for (const p of poses) expect([0, 8, 8.9], id).toContain(p.position[1]);
     }

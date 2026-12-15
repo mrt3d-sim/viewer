@@ -1,6 +1,7 @@
 import { Box3, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FACILITY_BOXES, FACILITY_LAYOUT, PSD_Z } from '../scene/layout';
+import { CROWD_MAX, crowdSlots } from '../crowd/crowdMath';
 import { PRESETS } from './presets';
 
 /** StationCanvas camera; both acceptance viewports are 16:10. */
@@ -69,7 +70,11 @@ describe('platform preset', () => {
     expect(Math.abs(z)).toBeLessThan(Math.abs(PSD_Z[2]));
   });
 
-  // The v2 eye stands in the track-2 crowd band of the pre-v2 slots; the crowd slot work (layout v2 Group 2)
-  // keeps figures clear of it.
-  it.todo('stands clear of every crowd slot');
+  it('stands clear of every crowd slot', () => {
+    const [x, , z] = PRESETS.platform.eye;
+    for (const track of [1, 2] as const) {
+      const a = crowdSlots(track);
+      for (let i = 0; i < CROWD_MAX; i++) expect(Math.hypot(a[i * 2]! - x, a[i * 2 + 1]! - z)).toBeGreaterThanOrEqual(1);
+    }
+  });
 });

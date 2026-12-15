@@ -3,9 +3,17 @@ import { useEffect, useMemo, useRef } from 'react';
 import { CircleGeometry, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh, type Object3D } from 'three';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import { meshPart, type MeshPart } from '../scene/meshPart';
-import type { Track } from '../scene/layout';
+import { CONCOURSE_Y, PLATFORM_Y, type Track } from '../scene/layout';
 import { useStationStore } from '../state/StoreProvider';
-import { CROWD_COLOR, CROWD_MAX, crowdLod, crowdLook, crowdMarkerCount, crowdSlots } from './crowdMath';
+import {
+  CROWD_COLOR,
+  concourseSlots,
+  crowdLod,
+  crowdLook,
+  crowdMarkerCount,
+  crowdSlots,
+  type CrowdLook,
+} from './crowdMath';
 
 const noRaycast = (): void => {};
 const TRACKS: Track[] = [1, 2];
@@ -15,7 +23,31 @@ const FIGURE_MID_Y = 1;
 /** Camera travel (m) that re-buckets the figures by LOD. */
 const REBUCKET_M = 0.5;
 
-function Side({ track, parts, rim }: { track: Track; parts: MeshPart[][]; rim: CircleGeometry }) {
+/** Golden angle: spreads the concourse figures' facing evenly round the circle. */
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+interface CrowdGroup {
+  name: string;
+  y: number;
+  slots: Float32Array;
+  look: CrowdLook;
+  /** Platform side whose waiting count sets the figure count and ring colour; none for the static concourse. */
+  track?: Track;
+}
+
+function platformGroup(track: Track, variants: number): CrowdGroup {
+  return { name: `crowd-${track}`, y: PLATFORM_Y, slots: crowdSlots(track), look: crowdLook(track, variants), track };
+}
+
+function concourseGroup(variants: number): CrowdGroup {
+  const look = crowdLook(1, variants, 99);
+  look.yaw.forEach((yaw, i) => (look.yaw[i] = yaw + i * GOLDEN));
+  return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: concourseSlots(), look };
+}
+
+function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]; rim: CircleGeometry }) {
+  const { y, slots, look, track } = group;
+  const max = slots.length / 2;
   const store = useStationStore();
   const meshes = useRef<(InstancedMesh | null)[]>([]);
   const rims = useRef<InstancedMesh>(null);
@@ -24,20 +56,18 @@ function Side({ track, parts, rim }: { track: Track; parts: MeshPart[][]; rim: C
   const lastEye = useRef(new Vector3(Infinity, 0, 0));
   const count = useRef(0);
   const rimMaterial = useMemo(() => new MeshStandardMaterial({ color: CROWD_COLOR.normal, roughness: 1 }), []);
-  const slots = useMemo(() => crowdSlots(track), [track]);
-  const look = useMemo(() => crowdLook(track, parts.length), [track, parts.length]);
   const placed = useMemo(() => {
     const q = new Quaternion();
     const up = new Vector3(0, 1, 0);
-    return Array.from({ length: CROWD_MAX }, (_, i) => {
+    return Array.from({ length: max }, (_, i) => {
       const s = look.scale[i]!;
       return new Matrix4().compose(
-        new Vector3(slots[i * 2]!, 0, slots[i * 2 + 1]!),
+        new Vector3(slots[i * 2]!, y, slots[i * 2 + 1]!),
         q.setFromAxisAngle(up, look.yaw[i]!),
         new Vector3(s, s, s),
       );
     });
-  }, [slots, look]);
+  }, [slots, look, y, max]);
 
   useEffect(() => () => rimMaterial.dispose(), [rimMaterial]);
 
@@ -45,12 +75,12 @@ function Side({ track, parts, rim }: { track: Track; parts: MeshPart[][]; rim: C
     const r = rims.current;
     if (!r) return;
     const m = new Matrix4();
-    for (let i = 0; i < CROWD_MAX; i++) r.setMatrixAt(i, m.makeRotationX(-Math.PI / 2).setPosition(slots[i * 2]!, RIM_Y, slots[i * 2 + 1]!));
+    for (let i = 0; i < max; i++) r.setMatrixAt(i, m.makeRotationX(-Math.PI / 2).setPosition(slots[i * 2]!, y + RIM_Y, slots[i * 2 + 1]!));
     r.instanceMatrix.needsUpdate = true;
     r.count = 0;
     version.current = -1;
     shown.current = -1;
-  }, [slots]);
+  }, [slots, y, max]);
 
   const scratch = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
@@ -58,7 +88,7 @@ function Side({ track, parts, rim }: { track: Track; parts: MeshPart[][]; rim: C
     if (v !== version.current) {
       version.current = v;
       const platform = store.getState().station?.snapshot.platforms.find((p) => p.track === track);
-      count.current = platform ? crowdMarkerCount(platform) : 0;
+      count.current = track === undefined ? max : platform ? crowdMarkerCount(platform) : 0;
       if (platform) rimMaterial.color.set(CROWD_COLOR[platform.crowd_level]);
       if (rims.current) rims.current.count = count.current;
     }
@@ -71,7 +101,7 @@ function Side({ track, parts, rim }: { track: Track; parts: MeshPart[][]; rim: C
     for (let i = 0; i < n; i++) {
       const x = slots[i * 2]!;
       const z = slots[i * 2 + 1]!;
-      const lod = crowdLod(Math.hypot(x - eye.x, FIGURE_MID_Y - eye.y, z - eye.z));
+      const lod = crowdLod(Math.hypot(x - eye.x, y + FIGURE_MID_Y - eye.y, z - eye.z));
       const k = look.variant[i]! * CROWD_LODS.length + lod;
       const mesh = meshes.current[k];
       if (!mesh) continue;
@@ -86,7 +116,7 @@ function Side({ track, parts, rim }: { track: Track; parts: MeshPart[][]; rim: C
   });
 
   return (
-    <group name={`crowd-${track}`}>
+    <group name={group.name}>
       {parts.flatMap((lods, variant) =>
         lods.map((part, lod) => (
           <instancedMesh
@@ -94,30 +124,37 @@ function Side({ track, parts, rim }: { track: Track; parts: MeshPart[][]; rim: C
             ref={(m) => {
               meshes.current[variant * CROWD_LODS.length + lod] = m;
             }}
-            args={[part.geometry, part.material, CROWD_MAX]}
+            args={[part.geometry, part.material, max]}
             raycast={noRaycast}
             frustumCulled={false}
             castShadow
           />
         )),
       )}
-      <instancedMesh ref={rims} args={[rim, rimMaterial, CROWD_MAX]} raycast={noRaycast} frustumCulled={false} />
+      {track === undefined ? null : (
+        <instancedMesh ref={rims} args={[rim, rimMaterial, max]} raycast={noRaycast} frustumCulled={false} />
+      )}
     </group>
   );
 }
 
 /**
- * Aggregate platform crowd (VIEW-04): the four figure variants instanced per LOD by camera distance, on a ground
- * ring in the crowd-level colour; the always-visible crowd labels carry the level in text (NFR-22).
+ * Aggregate platform crowd (VIEW-04): the six figure variants instanced per LOD by camera distance, on a ground
+ * ring in the crowd-level colour; the always-visible crowd labels carry the level in text (NFR-22). Plus
+ * CONCOURSE_CROWD static figures on the concourse, without a ring (they carry no crowd level).
  */
 export function Crowd({ figures }: { figures: Record<CrowdId, Object3D[]> }) {
   const parts = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
   const rim = useMemo(() => new CircleGeometry(0.34, 12), []);
+  const groups = useMemo(
+    () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length)],
+    [parts.length],
+  );
   useEffect(() => () => rim.dispose(), [rim]);
   return (
     <group name="crowd">
-      {TRACKS.map((t) => (
-        <Side key={t} track={t} parts={parts} rim={rim} />
+      {groups.map((g) => (
+        <Figures key={g.name} group={g} parts={parts} rim={rim} />
       ))}
     </group>
   );

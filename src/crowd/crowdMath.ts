@@ -1,5 +1,14 @@
 import type { CrowdLevel, Platform } from '../contracts/types';
-import type { Track } from '../scene/layout';
+import {
+  CONCOURSE_OBSTACLES,
+  CONCOURSE_PUBLIC,
+  inRect,
+  PASSAGES,
+  PLATFORM_OBSTACLES,
+  WHEELCHAIR_RECTS,
+  type Rect,
+  type Track,
+} from '../scene/layout';
 import { TOKENS } from '../styles/tokens';
 
 export const CROWD_MAX = 600;
@@ -12,9 +21,16 @@ export const CROWD_COLOR: Record<CrowdLevel, string> = {
   crowded: TOKENS['color-crowd-crowded-signal'],
 };
 
-const X_HALF = 58;
-const Z_MIN = 2.7;
-const Z_MAX = 4.5;
+/** Platform slot band per side (assumption): x −60..60, |z| 0.95..4.5 (benches end at 0.91, PSD rail at 4.75). */
+const SLOT_X_HALF = 60;
+const SLOT_Z: readonly [number, number] = [0.95, 4.5];
+/** Clearance of a figure from any obstacle (assumption). */
+export const FIGURE_RADIUS = 0.35;
+/** Static concourse figures (assumption): no crowd level in the contract. */
+export const CONCOURSE_CROWD = 120;
+/** Concourse figures keep this far from every public / passage rect edge, i.e. the walls (assumption). */
+const WALL_CLEAR = 0.5;
+const TRIES = 10_000;
 
 export function crowdMarkerCount(p: Platform): number {
   return Math.min(CROWD_MAX, Math.max(p.waiting, Math.round(p.occupancy * CROWD_FULL)));
@@ -31,15 +47,34 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** CROWD_MAX (x, z) pairs; stratified by x then shuffled so any prefix covers the platform evenly. */
+/** True when a figure at (x, z) keeps FIGURE_RADIUS clear of every rect. */
+function clearOf(rects: readonly Rect[], x: number, z: number): boolean {
+  return rects.every((r) => !inRect(r, x, z, -FIGURE_RADIUS));
+}
+
+function sample(pick: () => [number, number], ok: (x: number, z: number) => boolean): [number, number] {
+  for (let t = 0; t < TRIES; t++) {
+    const [x, z] = pick();
+    if (ok(x, z)) return [x, z];
+  }
+  throw new Error('no clear crowd slot');
+}
+
+const PLATFORM_BLOCKED = [...PLATFORM_OBSTACLES, ...WHEELCHAIR_RECTS];
+
+/**
+ * CROWD_MAX (x, z) pairs on the track's platform half, clear of PLATFORM_OBSTACLES and the wheelchairs; stratified
+ * by x then shuffled so any prefix covers the platform evenly.
+ */
 export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
   const rand = mulberry32(seed);
   const side = track === 1 ? -1 : 1;
-  const cells = Array.from({ length: CROWD_MAX }, (_, i) => {
-    const x = -X_HALF + ((i + rand()) / CROWD_MAX) * 2 * X_HALF;
-    const z = side * (Z_MIN + rand() * (Z_MAX - Z_MIN));
-    return [x, z] as const;
-  });
+  const cells = Array.from({ length: CROWD_MAX }, (_, i) =>
+    sample(
+      () => [-SLOT_X_HALF + ((i + rand()) / CROWD_MAX) * 2 * SLOT_X_HALF, side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))],
+      (x, z) => clearOf(PLATFORM_BLOCKED, x, z),
+    ),
+  );
   for (let i = cells.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [cells[i], cells[j]] = [cells[j]!, cells[i]!];
@@ -49,6 +84,39 @@ export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
     out[i * 2] = x;
     out[i * 2 + 1] = z;
   });
+  return out;
+}
+
+/** Public concourse and passages: where concourse figures may stand. */
+export const CONCOURSE_WALKABLE: readonly Rect[] = [...CONCOURSE_PUBLIC, ...Object.values(PASSAGES).flat()];
+const CONCOURSE_BLOCKED = [...CONCOURSE_OBSTACLES, ...WHEELCHAIR_RECTS];
+
+/**
+ * CONCOURSE_CROWD (x, z) pairs over CONCOURSE_WALKABLE (area-weighted), WALL_CLEAR from every rect edge, clear of
+ * CONCOURSE_OBSTACLES and the wheelchairs, and two figure radii apart.
+ */
+export function concourseSlots(seed = 99): Float32Array {
+  const rand = mulberry32(seed);
+  const areas = CONCOURSE_WALKABLE.map((r) => (r.x[1] - r.x[0]) * (r.z[1] - r.z[0]));
+  const total = areas.reduce((a, b) => a + b, 0);
+  const out = new Float32Array(CONCOURSE_CROWD * 2);
+  for (let i = 0; i < CONCOURSE_CROWD; i++) {
+    const [x, z] = sample(
+      () => {
+        let u = rand() * total;
+        let k = 0;
+        while (k < areas.length - 1 && u >= areas[k]!) u -= areas[k++]!;
+        const r = CONCOURSE_WALKABLE[k]!;
+        return [r.x[0] + rand() * (r.x[1] - r.x[0]), r.z[0] + rand() * (r.z[1] - r.z[0])];
+      },
+      (x, z) =>
+        CONCOURSE_WALKABLE.some((r) => inRect(r, x, z, WALL_CLEAR)) &&
+        clearOf(CONCOURSE_BLOCKED, x, z) &&
+        Array.from({ length: i }, (_, j) => Math.hypot(out[j * 2]! - x, out[j * 2 + 1]! - z)).every((d) => d >= 2 * FIGURE_RADIUS),
+    );
+    out[i * 2] = x;
+    out[i * 2 + 1] = z;
+  }
   return out;
 }
 

@@ -1,6 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '../contracts/types';
-import { CROWD_FULL, CROWD_LOD_M, CROWD_MAX, crowdLod, crowdLook, crowdMarkerCount, crowdSlots } from './crowdMath';
+import { CROWD_IDS } from '../assets/manifest';
+import {
+  AMBIENT_FOOTPRINT,
+  CONCOURSE_OBSTACLES,
+  CONCOURSE_Y,
+  PLATFORM_OBSTACLES,
+  WHEELCHAIRS,
+  WHEELCHAIR_RECTS,
+  containsRect,
+  footprint,
+  inRect,
+  overlaps,
+  type Rect,
+} from '../scene/layout';
+import {
+  CONCOURSE_CROWD,
+  CONCOURSE_WALKABLE,
+  CROWD_FULL,
+  CROWD_LOD_M,
+  CROWD_MAX,
+  FIGURE_RADIUS,
+  concourseSlots,
+  crowdLod,
+  crowdLook,
+  crowdMarkerCount,
+  crowdSlots,
+} from './crowdMath';
 
 const p = (waiting: number, occupancy: number): Platform =>
   ({ track: 1, waiting, occupancy, crowd_level: 'normal' }) as Platform;
@@ -26,9 +52,9 @@ describe('crowdSlots', () => {
       for (let i = 0; i < CROWD_MAX; i++) {
         const x = a[i * 2]!;
         const z = a[i * 2 + 1]!;
-        expect(x).toBeGreaterThanOrEqual(-58);
-        expect(x).toBeLessThanOrEqual(58);
-        expect(Math.abs(z)).toBeGreaterThanOrEqual(2.7);
+        expect(x).toBeGreaterThanOrEqual(-60);
+        expect(x).toBeLessThanOrEqual(60);
+        expect(Math.abs(z)).toBeGreaterThanOrEqual(0.95);
         expect(Math.abs(z)).toBeLessThanOrEqual(4.5);
         expect(Math.sign(z)).toBe(track === 1 ? -1 : 1);
       }
@@ -39,6 +65,57 @@ describe('crowdSlots', () => {
     const a = crowdSlots(1);
     const xs = Array.from({ length: 50 }, (_, i) => a[i * 2]!);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(80);
+  });
+});
+
+/** Index of the first rect that a figure at (x, z) stands in (expanded by FIGURE_RADIUS), or -1. */
+function hit(rects: readonly Rect[], x: number, z: number): number {
+  return rects.findIndex((r) => inRect(r, x, z, -FIGURE_RADIUS));
+}
+
+describe('crowd slots stand clear (review focus 3)', () => {
+  it('platform: every slot outside every obstacle and wheelchair, inside its half', () => {
+    for (const track of [1, 2] as const) {
+      const a = crowdSlots(track);
+      for (let i = 0; i < CROWD_MAX; i++) {
+        const x = a[i * 2]!;
+        const z = a[i * 2 + 1]!;
+        expect(hit(PLATFORM_OBSTACLES, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
+        expect(hit(WHEELCHAIR_RECTS, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
+      }
+    }
+  });
+
+  it('concourse: exactly CONCOURSE_CROWD slots, walkable, 0.5 m off the walls, clear of obstacles and each other', () => {
+    const a = concourseSlots();
+    expect(CONCOURSE_CROWD).toBe(120);
+    expect(a.length).toBe(CONCOURSE_CROWD * 2);
+    expect(Array.from(concourseSlots())).toEqual(Array.from(a));
+    for (let i = 0; i < CONCOURSE_CROWD; i++) {
+      const x = a[i * 2]!;
+      const z = a[i * 2 + 1]!;
+      expect(CONCOURSE_WALKABLE.some((r) => inRect(r, x, z, 0.5)), `slot ${i} at ${x}, ${z}`).toBe(true);
+      expect(hit(CONCOURSE_OBSTACLES, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
+      expect(hit(WHEELCHAIR_RECTS, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
+      for (let j = 0; j < i; j++) expect(Math.hypot(a[j * 2]! - x, a[j * 2 + 1]! - z)).toBeGreaterThanOrEqual(0.7);
+    }
+  });
+
+  it('wheelchairs: six clear 0.73 × 1.15 m footprints on a walkable floor', () => {
+    expect(WHEELCHAIRS).toHaveLength(6);
+    const platformHalves: Rect[] = [
+      { x: [-70, 70], z: [-5, 0] },
+      { x: [-70, 70], z: [0, 5] },
+    ];
+    const rects = WHEELCHAIRS.map((p) => footprint(p.position[0], p.position[2], AMBIENT_FOOTPRINT['crowd-wheelchair'], p.yaw));
+    rects.forEach((r, i) => {
+      const onConcourse = WHEELCHAIRS[i]!.position[1] === CONCOURSE_Y;
+      const obstacles = onConcourse ? CONCOURSE_OBSTACLES : PLATFORM_OBSTACLES;
+      const floor = onConcourse ? CONCOURSE_WALKABLE : platformHalves;
+      expect(obstacles.filter((o) => overlaps(o, r)), `wheelchair ${i}`).toEqual([]);
+      expect(rects.filter((o, j) => j !== i && overlaps(o, r)), `wheelchair ${i}`).toEqual([]);
+      expect(floor.some((f) => containsRect(f, r)), `wheelchair ${i}`).toBe(true);
+    });
   });
 });
 
@@ -62,5 +139,10 @@ describe('crowdLook', () => {
       expect(Math.abs(a.scale[i]! - 1)).toBeLessThanOrEqual(0.06 + 1e-6);
     }
     expect(Math.abs(crowdLook(2, 4).yaw[0]!)).toBeLessThanOrEqual(0.4 + 1e-6);
+  });
+
+  it('picks one of the six figure variants', () => {
+    expect(CROWD_IDS).toHaveLength(6);
+    expect(Math.max(...crowdLook(1, CROWD_IDS.length).variant)).toBeLessThan(6);
   });
 });
