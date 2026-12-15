@@ -17,7 +17,7 @@ export function CameraPresets({ preset, onPreset }: { preset: PresetId; onPreset
   const { t } = useI18n();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = OPTIONS.findIndex((o) => o.id === preset);
-  const more = MORE.includes(preset) ? preset : '';
+  const more = MORE.includes(preset) ? preset : undefined;
 
   const label = (id: PresetId): string => {
     if (id === 'paid') return t('camera.paid');
@@ -60,14 +60,14 @@ export function CameraPresets({ preset, onPreset }: { preset: PresetId; onPreset
       <select
         aria-label={t('camera.more')}
         className="pill camera-more"
-        data-active={more !== ''}
-        value={more}
+        data-active={more !== undefined}
+        value=""
         onChange={(e) => {
           if (e.target.value) onPreset(e.target.value as PresetId);
         }}
       >
         <option value="" disabled hidden>
-          {t('camera.more')}
+          {more ? label(more) : t('camera.more')}
         </option>
         {MORE.map((id) => (
           <option key={id} value={id}>

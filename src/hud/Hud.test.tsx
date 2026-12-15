@@ -157,7 +157,10 @@ describe('Hud', () => {
         </StoreProvider>
       </I18nProvider>,
     );
-    expect(select.value).toBe('ent-b');
+    expect(select.value).toBe('');
+    expect(select.selectedOptions[0]?.textContent).toBe('Pintu Masuk B');
+    fireEvent.change(select, { target: { value: 'ent-b' } });
+    expect(picked).toEqual(['ent-b', 'ent-b']);
     for (const radio of screen.getAllByRole('radio', { name: /Ikhtisar|Concourse|Peron/ })) {
       expect(radio.getAttribute('aria-checked')).toBe('false');
     }
