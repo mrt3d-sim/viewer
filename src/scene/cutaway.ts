@@ -3,8 +3,24 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import type { Material, Mesh, Object3D } from 'three';
 
 // Overview cutaway (owner decision 2026-11-22): what is taken away and what stays as a ghost.
-const HIDDEN = new Set(['SHELL-baffles', 'SHELL-concourse-ceiling', 'SHELL-platform-ceiling', 'SHELL-led-strips']);
-const GHOSTED = new Set(['SHELL-concourse-floor', 'SHELL-concourse-walls', 'SHELL-platform-walls']);
+// Layout v2: the passage ceiling and the street plinth go too, the passages and wells stay as ghosts so the
+// entrances read in the overview.
+const HIDDEN = new Set([
+  'SHELL-baffles',
+  'SHELL-concourse-ceiling',
+  'SHELL-platform-ceiling',
+  'SHELL-led-strips',
+  'SHELL-passage-ceiling',
+  'SHELL-street',
+]);
+const GHOSTED = new Set([
+  'SHELL-concourse-floor',
+  'SHELL-concourse-walls',
+  'SHELL-platform-walls',
+  'SHELL-passage-floor',
+  'SHELL-passage-walls',
+  'SHELL-wells',
+]);
 const GHOST_OPACITY = 0.12;
 
 let active = false;

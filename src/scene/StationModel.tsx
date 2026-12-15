@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { Group, Mesh, Object3D } from 'three';
-import { ENTRANCE_IDS, FACILITY_IDS, type Anchors, type EntranceId, type StationFacilityId } from '../assets/anchors';
-import type { FacilityId } from '../contracts/types';
+import { FACILITY_IDS, STREET_LIFT_IDS, type AnchorId, type Anchors, type StationFacilityId } from '../assets/anchors';
 import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
 import {
-  BENCHES,
   FACILITY_BOXES,
   FACILITY_LAYOUT,
   PLATFORM_HALVES,
@@ -91,28 +89,8 @@ function Shell({ shell }: { shell: Object3D | null }) {
 
 const STAIR_IDS = FACILITY_IDS.filter((id) => FACILITY_LAYOUT[id].kind === 'stair');
 
-function Benches({ bench }: { bench: Object3D }) {
-  const clones = useMemo(
-    () =>
-      BENCHES.map((b) => {
-        const c = bench.clone(true);
-        c.position.set(...b.position);
-        c.rotation.y = b.yaw;
-        return c;
-      }),
-    [bench],
-  );
-  return (
-    <group name="benches">
-      {clones.map((c, i) => (
-        <primitive key={i} object={c} />
-      ))}
-    </group>
-  );
-}
-
 /** One clone of `prop` per anchor present (clones share geometry and materials with the prototype). */
-function useAnchored(prop: Object3D, anchors: Anchors, ids: readonly (FacilityId | EntranceId)[]): Object3D[] {
+function useAnchored(prop: Object3D, anchors: Anchors, ids: readonly AnchorId[]): Object3D[] {
   return useMemo(
     () =>
       ids.flatMap((id) => {
@@ -128,25 +106,14 @@ function useAnchored(prop: Object3D, anchors: Anchors, ids: readonly (FacilityId
 
 const LIFT_IDS = ['LFT-1'] as const;
 
-/** Lift prop at LFT-1 (door side +Z, turned by the anchor). */
-function Lift({ prop, anchors }: { prop: Object3D; anchors: Anchors }) {
+/** Lift prop at LFT-1 (door side +Z, turned by the anchor) and lift-street at the LIFT-STREET-* anchors (not pickable). */
+function Lift({ prop, street, anchors }: { prop: Object3D; street: Object3D; anchors: Anchors }) {
   const placed = useAnchored(prop, anchors, LIFT_IDS);
+  const streetLifts = useAnchored(street, anchors, STREET_LIFT_IDS);
   useEffect(() => registerOutline('facility:LFT-1', placed), [placed]);
   return (
     <group name="lift">
-      {placed.map((o, i) => (
-        <primitive key={i} object={o} />
-      ))}
-    </group>
-  );
-}
-
-/** Entrance-stub prop at the street entrance anchors ENT-1/ENT-2, over each ESC-C pair. */
-function EntranceStubs({ prop, anchors }: { prop: Object3D; anchors: Anchors }) {
-  const placed = useAnchored(prop, anchors, ENTRANCE_IDS);
-  return (
-    <group name="entrance-stubs">
-      {placed.map((o, i) => (
+      {[...placed, ...streetLifts].map((o, i) => (
         <primitive key={i} object={o} />
       ))}
     </group>
@@ -162,17 +129,12 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       </Blocker>
       {assets.signage ? <primitive object={assets.signage} /> : null}
       <Psd panel={props['psd-panel']} />
-      <Gates cabinet={props['ticket-gate']} />
+      <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
-      <Benches bench={props.bench} />
-      <Lift prop={props.lift} anchors={anchors} />
+      <Lift prop={props.lift} street={props['lift-street']} anchors={anchors} />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
       <AmbientProps props={props} />
       <Crowd figures={assets.crowd} />
-      {/* Above the roof, so it stands in front of the station in the cutaway. */}
-      <Blocker>
-        <EntranceStubs prop={props['entrance-stub']} anchors={anchors} />
-      </Blocker>
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (
           <Pickable key={id} target={{ kind: 'facility', id }}>

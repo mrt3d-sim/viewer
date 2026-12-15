@@ -35,19 +35,38 @@ afterEach(() => {
   setCutawayActive(false);
 });
 
-const HIDDEN = ['SHELL-baffles', 'SHELL-concourse-ceiling', 'SHELL-platform-ceiling', 'SHELL-led-strips'];
-const GHOSTED = ['SHELL-concourse-floor', 'SHELL-concourse-walls', 'SHELL-platform-walls'];
+const HIDDEN = [
+  'SHELL-baffles',
+  'SHELL-concourse-ceiling',
+  'SHELL-platform-ceiling',
+  'SHELL-led-strips',
+  'SHELL-passage-ceiling',
+  'SHELL-street',
+];
+const GHOSTED = [
+  'SHELL-concourse-floor',
+  'SHELL-concourse-walls',
+  'SHELL-platform-walls',
+  'SHELL-passage-floor',
+  'SHELL-passage-walls',
+  'SHELL-wells',
+];
 
-/** y range of each shell part, in the shape of dist/shell.glb: a box across the station. */
+/** y range of each shell part, in the shape of dist/shell.glb (layout v2): a box across the station. */
 const PARTS: Record<string, [number, number]> = {
-  'SHELL-baffles': [10.3, 10.5],
-  'SHELL-concourse-ceiling': [10.5, 11.5],
-  'SHELL-platform-ceiling': [4.96, 4.99],
+  'SHELL-baffles': [12.3, 12.5],
+  'SHELL-concourse-ceiling': [12.5, 15.5],
+  'SHELL-platform-ceiling': [4.95, 4.99],
   'SHELL-led-strips': [4.92, 4.95],
-  'SHELL-concourse-floor': [5, 6],
-  'SHELL-concourse-walls': [6, 6.1],
+  'SHELL-concourse-floor': [7, 8],
+  'SHELL-concourse-walls': [8, 8.1],
   'SHELL-platform-walls': [2.9, 3],
   'SHELL-platform-floor': [-1.15, 0],
+  'SHELL-passage-ceiling': [12.5, 15.5],
+  'SHELL-passage-floor': [7.5, 8],
+  'SHELL-passage-walls': [8.1, 8.2],
+  'SHELL-wells': [15.5, 17.7],
+  'SHELL-street': [17.7, 18],
 };
 
 interface Shell {

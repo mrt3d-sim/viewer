@@ -4,23 +4,32 @@ export const ASSET_IDS = [
   'escalator',
   'escalator-concourse',
   'lift',
-  'entrance-stub',
+  'lift-street',
   'psd-panel',
   'ticket-gate',
+  'ticket-gate-wide',
   'ratangga-head',
   'ratangga-middle',
-  'bench',
+  'platform-bench',
   'tvm',
   'service-booth',
   'waste-bin',
   'planter',
   'extinguisher-cabinet',
+  'crowd-wheelchair',
 ] as const;
 
 export type AssetId = (typeof ASSET_IDS)[number];
 
 /** Crowd figures: loaded at every LOD, instanced by the viewer (assets README "Outputs"). */
-export const CROWD_IDS = ['crowd-office', 'crowd-hijab', 'crowd-student', 'crowd-elder'] as const;
+export const CROWD_IDS = [
+  'crowd-office',
+  'crowd-hijab',
+  'crowd-student',
+  'crowd-elder',
+  'crowd-casual',
+  'crowd-woman-casual',
+] as const;
 export type CrowdId = (typeof CROWD_IDS)[number];
 export const CROWD_LODS = [0, 1, 2] as const;
 

@@ -1,42 +1,40 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { FacilityId } from '../contracts/types';
-import { FACILITY_LAYOUT, STREET_Y } from '../scene/layout';
-import { FACILITY_IDS, type StationFacilityId } from './facilityIds';
+import { ENTRANCES, FACILITY_LAYOUT, STREET_LIFTS, type Vec3 } from '../scene/layout';
+import { FACILITY_IDS } from './facilityIds';
 
 export { FACILITY_IDS, type StationFacilityId } from './facilityIds';
 
-/** Street entrance anchors (not facilities): one per ESC-C pair, at the pair's centre on the street. */
-export const ENTRANCE_IDS = ['ENT-1', 'ENT-2'] as const;
+/** Street entrance anchors (not facilities): ENT-<letter> where each entrance meets the street. */
+export const ENTRANCE_IDS = ['ENT-A', 'ENT-B', 'ENT-C', 'ENT-D', 'ENT-E', 'ENT-F'] as const;
 export type EntranceId = (typeof ENTRANCE_IDS)[number];
-const ENTRANCE_PAIRS: Record<EntranceId, readonly [StationFacilityId, StationFacilityId]> = {
-  'ENT-1': ['ESC-C1', 'ESC-C2'],
-  'ENT-2': ['ESC-C3', 'ESC-C4'],
-};
+/** Concourse-to-street lifts (not facilities): the lift-street prop stands at each. */
+export const STREET_LIFT_IDS = ['LIFT-STREET-B', 'LIFT-STREET-DE'] as const;
+export type StreetLiftId = (typeof STREET_LIFT_IDS)[number];
 
-export type Anchors = Map<FacilityId | EntranceId, Matrix4>;
+export type AnchorId = FacilityId | EntranceId | StreetLiftId;
+export type Anchors = Map<AnchorId, Matrix4>;
 
 export function readAnchors(shell: Object3D): Anchors {
   shell.updateWorldMatrix(true, true);
   const anchors: Anchors = new Map();
-  for (const id of [...FACILITY_IDS, ...ENTRANCE_IDS]) {
+  for (const id of [...FACILITY_IDS, ...ENTRANCE_IDS, ...STREET_LIFT_IDS]) {
     const node = shell.getObjectByName(id);
     if (node) anchors.set(id, node.matrixWorld.clone());
   }
   return anchors;
 }
 
-/** Anchors from layout.ts (shell.yaml facilities) for placeholder mode, matching the shell nodes. */
+function pose(position: Vec3, rotationDeg: number): Matrix4 {
+  const q = new Quaternion().setFromEuler(new Euler(0, (rotationDeg * Math.PI) / 180, 0));
+  return new Matrix4().compose(new Vector3(...position), q, new Vector3(1, 1, 1));
+}
+
+/** Anchors from layout.ts (shell.yaml facilities, entrances, street lifts) for placeholder mode, matching the shell nodes. */
 export function layoutAnchors(): Anchors {
   const anchors: Anchors = new Map();
-  for (const id of FACILITY_IDS) {
-    const f = FACILITY_LAYOUT[id];
-    const q = new Quaternion().setFromEuler(new Euler(0, (f.rotationDeg * Math.PI) / 180, 0));
-    anchors.set(id, new Matrix4().compose(new Vector3(...f.position), q, new Vector3(1, 1, 1)));
-  }
-  // As scripts/blender/shell.py in ../assets: x of the pair, mean z, street level.
-  for (const id of ENTRANCE_IDS) {
-    const [a, b] = ENTRANCE_PAIRS[id].map((e) => FACILITY_LAYOUT[e].position);
-    anchors.set(id, new Matrix4().makeTranslation(a![0], STREET_Y, (a![2] + b![2]) / 2));
-  }
+  for (const id of FACILITY_IDS) anchors.set(id, pose(FACILITY_LAYOUT[id].position, FACILITY_LAYOUT[id].rotationDeg));
+  for (const id of ENTRANCE_IDS) anchors.set(id, pose(ENTRANCES[id].position, ENTRANCES[id].rotationDeg));
+  for (const id of STREET_LIFT_IDS) anchors.set(id, pose(STREET_LIFTS[id].position, STREET_LIFTS[id].rotationDeg));
   return anchors;
 }

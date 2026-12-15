@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadManifest, parseManifest } from './manifest';
+import { ASSET_IDS, CROWD_IDS, loadManifest, parseManifest } from './manifest';
 
 const distManifest = resolve(process.cwd(), '../assets/dist/manifest.json');
 
@@ -20,17 +20,19 @@ const trimmed = {
     lod0('ticket-gate', 'prop', 'props/ticket-gate.lod0.glb', 3),
     lod0('ratangga-head', 'prop', 'props/ratangga-head.lod0.glb', 4),
     lod0('ratangga-middle', 'prop', 'props/ratangga-middle.lod0.glb', 5),
-    lod0('bench', 'prop', 'props/bench.lod0.glb', 6),
+    lod0('platform-bench', 'prop', 'props/platform-bench.lod0.glb', 6),
     lod0('sign-frame', 'prop', 'props/sign-frame.lod0.glb', 7),
     lod0('escalator-concourse', 'prop', 'props/escalator-concourse.lod0.glb', 8),
     lod0('lift', 'prop', 'props/lift.lod0.glb', 9),
-    lod0('entrance-stub', 'prop', 'props/entrance-stub.lod0.glb', 10),
+    lod0('lift-street', 'prop', 'props/lift-street.lod0.glb', 10),
     lod0('tvm', 'prop', 'props/tvm.lod0.glb', 11),
     lod0('service-booth', 'prop', 'props/service-booth.lod0.glb', 12),
     lod0('waste-bin', 'prop', 'props/waste-bin.lod0.glb', 13),
     lod0('planter', 'prop', 'props/planter.lod0.glb', 14),
     lod0('extinguisher-cabinet', 'prop', 'props/extinguisher-cabinet.lod0.glb', 15),
-    ...['crowd-office', 'crowd-hijab', 'crowd-student', 'crowd-elder'].map((id) => ({
+    lod0('ticket-gate-wide', 'prop', 'props/ticket-gate-wide.lod0.glb', 16),
+    lod0('crowd-wheelchair', 'prop', 'props/crowd-wheelchair.lod0.glb', 17),
+    ...CROWD_IDS.map((id) => ({
       id,
       kind: 'prop',
       lods: [0, 1, 2].map((level) => ({ level, path: `props/${id}.lod${level}.glb`, bytes: 100 + level })),
@@ -46,7 +48,10 @@ describe('parseManifest', () => {
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
     expect(m?.urls['escalator-concourse']).toBe('/assets/props/escalator-concourse.lod0.glb');
     expect(m?.urls.lift).toBe('/assets/props/lift.lod0.glb');
-    expect(m?.urls['entrance-stub']).toBe('/assets/props/entrance-stub.lod0.glb');
+    expect(m?.urls['lift-street']).toBe('/assets/props/lift-street.lod0.glb');
+    for (const id of ASSET_IDS) expect(m?.urls[id], id).toMatch(/^\/assets\/.+\.glb$/);
+    expect(Object.keys(m?.crowdUrls ?? {})).toHaveLength(6);
+    expect(m?.crowdUrls['crowd-woman-casual'][2]).toBe('/assets/props/crowd-woman-casual.lod2.glb');
     expect(m?.crowdUrls['crowd-office'][2]).toBe('/assets/props/crowd-office.lod2.glb');
     expect(m?.payloadBytes).toBeGreaterThan(0);
   });
@@ -55,10 +60,10 @@ describe('parseManifest', () => {
     const m = parseManifest(trimmed);
     expect(m?.urls.shell).toBe('/assets/shell.glb');
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
-    expect(m?.urls.bench).toBe('/assets/props/bench.lod0.glb');
+    expect(m?.urls['platform-bench']).toBe('/assets/props/platform-bench.lod0.glb');
     expect(m?.urls.tvm).toBe('/assets/props/tvm.lod0.glb');
     expect(m?.crowdUrls['crowd-hijab']).toEqual([0, 1, 2].map((l) => `/assets/props/crowd-hijab.lod${l}.glb`));
-    expect(m?.payloadBytes).toBe(100 + 10 + 1 + 2 + 3 + 4 + 5 + 6 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 4 * 303);
+    expect(m?.payloadBytes).toBe(100 + 10 + 1 + 2 + 3 + 4 + 5 + 6 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 + 17 + 6 * 303);
   });
 
   it('rejects a manifest from before the Studio batch or without every crowd LOD', () => {
@@ -71,8 +76,15 @@ describe('parseManifest', () => {
     expect(parseManifest(trimmed, 'https://cdn.example/a')?.urls.shell).toBe('https://cdn.example/a/shell.glb');
   });
 
-  it('rejects a manifest from before the ESC-C, lift and entrance-stub props', () => {
+  it('rejects a manifest from before the ESC-C and lift props', () => {
     expect(parseManifest({ ...trimmed, assets: trimmed.assets.filter((a) => a.id !== 'lift') })).toBeNull();
+  });
+
+  it('rejects a manifest from before layout v2 (entrance-stub, no lift-street)', () => {
+    const before = trimmed.assets.map((a) =>
+      a.id === 'lift-street' ? lod0('entrance-stub', 'prop', 'props/entrance-stub.lod0.glb', 10) : a,
+    );
+    expect(parseManifest({ ...trimmed, assets: before })).toBeNull();
   });
 
   it('rejects a manifest without the shell', () => {
@@ -86,7 +98,7 @@ describe('parseManifest', () => {
   });
 
   it('rejects an asset without a level-0 path', () => {
-    const assets = trimmed.assets.map((a) => (a.id === 'bench' ? { ...a, lods: [{ level: 1, path: 'b', bytes: 1 }] } : a));
+    const assets = trimmed.assets.map((a) => (a.id === 'platform-bench' ? { ...a, lods: [{ level: 1, path: 'b', bytes: 1 }] } : a));
     expect(parseManifest({ ...trimmed, assets })).toBeNull();
   });
 });

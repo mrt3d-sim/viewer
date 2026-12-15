@@ -3,9 +3,9 @@ import { layoutAnchors } from '../assets/anchors';
 import { CROWD_IDS, CROWD_LODS } from '../assets/manifest';
 import type { PropId, StationAssets } from '../assets/useStationAssets';
 import {
+  BOX_CENTRE_X,
   BOX_LENGTH,
-  BOX_WIDTH,
-  CONCOURSE_LENGTH,
+  CONCOURSE_PUBLIC,
   CONCOURSE_Y,
   PLATFORM_EDGE,
   PLATFORM_LENGTH,
@@ -50,10 +50,10 @@ function box(name: string, size: Vec3, position: Vec3, material: Material): Mesh
 }
 
 /**
- * Sloped stainless escalator primitive in the prop convention (12 x 1.6 m footprint centred on the
+ * Sloped stainless escalator primitive in the prop convention (length x 1.6 m footprint centred on the
  * root, lower end −X at y 0, upper end +X at `rise`), with a `<name>-steps` node like the props.
  */
-export function slopedEscalator(name: string, rise: number, length = 12): Group {
+export function slopedEscalator(name: string, rise: number, length: number): Group {
   const root = new Group();
   root.name = name;
   const slope = new Group();
@@ -110,34 +110,14 @@ function ticketGate(): Group {
   return root;
 }
 
-function bench(): Group {
+/** Glass shaft 2 x 2 m, `height` tall (lift 11 m, lift-street 13 m incl. shaft head), car at the floor; doors +Z. */
+function lift(name: string, height: number): Group {
   const root = new Group();
-  root.name = 'bench';
-  root.add(box('bench-seat', [1.8, 0.45, 0.5], [0, 0.225, 0], tokenMaterial('stainless')));
-  return root;
-}
-
-/** Glass shaft 2 x 2 m from the platform to the concourse floor with the car at the platform; doors +Z. */
-function lift(): Group {
-  const root = new Group();
-  root.name = 'lift';
-  const shaft = CONCOURSE_Y;
+  root.name = name;
   root.add(
-    box('lift-glass', [2, shaft, 2], [0, shaft / 2, 0], tokenMaterial('glass')),
-    box('lift-car', [1.7, 2.4, 1.7], [0, 1.2, 0], tokenMaterial('stainless')),
+    box(`${name}-glass`, [2, height, 2], [0, height / 2, 0], tokenMaterial('glass')),
+    box(`${name}-car`, [1.7, 2.4, 1.7], [0, 1.2, 0], tokenMaterial('stainless')),
   );
-  return root;
-}
-
-/** 14 x 3.5 x 8 m street entrance over one ESC-C pair: posts and a canopy, open +X end. */
-function entranceStub(): Group {
-  const root = new Group();
-  root.name = 'entrance-stub';
-  const steel = tokenMaterial('stainless');
-  root.add(box('entrance-stub-canopy', [14, 0.3, 8], [0, 3.35, 0], tokenMaterial('wallPanel')));
-  for (const x of [-6.9, 6.9]) {
-    for (const z of [-3.9, 3.9]) root.add(box(`entrance-stub-post`, [0.2, 3.2, 0.2], [x, 1.6, z], steel));
-  }
   return root;
 }
 
@@ -173,27 +153,29 @@ function figure(): Group {
 /** Placeholder mode (no manifest): primitive props in the same convention and layout anchors. */
 export function createPlaceholderAssets(): StationAssets {
   const props: Record<PropId, Group> = {
-    escalator: slopedEscalator('escalator', CONCOURSE_Y),
-    'escalator-concourse': slopedEscalator('escalator-concourse', STREET_Y - CONCOURSE_Y),
-    lift: lift(),
-    'entrance-stub': entranceStub(),
+    escalator: slopedEscalator('escalator', CONCOURSE_Y, 17.5),
+    'escalator-concourse': slopedEscalator('escalator-concourse', STREET_Y - CONCOURSE_Y, 21),
+    lift: lift('lift', 11),
+    'lift-street': lift('lift-street', 13),
     'psd-panel': psdPanel(),
     'ticket-gate': ticketGate(),
+    'ticket-gate-wide': block('ticket-gate-wide', [2, 1, 1.5], 'stainless'),
     'ratangga-head': car('ratangga-head'),
     'ratangga-middle': car('ratangga-middle'),
-    bench: bench(),
+    'platform-bench': block('platform-bench', [1.8, 0.9, 0.7], 'stainless'),
     tvm: block('tvm', [1.0, 1.9, 0.9], 'wallPanel'),
     'service-booth': block('service-booth', [1.95, 2.5, 1.6], 'wallPanel'),
     'waste-bin': block('waste-bin', [0.6, 0.95, 0.5], 'stainless'),
     planter: block('planter', [1.0, 1.4, 1.0], 'signPanel'),
     'extinguisher-cabinet': block('extinguisher-cabinet', [0.6, 0.9, 0.35], 'signPanel'),
+    'crowd-wheelchair': block('crowd-wheelchair', [0.73, 1.3, 1.15], 'signPanel'),
   };
   const lods = CROWD_LODS.map(figure);
   const crowd = Object.fromEntries(CROWD_IDS.map((id) => [id, lods])) as unknown as StationAssets['crowd'];
   return { mode: 'placeholder', shell: null, signage: null, props, crowd, anchors: layoutAnchors() };
 }
 
-/** Shell slabs from layout.ts: platform, trackbeds and concourse floor (named as in the shell, for the cutaway). */
+/** Shell slabs from layout.ts: platform, trackbeds and the public concourse floor (named as in the shell, for the cutaway). */
 export function PlaceholderShell() {
   const trackbedWidth = TRACKBED_Z[2][1] - TRACKBED_Z[2][0];
   const platform = MATERIAL_TOKENS.floorPlatform;
@@ -207,17 +189,21 @@ export function PlaceholderShell() {
       {([1, 2] as const).map((track) => (
         <mesh
           key={track}
-          position={[0, RAIL_Y - 0.25, (TRACKBED_Z[track][0] + TRACKBED_Z[track][1]) / 2]}
+          position={[BOX_CENTRE_X, RAIL_Y - 0.25, (TRACKBED_Z[track][0] + TRACKBED_Z[track][1]) / 2]}
           receiveShadow
         >
           <boxGeometry args={[BOX_LENGTH, 0.5, trackbedWidth]} />
           <meshStandardMaterial color="#3A3F47" roughness={0.9} />
         </mesh>
       ))}
-      <mesh name="SHELL-concourse-floor" position={[0, CONCOURSE_Y - 0.5, 0]} receiveShadow>
-        <boxGeometry args={[CONCOURSE_LENGTH, 1, BOX_WIDTH]} />
-        <meshStandardMaterial color={concourse.color} roughness={concourse.roughness} />
-      </mesh>
+      <group name="SHELL-concourse-floor">
+        {CONCOURSE_PUBLIC.map((r, i) => (
+          <mesh key={i} position={[(r.x[0] + r.x[1]) / 2, CONCOURSE_Y - 0.5, (r.z[0] + r.z[1]) / 2]} receiveShadow>
+            <boxGeometry args={[r.x[1] - r.x[0], 1, r.z[1] - r.z[0]]} />
+            <meshStandardMaterial color={concourse.color} roughness={concourse.roughness} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
