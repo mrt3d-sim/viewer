@@ -88,9 +88,6 @@ export function glowOn(roots: readonly Object3D[]): Glow {
     let c = clones.get(m);
     if (!c) {
       c = (m as MeshStandardMaterial).clone();
-      // clone() drops shader hooks; the stopped escalator steps must keep their grooves.
-      c.onBeforeCompile = m.onBeforeCompile;
-      c.customProgramCacheKey = m.customProgramCacheKey;
       c.emissive.set(SIGNAL);
       c.emissiveIntensity = 0;
       // Emissive alone washes to white on the bright, env-lit scene (V3): lean the base colour red too.

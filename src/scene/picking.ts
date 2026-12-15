@@ -44,7 +44,7 @@ export function registerOutline(key: string, roots: Object3D[]): () => void {
 /** Layer for outline-only proxy meshes: never drawn by the camera (layer 0) nor hit by the raycaster. */
 export const OUTLINE_PROXY_LAYER = 11;
 
-/** Roots (shell, entrance stubs) whose meshes block picks behind them while they are drawn solid. */
+/** Roots (shell) whose meshes block picks behind them while they are drawn solid. */
 export const blockerRoots = new Set<Object3D>();
 
 /** A train behind the nearest pickable hit by up to this much still wins (the PSD box sits ~1.7 m in front). */
