@@ -6,7 +6,7 @@ import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore } from '../state/store';
 import { makeSnapshot } from '../state/testMessages';
 import { Escalators, escalatorSteps, placeSteps, stepPath } from './Escalators';
-import { ESCALATOR_PROP_IDS } from './layout';
+import { ESCALATOR_CONCOURSE_IDS, ESCALATOR_PROP_IDS } from './layout';
 import { createPlaceholderAssets } from './Placeholders';
 
 const loop = vi.hoisted((): { frame: (state: unknown, delta: number) => void } => ({ frame: () => {} }));
@@ -95,6 +95,22 @@ describe('placeSteps', () => {
     expect(at(0).distanceTo(template?.getWorldPosition(new Vector3()) ?? new Vector3())).toBeLessThan(1e-6);
     expect(at(1).distanceTo(at(0))).toBeCloseTo(0.4);
     expect(at(1).y - at(0).y).toBeGreaterThan(0);
+  });
+});
+
+describe('placeSteps on a turned escalator', () => {
+  it.each(['ESC-C1', 'ESC-C2'] as const)('%s: step k+1 lies one pitch along the path turned by the anchor', (id) => {
+    const { props, anchors } = createPlaceholderAssets();
+    const prop = props['escalator-concourse'];
+    const { mesh, objects } = placeSteps(prop, 'escalator-concourse', ESCALATOR_CONCOURSE_IDS, anchors);
+    const run = objects.findIndex((o) => o.id === id);
+    const steps = prop.getObjectByName('escalator-concourse-steps');
+    const anchor = anchors.get(id);
+    if (!steps || !anchor || !mesh) throw new Error('missing steps, anchor or mesh');
+    const path = stepPath(steps);
+    const at = (i: number) => new Vector3().setFromMatrixPosition(mesh.getMatrixAt(run * path.count + i, new Matrix4()));
+    const expected = path.dir.clone().transformDirection(anchor).multiplyScalar(path.pitch);
+    expect(at(1).sub(at(0)).distanceTo(expected)).toBeLessThan(1e-5);
   });
 });
 
