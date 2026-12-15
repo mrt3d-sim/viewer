@@ -63,9 +63,23 @@ export function slopedEscalator(name: string, rise: number, length: number): Gro
   const stainless = tokenMaterial('stainless');
   const glass = tokenMaterial('glass');
   const dark = tokenMaterial('signPanel');
+  // Step path along the truss top, as the props' `-steps` extras; the `-step` tread sits at pathStart.
+  const pitch = 0.4;
+  const stepCount = Math.floor(run / pitch);
+  const dir = [length / run, rise / run] as const;
+  const pathStart: Vec3 = [-length / 2, 0, 0];
+  const steps = new Group();
+  steps.name = `${name}-steps`;
+  steps.userData = {
+    pathStart,
+    pathEnd: [pathStart[0] + dir[0] * stepCount * pitch, dir[1] * stepCount * pitch, 0],
+    stepPitch: pitch,
+    stepCount,
+  };
+  steps.add(box(`${name}-step`, [0.36, 0.08, 1.0], [pathStart[0], 0.04, 0], tokenMaterial('baffle')));
+  root.add(steps);
   slope.add(
     box(`${name}-truss`, [run, 0.6, 1.6], [0, -0.3, 0], stainless),
-    box(`${name}-steps`, [run, 0.04, 1.0], [0, 0.02, 0], tokenMaterial('baffle')),
     box(`${name}-balustrade-l`, [run, 0.9, 0.04], [0, 0.45, -0.75], glass),
     box(`${name}-balustrade-r`, [run, 0.9, 0.04], [0, 0.45, 0.75], glass),
     box(`${name}-handrail-l`, [run, 0.06, 0.08], [0, 0.93, -0.75], dark),

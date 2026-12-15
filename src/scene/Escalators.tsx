@@ -1,65 +1,136 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import type { Mesh, Object3D } from 'three';
+import { InstancedMesh, Matrix4, Vector3, type Mesh, type Object3D } from 'three';
 import { outOfService } from '../alerts/outages';
 import type { Anchors } from '../assets/anchors';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
 import { useStationStore } from '../state/StoreProvider';
 import { ESCALATOR_CONCOURSE_IDS, ESCALATOR_PROP_IDS } from './layout';
 import { registerOutline } from './picking';
-import { advanceSteps, makeMovingSteps, restoreSteps, updateStepsAxis, type MovingSteps } from './stepsMaterial';
 import { useReducedMotion } from './useReducedMotion';
 
-/** Facility id → steps node (`escalator-steps` / `escalator-concourse-steps`) of every placed escalator. */
-export const escalatorSteps = new Map<FacilityId, Object3D>();
+/** Escalator step travel speed in service (VIEW-09, DESIGN "Alert pulse"); steps stop when out of service. */
+export const STEP_SPEED_MPS = 0.5;
 
-interface Placed {
+/** Facility id → step phase (m along the path, in [0, stepPitch)) of every placed escalator, for the test hook. */
+export const escalatorSteps = new Map<FacilityId, { phase: number }>();
+
+export interface StepPath {
+  start: Vector3;
+  dir: Vector3;
+  pitch: number;
+  count: number;
+  length: number;
+}
+
+type Vec = [number, number, number];
+
+/** The step path of a `<prop>-steps` node, in the prop frame (assets README "Moving escalator steps"). */
+export function stepPath(steps: Object3D): StepPath {
+  const { pathStart, pathEnd, stepPitch, stepCount } = steps.userData as {
+    pathStart: Vec;
+    pathEnd: Vec;
+    stepPitch: number;
+    stepCount: number;
+  };
+  const start = new Vector3(...pathStart);
+  const run = new Vector3(...pathEnd).sub(start);
+  const length = run.length();
+  return { start, dir: run.normalize(), pitch: stepPitch, count: stepCount, length };
+}
+
+interface Run {
   id: FacilityId;
-  object: Object3D;
-  steps: Object3D | undefined;
+  /** World matrix of the template step (its geometry sits at pathStart). */
+  base: Matrix4;
+  /** Path direction in world space. */
+  dir: Vector3;
+  pitch: number;
+  count: number;
+  first: number;
+  state: { phase: number };
+  drawn: number;
+}
+
+export interface PlacedSteps {
+  objects: { id: FacilityId; object: Object3D }[];
+  mesh: InstancedMesh | null;
+  runs: Run[];
+}
+
+const shift = new Matrix4();
+const m = new Matrix4();
+
+function writeRun(mesh: InstancedMesh, r: Run): void {
+  for (let k = 0; k < r.count; k++) {
+    const s = k * r.pitch + r.state.phase;
+    shift.makeTranslation(r.dir.x * s, r.dir.y * s, r.dir.z * s);
+    mesh.setMatrixAt(r.first + k, m.multiplyMatrices(shift, r.base));
+  }
+  r.drawn = r.state.phase;
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+function advanceRun(mesh: InstancedMesh, r: Run, deltaS: number, running: boolean): void {
+  if (running) r.state.phase = (r.state.phase + STEP_SPEED_MPS * deltaS) % r.pitch;
+  if (r.state.phase !== r.drawn) writeRun(mesh, r);
 }
 
 /**
- * Escalator props at their anchors (front +Z, lower landing −X): `escalator` at ESC-P1..P4 (6.0 m rise),
- * `escalator-concourse` at ESC-C1..C4 (5.5 m, concourse to street).
- * Steps scroll only while in service (VIEW-09) and never under reduced motion (DESIGN exempts trains only).
+ * One clone of `prop` per anchored escalator with its template `-step` hidden, and one InstancedMesh of that step
+ * holding every escalator's steps (Σ stepCount instances).
+ */
+export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityId[], anchors: Anchors): PlacedSteps {
+  const objects: PlacedSteps['objects'] = [];
+  const runs: Run[] = [];
+  let template: Mesh | null = null;
+  let total = 0;
+  for (const id of ids) {
+    const anchor = anchors.get(id);
+    if (!anchor) continue;
+    const object = prop.clone(true);
+    object.applyMatrix4(anchor);
+    object.updateMatrixWorld(true);
+    objects.push({ id, object });
+    const steps = object.getObjectByName(`${name}-steps`);
+    const step = object.getObjectByName(`${name}-step`) as Mesh | undefined;
+    if (!steps || !step?.isMesh) continue;
+    step.visible = false;
+    template ??= step;
+    const path = stepPath(steps);
+    const dir = path.dir.clone().transformDirection(steps.matrixWorld);
+    runs.push({ id, base: step.matrixWorld.clone(), dir, pitch: path.pitch, count: path.count, first: total, state: { phase: 0 }, drawn: NaN });
+    total += path.count;
+  }
+  if (!template) return { objects, mesh: null, runs };
+  const mesh = new InstancedMesh(template.geometry, template.material, total);
+  mesh.name = `${name}-steps-instanced`;
+  mesh.castShadow = template.castShadow;
+  mesh.receiveShadow = template.receiveShadow;
+  // The steps move within one pitch of their initial place; culling as a whole would need a refit each frame.
+  mesh.frustumCulled = false;
+  for (const r of runs) writeRun(mesh, r);
+  return { objects, mesh, runs };
+}
+
+/**
+ * Escalator props at their anchors (front +Z, lower landing −X): `escalator` at ESC-P1..P4, `escalator-concourse`
+ * at ESC-C1..C4. All run up (the contract has no direction). Steps move only while in service (VIEW-09) and never
+ * under reduced motion (DESIGN exempts trains only).
  */
 export function Escalators({ platform, concourse, anchors }: { platform: Object3D; concourse: Object3D; anchors: Anchors }) {
   const store = useStationStore();
   const reduced = useReducedMotion();
-  const moving = useRef<{ id: FacilityId; steps: MovingSteps }[]>([]);
   const outages = useRef({ version: -1, ids: new Set<string>() });
-  const placed = useMemo(() => {
-    const out: Placed[] = [];
-    const sets = [
-      [platform, ESCALATOR_PROP_IDS, 'escalator-steps'],
-      [concourse, ESCALATOR_CONCOURSE_IDS, 'escalator-concourse-steps'],
-    ] as const;
-    for (const [prop, ids, stepsName] of sets) {
-      for (const id of ids) {
-        const anchor = anchors.get(id);
-        if (!anchor) continue;
-        const object = prop.clone(true);
-        object.applyMatrix4(anchor);
-        out.push({ id, object, steps: object.getObjectByName(stepsName) });
-      }
-    }
-    return out;
-  }, [platform, concourse, anchors]);
+  const kinds = useMemo(
+    () => [
+      placeSteps(platform, 'escalator', ESCALATOR_PROP_IDS, anchors),
+      placeSteps(concourse, 'escalator-concourse', ESCALATOR_CONCOURSE_IDS, anchors),
+    ],
+    [platform, concourse, anchors],
+  );
 
-  useEffect(() => {
-    const list: { id: FacilityId; steps: MovingSteps }[] = [];
-    for (const { id, steps } of placed) {
-      steps?.traverse((o) => {
-        if ((o as Mesh).isMesh) list.push({ id, steps: makeMovingSteps(o as Mesh) });
-      });
-    }
-    moving.current = list;
-    return () => {
-      moving.current = [];
-      list.forEach(({ steps }) => restoreSteps(steps));
-    };
-  }, [placed]);
+  useEffect(() => () => kinds.forEach((k) => k.mesh?.dispose()), [kinds]);
 
   useFrame((_, delta) => {
     const seen = outages.current;
@@ -69,29 +140,31 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
       seen.version = version;
       seen.ids = station ? outOfService(station.snapshot) : new Set();
     }
-    for (const { id, steps } of moving.current) {
-      if (!steps.axisReady) updateStepsAxis(steps);
-      advanceSteps(steps, delta, !reduced.current && !seen.ids.has(id));
+    for (const { mesh, runs } of kinds) {
+      if (!mesh) continue;
+      for (const r of runs) advanceRun(mesh, r, delta, !reduced.current && !seen.ids.has(r.id));
     }
   });
 
   useEffect(() => {
-    const offs = placed.map(({ id, object }) => registerOutline(`facility:${id}`, [object]));
+    const offs = kinds.flatMap((k) => k.objects.map(({ id, object }) => registerOutline(`facility:${id}`, [object])));
     return () => offs.forEach((off) => off());
-  }, [placed]);
+  }, [kinds]);
 
   useEffect(() => {
-    for (const { id, steps } of placed) if (steps) escalatorSteps.set(id, steps);
+    const runs = kinds.flatMap((k) => k.runs);
+    for (const r of runs) escalatorSteps.set(r.id, r.state);
     return () => {
-      for (const { id } of placed) escalatorSteps.delete(id);
+      for (const r of runs) escalatorSteps.delete(r.id);
     };
-  }, [placed]);
+  }, [kinds]);
 
   return (
     <group name="escalators">
-      {placed.map(({ id, object }) => (
+      {kinds.flatMap((k) => k.objects).map(({ id, object }) => (
         <primitive key={id} object={object} />
       ))}
+      {kinds.map((k, i) => (k.mesh ? <primitive key={i} object={k.mesh} /> : null))}
     </group>
   );
 }

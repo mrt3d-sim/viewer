@@ -205,10 +205,12 @@ async function openOnPeron(page: Page): Promise<void> {
 test('steps move in service and stop during an outage', async ({ page }) => {
   await serveFixture(page, [withOutages(snapshotAt('07:16:30'), [facilityOutage('ESC-P1', 'info', 2)])]);
   await openOnPeron(page);
-  // shortcut: the v2 escalator props carry a step-instancing path (empty `-steps` node) that the groove shader
-  // cannot draw on; real-asset runs skip until the instanced steps land (layout v2 Group 2, Task 2.1).
-  const mode = await page.evaluate(() => window.__viewer!.assetsMode);
-  test.skip(mode === 'manifest', 'v2 escalator steps are instanced in layout v2 Group 2');
+  const phase = (id: string) => page.evaluate((i) => window.__viewer!.stepPhase(i), id);
+  const stopped = await phase('ESC-P1');
+  const running = await phase('ESC-P3');
+  expect(stopped, 'ESC-P1 has instanced steps').not.toBeNull();
+  await expect.poll(() => phase('ESC-P3'), { message: 'ESC-P3 steps advance' }).not.toBe(running);
+  expect(await phase('ESC-P1'), 'ESC-P1 steps stand still').toBe(stopped);
   await page.waitForTimeout(800); // the marker's glow rises for 400 ms
   await expectStepsMove(page, 1);
   await expectStepsStill(page, -1);

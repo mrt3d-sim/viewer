@@ -1,6 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Vector3 } from 'three';
+import type { StationFacilityId } from './assets/facilityIds';
+import { escalatorSteps } from './scene/Escalators';
 import type { AssetsMode } from './scene/StationCanvas';
 import type { Track } from './scene/layout';
 import { pickRegistry } from './scene/picking';
@@ -27,6 +29,8 @@ export interface ViewerTestHooks {
   doorLeaves(id: string): { name: string; slide: number; x: number; z: number }[];
   /** Local slide of each PSD leaf of a track. */
   psdSlides(track: Track): number[];
+  /** Step phase (m) of the escalator's instanced steps, null if it has none in the scene. */
+  stepPhase(id: string): number | null;
 }
 
 declare global {
@@ -100,6 +104,7 @@ export function TestHooks(props: Props) {
         return out;
       },
       psdSlides: (track: Track) => psdLeaves[track].map((l) => l.object.position.x - l.closedX),
+      stepPhase: (id: string) => escalatorSteps.get(id as StationFacilityId)?.phase ?? null,
     });
     Object.defineProperty(window, '__viewer', { value: hooks, configurable: true });
     return () => {
