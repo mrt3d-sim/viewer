@@ -354,8 +354,17 @@ export const WHEELCHAIR_RECTS: readonly Rect[] = WHEELCHAIRS.map((p) =>
   footprint(p.position[0], p.position[2], AMBIENT_FOOTPRINT['crowd-wheelchair'], p.yaw),
 );
 
-/** Peron preset eye (camera/presets.ts [−45, 1.8, 3.5]) kept clear so no figure stands in front of the lens. */
-const PERON_EYE_CLEAR = rect(-45.7, -44.3, 2.8, 4.2);
+const EXIT_CLEAR = 2.5;
+
+/** Stairs and escalators (ESC/STR, either level): 2.5 m of floor beyond both long ends, where people step off. */
+const EXIT_CLEAR_RECTS: Rect[] = (Object.keys(FACILITY_LAYOUT) as FacilityId[])
+  .filter((id) => /^(ESC|STR)-[CP]/.test(id))
+  .map((id) => {
+    const r = facilityRect(id);
+    return r.x[1] - r.x[0] >= r.z[1] - r.z[0]
+      ? rect(r.x[0] - EXIT_CLEAR, r.x[1] + EXIT_CLEAR, r.z[0], r.z[1])
+      : rect(r.x[0], r.x[1], r.z[0] - EXIT_CLEAR, r.z[1] + EXIT_CLEAR);
+  });
 
 /**
  * Where no platform figure may stand (assumption, layout v2 phase 1). PSD-n are left out: the slot band ends at
@@ -368,7 +377,6 @@ export const PLATFORM_OBSTACLES: readonly Rect[] = [
   ...([[-60, -42.91], [-19.41, -15.13], [8.37, 15.36], [44.22, 60]] as const).map(([x0, x1]) => rect(x0, x1, -0.2, 0.2)),
   // placements.json platform-bench and waste-bin (y 0); WHEELCHAIRS are kept apart (WHEELCHAIR_RECTS).
   ...ambientRects((y) => y === PLATFORM_Y),
-  PERON_EYE_CLEAR,
 ];
 
 /** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a concourse-floor void. */
@@ -381,6 +389,7 @@ const GATE_X = [FACILITY_LAYOUT['GATE-1'].position[0], FACILITY_LAYOUT['GATE-2']
 export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   // shell.yaml voids: ESC-P / STR-P / LFT-1 footprints pierce the concourse floor; glass railings round them.
   ...PLATFORM_FACILITY_IDS.map((id) => grow(facilityRect(id), RAILING_OUT)),
+  ...EXIT_CLEAR_RECTS,
   // shell.yaml facilities: GATE-1/2 footprints (z −6.15..4.05 × 3 m), ESC-C / STR-C plus 0.4 m approach.
   ...CONCOURSE_FACILITY_IDS.map((id) => (FACILITY_LAYOUT[id].kind === 'gate' ? facilityRect(id) : grow(facilityRect(id), 0.4))),
   // shell.yaml entrances[].wells (street escalators and stairs) and street_lifts plus 0.4 m.

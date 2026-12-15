@@ -5,6 +5,7 @@ import {
   AMBIENT_FOOTPRINT,
   CONCOURSE_OBSTACLES,
   CONCOURSE_Y,
+  FACILITY_BOXES,
   PLATFORM_OBSTACLES,
   WHEELCHAIRS,
   WHEELCHAIR_RECTS,
@@ -145,4 +146,21 @@ describe('crowdLook', () => {
     expect(CROWD_IDS).toHaveLength(6);
     expect(Math.max(...crowdLook(1, CROWD_IDS.length).variant)).toBeLessThan(6);
   });
+});
+
+describe('escalator and stair exits', () => {
+  it.each(['ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4', 'STR-C1', 'STR-C2', 'ESC-P1', 'ESC-P4', 'STR-P3'] as const)(
+    '%s: no concourse figure within 2.5 m beyond either long end',
+    (id) => {
+      const { centre, size } = FACILITY_BOXES[id];
+      const alongX = size[0] >= size[2];
+      const a = concourseSlots();
+      for (let i = 0; i < a.length / 2; i++) {
+        const dx = Math.abs(a[i * 2]! - centre[0]) - size[0] / 2;
+        const dz = Math.abs(a[i * 2 + 1]! - centre[2]) - size[2] / 2;
+        const [along, across] = alongX ? [dx, dz] : [dz, dx];
+        expect(along < 2.5 && across < 0, `${id} slot ${i}`).toBe(false);
+      }
+    },
+  );
 });

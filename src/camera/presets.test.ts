@@ -1,7 +1,7 @@
 import { Box3, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { FACILITY_BOXES, FACILITY_LAYOUT, PSD_Z } from '../scene/layout';
-import { CROWD_MAX, crowdSlots } from '../crowd/crowdMath';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PSD_Z } from '../scene/layout';
+import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { PRESETS } from './presets';
 
 /** StationCanvas camera; both acceptance viewports are 16:10. */
@@ -69,12 +69,20 @@ describe('platform preset', () => {
     for (const id of ids) expect(boxOf(id).containsPoint(new Vector3(x, y, z)), id).toBe(false);
     expect(Math.abs(z)).toBeLessThan(Math.abs(PSD_Z[2]));
   });
+});
 
-  it('stands clear of every crowd slot', () => {
-    const [x, , z] = PRESETS.platform.eye;
-    for (const track of [1, 2] as const) {
-      const a = crowdSlots(track);
-      for (let i = 0; i < CROWD_MAX; i++) expect(Math.hypot(a[i * 2]! - x, a[i * 2 + 1]! - z)).toBeGreaterThanOrEqual(1);
-    }
+describe('crowd keep-clear of preset eyes', () => {
+  const platform = [crowdSlots(1), crowdSlots(2)];
+  const concourse = [concourseSlots()];
+
+  it('flags a figure 1.43 m ahead of ent-f and one beside the eye', () => {
+    const { eye, target } = PRESETS['ent-f'];
+    expect(eyeBlocks(eye, target, 59.4, -16.3)).toBe(true);
+    expect(eyeBlocks(eye, target, eye[0], eye[2] + 0.9)).toBe(true);
+    expect(eyeBlocks(eye, target, eye[0], eye[2] + 3)).toBe(false);
+  });
+
+  it.each(Object.entries(PRESETS))('%s: no slot at the eye or in the strip ahead of it', (_, { eye, target }) => {
+    for (const a of eye[1] >= CONCOURSE_Y ? concourse : platform) for (let i = 0; i < a.length / 2; i++) expect(eyeBlocks(eye, target, a[i * 2]!, a[i * 2 + 1]!)).toBe(false);
   });
 });

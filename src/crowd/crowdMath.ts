@@ -1,6 +1,7 @@
 import type { CrowdLevel, Platform } from '../contracts/types';
 import {
   CONCOURSE_OBSTACLES,
+  CONCOURSE_Y,
   CONCOURSE_PUBLIC,
   inRect,
   PASSAGES,
@@ -9,6 +10,7 @@ import {
   type Rect,
   type Track,
 } from '../scene/layout';
+import { PRESETS } from '../camera/presets';
 import { TOKENS } from '../styles/tokens';
 
 export const CROWD_MAX = 600;
@@ -60,6 +62,28 @@ function sample(pick: () => [number, number], ok: (x: number, z: number) => bool
   throw new Error('no clear crowd slot');
 }
 
+/** Figure keep-clear around a camera eye: within EYE_CLEAR_M horizontally, or in the EYE_AHEAD_M strip toward the target. */
+export const EYE_CLEAR_M = 1.0;
+export const EYE_AHEAD_M = 8;
+export const EYE_STRIP_HALF_M = 0.6;
+
+export function eyeBlocks(eye: readonly number[], target: readonly number[], x: number, z: number): boolean {
+  const dx = x - eye[0]!;
+  const dz = z - eye[2]!;
+  if (Math.hypot(dx, dz) < EYE_CLEAR_M) return true;
+  const len = Math.hypot(target[0]! - eye[0]!, target[2]! - eye[2]!);
+  if (len === 0) return false;
+  const ahead = (dx * (target[0]! - eye[0]!) + dz * (target[2]! - eye[2]!)) / len;
+  const side = Math.abs(dx * (target[2]! - eye[2]!) - dz * (target[0]! - eye[0]!)) / len;
+  return ahead > 0 && ahead < EYE_AHEAD_M && side < EYE_STRIP_HALF_M;
+}
+
+/** Eyes at or above the concourse floor concern concourse figures; lower ones concern platform figures. */
+const clearOfEyes = (concourse: boolean) => (x: number, z: number): boolean =>
+  Object.values(PRESETS).every((p) => p.eye[1] >= CONCOURSE_Y !== concourse || !eyeBlocks(p.eye, p.target, x, z));
+const clearOfPlatformEyes = clearOfEyes(false);
+const clearOfConcourseEyes = clearOfEyes(true);
+
 const PLATFORM_BLOCKED = [...PLATFORM_OBSTACLES, ...WHEELCHAIR_RECTS];
 
 /**
@@ -72,7 +96,7 @@ export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
   const cells = Array.from({ length: CROWD_MAX }, (_, i) =>
     sample(
       () => [-SLOT_X_HALF + ((i + rand()) / CROWD_MAX) * 2 * SLOT_X_HALF, side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))],
-      (x, z) => clearOf(PLATFORM_BLOCKED, x, z),
+      (x, z) => clearOf(PLATFORM_BLOCKED, x, z) && clearOfPlatformEyes(x, z),
     ),
   );
   for (let i = cells.length - 1; i > 0; i--) {
@@ -112,6 +136,7 @@ export function concourseSlots(seed = 99): Float32Array {
       (x, z) =>
         CONCOURSE_WALKABLE.some((r) => inRect(r, x, z, WALL_CLEAR)) &&
         clearOf(CONCOURSE_BLOCKED, x, z) &&
+        clearOfConcourseEyes(x, z) &&
         Array.from({ length: i }, (_, j) => Math.hypot(out[j * 2]! - x, out[j * 2 + 1]! - z)).every((d) => d >= 2 * FIGURE_RADIUS),
     );
     out[i * 2] = x;
