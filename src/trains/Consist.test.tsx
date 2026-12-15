@@ -6,6 +6,7 @@ import { choosePick } from '../scene/picking';
 import { createPlaceholderAssets } from '../scene/Placeholders';
 import { mountScene } from '../scene/testRoot';
 import { Consist } from './Consist';
+import { CLIP_X } from './trackMath';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -51,9 +52,10 @@ describe.each([true, false])('Consist picking, cutaway %s', (cutaway) => {
   describe.each([1, 2] as const)('track %s', (track) => {
     const z = TRACK_Z[track];
 
-    it.each([1, -1])('only the part drawn inside the end wall at %s x 150 is picked', async (end) => {
+    it.each([1, -1])('only the part drawn inside the end wall on the %s side is picked', async (end) => {
       setCutawayActive(cutaway);
-      const pick = await consistAt(track, end * 150);
+      const wall = end === 1 ? CLIP_X[1] : CLIP_X[0];
+      const pick = await consistAt(track, wall);
       // From both sides and from above, at places along the 120 m box.
       const views: ((x: number) => [Vec3, Vec3])[] = [
         (x) => [[x, 1, z + 40], [x, 1, z]],
@@ -61,8 +63,8 @@ describe.each([true, false])('Consist picking, cutaway %s', (cutaway) => {
         (x) => [[x, 40, z], [x, 1, z]],
       ];
       for (const view of views) {
-        for (const x of [92, 130, 149.5]) expect(pick(...view(end * x)), `drawn at ${end * x}`).toEqual(TRAIN);
-        for (const x of [150.5, 160, 205]) expect(pick(...view(end * x)), `clipped at ${end * x}`).toBeNull();
+        for (const d of [-58, -20, -0.5]) expect(pick(...view(wall + end * d)), `drawn at ${wall + end * d}`).toEqual(TRAIN);
+        for (const d of [0.5, 10, 55]) expect(pick(...view(wall + end * d)), `clipped at ${wall + end * d}`).toBeNull();
       }
     });
 
@@ -75,10 +77,11 @@ describe.each([true, false])('Consist picking, cutaway %s', (cutaway) => {
     it('the cut end is picked only where the cars show their inside', async () => {
       setCutawayActive(cutaway);
       // Into the cut from beyond the wall, leaving through the far side inside the station.
-      const ray: [Vec3, Vec3] = [[170, 1.5, z + 2], [148, 1.5, z - 0.2]];
-      expect((await consistAt(track, 150, true))(...ray), 'double-sided cars').toEqual(TRAIN);
+      const wall = CLIP_X[1];
+      const ray: [Vec3, Vec3] = [[wall + 20, 1.5, z + 2], [wall - 2, 1.5, z - 0.2]];
+      expect((await consistAt(track, wall, true))(...ray), 'double-sided cars').toEqual(TRAIN);
       while (cleanups.length) cleanups.pop()?.();
-      expect((await consistAt(track, 150))(...ray), 'single-sided cars').toBeNull();
+      expect((await consistAt(track, wall))(...ray), 'single-sided cars').toBeNull();
     });
   });
 });

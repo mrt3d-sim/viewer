@@ -25,9 +25,9 @@ interface Prototypes {
   materials: Material[];
 }
 
-/** Clones of the loaded cars whose materials (cloned once, shared by every consist) clip at x = ±150. */
+/** Clones of the loaded cars whose materials (cloned once, shared by every consist) clip at the box end walls. */
 function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
-  const planes = [new Plane(new Vector3(-1, 0, 0), CLIP_X), new Plane(new Vector3(1, 0, 0), CLIP_X)];
+  const planes = [new Plane(new Vector3(-1, 0, 0), CLIP_X[1]), new Plane(new Vector3(1, 0, 0), -CLIP_X[0])];
   const cache = new Map<Material, Material>();
   const clip = (m: Material): Material => {
     let c = cache.get(m);

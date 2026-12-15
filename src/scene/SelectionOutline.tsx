@@ -5,7 +5,7 @@ import { useCallback, useRef } from 'react';
 import { Vector3, type Mesh, type Object3D } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
 import { useSelectionStore } from '../selection/SelectionProvider';
-import { CLIP_X } from '../trains/trackMath';
+import { insideBox } from '../trains/trackMath';
 import { cutawayActive, withoutGhosts } from './cutaway';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 import { TOKENS } from '../styles/tokens';
@@ -100,7 +100,7 @@ export function SelectionOutline() {
     }
     const want = new Set<Mesh>();
     for (const r of c.roots) {
-      if (r.clip && Math.abs(r.root.getWorldPosition(world).x) + CAR_HALF_M > CLIP_X) continue;
+      if (r.clip && !insideBox(r.root.getWorldPosition(world).x, -CAR_HALF_M)) continue;
       for (const m of r.meshes) want.add(m);
     }
     for (const o of [...fx.selection]) if (!want.has(o as Mesh)) fx.selection.delete(o);

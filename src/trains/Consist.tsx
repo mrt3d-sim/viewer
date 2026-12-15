@@ -5,7 +5,7 @@ import { RAIL_Y, TRACK_Z, type Track } from '../scene/layout';
 import { Pickable } from '../scene/Pickable';
 import { registerOutline } from '../scene/picking';
 import { platformLeaves, platformSide, type DoorLeaf } from './doors';
-import { CAR_OFFSETS, CLIP_X } from './trackMath';
+import { CAR_OFFSETS, insideBox } from './trackMath';
 
 /** Car body size (assets README "Ratangga cars"): 6 × 20 m long, 3.7 m high, 3.0 m wide. */
 const HIT_SIZE: [number, number, number] = [120, 3.7, 3.0];
@@ -59,7 +59,7 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
         const found: Intersection[] = [];
         ThreeMesh.prototype.raycast.call(this, raycaster, found);
         // The raycaster ignores clipping planes: past the end walls nothing is drawn, so nothing is hit.
-        for (const hit of found) if (Math.abs(hit.point.x) <= CLIP_X) hits.push(hit);
+        for (const hit of found) if (insideBox(hit.point.x)) hits.push(hit);
       },
     [],
   );

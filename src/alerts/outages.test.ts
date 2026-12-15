@@ -94,7 +94,7 @@ describe('markerFrame', () => {
 
 describe('markerPosition', () => {
   it('floats above the facility on its level', () => {
-    expect(markerPosition('ESC-P2')).toEqual([-30, 3, 1.6]);
-    expect(markerPosition('ESC-C1')[1]).toBe(9);
+    expect(markerPosition('ESC-P2')).toEqual([-3.38, 3, -2.4]);
+    expect(markerPosition('ESC-C1')[1]).toBe(11);
   });
 });

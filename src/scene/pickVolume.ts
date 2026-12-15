@@ -1,6 +1,6 @@
 import { BoxGeometry, ExtrudeGeometry, Shape, Vector2, type BufferGeometry } from 'three';
 import type { StationFacilityId } from '../assets/facilityIds';
-import { FACILITY_BOXES, FACILITY_LAYOUT } from './layout';
+import { FACILITY_BOXES, FACILITY_LAYOUT, facilityRise } from './layout';
 
 type Profile = [x: number, y: number][];
 
@@ -18,15 +18,18 @@ function stairProfile(length: number, rise: number): Profile {
 }
 
 /**
- * Pick geometry of a facility, centred on its hit box. Escalators and stairs get their side profile: in the
- * cutaway the empty half of their boxes lies in front of the steps of their neighbours.
+ * Pick geometry of a facility, centred on its hit box. Escalators and stairs get their side profile, turned
+ * like the prop so it rises along the prop's +X: in the cutaway the empty half of their boxes lies in front of
+ * the steps of their neighbours.
  */
 export function pickVolume(id: StationFacilityId): BufferGeometry {
   const { size } = FACILITY_BOXES[id];
-  const { kind } = FACILITY_LAYOUT[id];
+  const { kind, length, width, rotationDeg } = FACILITY_LAYOUT[id];
   if (kind !== 'escalator' && kind !== 'stair') return new BoxGeometry(...size);
-  const [length, rise, width] = size;
+  const rise = facilityRise(id);
   const profile = kind === 'escalator' ? escalatorProfile(length, rise) : stairProfile(length, rise);
   const shape = new Shape(profile.map(([x, y]) => new Vector2(x - length / 2, y - rise / 2)));
-  return new ExtrudeGeometry(shape, { depth: width, bevelEnabled: false }).translate(0, 0, -width / 2);
+  return new ExtrudeGeometry(shape, { depth: width, bevelEnabled: false })
+    .translate(0, 0, -width / 2)
+    .rotateY((rotationDeg * Math.PI) / 180);
 }

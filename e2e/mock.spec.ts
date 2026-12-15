@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { PRESETS, type PresetId } from '../src/camera/presets';
+import { PRESETS } from '../src/camera/presets';
 import { RAIL_Y, TRACK_Z } from '../src/scene/layout';
 import { CLIP_X } from '../src/trains/trackMath';
 import {
@@ -19,6 +19,7 @@ import {
   simTime,
   test,
   toSeconds,
+  type PillPreset,
 } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -50,7 +51,7 @@ const PICK_Y = RAIL_Y + 3.7 / 2;
 
 interface Slice {
   name: string;
-  preset: PresetId;
+  preset: PillPreset;
   from: string;
   to: string;
   /** The recording goes a little further, so that it does not loop inside the slice. */
@@ -135,8 +136,8 @@ for (const slice of SLICES) {
     console.log(`VIEW-03 ${slice.name}: ${JSON.stringify({ max, low, high, frames: xs.length, inView: inView.size })}`);
 
     expect(xs[0], 'x at the start').toBe(slice.startX);
-    expect(low, 'inside the station box').toBeGreaterThanOrEqual(-CLIP_X);
-    expect(high, 'inside the station box').toBeLessThanOrEqual(CLIP_X);
+    expect(low, 'inside the station box').toBeGreaterThanOrEqual(CLIP_X[0]);
+    expect(high, 'inside the station box').toBeLessThanOrEqual(CLIP_X[1]);
     expect(max, 'metres moved in one frame').toBeLessThanOrEqual(MAX_STEP_M);
     expect(xs.at(-1), 'x at the end').toBeGreaterThanOrEqual(slice.endX[0]);
     expect(xs.at(-1), 'x at the end').toBeLessThanOrEqual(slice.endX[1]);

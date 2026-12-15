@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTrack, CAR_OFFSETS, isConsistVisible, STOP_POSITION_M, trainCentreX } from './trackMath';
+import { asTrack, CAR_OFFSETS, CLIP_X, isConsistVisible, STOP_POSITION_M, trainCentreX } from './trackMath';
 
 describe('trackMath', () => {
   it('maps position_m to the consist centre x', () => {
@@ -8,11 +8,13 @@ describe('trackMath', () => {
     expect(trainCentreX(450)).toBe(-300);
   });
 
-  it('hides consists whose centre is beyond 210 m', () => {
-    expect(isConsistVisible(-209)).toBe(true);
-    expect(isConsistVisible(-211)).toBe(false);
-    expect(isConsistVisible(209)).toBe(true);
-    expect(isConsistVisible(211)).toBe(false);
+  it('hides consists whose centre is more than 60 m past an end wall of the box (x −256.8…143.2)', () => {
+    expect(CLIP_X[0]).toBeCloseTo(-256.8);
+    expect(CLIP_X[1]).toBeCloseTo(143.2);
+    expect(isConsistVisible(-316)).toBe(true);
+    expect(isConsistVisible(-318)).toBe(false);
+    expect(isConsistVisible(203)).toBe(true);
+    expect(isConsistVisible(204)).toBe(false);
   });
 
   it('places six cars 20 m apart around the centre', () => {
