@@ -40,8 +40,8 @@ input {
 }
 
 /*
- * Layers come from tokens.css (--z-hud, --z-panel for popups, --z-menu for the header and its menus, --z-toast,
- * --z-disclaimer on top). The disclaimer is a direct child of .app, never inside .hud: .hud creates a stacking
+ * Layers come from tokens.css (--z-hud, --z-panel for popups, --z-menu for the header and its menus, toasts just
+ * under it, --z-disclaimer on top). The disclaimer is a direct child of .app, never inside .hud: .hud creates a stacking
  * context, so a bar inside it could be painted over by popups and toasts. The loading screen sits above all of it
  * and carries its own disclaimer bar.
  */
@@ -1173,7 +1173,8 @@ input {
   top: calc(var(--hud-top-h, 51px) + var(--space-4));
   right: var(--space-4);
   bottom: calc(var(--space-4) + var(--disclaimer-h, 64px) + var(--space-4));
-  z-index: var(--z-toast);
+  /* Above popups, under an open header menu: a menu the user opened must not hide behind a toast (step 1.5 moves toasts). */
+  z-index: calc(var(--z-menu) - 1);
   width: min(360px, calc(100vw - 2 * var(--space-4)));
   display: flex;
   flex-direction: column;

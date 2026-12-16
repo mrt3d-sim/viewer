@@ -95,7 +95,7 @@ for (const viewport of VIEWPORTS) {
       await expect(popup(page, 'platform:2').locator('.popup-title')).toHaveText('Peron jalur 2');
       expect((await readPopup(page, 'platform:2')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 2)!));
       await expect(page.locator('.popup-anchor')).toHaveCount(2);
-      // V5: the 1 px leader rides on a dark halo along the same path, and the dot has a dark ring.
+      // V5: the 1 px teal leader rides on a --surface halo along the same path, and the dot has the same ring.
       // The tracker writes the line on the next frame after the popup mounts.
       await expect
         .poll(() => popup(page, 'platform:2').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
@@ -110,9 +110,10 @@ for (const viewport of VIEWPORTS) {
       });
       expect(leader.core!.width).toBe(1);
       expect(leader.halo!.width).toBeGreaterThan(leader.core!.width);
-      expect(leader.halo!.stroke).toBe('rgb(17, 23, 33)');
+      expect(leader.core!.stroke).toBe('rgb(8, 106, 113)');
+      expect(leader.halo!.stroke).toBe('rgb(255, 255, 255)');
       expect(leader.halo!.at).toEqual(leader.core!.at);
-      expect(leader.ring).toContain('rgb(17, 23, 33)');
+      expect(leader.ring).toContain('rgb(255, 255, 255)');
 
       await clickPeronEscalator(page);
       await expect(popup(page, 'facility:ESC-P3').locator('.popup-title')).toHaveText('Eskalator 3, peron');

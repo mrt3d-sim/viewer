@@ -81,7 +81,7 @@ for (const [name, setup] of [
     const release = await holdRequests(page, '**/assets/manifest.json');
     const lottie = page.waitForRequest((r) => /splash-(light|dark)\.lottie$/.test(r.url()));
     // At DOMContentLoaded the stylesheet is in: the inline head script (stored) or tokens.css (system) gives the ground.
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?testHooks=1', { waitUntil: 'domcontentloaded' });
     const first = await page.evaluate(() => ({
       theme: document.documentElement.dataset['theme'] ?? null,
       bg: getComputedStyle(document.body).backgroundColor,

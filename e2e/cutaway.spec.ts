@@ -148,13 +148,13 @@ async function countShade(page: Page, png: Buffer, shade: Shade, area: Area): Pr
   );
 }
 
-/** Red gained by a full-strength outline edge; a dim one stays under 90. */
-const FULL_EDGE_RED = 100;
-/** Red gained by an edge of any strength, which on the pale overview is all a thin one gains. */
-const ANY_EDGE_RED = 20;
+/** Teal (green over red) gained by a full-strength outline edge (#086A71); a dim one (#033236) stays under 50. */
+const FULL_EDGE = 100;
+/** Teal gained by an edge of any strength, which on the pale overview is all a thin one gains. */
+const ANY_EDGE = 20;
 
 /** Pixels that gained an edge of at least `least` (by default full strength) between two screenshots. */
-async function countBrightened(page: Page, before: Buffer, after: Buffer, area: Area, least = FULL_EDGE_RED): Promise<number> {
+async function countBrightened(page: Page, before: Buffer, after: Buffer, area: Area, least = FULL_EDGE): Promise<number> {
   return page.evaluate(
     async ({ shots, box, least }) => {
       const read = async (data: string) => {
@@ -169,8 +169,10 @@ async function countBrightened(page: Page, before: Buffer, after: Buffer, area: 
         return ctx.getImageData(0, 0, box.width, box.height).data;
       };
       const [a, b] = [await read(shots[0]!), await read(shots[1]!)];
+      // Teal gained: green over red, which the grey interior and the dark cutaway ground both lack.
+      const teal = (d: Uint8ClampedArray, i: number) => d[i + 1]! - d[i]!;
       let count = 0;
-      for (let i = 0; i < a.length; i += 4) if (b[i]! - a[i]! >= least) count++;
+      for (let i = 0; i < a.length; i += 4) if (teal(b, i) - teal(a, i) >= least) count++;
       return count;
     },
     { shots: [before.toString('base64'), after.toString('base64')], box: area, least },
@@ -547,7 +549,7 @@ test.describe('1280x800', () => {
         await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
         await nextFrames(page, 3);
         const plain = await drawnShot(page);
-        const edges = async (shot: Buffer) => countBrightened(page, plain, shot, sceneArea(page), ANY_EDGE_RED);
+        const edges = async (shot: Buffer) => countBrightened(page, plain, shot, sceneArea(page), ANY_EDGE);
         expect(await edges(await drawnShot(page)), 'the scene stands still').toBe(0);
         const end = aim(to);
         await page.mouse.move(end.x, end.y); // one step, so the pointer never leaves the escalator

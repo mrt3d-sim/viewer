@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing';
-import { ToneMappingMode, type OutlineEffect } from 'postprocessing';
+import { BlendFunction, ToneMappingMode, type OutlineEffect } from 'postprocessing';
 import { useCallback, useRef } from 'react';
 import { Vector3, type Mesh, type Object3D } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
@@ -109,7 +109,15 @@ export function SelectionOutline() {
 
   return (
     <EffectComposer autoClear={false} multisampling={4}>
-      <Outline ref={attach} visibleEdgeColor={OUTLINE_COLOR} hiddenEdgeColor={OUTLINE_HIDDEN_COLOR} edgeStrength={4} xRay />
+      {/* ALPHA, not the default SCREEN (a screened dark teal vanishes on the light interior); strength 1 keeps the edge alpha in 0–1, higher overshoots into colour fringes. */}
+      <Outline
+        ref={attach}
+        blendFunction={BlendFunction.ALPHA}
+        visibleEdgeColor={OUTLINE_COLOR}
+        hiddenEdgeColor={OUTLINE_HIDDEN_COLOR}
+        edgeStrength={2}
+        xRay
+      />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   );
