@@ -471,6 +471,10 @@ test.describe('1280x800', () => {
   test('crowd-level rings show under a platform only while it is selected', async ({ page }, testInfo) => {
     await serveFixture(page, [BUSY]);
     await openOverview(page);
+    test.skip(
+      (await page.evaluate(() => window.__viewer!.assetsMode)) !== 'manifest',
+      'placeholder capsules stand over their rings (no ../assets/dist)',
+    );
     await land(page, 'platform');
     const area = sceneArea(page);
     const plain = await countShade(page, await drawnShot(page), 'green', area);
