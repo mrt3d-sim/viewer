@@ -5,6 +5,7 @@ import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
+import { Mirrors } from './Mirrors';
 import {
   FACILITY_BOXES,
   FACILITY_LAYOUT,
@@ -127,6 +128,7 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Blocker>
         <Shell shell={assets.shell} />
       </Blocker>
+      {assets.shell ? <Mirrors shell={assets.shell} /> : null}
       {assets.signage ? <primitive object={assets.signage} /> : null}
       <Psd panel={props['psd-panel']} />
       <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
