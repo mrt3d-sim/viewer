@@ -5,30 +5,52 @@ body,
   margin: 0;
 }
 
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  scrollbar-color: var(--border-control) transparent;
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .app {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--color-bg);
+  background: var(--bg);
 }
 
 /*
- * The disclaimer chip is a direct child of .app, never inside .hud: .hud
- * creates a stacking context, so a chip inside it could be painted over by
- * sibling popups and toasts.
- *
- * Stacking order. The disclaimer chip must stay above everything the scene,
- * popups and toasts add (use --z-popup / --z-toast for those), and below only
- * the loading screen, which carries its own disclaimer bar.
+ * Layers come from tokens.css (--z-hud, --z-panel for popups, --z-menu for the header and its menus, --z-toast,
+ * --z-disclaimer on top). The disclaimer is a direct child of .app, never inside .hud: .hud creates a stacking
+ * context, so a bar inside it could be painted over by popups and toasts. The loading screen sits above all of it
+ * and carries its own disclaimer bar.
  */
-:root {
-  --z-crossfade: 1;
-  --z-hud: 10;
-  --z-popup: 20;
-  --z-toast: 30;
-  --z-disclaimer: 1000;
-  --z-splash: 2000;
+.camera-crossfade {
+  z-index: 1;
+}
+
+.splash {
+  z-index: calc(var(--z-disclaimer) + 1);
 }
 
 .scene-slot {
@@ -41,7 +63,7 @@ body,
   inset: 0;
 }
 
-/* Clear of the sign band above and the disclaimer chip below. */
+/* Clear of the header above and the disclaimer bar below. */
 .scene-fallback {
   position: absolute;
   inset: 0;
@@ -56,8 +78,8 @@ body,
 .app-fallback {
   display: flex;
   flex-direction: column;
-  background: var(--color-sign);
-  color: var(--color-on-sign);
+  background: var(--bg);
+  color: var(--text);
 }
 
 .app-fallback-body {
@@ -74,15 +96,18 @@ body,
   max-width: 440px;
   box-sizing: border-box;
   padding: var(--space-5);
-  border-left: 4px solid var(--color-sev-critical-signal);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
+  border: var(--hairline) solid var(--grid);
+  border-radius: var(--radius-info);
+  box-shadow: var(--shadow-pop);
+  background: var(--surface);
+  color: var(--text);
 }
 
 .error-panel h2 {
   margin: var(--space-2) 0 var(--space-2);
-  font: var(--text-h3);
+  font-size: var(--text-md);
+  line-height: 24px;
+  font-weight: 600;
 }
 
 .error-panel p {
@@ -90,7 +115,7 @@ body,
 }
 
 .error-panel-icon {
-  color: var(--color-status-bad-text);
+  color: var(--crit-text);
 }
 
 .error-panel-reload {
@@ -100,23 +125,23 @@ body,
   min-height: 36px;
   padding: 0 var(--space-4);
   border: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font: var(--text-ui);
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-ui);
+  line-height: 20px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .error-panel-reload:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .camera-crossfade {
   position: absolute;
   inset: 0;
-  z-index: var(--z-crossfade);
   width: 100%;
   height: 100%;
   opacity: 0;
@@ -134,93 +159,6 @@ body,
   pointer-events: auto;
 }
 
-.hud-top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  color: var(--color-on-sign);
-}
-
-.sign-band {
-  height: 48px;
-  box-sizing: border-box;
-  padding: 0 var(--space-4);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  background: color-mix(in srgb, var(--color-sign) 88%, transparent);
-}
-
-.sign-brand,
-.sign-status {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.sign-brand img {
-  height: 20px;
-  width: auto;
-  display: block;
-}
-
-.sign-divider {
-  width: 1px;
-  height: 24px;
-  background: var(--color-on-sign-muted);
-}
-
-.sign-title {
-  font: var(--text-h3);
-}
-
-.sign-status {
-  font: var(--text-ui);
-  gap: var(--space-4);
-}
-
-.sign-clock {
-  font: var(--text-clock);
-  font-variant-numeric: tabular-nums;
-}
-
-.sign-num {
-  font-family: var(--font-heading);
-  font-variant-numeric: tabular-nums;
-}
-
-.sign-paused {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font: var(--text-small);
-  color: var(--color-status-warn-text);
-}
-
-.sign-status {
-  margin-left: auto;
-}
-
-/* Links and the toggle, set off from the status readouts by the same rule as the brand divider. */
-.sign-nav {
-  display: flex;
-  padding-left: var(--space-4);
-  border-left: 1px solid var(--color-on-sign-muted);
-  align-items: center;
-  gap: var(--space-3);
-  font: var(--text-ui);
-}
-
-.sign-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  color: var(--color-on-sign);
-  text-underline-offset: 3px;
-}
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -230,95 +168,493 @@ body,
   white-space: nowrap;
 }
 
-.sign-link:focus-visible,
-.pill:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+/* ---------- header (DESIGN "Header", direction B) ---------- */
+.header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-menu);
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--surface-hud);
+  border-bottom: var(--hairline) solid var(--grid);
+  color: var(--text);
 }
 
-.queue-rule {
-  height: 3px;
-  background: var(--color-queue-line);
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.lang-toggle {
+.brand-logo {
+  display: block;
+  flex: none;
+  overflow: hidden;
+}
+
+.brand-logo img {
+  display: block;
+  height: 22px;
+  width: auto;
+}
+
+.brand-title {
+  color: var(--text-muted);
+}
+
+.station-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--grid);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.station-code {
+  padding: 1px 5px;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-info);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.header-spacer {
+  flex: 1;
+}
+
+.clocks {
+  display: flex;
+  flex: none;
+  border: var(--hairline) solid var(--grid);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.clock {
+  display: grid;
+  padding: 2px var(--space-3) 3px;
+}
+
+.clock + .clock {
+  border-left: var(--hairline) solid var(--grid);
+}
+
+.clock-label {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.clock-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-clock);
+  line-height: 24px;
+  font-weight: 600;
+  font-stretch: 82%;
+  font-variation-settings: 'wdth' var(--wdth-condensed);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock-tag {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-info);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.clock-tag[data-paused='true'] {
+  background: var(--warn-tint);
+  color: var(--warn-text);
+}
+
+.header-tools-wrap {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+
+.menu-root {
+  position: relative;
+}
+
+.header-control,
+.mode-chip {
   display: inline-flex;
-}
-
-.lang-toggle-segment,
-.pill {
-  padding: 4px 12px;
-  font: inherit;
-  cursor: pointer;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-control-border);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 36px;
+  min-width: 36px;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--color-on-sign);
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
-.lang-toggle-segment[aria-checked='true'],
-.pill[aria-checked='true'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+.header-control:hover,
+.mode-chip:hover {
+  background: var(--surface-2);
 }
 
-.lang-toggle-segment:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+.header-control[aria-expanded='true'] {
+  background: var(--accent-soft);
 }
 
+.lang-button {
+  border-color: var(--grid);
+  background: var(--surface);
+}
+
+.menu-chevron {
+  color: var(--text-muted);
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+[aria-expanded='true'] > .menu-chevron {
+  transform: rotate(180deg);
+}
+
+.theme-button .menu-chevron {
+  display: none;
+}
+
+.tool-label {
+  display: none;
+}
+
+.flag {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 14px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 var(--hairline) var(--grid);
+}
+
+/* Mode chip: dashed = recording, solid = live; the word always says which (NFR-22). */
+.mode-chip {
+  padding: 0 var(--space-3);
+  border: var(--hairline) dashed var(--border-control);
+  font-weight: 500;
+}
+
+.mode-chip[data-tone='ok'],
+.mode-chip[data-tone='crit'] {
+  border-style: solid;
+}
+
+.mode-chip > svg {
+  color: var(--text-muted);
+}
+
+.mode-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--neutral-text);
+  box-shadow: 0 0 0 3px var(--neutral-tint);
+}
+
+.mode-chip[data-tone='info'] .mode-dot {
+  background: var(--info-signal);
+  box-shadow: 0 0 0 3px var(--info-tint);
+}
+
+.mode-chip[data-tone='ok'] .mode-dot {
+  background: var(--ok-signal);
+  box-shadow: 0 0 0 3px var(--ok-tint);
+}
+
+.mode-chip[data-tone='crit'] .mode-dot {
+  background: var(--crit-signal);
+  box-shadow: 0 0 0 3px var(--crit-tint);
+}
+
+.bell {
+  position: relative;
+}
+
+.bell-count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 2px solid var(--surface);
+  border-radius: 9px;
+  background: var(--crit-signal);
+  color: #fff;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.header-control.header-toggle {
+  display: none;
+}
+
+/* ---------- menus and popovers (language, theme, mode explainer, alerts) ---------- */
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: var(--z-menu);
+  min-width: 220px;
+  box-sizing: border-box;
+  padding: 6px;
+  border: var(--hairline) solid var(--grid);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  animation: menu-in var(--dur-base) var(--ease-enter);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding: var(--space-2) 10px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--surface-2);
+}
+
+.menu-item[aria-checked='true'] {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.menu-item[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  border-top: var(--hairline) solid var(--grid);
+  border-radius: 0;
+  margin-top: 6px;
+  white-space: normal;
+}
+
+.menu-item[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.menu-hint {
+  margin: 6px 0 0;
+  padding: 6px 10px 4px;
+  border-top: var(--hairline) solid var(--grid);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  white-space: normal;
+}
+
+.menu-hint-inline {
+  display: block;
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+.mode-explainer,
+.alerts-list {
+  width: 320px;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  cursor: auto;
+}
+
+.mode-explainer p {
+  margin: 0 0 var(--space-3);
+  text-wrap: pretty;
+}
+
+.mode-explainer-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.mode-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: var(--hairline) solid var(--grid);
+  border-bottom: var(--hairline) solid var(--grid);
+}
+
+.mode-facts dt {
+  color: var(--text-muted);
+}
+
+.mode-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mode-explainer .mode-simulated {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.alerts-list ul {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alerts-list li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.alerts-list li > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.alerts-list li[data-severity='info'] > svg {
+  color: var(--info-signal);
+}
+.alerts-list li[data-severity='warning'] > svg {
+  color: var(--warn-signal);
+}
+.alerts-list li[data-severity='critical'] > svg {
+  color: var(--crit-signal);
+}
+
+.alerts-text {
+  display: block;
+  font-weight: 600;
+}
+
+.alerts-meta {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.alerts-list .menu-hint {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-ui);
+  line-height: 20px;
+}
+
+/* ---------- status chip: tint ground, word in the status text colour, icon (NFR-22) ---------- */
 .status-badge {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-2);
-  border: 1px solid currentColor;
-  border-radius: var(--radius-pill);
-  font: var(--text-small);
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: var(--radius-info);
+  background: var(--neutral-tint);
+  color: var(--neutral-text);
+  font-size: var(--text-sm);
+  line-height: 18px;
   font-weight: 600;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
+  white-space: nowrap;
 }
 
 .status-badge[data-tone='ok'] {
-  color: var(--color-status-ok-text);
+  background: var(--ok-tint);
+  color: var(--ok-text);
 }
 .status-badge[data-tone='warn'] {
-  color: var(--color-status-warn-text);
+  background: var(--warn-tint);
+  color: var(--warn-text);
 }
 .status-badge[data-tone='bad'] {
-  color: var(--color-status-bad-text);
+  background: var(--crit-tint);
+  color: var(--crit-text);
 }
 .status-badge[data-tone='info'] {
-  color: var(--color-status-info-text);
-}
-.status-badge[data-tone='muted'] {
-  color: var(--color-text-muted);
+  background: var(--info-tint);
+  color: var(--info-text);
 }
 
-.mock-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-left: 4px solid var(--color-sev-info-signal);
-  background: var(--color-surface);
-  color: var(--color-status-info-text);
-  font: var(--text-ui);
+/* ---------- bottom-left HUD: crowd labels + presets (presets restyled in step 1.3) ---------- */
+.crowd-labels,
+.camera-presets {
+  border: var(--hairline) solid var(--grid);
+  background: var(--surface-hud);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
 }
 
-/* Above the camera presets, away from where popups prefer to sit; popups are placed clear of it (decision 74). */
 .crowd-labels {
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-sign) 88%, transparent);
-  color: var(--color-on-sign);
-  font: var(--text-small);
+  border-radius: var(--radius-info);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
 }
 
 .crowd-labels dl {
@@ -343,8 +679,8 @@ body,
 
 .hud-bottom-left {
   position: absolute;
-  left: var(--space-4);
-  bottom: var(--space-4);
+  left: var(--space-3);
+  bottom: calc(var(--disclaimer-h, 44px) + var(--space-3));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -354,9 +690,8 @@ body,
 .camera-presets {
   display: inline-flex;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-sign) 88%, transparent);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
 }
 
 .camera-pills {
@@ -364,66 +699,90 @@ body,
   gap: var(--space-1);
 }
 
+.pill {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pill:hover {
+  background: var(--surface-2);
+}
+
+.pill[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.camera-more {
+  border-color: var(--border-control);
+  background: var(--surface);
+}
+
 /* The chosen view reads as its own label in the select, the fill only repeats it (NFR-22). */
 .camera-more[data-active='true'] {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .camera-more option {
-  background: var(--color-sign);
-  color: var(--color-on-sign);
+  background: var(--surface);
+  color: var(--text);
 }
 
-.disclaimer-chip {
-  position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
+/* ---------- disclaimer (NFR-10): full-width opaque bar, its own ground, top layer ---------- */
+.disclaimer-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: var(--z-disclaimer);
-  max-width: min(480px, calc(100vw - 2 * var(--space-4)));
+  min-height: 32px;
   box-sizing: border-box;
+  padding: 6px var(--space-4);
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-sign);
-  color: var(--color-on-sign);
-  font: var(--text-small);
+  background: var(--disclaimer-bg);
+  color: var(--disclaimer-text);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
 }
 
-.disclaimer-chip p,
 .disclaimer-bar p {
   margin: 0;
 }
 
-.disclaimer-chip svg,
 .disclaimer-bar svg {
   flex: none;
+  margin-top: 1px;
 }
 
 .disclaimer-sub {
-  color: var(--color-on-sign-muted);
+  color: var(--disclaimer-muted);
+  font-weight: 400;
 }
 
-.disclaimer-bar {
-  min-height: 32px;
-  box-sizing: border-box;
-  padding: var(--space-1) var(--space-4);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font: var(--text-small);
+/* In normal flow inside the splash and the app fallback, which lay it out as their last row. */
+.splash .disclaimer-bar,
+.app-fallback .disclaimer-bar {
+  position: static;
 }
 
+/* ---------- loading screen: the active theme's ground, so dark never flashes white ---------- */
 .splash {
   position: fixed;
   inset: 0;
-  z-index: var(--z-splash);
   display: flex;
   flex-direction: column;
-  background: #ffffff;
-  color: #111721;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .splash-stage {
@@ -436,8 +795,8 @@ body,
 }
 
 .splash-player {
-  width: 240px;
-  height: 240px;
+  width: 200px;
+  height: 200px;
 }
 
 .splash-player canvas {
@@ -447,34 +806,29 @@ body,
 
 .splash-progress-text {
   margin: 0;
-  color: #637381;
-  font: var(--text-small);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
 
 .splash-progress {
-  width: 240px;
+  width: 200px;
   height: 2px;
-  border-radius: var(--radius-pill);
-  background: #dfe3e8;
+  background: var(--grid);
   overflow: hidden;
 }
 
 .splash-progress-fill {
   height: 100%;
-  background: #0055b8;
-  transition: width var(--motion-base) var(--ease-standard);
-}
-
-.splash-disclaimer {
-  background: var(--color-sign);
-  color: var(--color-on-sign);
+  background: var(--accent);
+  transition: width var(--dur-base) var(--ease-standard);
 }
 
 .popup-layer {
   position: absolute;
   inset: 0;
-  z-index: var(--z-popup);
+  z-index: var(--z-panel);
   pointer-events: none;
   overflow: hidden;
 }
@@ -502,13 +856,13 @@ body,
 }
 
 .popup-leader line {
-  stroke: var(--color-queue-line);
+  stroke: var(--accent);
   stroke-width: 1;
 }
 
-/* Dark halo under the 1 px leader: the queue-line yellow alone vanishes on the light platform floor. */
+/* Light halo under the 1 px teal leader, so it reads on the grey floor and on dark walls alike. */
 .popup-leader .popup-leader-halo {
-  stroke: var(--color-sign);
+  stroke: var(--surface);
   stroke-width: 3;
 }
 
@@ -519,8 +873,8 @@ body,
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--color-queue-line);
-  box-shadow: 0 0 0 1.5px var(--color-sign);
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--surface);
 }
 
 .popup-box {
@@ -534,11 +888,11 @@ body,
 .popup-card {
   box-sizing: border-box;
   padding: var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
   transform-origin: left bottom;
-  animation: popup-in var(--motion-base) var(--ease-enter);
+  animation: popup-in var(--dur-base) var(--ease-enter);
 }
 
 @keyframes popup-in {
@@ -563,13 +917,15 @@ body,
 
 .popup-header > svg {
   flex: none;
-  color: var(--color-text-muted);
+  color: var(--text-muted);
 }
 
 .popup-title {
   flex: 1;
   margin: 0;
-  font: var(--text-h2);
+  font-size: var(--text-lg);
+  line-height: 26px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -582,19 +938,19 @@ body,
   height: 32px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--color-text);
+  color: var(--text);
   cursor: pointer;
-  transition: background var(--motion-fast) var(--ease-standard);
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .popup-close:hover {
-  background: var(--color-divider);
+  background: var(--grid);
 }
 
 .popup-close:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -611,32 +967,37 @@ body,
 
 .popup-row dt {
   align-self: center;
-  color: var(--color-text-muted);
-  font: var(--text-small);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
 }
 
 .popup-row dd {
   margin: 0;
   justify-self: end;
   text-align: right;
-  font: var(--text-ui);
+  font-size: var(--text-ui);
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-info);
   padding: 0 var(--space-1);
 }
 
 .popup-stat {
-  font: var(--text-stat);
+  font-size: var(--text-stat);
+  line-height: 32px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .popup-row dd[data-changed='true'] {
-  animation: value-changed var(--motion-highlight) var(--ease-standard);
+  animation: value-changed var(--dur-highlight) var(--ease-standard);
 }
 
 @keyframes value-changed {
   from {
-    background: color-mix(in srgb, var(--color-primary) 16%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
   to {
     background: transparent;
@@ -654,24 +1015,24 @@ body,
   position: relative;
   width: 120px;
   height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-divider);
+  border-radius: 999px;
+  background: var(--grid);
 }
 
 .crowd-meter-fill {
   height: 100%;
-  border-radius: var(--radius-pill);
-  transition: width var(--motion-base) var(--ease-standard);
+  border-radius: 999px;
+  transition: width var(--dur-base) var(--ease-standard);
 }
 
 .crowd-meter[data-level='normal'] .crowd-meter-fill {
-  background: var(--color-crowd-normal-signal);
+  background: var(--crowd-normal);
 }
 .crowd-meter[data-level='busy'] .crowd-meter-fill {
-  background: var(--color-crowd-busy-signal);
+  background: var(--crowd-busy);
 }
 .crowd-meter[data-level='crowded'] .crowd-meter-fill {
-  background: var(--color-crowd-crowded-signal);
+  background: var(--crowd-crowded);
 }
 
 .crowd-meter-tick {
@@ -679,65 +1040,133 @@ body,
   top: -2px;
   width: 1px;
   height: 12px;
-  background: var(--color-text-muted);
+  background: var(--text-muted);
 }
 
 .crowd-meter-read {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font: var(--text-ui);
+  font-size: var(--text-ui);
+  line-height: 20px;
 }
 
 .crowd-meter-read[data-tone='ok'] {
-  color: var(--color-status-ok-text);
+  color: var(--ok-text);
 }
 .crowd-meter-read[data-tone='warn'] {
-  color: var(--color-status-warn-text);
+  color: var(--warn-text);
 }
 .crowd-meter-read[data-tone='bad'] {
-  color: var(--color-status-bad-text);
+  color: var(--crit-text);
 }
 
 /*
- * Side-by-side demo window, about 720 px (owner decision 2026-11-22, 2A). The band wraps instead of clipping
- * and the presets stand above the disclaimer chip, which keeps its width and its place.
+ * Header tiers. The side-by-side demo window (~720 px, owner decision 2026-11-22, 2A) keeps one row: the product
+ * name goes first, then the station chip, the language name and the wordmark (the mark stays).
  */
-@media (width < 1280px) {
-  .sign-band {
-    height: auto;
-    min-height: 48px;
-    padding-top: var(--space-1);
-    padding-bottom: var(--space-1);
-    flex-wrap: wrap;
-    row-gap: var(--space-1);
+@media (width < 1400px) {
+  .brand-title {
+    display: none;
+  }
+}
+
+@media (width < 1200px) {
+  .station-chip {
+    display: none;
   }
 
-  .sign-title,
-  .sign-status > *,
-  .sign-nav > * {
-    white-space: nowrap;
+  .lang-button > span {
+    display: none;
+  }
+}
+
+@media (width < 900px) {
+  .brand-logo {
+    width: 22px;
+  }
+}
+
+/* Mobile (< 600 px, DESIGN Layout): mark, clocks and a menu button; the tools open as a panel under it. */
+@media (width < 600px) {
+  .header {
+    gap: var(--space-2);
+    padding: 0 var(--space-2) 0 var(--space-3);
   }
 
-  .sign-status {
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-2);
+  .clock {
+    padding: 2px var(--space-2);
   }
 
-  /* Wraps to its own row here, where a leading rule would read as a stray mark. */
-  .sign-nav {
-    padding-left: 0;
-    border-left: 0;
+  .clock-value {
+    font-size: var(--text-md);
+    line-height: 20px;
   }
 
-  .hud-bottom-left {
-    bottom: calc(var(--space-4) + var(--disclaimer-h, 64px) + var(--space-2));
+  .header-control.header-toggle {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+  }
+
+  .header-tools {
+    display: none;
+  }
+
+  .header-tools[data-open='true'] {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    z-index: var(--z-menu);
+    width: min(300px, calc(100vw - 2 * var(--space-3)));
+    box-sizing: border-box;
+    padding: var(--space-2);
+    display: grid;
+    gap: var(--space-1);
+    border: var(--hairline) solid var(--grid);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .header-tools .header-control,
+  .header-tools .mode-chip {
+    min-height: 44px;
+  }
+
+  .header-tools .lang-button > span,
+  .header-tools .tool-label {
+    display: inline;
+  }
+
+  .header-tools > *,
+  .header-tools .header-control,
+  .header-tools .mode-chip {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .header-tools .menu-chevron {
+    display: block;
+    margin-left: auto;
+  }
+
+  .bell-count {
+    position: static;
+    border: 0;
+  }
+
+  .header-tools .menu {
+    position: static;
+    margin-top: var(--space-1);
+    width: auto;
+    box-shadow: none;
   }
 }
 
 /*
- * Toast stack: top-right under the HUD band (and mock banner), bounded above the disclaimer chip; toasts
- * that do not fit are clipped, so the chip is never covered (--hud-top-h / --disclaimer-h are measured).
+ * Toast stack: top-right under the header, bounded above the disclaimer bar; toasts
+ * that do not fit are clipped, so the bar is never covered (--hud-top-h / --disclaimer-h are measured).
  */
 .toast-stack {
   position: absolute;
@@ -761,24 +1190,24 @@ body,
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
   border-left: 4px solid var(--toast-signal);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  color: var(--color-text);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
   pointer-events: auto;
-  animation: toast-in var(--motion-base) var(--ease-enter);
+  animation: toast-in var(--dur-base) var(--ease-enter);
 }
 
 .toast[data-severity='info'] {
-  --toast-signal: var(--color-sev-info-signal);
+  --toast-signal: var(--sev-info);
 }
 .toast[data-severity='warning'] {
-  --toast-signal: var(--color-sev-warning-signal);
+  --toast-signal: var(--sev-warning);
 }
 .toast[data-severity='critical'] {
-  --toast-signal: var(--color-sev-critical-signal);
+  --toast-signal: var(--sev-critical);
 }
 .toast[data-cleared='true'] {
-  --toast-signal: var(--color-text-muted);
+  --toast-signal: var(--text-muted);
 }
 
 /* A toast whose facility has a camera view: its text flies there. */
@@ -804,15 +1233,18 @@ body,
 
 .toast-text {
   margin: 0;
-  font: var(--text-ui);
+  font-size: var(--text-ui);
+  line-height: 20px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .toast-meta {
   margin: var(--space-1) 0 0;
-  font: var(--text-small);
-  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .toast-time {
@@ -820,7 +1252,7 @@ body,
 }
 
 .toast[data-cleared='true'] .toast-text {
-  color: var(--color-text-muted);
+  color: var(--text-muted);
 }
 
 .toast .status-badge {
@@ -837,12 +1269,12 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .popup-card,
   .toast {
-    animation: popup-fade-in var(--motion-fade, 120ms) linear;
+    animation: popup-fade-in var(--dur-slow) linear;
   }
 
   .popup-row dd[data-changed='true'] {
     animation: none;
-    text-decoration: underline 2px var(--color-primary);
+    text-decoration: underline 2px var(--accent);
     text-underline-offset: 3px;
   }
 }

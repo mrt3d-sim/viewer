@@ -2,6 +2,7 @@ import { DotLottieReact, type DotLottie } from '@lottiefiles/dotlottie-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DisclaimerBar } from '../hud/DisclaimerBar';
 import { useI18n } from '../i18n/I18nProvider';
+import { useTheme } from '../theme/theme';
 import './wasm';
 import {
   INTRO,
@@ -12,7 +13,11 @@ import {
   REDUCED_MOTION_FRAME,
 } from './markers';
 
-const SRC = `${import.meta.env.BASE_URL}splash.lottie`;
+/** Light and dark variants from the assets manifest (`splash.path`, `splash.dark.path`), picked by resolved theme. */
+const SRC = {
+  light: `${import.meta.env.BASE_URL}splash-light.lottie`,
+  dark: `${import.meta.env.BASE_URL}splash-dark.lottie`,
+} as const;
 const INTRO_SEGMENT: [number, number] = [INTRO[0], INTRO[1]];
 
 export interface LoadingScreenProps {
@@ -24,6 +29,7 @@ export interface LoadingScreenProps {
 
 export function LoadingScreen({ progress, ready, reducedMotion, onDone }: LoadingScreenProps) {
   const { t } = useI18n();
+  const { resolved } = useTheme();
   const [player, setPlayer] = useState<DotLottie | null>(null);
   const onDoneRef = useRef(onDone);
   const readyRef = useRef(ready);
@@ -97,7 +103,7 @@ export function LoadingScreen({ progress, ready, reducedMotion, onDone }: Loadin
       <div className="splash-stage">
         <div className="splash-player" aria-hidden="true">
           <DotLottieReact
-            src={SRC}
+            src={SRC[resolved]}
             autoplay={!reducedMotion}
             loop={false}
             segment={reducedMotion ? undefined : INTRO_SEGMENT}

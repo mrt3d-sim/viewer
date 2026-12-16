@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, applyLang, readStoredLang, useI18n } from './I18nProvider';
-import { LanguageToggle } from './LanguageToggle';
+import { LanguageMenu } from './LanguageMenu';
 
 function Probe() {
   const { t, lang } = useI18n();
@@ -12,7 +12,7 @@ function Probe() {
       <span data-testid="busy">{t('crowd.busy')}</span>
       <span data-testid="alert">{t('alert.platform_crowded', { track: 1 })}</span>
       <span data-testid="missing">{t('alert.train_delayed', { train_id: 'T1' })}</span>
-      <LanguageToggle />
+      <LanguageMenu />
     </div>
   );
 }
@@ -39,7 +39,8 @@ describe('I18nProvider', () => {
 
   it('switches to en, persists and sets html lang', async () => {
     setup();
-    await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
     expect(screen.getByTestId('busy')).toHaveTextContent('Busy');
     expect(localStorage.getItem('lang')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
@@ -58,18 +59,35 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('missing')).toHaveTextContent('T1 terlambat {delay_minutes} menit');
   });
 
-  it('moves selection with arrow keys', async () => {
+  it('language menu: arrow-down opens on the current item, arrows move, Enter selects, focus returns', async () => {
     setup();
-    expect(screen.getByRole('radiogroup')).toBeInTheDocument();
-    const idRadio = screen.getByRole('radio', { name: 'Bahasa Indonesia' });
-    expect(idRadio).toHaveAttribute('aria-checked', 'true');
-    idRadio.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    const enRadio = screen.getByRole('radio', { name: 'English' });
-    expect(enRadio).toHaveAttribute('aria-checked', 'true');
-    expect(enRadio).toHaveFocus();
-    await userEvent.keyboard('{ArrowLeft}');
-    expect(screen.getByRole('radio', { name: 'Bahasa Indonesia' })).toHaveAttribute('aria-checked', 'true');
+    const button = screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' });
+    expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    button.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const idItem = screen.getByRole('menuitemradio', { name: 'Bahasa Indonesia' });
+    expect(idItem).toHaveFocus();
+    expect(idItem).toHaveAttribute('aria-checked', 'true');
+    expect(idItem).toHaveAttribute('lang', 'id');
+    expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('lang', 'en');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByTestId('lang')).toHaveTextContent('en');
+    const enButton = screen.getByRole('button', { name: 'Language: English' });
+    expect(enButton).toHaveFocus();
+  });
+
+  it('language menu: Escape closes without a change and returns focus', async () => {
+    setup();
+    const button = screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' });
+    await userEvent.click(button);
+    await userEvent.keyboard('{ArrowDown}{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(button).toHaveFocus();
+    expect(screen.getByTestId('lang')).toHaveTextContent('id');
   });
 });
 

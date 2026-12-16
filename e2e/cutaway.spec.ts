@@ -177,7 +177,7 @@ async function countBrightened(page: Page, before: Buffer, after: Buffer, area: 
   );
 }
 
-/** The scene between the banner and the preset pills. */
+/** The scene between the header and the preset pills. */
 function sceneArea(page: Page): Area {
   const { width, height } = page.viewportSize()!;
   return { x: 0, y: 100, width, height: height - 200 };

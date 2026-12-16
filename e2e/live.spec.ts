@@ -75,12 +75,16 @@ async function settleApi(request: APIRequestContext): Promise<void> {
 }
 
 function connection(page: Page) {
-  return page.locator('.sign-status .status-badge');
+  return page.locator('.mode-label');
+}
+
+/** The viewer's sim clock, or the dashboard's (its own header until dashboard step 3.1). */
+function clockOf(p: Page): string {
+  return new URL(p.url()).port === '5173' ? '.sign-clock' : '.clock-sim';
 }
 
 async function expectLive(page: Page): Promise<void> {
-  await expect(connection(page)).toHaveText('Terhubung', { timeout: 15_000 });
-  await expect(page.locator('.mock-banner')).toHaveCount(0);
+  await expect(connection(page)).toHaveText('Langsung', { timeout: 15_000 });
 }
 
 async function prepareDashboard(page: Page): Promise<void> {
@@ -161,12 +165,12 @@ test('HUD clock equals the advancing dashboard clock within one tick (VIEW-12, D
   const pages = [page, dashboard];
   for (const p of pages) {
     await expectLive(p);
-    await expect(p.locator('.sign-clock')).toHaveText(/^\d\d:\d\d:\d\d$/);
+    await expect(p.locator(clockOf(p))).toHaveText(/^\d\d:\d\d:\d\d$/);
   }
 
   const samples: number[][] = [];
   for (let i = 0; i < 5; i++) {
-    const texts = await Promise.all(pages.map((p) => p.locator('.sign-clock').textContent()));
+    const texts = await Promise.all(pages.map((p) => p.locator(clockOf(p)).textContent()));
     const [viewer, other] = texts.map((t) => toSeconds(t!));
     expect(Math.abs(viewer! - other!), 'clocks within one tick').toBeLessThanOrEqual(1);
     samples.push([viewer!, other!]);
@@ -255,7 +259,7 @@ for (const speed of NFR07_SPEEDS) {
     const dashboard = await openDashboard(page);
     const controls = dashboard.locator('[data-area=controls]');
     await controls.getByRole('radio', { name: `${speed}×`, exact: true }).click();
-    await expect(page.locator('.sign-status .sign-num [aria-hidden]')).toHaveText(`${speed}×`);
+    await expect(page.locator('.clock-tag [aria-hidden]')).toHaveText(`${speed}×`);
     await expect(dashboard.locator('.sign-status .sign-num')).toHaveText(`${speed}×`);
 
     await goMoreView(page, 'incident', 'ESC-P2');
@@ -291,7 +295,7 @@ test('paused train popup equals the dashboard row (VIEW-05)', async ({ page, req
   const jump: Schemas['JumpRequest'] = { time: '06:58:30' };
   await control(request, 'jump', jump);
   await control(request, 'pause');
-  await expect(page.locator('.sign-paused')).toBeVisible();
+  await expect(page.locator('.clock-tag[data-paused="true"]')).toBeVisible();
 
   const paused = await state(request);
   const train = paused.trains.find((t) => trainCentreX(t.position_m) === 0);
@@ -317,15 +321,15 @@ async function watchConnection(page: Page): Promise<void> {
   await connection(page).evaluate((badge) => {
     const words: string[] = [];
     Object.assign(window, { __connection: words });
-    const host = badge.parentElement!;
+    const host = badge.closest('.mode-chip')!;
     new MutationObserver(() => {
-      const word = host.querySelector('.status-badge')?.textContent;
+      const word = host.querySelector('.mode-label')?.textContent;
       if (word && word !== words.at(-1)) words.push(word);
     }).observe(host, { subtree: true, childList: true, characterData: true });
   });
 }
 
-/** '' once the viewer shows Terhubung and exactly the api's state, else what is still missing. */
+/** '' once the viewer shows Langsung and exactly the api's state, else what is still missing. */
 async function resyncProblem(page: Page, request: APIRequestContext, beforeRestart: string): Promise<string> {
   const view = await page.evaluate((ids) => {
     const trains: Record<string, number> = {};
@@ -335,13 +339,13 @@ async function resyncProblem(page: Page, request: APIRequestContext, beforeResta
     }
     return {
       words: (window as unknown as { __connection: string[] }).__connection,
-      badge: document.querySelector('.sign-status .status-badge')?.textContent,
+      badge: document.querySelector('.mode-label')?.textContent,
       time: window.__viewer?.simTime(),
       trains,
     };
   }, TRAIN_IDS);
-  if (!view.words.includes('Terputus')) return 'the restart has not disconnected the viewer';
-  if (view.badge !== 'Terhubung') return `badge ${view.badge}`;
+  if (!view.words.includes('Terputus · mencoba lagi')) return 'the restart has not disconnected the viewer';
+  if (view.badge !== 'Langsung') return `badge ${view.badge}`;
 
   try {
     const s = await state(request);

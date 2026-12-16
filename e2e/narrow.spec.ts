@@ -11,6 +11,7 @@ import {
   facilityOutage,
   goPreset,
   installDrawSwitch,
+  MOBILE_VIEWPORT,
   NARROW_VIEWPORTS,
   nextFrames,
   openViewer,
@@ -53,11 +54,12 @@ async function advanceState(page: Page): Promise<void> {
   await page.clock.fastForward(HOUR_MS);
 }
 
-const HUD_PARTS = '.sign-brand > img, .sign-title, .sign-status > *, .sign-nav > *, .mock-banner, .crowd-labels, .camera-presets, .disclaimer-chip';
+const HUD_PARTS = '.brand, .clocks, .clock-label, .clock-value > *, .header-tools > *, .header-toggle, .crowd-labels, .camera-pills, .disclaimer-bar';
 
-for (const viewport of NARROW_VIEWPORTS) {
+for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
+    const mobile = viewport.width < 600;
 
     for (const lang of ['id', 'en'] as const) {
       test(`hud is whole, apart and reachable by keyboard (${lang})`, async ({ page }, testInfo) => {
@@ -66,19 +68,20 @@ for (const viewport of NARROW_VIEWPORTS) {
         await installDrawSwitch(page);
         await openViewer(page);
         await stopDrawing(page);
-        await expect(page.locator('.sign-paused')).toBeVisible();
+        await expect(page.locator('.clock-tag[data-paused="true"]')).toBeVisible();
 
         const problems = await page.evaluate((selector) => {
-          const parts = Array.from(document.querySelectorAll<HTMLElement>(selector));
-          const band = document.querySelector('.sign-band')!.getBoundingClientRect();
+          // Hidden parts (the tools behind the mobile menu button, the toggle on wide screens) are not checked.
+          const parts = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((el) => el.checkVisibility());
+          const band = document.querySelector('.header')!.getBoundingClientRect();
           const found: string[] = [];
           const boxes = parts.map((el) => ({ el, r: el.getBoundingClientRect(), name: el.className || el.tagName }));
           for (const { el, r, name } of boxes) {
             if (r.width < 1 || r.height < 1) found.push(`${name} is not shown`);
             if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) found.push(`${name} is off screen`);
-            if (el.closest('.sign-band') && (r.top < band.top || r.bottom > band.bottom)) found.push(`${name} spills out of the band`);
+            if (el.closest('.header') && (r.top < band.top || r.bottom > band.bottom)) found.push(`${name} spills out of the band`);
             if (el.tagName !== 'IMG' && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) found.push(`${name} is clipped`);
-            if (el.matches('.sign-title, .sign-status > span, .sign-link')) {
+            if (el.matches('.clock-label, .clock-value > *, .mode-label')) {
               const lines = new Set(
                 Array.from(el.childNodes)
                   .filter((node) => node.nodeType === Node.TEXT_NODE)
@@ -95,6 +98,7 @@ for (const viewport of NARROW_VIEWPORTS) {
           }
           boxes.forEach((a, i) => {
             for (const b of boxes.slice(i + 1)) {
+              if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
               const apart = a.r.right <= b.r.left || b.r.right <= a.r.left || a.r.bottom <= b.r.top || b.r.bottom <= a.r.top;
               if (!apart) found.push(`${a.name} overlaps ${b.name}`);
             }
@@ -111,13 +115,14 @@ for (const viewport of NARROW_VIEWPORTS) {
           await page.keyboard.press('Tab');
           reached.add(await page.evaluate(() => document.activeElement?.className ?? ''));
         }
-        for (const part of ['sign-link', 'lang-toggle-segment', 'pill']) {
+        for (const part of mobile ? ['brand', 'header-toggle', 'pill'] : ['brand', 'lang-button', 'pill']) {
           expect([...reached].some((name) => name.split(' ').includes(part)), `Tab reaches .${part}`).toBe(true);
         }
       });
     }
 
     test('real clicks on a train, a platform and an escalator from Peron, and a train from the overview', async ({ page }, testInfo) => {
+      test.skip(mobile, 'mobile layout of the scene HUD is step 1.6');
       await serveFixture(page, [STOPPED]);
       await installDrawSwitch(page);
       await openViewer(page);
@@ -150,6 +155,7 @@ for (const viewport of NARROW_VIEWPORTS) {
     });
 
     test('an open popup steps aside for a toast that arrives', async ({ page }, testInfo) => {
+      test.skip(mobile, 'mobile layout of the scene HUD is step 1.6');
       await serveStates(page, [STOPPED, withOutages(STOPPED, [facilityOutage('ESC-P2', 'critical', 1)])]);
       await installDrawSwitch(page);
       await openViewer(page);
@@ -171,6 +177,7 @@ for (const viewport of NARROW_VIEWPORTS) {
     });
 
     test('a window narrowed after loading gets the wider lens', async ({ page }) => {
+      test.skip(mobile, 'mobile layout of the scene HUD is step 1.6');
       await page.setViewportSize({ width: 1280, height: 800 });
       await serveFixture(page, [STOPPED]);
       await installDrawSwitch(page);

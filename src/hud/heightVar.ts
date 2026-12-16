@@ -1,10 +1,10 @@
 import { useEffect, type RefObject } from 'react';
 
 /** Mirrors an element's height into a CSS custom property on <html> (toast stack clearance). */
-export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string): void {
+export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string | null): void {
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !name) return;
     const root = document.documentElement;
     const write = (): void => {
       const h = el.getBoundingClientRect().height;

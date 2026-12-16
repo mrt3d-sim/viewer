@@ -41,9 +41,9 @@ for (const viewport of VIEWPORTS_ALL) {
       await expect(alert).toContainText(t['error.scene.title']!);
       await expect(alert.getByRole('button', { name: t['error.reload'] })).toBeInViewport({ ratio: 1 });
       await expect(page.locator('.scene-boundary canvas')).toHaveCount(0);
-      await expect(page.locator('.sign-band')).toBeVisible();
+      await expect(page.locator('.header')).toBeVisible();
 
-      const chip = page.locator('.disclaimer-chip');
+      const chip = page.locator('.disclaimer-bar');
       await expect(chip.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
       if (lang === 'id') await expect(chip.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
 

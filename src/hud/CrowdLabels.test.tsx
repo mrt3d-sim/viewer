@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { CrowdLevel, Platform } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { LanguageToggle } from '../i18n/LanguageToggle';
+import { LanguageMenu } from '../i18n/LanguageMenu';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore } from '../state/store';
 import { makeSnapshot } from '../state/testMessages';
@@ -16,7 +16,7 @@ function mount() {
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <CrowdLabels />
-        <LanguageToggle />
+        <LanguageMenu />
       </StoreProvider>
     </I18nProvider>,
   );
@@ -45,7 +45,8 @@ describe('CrowdLabels (decision 74)', () => {
       { name: 'Peron jalur 1', word: 'Normal', icon: true, tone: 'ok' },
       { name: 'Peron jalur 2', word: 'Ramai', icon: true, tone: 'warn' },
     ]);
-    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
     expect(screen.getByRole('region', { name: 'Platform crowding' })).toBeTruthy();
     expect(rows().map((r) => `${r.name}: ${r.word}`)).toEqual(['Platform track 1: Normal', 'Platform track 2: Busy']);
   });

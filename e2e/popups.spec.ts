@@ -57,7 +57,7 @@ function readPopup(page: Page, key: string): Promise<{ time: string; rows: Recor
     for (const row of Array.from(document.querySelectorAll(`[data-target="${k}"] .popup-row`))) {
       rows[row.querySelector('dt')?.textContent ?? ''] = row.querySelector('dd')?.textContent ?? '';
     }
-    return { time: document.querySelector('.sign-clock')?.textContent ?? '', rows };
+    return { time: document.querySelector('.clock-sim')?.textContent ?? '', rows };
   }, key);
 }
 

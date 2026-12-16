@@ -11,6 +11,7 @@ import {
   goPreset,
   holdRequests,
   installDrawSwitch,
+  MOBILE_VIEWPORT,
   NARROW_VIEWPORTS,
   serveFixture,
   setLang,
@@ -61,7 +62,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 }
 
-for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS]) {
+for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
   for (const lang of ['id', 'en'] as const) {
     test.describe(`${viewport.width}x${viewport.height} ${lang}`, () => {
       test.use({ viewport });
@@ -70,21 +71,22 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS]) {
       test('disclaimer on the loading screen and after ready', async ({ page }, testInfo) => {
         const release = await holdRequests(page, '**/assets/manifest.json');
         await gotoViewer(page);
-        const bar = page.locator('.disclaimer-bar');
-        await expectDisclaimer(page, bar, lang);
-        await expectUncovered(bar);
+        const splashBar = page.locator('.splash .disclaimer-bar');
+        await expectDisclaimer(page, splashBar, lang);
+        await expectUncovered(splashBar);
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
         await shot(page, testInfo, 'loading');
 
         release();
         await waitScene(page);
-        const chip = page.locator('.disclaimer-chip');
-        await expectDisclaimer(page, chip, lang);
-        await expectUncovered(chip);
+        const bar = page.locator('.disclaimer-bar');
+        await expectDisclaimer(page, bar, lang);
+        await expectUncovered(bar);
         await shot(page, testInfo, 'ready');
       });
 
-      test('three toasts and two popups stay clear of the chip', async ({ page }, testInfo) => {
+      test('three toasts and two popups stay clear of the bar', async ({ page }, testInfo) => {
+        test.skip(viewport.width < 600, 'mobile scene HUD (popups, toasts) is step 1.6');
         const alerts = [
           facilityOutage('LFT-1', 'critical', 1),
           facilityOutage('ESC-P2', 'warning', 2),
@@ -142,24 +144,24 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS]) {
           }
         }
 
-        const chip = page.locator('.disclaimer-chip');
-        const c = (await chip.boundingBox())!;
+        const bar = page.locator('.disclaimer-bar');
+        const c = (await bar.boundingBox())!;
         for (const el of [...(await popups.all()), ...(await toasts.all())]) {
           const r = (await el.boundingBox())!;
           const apart = r.x >= c.x + c.width || c.x >= r.x + r.width || r.y >= c.y + c.height || c.y >= r.y + r.height;
-          expect(apart, `${JSON.stringify(r)} is clear of the chip ${JSON.stringify(c)}`).toBe(true);
+          expect(apart, `${JSON.stringify(r)} is clear of the bar ${JSON.stringify(c)}`).toBe(true);
         }
-        await expectDisclaimer(page, chip, lang);
-        await expectUncovered(chip);
+        await expectDisclaimer(page, bar, lang);
+        await expectUncovered(bar);
 
-        // Decision 74: each platform's crowd level stays readable, whole and clear of popups, toasts and the chip.
+        // Decision 74: each platform's crowd level stays readable, whole and clear of popups, toasts and the bar.
         const labels = page.locator('.crowd-labels');
         await expect(labels.locator('dt')).toHaveText(lang === 'id' ? ['Peron jalur 1', 'Peron jalur 2'] : ['Platform track 1', 'Platform track 2']);
         await expect(labels.locator('dd svg')).toHaveCount(2);
         await expectUncovered(labels);
         const l = (await labels.boundingBox())!;
         expect(l.x >= 0 && l.y >= 0 && l.x + l.width <= viewport.width && l.y + l.height <= viewport.height, 'labels on screen').toBe(true);
-        for (const el of [...(await popups.all()), ...(await toasts.all()), chip]) {
+        for (const el of [...(await popups.all()), ...(await toasts.all()), bar]) {
           const r = (await el.boundingBox())!;
           const apart = r.x >= l.x + l.width || l.x >= r.x + r.width || r.y >= l.y + l.height || l.y >= r.y + r.height;
           expect(apart, `${JSON.stringify(r)} is clear of the crowd labels ${JSON.stringify(l)}`).toBe(true);

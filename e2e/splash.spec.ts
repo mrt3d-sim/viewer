@@ -54,7 +54,7 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   }
   const bar = { x: size.width - 12, y: size.height - 6 };
   const painted = await pixelsOf(page, shot, [...stage, bar, ...track, ...text], { x: 0, y: 0, ...size });
-  for (const rgb of painted.slice(0, 2)) expect(Math.min(...rgb), 'white splash stage').toBeGreaterThan(245);
+  for (const rgb of painted.slice(0, 2)) expect(Math.min(...rgb), 'light --bg splash stage (#F2F4F3)').toBeGreaterThan(235);
   expect(Math.max(...painted[2]!), 'dark disclaimer bar').toBeLessThan(90);
   const trackColours = painted.slice(3, 3 + track.length);
   expect(trackColours.some((rgb) => Math.min(...rgb) < 240), 'progress track painted on the stage').toBe(true);
@@ -66,10 +66,34 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   const scene: Point[] = [];
   for (let x = 40; x < size.width; x += 80) for (let y = 130; y < size.height - 100; y += 40) scene.push({ x, y });
   const drawn = await pixels(page, scene, { x: 0, y: 0, ...size });
-  // The app and scene backgrounds are #111721; the station is much lighter.
+  // The cutaway clears to the dark --bg (#101514); the station is much lighter.
   expect(drawn.filter((rgb) => Math.max(...rgb) > 100).length, 'station painted after the splash').toBeGreaterThan(5);
   expect(await page.evaluate(() => (window as unknown as { __blankFrames: number[] }).__blankFrames)).toEqual([]);
 });
+
+for (const [name, setup] of [
+  ['stored dark, OS light', { colorScheme: 'light', stored: 'dark' }],
+  ['system, OS dark', { colorScheme: 'dark', stored: null }],
+] as const) {
+  test(`dark theme from the first paint, dark splash on dark --bg (${name}, decision 103)`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: setup.colorScheme });
+    if (setup.stored) await page.addInitScript((t) => localStorage.setItem('theme', t), setup.stored);
+    const release = await holdRequests(page, '**/assets/manifest.json');
+    const lottie = page.waitForRequest((r) => /splash-(light|dark)\.lottie$/.test(r.url()));
+    // At DOMContentLoaded the stylesheet is in: the inline head script (stored) or tokens.css (system) gives the ground.
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const first = await page.evaluate(() => ({
+      theme: document.documentElement.dataset['theme'] ?? null,
+      bg: getComputedStyle(document.body).backgroundColor,
+    }));
+    expect(first.theme).toBe(setup.stored);
+    expect(first.bg).toBe('rgb(16, 21, 20)');
+    expect((await lottie).url()).toMatch(/splash-dark\.lottie$/);
+    await expect(page.locator('.splash')).toHaveCSS('background-color', 'rgb(16, 21, 20)');
+    release();
+    await waitScene(page);
+  });
+}
 
 const NFR03_LIMIT_MS = 10_000;
 const CI = !!process.env['CI'];

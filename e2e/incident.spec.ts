@@ -78,7 +78,8 @@ test('ESC-P2 outage is marked, announced in both languages and resolved', async 
   expect(await page.getByRole('combobox').evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.textContent)).toBe('Insiden');
   await expect.poll(() => markerOnScreen(page), { message: 'marker visible', timeout: 10_000 }).toBe(true);
 
-  await page.getByRole('radio', { name: 'English', exact: true }).click();
+  await page.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }).click();
+  await page.getByRole('menuitemradio', { name: 'English', exact: true }).click();
   await expect(toast.locator('.toast-text')).toHaveText('Escalator 2, platform out of service');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 

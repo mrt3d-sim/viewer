@@ -16,7 +16,7 @@ export interface PlaceInput {
   viewport: { width: number; height: number };
   /** Bottom of the sign band + queue rule (+ mock banner). */
   topInset: number;
-  /** Rects the popup must never cover (the disclaimer chip, the popups placed before it). */
+  /** Rects the popup must never cover (the disclaimer bar, the popups placed before it). */
   avoid: Rect[];
   /** Rects it keeps off while there is room (toasts, which paint over it, and the camera presets). */
   prefer?: Rect[];
@@ -55,7 +55,7 @@ export interface PlaceContext {
   viewport: { width: number; height: number };
   /** Bottom of the sign band + queue rule (+ mock banner). */
   topInset: number;
-  /** Rects a popup must never cover (the disclaimer chip). */
+  /** Rects a popup must never cover (the disclaimer bar). */
   avoid: Rect[];
   /** Rects it keeps off while there is room (toasts, which paint over it, and the camera presets). */
   prefer: Rect[];

@@ -28,11 +28,11 @@ const MAX_STEP_M = 0.5;
 
 test('HUD clock advances in recording mode', async ({ page }) => {
   await openViewer(page);
-  const clock = page.locator('.sign-clock');
+  const clock = page.locator('.clock-sim');
   await expect(clock).toHaveText(/^\d\d:\d\d:\d\d$/);
   const first = toSeconds((await clock.textContent())!);
   await expect.poll(async () => toSeconds((await clock.textContent())!), { timeout: 15_000 }).toBeGreaterThan(first);
-  await expect(page.locator('.sign-status .status-badge')).toHaveText('Mode rekaman');
+  await expect(page.locator('.mode-label')).toHaveText('Rekaman');
 });
 
 test('a train moves within 15 s at mockRate=10', async ({ page }) => {
@@ -151,7 +151,7 @@ for (const slice of SLICES) {
 
 test('no test hooks without the flag', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.sign-clock')).toHaveText(/^\d\d:\d\d:\d\d$/);
+  await expect(page.locator('.clock-sim')).toHaveText(/^\d\d:\d\d:\d\d$/);
   await expect(page.locator('.splash')).toHaveCount(0, { timeout: 30_000 });
   expect(await page.evaluate(() => '__viewer' in window)).toBe(false);
 });

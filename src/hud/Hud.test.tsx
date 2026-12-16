@@ -7,6 +7,7 @@ import id from '../i18n/id.json';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore, type ConnectionStatus } from '../state/store';
 import { makeSnapshot } from '../state/testMessages';
+import { Clocks } from './Clocks';
 import { Hud } from './Hud';
 
 const config: AppConfig = {
@@ -36,12 +37,36 @@ function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus) {
 }
 
 describe('Hud', () => {
-  it('shows clock, day type and speed from the snapshot', () => {
+  it('clock pair: sim time with the speed tag, WIB time, in a labelled group', () => {
     mount();
-    expect(screen.getByText(id['hud.sim_time'])).toBeTruthy();
+    const group = screen.getByRole('group', { name: id['hud.clocks'] });
+    expect(group.textContent).toContain(id['hud.sim_time']);
+    expect(group.textContent).toContain(id['hud.wib']);
     expect(screen.getByText('07:00:00')).toBeTruthy();
-    expect(screen.getByText(id['daytype.weekday'])).toBeTruthy();
     expect(screen.getByText('60×')).toBeTruthy();
+    expect(group.querySelector('.clock-wib')?.textContent).toMatch(/^\d\d:\d\d$/);
+  });
+
+  it('WIB is the Asia/Jakarta wall clock, minute precision', () => {
+    const store = createStationStore();
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <Clocks config={config} now={() => Date.UTC(2026, 11, 17, 13, 31, 59)} />
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    expect(document.querySelector('.clock-wib')?.textContent).toBe('20:31');
+    expect(document.querySelector('.clock-sim')?.textContent).toBe('--:--:--');
+  });
+
+  it('a paused clock says Dijeda instead of the speed', () => {
+    const { store } = mount();
+    act(() => {
+      store.receive(makeSnapshot(101, { clock: { day_type: 'weekday', multiplier: 60, paused: true, seed: 42 } }));
+    });
+    expect(screen.getByText(id['hud.paused'])).toBeTruthy();
+    expect(screen.queryByText('60×')).toBeNull();
   });
 
   it('a recording shows the replay speed: multiplier times mockRate', () => {
@@ -50,45 +75,69 @@ describe('Hud', () => {
   });
 
   it.each([
-    ['connecting', 'conn.connecting'],
-    ['connected', 'conn.connected'],
-    ['disconnected', 'conn.disconnected'],
-    ['mock', 'conn.mock'],
-  ] as const)('connection %s has word and icon', (status, key) => {
+    ['connecting', 'mode.connecting', 'neutral'],
+    ['connected', 'mode.live', 'ok'],
+    ['disconnected', 'mode.disconnected', 'crit'],
+    ['mock', 'mode.mock', 'info'],
+  ] as const)('mode chip for %s: word, dot tone and explainer', (status, key, tone) => {
     mount({}, status);
-    const word = screen.getByText(id[key]);
-    expect(word.parentElement?.querySelector('svg')).not.toBeNull();
+    const chip = screen.getByRole('button', { name: new RegExp(id[key]) });
+    expect(chip.getAttribute('data-tone')).toBe(tone);
+    expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(chip);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(id['mode.simulated']);
+    expect(dialog.textContent).toContain(id['daytype.weekday']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(chip).toHaveFocus();
   });
 
-  it('disclaimer chip: ID shows both lines, EN only EN, toggle without remount', () => {
+  it('disconnected reads "Terputus · mencoba lagi"', () => {
+    mount({}, 'disconnected');
+    expect(screen.getByText('Terputus · mencoba lagi')).toBeTruthy();
+  });
+
+  it('bell counts active alerts and lists them', () => {
+    const { store } = mount();
+    expect(screen.getByRole('button', { name: 'Pusat peringatan, 0 aktif' })).toBeTruthy();
+    act(() => {
+      store.receive(
+        makeSnapshot(101, {
+          alerts: [
+            { id: 'A1', key: 'alert.platform_crowded', severity: 'warning', params: { track: '2' }, subject: { kind: 'platform', id: '2' }, raised_at: '07:05:00' },
+          ],
+        }),
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pusat peringatan, 1 aktif' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Peron jalur 2 padat');
+  });
+
+  it('disclaimer bar: ID shows both lines, EN only EN, language switch without remount', () => {
     mount();
-    const chip = document.querySelector('.disclaimer-chip') as HTMLElement;
-    expect(chip.textContent).toContain(id['disclaimer.id']);
-    expect(chip.textContent).toContain(en['disclaimer.en']);
-    const sign = document.querySelector('.sign-band');
-    fireEvent.click(screen.getByRole('radio', { name: en['lang.en'] }));
-    expect(document.querySelector('.disclaimer-chip')).toBe(chip);
-    expect(document.querySelector('.sign-band')).toBe(sign);
-    expect(chip.textContent).toContain(en['disclaimer.en']);
-    expect(chip.textContent).not.toContain(id['disclaimer.id']);
-    expect(screen.getByText(en['daytype.weekday'])).toBeTruthy();
-  });
-
-  it('mock banner only in mock mode, with rate when not 1', () => {
-    const a = mount();
-    expect(screen.queryByText(id['mock.notice'])).toBeNull();
-    a.unmount();
-    mount({ mockMode: true, mockRate: 4 });
-    expect(screen.getByText(id['mock.notice'])).toBeTruthy();
-    expect(screen.getByText('Kecepatan putar ulang 4×')).toBeTruthy();
-  });
-
-  it('chip is outside the .hud stacking context and connection has a dot', () => {
-    mount();
-    const chip = document.querySelector('.disclaimer-chip') as HTMLElement;
+    const bar = document.querySelector('.disclaimer-bar') as HTMLElement;
     const hud = document.querySelector('.hud') as HTMLElement;
-    expect(hud.contains(chip)).toBe(false);
-    expect(document.querySelector('.sign-band .status-dot')).not.toBeNull();
+    expect(hud.contains(bar)).toBe(false);
+    expect(bar.textContent).toContain(id['disclaimer.id']);
+    expect(bar.textContent).toContain(en['disclaimer.en']);
+    fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: en['lang.en'] }));
+    expect(document.querySelector('.disclaimer-bar')).toBe(bar);
+    expect(bar.textContent).toContain(en['disclaimer.en']);
+    expect(bar.textContent).not.toContain(id['disclaimer.id']);
+    expect(screen.getByRole('group', { name: en['hud.clocks'] })).toBeTruthy();
+  });
+
+  it('theme menu persists the choice and sets data-theme', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Tema: Ikuti sistem' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: id['theme.dark'] }));
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(localStorage.getItem('theme')).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Tema: Gelap' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: id['theme.system'] }));
+    expect(document.documentElement.dataset['theme']).toBeUndefined();
   });
 
   it('speed is labelled for pointer and screen reader (V7)', () => {
@@ -99,17 +148,9 @@ describe('Hud', () => {
     expect(screen.getByText('60×').getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('links sit in a nav group with the language toggle, out of the status cluster (V7)', () => {
+  it('mark links home, an icon link goes to the dashboard', () => {
     mount();
-    const nav = screen.getByRole('navigation');
-    expect(nav.querySelectorAll('a')).toHaveLength(2);
-    expect(nav.querySelector('[role="radiogroup"]')).not.toBeNull();
-    expect(document.querySelector('.sign-status a')).toBeNull();
-  });
-
-  it('has links to web and dashboard', () => {
-    mount();
-    expect(screen.getByRole('link', { name: id['nav.web'] }).getAttribute('href')).toBe('http://web');
+    expect(screen.getByRole('link', { name: /^MRT3D Sim/ }).getAttribute('href')).toBe('http://web');
     expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).toBe('http://dash');
   });
 

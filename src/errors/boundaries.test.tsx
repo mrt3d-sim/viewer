@@ -59,10 +59,10 @@ describe('SceneBoundary', () => {
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(id['error.scene.title']);
     expect(screen.getByRole('button', { name: id['error.reload'] })).toBeTruthy();
-    const chip = document.querySelector('.disclaimer-chip') as HTMLElement;
-    expect(chip).toHaveTextContent(id['disclaimer.id']);
-    expect(chip).toHaveTextContent(en['disclaimer.en']);
-    expect(document.querySelector('.sign-band')).not.toBeNull();
+    const bar = document.querySelector('.disclaimer-bar') as HTMLElement;
+    expect(bar).toHaveTextContent(id['disclaimer.id']);
+    expect(bar).toHaveTextContent(en['disclaimer.en']);
+    expect(document.querySelector('.header')).not.toBeNull();
     expect(onFail).toHaveBeenCalledTimes(1);
     expect(tagged(errorSpy)).toBe(1);
   });
@@ -73,7 +73,8 @@ describe('SceneBoundary', () => {
         <Boom />
       </Shell>,
     );
-    fireEvent.click(screen.getByRole('radio', { name: en['lang.en'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: en['lang.en'] }));
     expect(screen.getByRole('alert')).toHaveTextContent(en['error.scene.title']);
     expect(screen.getByRole('button', { name: en['error.reload'] })).toBeTruthy();
   });
@@ -91,7 +92,7 @@ describe('SceneBoundary', () => {
     });
     expect(screen.getByRole('alert')).toHaveTextContent(id['error.scene.title']);
     expect(screen.queryByTestId('gl')).toBeNull();
-    expect(document.querySelector('.disclaimer-chip')).toHaveTextContent(en['disclaimer.en']);
+    expect(document.querySelector('.disclaimer-bar')).toHaveTextContent(en['disclaimer.en']);
     expect(onFail).toHaveBeenCalledTimes(1);
     expect(tagged(errorSpy)).toBe(1);
   });

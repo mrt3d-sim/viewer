@@ -26,7 +26,7 @@ function relRect(el: Element | null, origin: DOMRect): Rect | null {
   return { left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top };
 }
 
-/** Anchors under the sign band, the disclaimer chip or off screen get no dot/leader (popup stays put). */
+/** Anchors under the header, the disclaimer bar or off screen get no dot/leader (popup stays put). */
 function insideSafe(a: { x: number; y: number }, vp: { width: number; height: number }, top: number, chip: Rect | null): boolean {
   if (a.x < 0 || a.x > vp.width || a.y < top || a.y > vp.height) return false;
   return !chip || a.x < chip.left || a.x > chip.right || a.y < chip.top || a.y > chip.bottom;
@@ -65,8 +65,8 @@ export function readLayout(canvas: HTMLElement): Layout {
   return {
     origin,
     canvas: canvas.getBoundingClientRect(),
-    hudTop: relRect(document.querySelector('.hud-top'), origin),
-    chip: relRect(document.querySelector('.disclaimer-chip'), origin),
+    hudTop: relRect(document.querySelector('.header'), origin),
+    chip: relRect(document.querySelector('.disclaimer-bar'), origin),
     labels: relRect(document.querySelector('.crowd-labels'), origin),
     prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...(pills ? [pills] : [])],
   };
@@ -77,8 +77,8 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
   const layout = useRef<Layout | null>(null);
   useEffect(() => {
     const layer = document.querySelector('.popup-layer');
-    const hud = document.querySelector('.hud-top');
-    const chipEl = document.querySelector('.disclaimer-chip');
+    const hud = document.querySelector('.header');
+    const chipEl = document.querySelector('.disclaimer-bar');
     const presets = document.querySelector('.hud-bottom-left');
     const labels = document.querySelector('.crowd-labels');
     const stack = document.querySelector<HTMLElement>('.toast-stack');
