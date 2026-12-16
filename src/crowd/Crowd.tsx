@@ -8,6 +8,7 @@ import { CONCOURSE_Y, PLATFORM_Y, type Track } from '../scene/layout';
 import { useStationStore } from '../state/StoreProvider';
 import {
   CROWD_COLOR,
+  CROWD_RIM,
   concourseSlots,
   crowdLod,
   crowdLook,
@@ -49,13 +50,14 @@ function concourseGroup(variants: number): CrowdGroup {
 /** Ring opacity: feedback for the selected platform, not a marker that competes with the figures. */
 const RIM_OPACITY = 0.55;
 
-function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]; rim: RingGeometry }) {
+function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPart[][]; rim: RingGeometry; ink: RingGeometry }) {
   const { y, slots, look, track } = group;
   const max = slots.length / 2;
   const store = useStationStore();
   const selection = useSelectionStore();
   const meshes = useRef<(InstancedMesh | null)[]>([]);
   const rims = useRef<InstancedMesh>(null);
+  const inks = useRef<InstancedMesh>(null);
   const version = useRef(-1);
   const shown = useRef(-1);
   const lastEye = useRef(new Vector3(Infinity, 0, 0));
@@ -77,15 +79,27 @@ function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]
     });
   }, [slots, look, y, max]);
 
-  useEffect(() => () => rimMaterial.dispose(), [rimMaterial]);
+  const inkMaterial = useMemo(
+    () => new MeshStandardMaterial({ color: CROWD_RIM, roughness: 1, transparent: true, opacity: RIM_OPACITY, depthWrite: false }),
+    [],
+  );
+
+  useEffect(
+    () => () => {
+      rimMaterial.dispose();
+      inkMaterial.dispose();
+    },
+    [rimMaterial, inkMaterial],
+  );
 
   useEffect(() => {
-    const r = rims.current;
-    if (!r) return;
     const m = new Matrix4();
-    for (let i = 0; i < max; i++) r.setMatrixAt(i, m.makeRotationX(-Math.PI / 2).setPosition(slots[i * 2]!, y + RIM_Y, slots[i * 2 + 1]!));
-    r.instanceMatrix.needsUpdate = true;
-    r.count = 0;
+    for (const r of [rims.current, inks.current]) {
+      if (!r) continue;
+      for (let i = 0; i < max; i++) r.setMatrixAt(i, m.makeRotationX(-Math.PI / 2).setPosition(slots[i * 2]!, y + RIM_Y, slots[i * 2 + 1]!));
+      r.instanceMatrix.needsUpdate = true;
+      r.count = 0;
+    }
     version.current = -1;
     shown.current = -1;
   }, [slots, y, max]);
@@ -93,7 +107,9 @@ function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]
   const scratch = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
     // Rings only while this platform is selected (owner review v2: under every figure they read as debug discs).
-    if (rims.current) rims.current.visible = selection.getState().open.some((t) => t.kind === 'platform' && t.track === track);
+    const ringsOn = selection.getState().open.some((t) => t.kind === 'platform' && t.track === track);
+    if (rims.current) rims.current.visible = ringsOn;
+    if (inks.current) inks.current.visible = ringsOn;
     const v = store.getVersion();
     if (v !== version.current) {
       version.current = v;
@@ -101,6 +117,7 @@ function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]
       count.current = track === undefined ? max : platform ? crowdMarkerCount(platform) : 0;
       if (platform) rimMaterial.color.set(CROWD_COLOR[platform.crowd_level]);
       if (rims.current) rims.current.count = count.current;
+      if (inks.current) inks.current.count = count.current;
     }
     const n = count.current;
     if (n === shown.current && camera.position.distanceTo(lastEye.current) < REBUCKET_M) return;
@@ -142,7 +159,10 @@ function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]
         )),
       )}
       {track === undefined ? null : (
-        <instancedMesh ref={rims} args={[rim, rimMaterial, max]} raycast={noRaycast} frustumCulled={false} />
+        <>
+          <instancedMesh ref={rims} args={[rim, rimMaterial, max]} raycast={noRaycast} frustumCulled={false} />
+          <instancedMesh ref={inks} args={[ink, inkMaterial, max]} raycast={noRaycast} frustumCulled={false} />
+        </>
       )}
     </group>
   );
@@ -150,22 +170,29 @@ function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]
 
 /**
  * Aggregate platform crowd (VIEW-04): the six figure variants instanced per LOD by camera distance; while a platform
- * is selected its figures stand on a faint ring in the crowd-level colour. The always-visible crowd labels carry the
+ * is selected its figures stand on a faint ring in the crowd-level colour with an ink rim. The always-visible crowd labels carry the
  * level in text (NFR-22). Plus
  * CONCOURSE_CROWD static figures on the concourse, without a ring (they carry no crowd level).
  */
 export function Crowd({ figures }: { figures: Record<CrowdId, Object3D[]> }) {
   const parts = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
   const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
+  const ink = useMemo(() => new RingGeometry(0.34, 0.38, 16), []);
   const groups = useMemo(
     () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length)],
     [parts.length],
   );
-  useEffect(() => () => rim.dispose(), [rim]);
+  useEffect(
+    () => () => {
+      rim.dispose();
+      ink.dispose();
+    },
+    [rim, ink],
+  );
   return (
     <group name="crowd">
       {groups.map((g) => (
-        <Figures key={g.name} group={g} parts={parts} rim={rim} />
+        <Figures key={g.name} group={g} parts={parts} rim={rim} ink={ink} />
       ))}
     </group>
   );

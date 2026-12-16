@@ -34,7 +34,7 @@ export function Lighting() {
 
   return (
     <>
-      <hemisphereLight args={[TOKENS['color-text'], MATERIAL_TOKENS.floorConcourse.color, 0.3]} />
+      <hemisphereLight args={[TOKENS.light.bg, MATERIAL_TOKENS.floorConcourse.color, 0.3]} />
       <directionalLight
         position={[8, 30, 6]}
         intensity={0.8}

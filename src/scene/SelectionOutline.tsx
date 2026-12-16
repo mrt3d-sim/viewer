@@ -10,13 +10,13 @@ import { cutawayActive, withoutGhosts } from './cutaway';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 import { TOKENS } from '../styles/tokens';
 
-/** DESIGN `--color-queue-line` (dark), the selected/hovered object outline. */
-export const OUTLINE_COLOR = TOKENS['color-queue-line'];
+/** DESIGN "Selection": light `--accent`, 3.34:1 on the platform floor. */
+export const OUTLINE_COLOR = TOKENS.light.accent;
 /**
- * Occluded edges (behind PSD glass, floors, other props): the queue-line colour at ~35 % on the scene, so a
+ * Occluded edges (behind PSD glass, floors, other props): the outline teal at ~45 % on the scene, so a
  * train behind the screen doors still reads as selected while floors don't show a full-strength outline.
  */
-export const OUTLINE_HIDDEN_COLOR = '#564526';
+export const OUTLINE_HIDDEN_COLOR = '#033236';
 /** Half a Ratangga car (20 m): a car is outlined only while it lies wholly inside the box (x = ±150). */
 const CAR_HALF_M = 10;
 

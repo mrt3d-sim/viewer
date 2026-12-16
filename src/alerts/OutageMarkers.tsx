@@ -22,11 +22,11 @@ import { useStation } from '../state/StoreProvider';
 import { markerFrame, markerPosition, outageKey, parseOutageKey } from './outages';
 import { TOKENS } from '../styles/tokens';
 
-/** DESIGN dark tokens: `--color-sev-critical-signal`, `--color-status-bad-text`, `--color-sign`. */
-const SIGNAL = TOKENS['color-sev-critical-signal'];
+/** Light `--crit-signal` ring; the icon is dark `--crit-text` on an ink plate (light `--text`), the dark-ground pair. */
+const SIGNAL = TOKENS.light['crit-signal'];
 const SIGNAL_COLOR = new Color(SIGNAL);
-const ICON = TOKENS['color-status-bad-text'];
-const PLATE = TOKENS['color-sign'];
+const ICON = TOKENS.dark['crit-text'];
+const PLATE = TOKENS.light.text;
 const ICON_SIZE_M = 1.4;
 const RING_SIZE_M = 1.8;
 const TEXTURE_PX = 128;
@@ -48,7 +48,7 @@ function canvasTexture(draw: (ctx: CanvasRenderingContext2D) => void): CanvasTex
   return texture;
 }
 
-/** x-octagon (lucide `octagon-x` geometry, 24 units) on a round sign-colour plate. */
+/** x-octagon (lucide `octagon-x` geometry, 24 units) on a round ink plate. */
 function drawIcon(ctx: CanvasRenderingContext2D): void {
   const c = TEXTURE_PX / 2;
   ctx.fillStyle = PLATE;

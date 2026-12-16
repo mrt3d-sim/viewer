@@ -17,11 +17,14 @@ export const CROWD_MAX = 600;
 /** Markers shown at occupancy 1.0 (`assumption`). */
 export const CROWD_FULL = 150;
 
+/** Light-theme signals (DESIGN "Crowd"): the scene does not follow the UI theme. */
 export const CROWD_COLOR: Record<CrowdLevel, string> = {
-  normal: TOKENS['color-crowd-normal-signal'],
-  busy: TOKENS['color-crowd-busy-signal'],
-  crowded: TOKENS['color-crowd-crowded-signal'],
+  normal: TOKENS.light['ok-signal'],
+  busy: TOKENS.light['warn-signal'],
+  crowded: TOKENS.light['crit-signal'],
 };
+/** Ink rim round each crowd marker: no crowd colour reaches 3:1 on the light platform floor, the rim does (9.09). */
+export const CROWD_RIM = TOKENS.light.text;
 
 /** Platform slot band per side (assumption): x −60..60, |z| 0.95..4.5 (benches end at 0.91, PSD rail at 4.75). */
 const SLOT_X_HALF = 60;

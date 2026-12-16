@@ -58,9 +58,9 @@ const INTERIOR_BG = '#EEF0F2';
  * shared corners can leave sub-pixel gaps; the dark page colour stays for the cutaway, where the scene floats on it.
  */
 function Backdrop() {
-  const color = useMemo(() => new Color(TOKENS['color-bg']), []);
+  const color = useMemo(() => new Color(TOKENS.dark.bg), []);
   useFrame(() => {
-    color.set(cutawayActive() ? TOKENS['color-bg'] : INTERIOR_BG);
+    color.set(cutawayActive() ? TOKENS.dark.bg : INTERIOR_BG);
   });
   return <primitive object={color} attach="background" />;
 }
