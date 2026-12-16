@@ -77,7 +77,7 @@ describe('crowd keep-clear of preset eyes', () => {
 
   it('flags a figure 1.43 m ahead of ent-f and one beside the eye', () => {
     const { eye, target } = PRESETS['ent-f'];
-    expect(eyeBlocks(eye, target, 59.4, -16.3)).toBe(true);
+    expect(eyeBlocks(eye, target, eye[0] + 1.43, eye[2] - 0.02)).toBe(true);
     expect(eyeBlocks(eye, target, eye[0], eye[2] + 0.9)).toBe(true);
     expect(eyeBlocks(eye, target, eye[0], eye[2] + 3)).toBe(false);
   });

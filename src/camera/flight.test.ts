@@ -37,19 +37,23 @@ const pairs: [string, CameraPose, CameraPose][] = [
 ];
 
 describe('presets', () => {
-  it('holds the layout v2 report poses', () => {
+  it('holds the layout v2 report and owner review v2 poses', () => {
     expect(PRESETS).toEqual({
       overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
       concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
       platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
-      paid: { eye: [0, 14, 9], target: [0, 8, -2] },
+      paid: { eye: [-50.5, 9.8, -9.0], target: [-44.3, 8.5, -3] },
       'ent-a': { eye: [-200, 9.6, 21], target: [-221, 12, 22] },
       'ent-b': { eye: [57, 9.6, 12], target: [63.22, 12, 30] },
-      'ent-c': { eye: [-180, 9.6, 1.5], target: [-180.16, 11, -25] },
-      'ent-d': { eye: [-63, 9.6, -21], target: [-97, 12, -21.5] },
+      'ent-c': { eye: [-181, 9.8, 1.5], target: [-185.6, 11.5, -20] },
+      'ent-d': { eye: [-74, 10.2, -21.74], target: [-100, 12.5, -21.5] },
       'ent-e': { eye: [-55, 9.6, -22], target: [-30, 12, -22] },
-      'ent-f': { eye: [58, 9.6, -16], target: [80, 12, -20.3] },
+      'ent-f': { eye: [56, 9.8, -20.0], target: [80, 13, -20.35] },
       scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
+      incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.6] },
+      benches: { eye: [6, 1.7, 3.9], target: [14, 0.5, 0.6] },
+      lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
+      'wide-gate': { eye: [-49.5, 9.6, -8.4], target: [-44.3, 8.6, -5.1] },
     });
     expect(FLY_IN_START).toEqual({ eye: [-300, 80, 0], target: [-56.8, 18, 0] });
     expect(SAFE_Y).toBe(22);

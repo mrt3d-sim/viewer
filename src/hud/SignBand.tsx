@@ -21,6 +21,8 @@ export function SignBand({ config }: { config: AppConfig }) {
   const simTime = useStation((s) => s.station?.snapshot.sim_time ?? null);
   const connection = useStation((s) => s.connection);
   const conn = CONNECTION[connection];
+  // The rate the clock moves at on screen: a recording plays the simulation back mockRate times faster.
+  const speed = (clock?.multiplier ?? 1) * (config.mockMode ? config.mockRate : 1);
 
   return (
     <div className="sign-band">
@@ -30,14 +32,15 @@ export function SignBand({ config }: { config: AppConfig }) {
         <span className="sign-title">{t('app.title')}</span>
       </div>
       <div className="sign-status">
+        <span>{t('hud.sim_time')}</span>
         <span className="sign-clock">{simTime ?? '--:--:--'}</span>
         {clock ? (
           <>
-            <span>{t(`daytype.${clock.day_type}`)}</span>
-            <span className="sign-num" title={t('hud.speed_label', { n: clock.multiplier })}>
-              <span className="sr-only">{t('hud.speed_label', { n: clock.multiplier })}</span>
-              <span aria-hidden="true">{t('hud.speed', { n: clock.multiplier })}</span>
+            <span className="sign-num" title={t('hud.speed_label', { n: speed })}>
+              <span className="sr-only">{t('hud.speed_label', { n: speed })}</span>
+              <span aria-hidden="true">{t('hud.speed', { n: speed })}</span>
             </span>
+            <span>{t(`daytype.${clock.day_type}`)}</span>
             {clock.paused ? (
               <span className="sign-paused">
                 <Pause size={14} aria-hidden="true" />

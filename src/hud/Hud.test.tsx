@@ -38,9 +38,15 @@ function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus) {
 describe('Hud', () => {
   it('shows clock, day type and speed from the snapshot', () => {
     mount();
+    expect(screen.getByText(id['hud.sim_time'])).toBeTruthy();
     expect(screen.getByText('07:00:00')).toBeTruthy();
     expect(screen.getByText(id['daytype.weekday'])).toBeTruthy();
     expect(screen.getByText('60×')).toBeTruthy();
+  });
+
+  it('a recording shows the replay speed: multiplier times mockRate', () => {
+    mount({ mockMode: true, mockRate: 10 });
+    expect(screen.getByText('600×')).toBeTruthy();
   });
 
   it.each([
@@ -129,7 +135,7 @@ describe('Hud', () => {
     expect(picked).toEqual(['concourse', 'overview']);
   });
 
-  it('more views: a labelled select of the paid area, entrances A-F and the scissors crossing', () => {
+  it('more views: a labelled select of the incident, paid area, details, entrances A-F and the scissors crossing', () => {
     const picked: string[] = [];
     const store = createStationStore();
     const view = render(
@@ -142,11 +148,14 @@ describe('Hud', () => {
     const select = screen.getByRole('combobox', { name: id['camera.more'] }) as HTMLSelectElement;
     const options = screen.getAllByRole('option');
     expect(options.map((o) => o.textContent)).toEqual([
+      id['camera.incident'],
       id['camera.paid'],
+      id['camera.wide_gate'],
+      id['camera.benches'],
+      id['camera.lift'],
       ...['A', 'B', 'C', 'D', 'E', 'F'].map((l) => id['camera.ent'].replace('{letter}', l)),
       id['camera.scissors'],
     ]);
-    expect(options[1]!.textContent).toBe('Pintu Masuk A');
     expect(select.value).toBe('');
     fireEvent.change(select, { target: { value: 'ent-b' } });
     expect(picked).toEqual(['ent-b']);
@@ -164,5 +173,14 @@ describe('Hud', () => {
     for (const radio of screen.getAllByRole('radio', { name: /Ikhtisar|Concourse|Peron/ })) {
       expect(radio.getAttribute('aria-checked')).toBe('false');
     }
+    // A main button resets the select to its prompt.
+    view.rerender(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <Hud config={config} preset="platform" onPreset={(p) => picked.push(p)} />
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    expect(select.selectedOptions[0]?.textContent).toBe(id['camera.more']);
   });
 });

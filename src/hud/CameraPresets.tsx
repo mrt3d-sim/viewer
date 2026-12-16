@@ -10,8 +10,24 @@ const OPTIONS: { id: PresetId; label: MessageKey }[] = [
 ];
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
-/** The views behind the "more" select: paid area, the six entrances, the scissors crossing. */
-const MORE: PresetId[] = ['paid', ...LETTERS.map((l) => `ent-${l.toLowerCase()}` as PresetId), 'scissors'];
+/** The views behind the "more" select: demo incident, paid area, details, the six entrances, the scissors crossing. */
+const MORE: PresetId[] = [
+  'incident',
+  'paid',
+  'wide-gate',
+  'benches',
+  'lift',
+  ...LETTERS.map((l) => `ent-${l.toLowerCase()}` as PresetId),
+  'scissors',
+];
+const MORE_LABEL: Partial<Record<PresetId, MessageKey>> = {
+  incident: 'camera.incident',
+  paid: 'camera.paid',
+  'wide-gate': 'camera.wide_gate',
+  benches: 'camera.benches',
+  lift: 'camera.lift',
+  scissors: 'camera.scissors',
+};
 
 export function CameraPresets({ preset, onPreset }: { preset: PresetId; onPreset(p: PresetId): void }) {
   const { t } = useI18n();
@@ -20,9 +36,8 @@ export function CameraPresets({ preset, onPreset }: { preset: PresetId; onPreset
   const more = MORE.includes(preset) ? preset : undefined;
 
   const label = (id: PresetId): string => {
-    if (id === 'paid') return t('camera.paid');
-    if (id === 'scissors') return t('camera.scissors');
-    return t('camera.ent', { letter: id.slice(-1).toUpperCase() });
+    const key = MORE_LABEL[id];
+    return key ? t(key) : t('camera.ent', { letter: id.slice(-1).toUpperCase() });
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
