@@ -1,5 +1,6 @@
 import { Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { FACILITY_PRESET, type PresetId } from '../camera/presets';
 import type { Severity } from '../contracts/types';
 import { StatusBadge } from '../hud/StatusBadge';
 import { useI18n } from '../i18n/I18nProvider';
@@ -42,10 +43,14 @@ function useToastQueue(log: readonly LoggedAlert[], now: () => number): ToastSta
   return state.toasts;
 }
 
-function Toast({ item }: { item: ToastItem }) {
+type OnFly = (preset: PresetId) => void;
+
+function Toast({ item, onFly }: { item: ToastItem; onFly?: OnFly | undefined }) {
   const { t } = useI18n();
   const { alert, cleared } = item;
   const Icon = SEVERITY_ICON[alert.severity];
+  const preset = alert.subject.kind === 'facility' ? FACILITY_PRESET[alert.subject.id] : undefined;
+  const text = alertText(t, alert);
   return (
     <div
       className="toast"
@@ -55,7 +60,15 @@ function Toast({ item }: { item: ToastItem }) {
     >
       <Icon className="toast-icon" size={20} aria-hidden="true" />
       <div className="toast-body">
-        <p className="toast-text">{alertText(t, alert)}</p>
+        <p className="toast-text">
+          {preset && onFly ? (
+            <button type="button" className="toast-fly" onClick={() => onFly(preset)}>
+              {text}
+            </button>
+          ) : (
+            text
+          )}
+        </p>
         <p className="toast-meta">
           <span>{t(`alert.severity.${alert.severity}`)}</span>
           <span aria-hidden="true"> · </span>
@@ -68,13 +81,13 @@ function Toast({ item }: { item: ToastItem }) {
 }
 
 /** Alert toasts (VIEW-10, DESIGN "Alert toast"): top-right under the HUD band, newest on top, max 3. */
-export function Toasts({ now = Date.now }: { now?: () => number }) {
+export function Toasts({ now = Date.now, onFly }: { now?: () => number; onFly?: OnFly }) {
   const log = useStation((s) => s.station?.alertLog) ?? NO_LOG;
   const toasts = useToastQueue(log, now);
   return (
     <section className="toast-stack">
       {visibleToasts(toasts).map((item) => (
-        <Toast key={item.key} item={item} />
+        <Toast key={item.key} item={item} onFly={onFly} />
       ))}
     </section>
   );

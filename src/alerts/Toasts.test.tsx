@@ -21,14 +21,14 @@ function EnButton() {
   return <button onClick={() => setLang('en')}>en</button>;
 }
 
-function mount(alerts: Alert[], now?: () => number) {
+function mount(alerts: Alert[], now?: () => number, onFly?: (p: string) => void) {
   const store = createStationStore();
   store.receive(makeSnapshot(100, { alerts }));
   render(
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <EnButton />
-        <Toasts now={now} />
+        <Toasts now={now} onFly={onFly} />
       </StoreProvider>
     </I18nProvider>,
   );
@@ -80,5 +80,14 @@ describe('Toasts', () => {
     const toast = screen.getByRole('alert');
     expect(toast.getAttribute('data-cleared')).toBe('true');
     expect(toast.textContent).toContain('Selesai');
+  });
+
+  it('the demo incident toast flies to its view; other facilities stay plain text', () => {
+    const flown: string[] = [];
+    const other: Alert = { ...outage, id: 'alr-0005', params: { facility_id: 'ESC-P3' }, subject: { kind: 'facility', id: 'ESC-P3' } };
+    mount([outage, other], undefined, (p) => flown.push(p));
+    fireEvent.click(screen.getByRole('button', { name: 'Eskalator 2, peron tidak beroperasi' }));
+    expect(flown).toEqual(['incident']);
+    expect(screen.queryByRole('button', { name: /Eskalator 3/ })).toBeNull();
   });
 });

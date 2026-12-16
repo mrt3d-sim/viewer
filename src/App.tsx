@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadManifest, type StationManifest } from './assets/manifest';
 import { CameraRig, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
+import type { PresetId } from './camera/presets';
 import { readConfig } from './config';
 import { AppBoundary } from './errors/AppBoundary';
 import { SceneBoundary } from './errors/SceneBoundary';
@@ -53,6 +54,8 @@ function Shell() {
     setAssetsMode(mode);
   }, []);
 
+  const onPreset = (id: PresetId) => setShot({ id, durationMs: loading ? FLY_IN_MS : PRESET_MS });
+
   return (
     <div className="app">
       <main className="scene-slot">
@@ -71,12 +74,8 @@ function Shell() {
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
       </main>
       <PopupLayer />
-      <Hud
-        config={config}
-        preset={shot.id}
-        onPreset={(id) => setShot({ id, durationMs: loading ? FLY_IN_MS : PRESET_MS })}
-      />
-      <Toasts />
+      <Hud config={config} preset={shot.id} onPreset={onPreset} />
+      <Toasts onFly={onPreset} />
       {loading && !sceneFailed ? (
         <LoadingScreen
           progress={ready ? 1 : progress}
