@@ -78,18 +78,19 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport });
 
     test('train, platform and escalator from Peron; the third replaces the oldest', async ({ page }, testInfo) => {
-      const state = snapshotAt('07:16:30');
+      const state = snapshotAt('07:11:30');
       await serveFixture(page, [state]);
       await openUndrawn(page);
       await goPreset(page, 'platform');
 
-      const train = state.trains.find((t) => t.id === 'TS-14')!;
+      // TS-13 stands at track 2, beside platform 2: the one Peron sees since layout v2.
+      const train = state.trains.find((t) => t.id === 'TS-13')!;
       await clickTrain(page, train.id, train.track);
-      await expect(popup(page, 'train:TS-14').locator('.popup-title')).toHaveText('Kereta TS-14');
-      expect((await readPopup(page, 'train:TS-14')).rows).toEqual(trainRows(train));
+      await expect(popup(page, 'train:TS-13').locator('.popup-title')).toHaveText('Kereta TS-13');
+      expect((await readPopup(page, 'train:TS-13')).rows).toEqual(trainRows(train));
       await drawnShot(page, testInfo, 'train');
 
-      // Platform 1, where TS-14 stands, is behind group 1 from Peron since layout v2: the floor click is on platform 2.
+      // A train stands at this edge: the floor in front of it must still select the platform.
       await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
       await expect(popup(page, 'platform:2').locator('.popup-title')).toHaveText('Peron jalur 2');
       expect((await readPopup(page, 'platform:2')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 2)!));
@@ -115,7 +116,7 @@ for (const viewport of VIEWPORTS) {
 
       await clickPeronEscalator(page);
       await expect(popup(page, 'facility:ESC-P3').locator('.popup-title')).toHaveText('Eskalator 3, peron');
-      await expect(popup(page, 'train:TS-14')).toHaveCount(0);
+      await expect(popup(page, 'train:TS-13')).toHaveCount(0);
       await expect(popup(page, 'platform:2')).toHaveCount(1);
       await expect(page.locator('.popup-anchor')).toHaveCount(2);
       expect((await readPopup(page, 'facility:ESC-P3')).rows).toEqual({

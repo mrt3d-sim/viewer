@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { FLY_IN_START, PRESETS } from '../src/camera/presets';
 import type { Snapshot, Train } from '../src/contracts/types';
+import { CROWD_FULL, crowdSlots } from '../src/crowd/crowdMath';
 import { FACILITY_BOXES, gateCabinets, TRACK_Z, type Vec3 } from '../src/scene/layout';
 import {
   clickScene,
@@ -190,7 +191,7 @@ const TRAIN_BODY: Record<1 | 2, Vec3[]> = {
   1: [-59, -57, -55, -53, -51, -49].map((x) => [x, 2.5, -5.9]),
   2: [-16, -12, -7, 5, 12, 27].map((x) => [x, 1.9, TRACK_Z[2]]),
 };
-/** Cabinets off the outage marker, which draws through everything. */
+/** Cabinets off the outage marker. */
 const cabinets = (gate: 'GATE-1' | 'GATE-2'): Vec3[] =>
   gateCabinets(gate)
     .map((c) => c.position)
@@ -311,11 +312,18 @@ for (const viewport of VIEWPORTS) {
         const changed = (await changes(page, before, after, points)).filter((d) => d > least);
         expect(changed.length, `${name} is visible`).toBeGreaterThanOrEqual(Math.ceil(points.length / 2));
       }
-      const [empty, crowd] = [
-        await countShade(page, before, 'green', sceneArea(page)),
-        await countShade(page, after, 'green', sceneArea(page)),
-      ];
-      expect(crowd - empty, 'crowd is visible').toBeGreaterThan(100);
+      // Figures at waist height on platform 2's first slots, where the overview sees that platform.
+      const slots = crowdSlots(2);
+      const seen = PLATFORM_SHOWN[2].map(([x]) => x);
+      const waists: Vec3[] = [];
+      for (let i = 0; i < CROWD_FULL && waists.length < 24; i++) {
+        const [x, z] = [slots[i * 2]!, slots[i * 2 + 1]!];
+        if (seen.some((s) => Math.abs(s - x) < 3)) waists.push([x, 0.9, z]);
+      }
+      // Owner review v2 hid the crowd-level rings unless a platform is selected: the figures themselves are what
+      // changes. Small and pale at 121 m, so any change counts; a static empty slot changes by 0.
+      const moved = (await changes(page, before, after, waists.map((w) => screenPoint(page, overview, w)))).filter((d) => d > 5);
+      expect(moved.length, 'crowd is visible').toBeGreaterThanOrEqual(Math.ceil(waists.length / 2));
     });
 
     test('real clicks in the overview open a train, both platforms and each facility', async ({ page }) => {
@@ -460,20 +468,49 @@ test.describe('1280x800', () => {
     await clickOpens(page, 'facility:ESC-C2', screenPoint(page, overview, [63.22, 17, 39.5]));
   });
 
+  test('crowd-level rings show under a platform only while it is selected', async ({ page }, testInfo) => {
+    await serveFixture(page, [BUSY]);
+    await openOverview(page);
+    await land(page, 'platform');
+    const area = sceneArea(page);
+    const plain = await countShade(page, await drawnShot(page), 'green', area);
+    await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
+    const card = popup(page, 'platform:2').locator('.popup-box');
+    await expect(card).toBeVisible();
+    const b = (await card.boundingBox())!;
+    const cardArea = { x: Math.floor(b.x), y: Math.floor(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) };
+    const shot = await drawnShot(page, testInfo.outputPath('rings.png'));
+    const rings = (await countShade(page, shot, 'green', area)) - (await countShade(page, shot, 'green', cardArea)) - plain;
+    expect(rings, 'green rings under platform 2').toBeGreaterThan(100);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.popup-anchor')).toHaveCount(0);
+    expect(await countShade(page, await drawnShot(page), 'green', area), 'rings gone with the selection').toBeLessThanOrEqual(plain + 20);
+  });
+
   test('outline is full strength through the ghosted slab, and hover clears when the mode switches', async ({ page }, testInfo) => {
     await serveFixture(page, [BUSY]);
     await openOverview(page);
     const plain = await drawnShot(page);
-    const roof = screenPoint(page, overview, [5, 2.5, TRACK_Z[2]]);
-    await page.mouse.move(roof.x, roof.y);
+    // Two targets under the ghosted concourse slab: the track 2 train selected and platform 2's floor hovered.
+    await clickScene(page, screenPoint(page, overview, [5, 2.5, TRACK_Z[2]]));
+    const card = page.locator('.popup-anchor[data-target^="train:"]');
+    await expect(card).toHaveCount(1);
+    const floor = screenPoint(page, overview, FLOOR_AIM['platform:2']);
+    await page.mouse.move(floor.x, floor.y);
     // V6: the cursor the user sees over the canvas, not only the body style.
-    const shown = () => page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, roof);
+    const shown = () => page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, floor);
     await expect.poll(shown).toBe('pointer');
     await nextFrames(page, 3);
     const outlined = await drawnShot(page, testInfo.outputPath('outline.png'));
-    // Behind a depth-writing slab every edge takes the dim colour and none gains this much. Layout v2: the
-    // overview stands further off (121 m from its target), so the train's outline covers fewer pixels.
-    expect(await countBrightened(page, plain, outlined, sceneArea(page)), 'full-strength outline pixels').toBeGreaterThan(20);
+    // The card, its dot and the leader between them: the box spanning the card and the dot.
+    const [box, dot] = [(await card.locator('.popup-box').boundingBox())!, (await card.locator('.popup-dot').boundingBox())!];
+    const [x0, y0] = [Math.floor(Math.min(box.x, dot.x)), Math.floor(Math.min(box.y, dot.y))];
+    const [x1, y1] = [Math.ceil(Math.max(box.x + box.width, dot.x + dot.width)), Math.ceil(Math.max(box.y + box.height, dot.y + dot.height))];
+    const cardArea = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+    const edges =
+      (await countBrightened(page, plain, outlined, sceneArea(page))) - (await countBrightened(page, plain, outlined, cardArea));
+    // Behind a depth-writing slab every edge takes the dim colour and none gains this much.
+    expect(edges, 'full-strength outline pixels').toBeGreaterThan(100);
 
     // The keyboard moves the camera without moving the pointer.
     await presetPill(page, 'platform').focus();

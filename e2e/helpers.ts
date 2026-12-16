@@ -383,6 +383,11 @@ export async function goPreset(page: Page, preset: PillPreset): Promise<void> {
 /** Chooses a view from the "more views" select and waits until `landmark` projects where that pose puts it. */
 export async function goMoreView(page: Page, view: Exclude<PresetId, PillPreset>, landmark: StationFacilityId): Promise<void> {
   await page.getByRole('combobox').selectOption(view);
+  await waitLandedOn(page, view, landmark);
+}
+
+/** Waits until `landmark` projects where the view's pose puts it. */
+export async function waitLandedOn(page: Page, view: PresetId, landmark: StationFacilityId): Promise<void> {
   const expected = screenPoint(page, PRESETS[view], FACILITY_BOXES[landmark].centre);
   await expect
     .poll(async () => distance(await project(page, { kind: 'facility', id: landmark }), expected), {
@@ -493,12 +498,18 @@ const ICON_SIZE_M = 1.4;
 const ICON_UNIT = 0.72 / 24;
 
 /** An escalator whose outage marker the specs read; the demo incident is on ESC-P2. */
-type MarkedEscalator = 'ESC-P2' | 'ESC-P3';
+export type MarkedEscalator = 'ESC-P2' | 'ESC-P3';
 
-/** Where an escalator's marker has salmon strokes and where the dark plate shows between them, seen from Peron. */
+/**
+ * The view each marked escalator's marker is read from: walls and props hide markers since owner review v2, and
+ * ESC-P2 is behind group 1 from Peron.
+ */
+export const MARKER_VIEW = { 'ESC-P2': 'incident', 'ESC-P3': 'platform' } as const satisfies Record<MarkedEscalator, PresetId>;
+
+/** Where an escalator's marker has salmon strokes and where the dark plate shows between them, seen from its view. */
 function markerProbe(page: Page, id: MarkedEscalator): { points: Point[]; strokes: number; clip: Clip } {
-  const pose = PRESETS.platform;
-  // The marker sits 3 m above the platform, over the centre of the escalator's hit box.
+  const pose = PRESETS[MARKER_VIEW[id]];
+  // The marker sits 3 m above the platform, over the escalator's lower landing.
   const world = markerPosition(id);
   const c = screenPoint(page, pose, world);
   const u = pixelsPerMetre(page, pose, world) * ICON_SIZE_M * ICON_UNIT;

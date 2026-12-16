@@ -9,6 +9,7 @@ import {
   escalatorMarkerShown,
   expect,
   facilityOutage,
+  goMoreView,
   goPreset,
   holdRequests,
   installDrawSwitch,
@@ -25,6 +26,7 @@ import {
   snapshotAt,
   stopDrawing,
   test,
+  waitLandedOn,
   waitSimTime,
   watchMarker,
   withOutages,
@@ -56,18 +58,24 @@ async function expectMarkerSettled(page: Page, shown: boolean, since: number, id
 }
 
 test('ESC-P2 outage is marked, announced in both languages and resolved', async ({ page }, testInfo) => {
-  // The recording starts from its beginning once the camera is on Peron, so the whole outage is on screen.
+  // The recording starts from its beginning once the camera is in place, so the whole outage is on screen.
   const start = await holdRequests(page, '**/mock/bhi-weekday-am-peak.ndjson');
   // At 60x the outage lasts 7 s and its toast 11 s, so drawing is on for the marker checks only.
   await installDrawSwitch(page);
   await openViewer(page, { mockRate: 60 });
   await stopDrawing(page);
-  await goPreset(page, 'platform');
+  await goMoreView(page, 'incident', 'ESC-P2');
   expect(await markerOnScreen(page), 'no marker before the incident').toBe(false);
+  await goPreset(page, 'platform');
   start();
   await waitSimTime(page, '07:05:00');
   const toast = page.locator('.toast');
   await expect(toast.locator('.toast-text')).toHaveText('Eskalator 2, peron tidak beroperasi');
+  // The alert flies to the Insiden view, which the select then shows.
+  await toast.getByRole('button', { name: 'Eskalator 2, peron tidak beroperasi' }).click();
+  await waitLandedOn(page, 'incident', 'ESC-P2');
+  await expect(page.getByRole('combobox')).toHaveValue('');
+  expect(await page.getByRole('combobox').evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.textContent)).toBe('Insiden');
   await expect.poll(() => markerOnScreen(page), { message: 'marker visible', timeout: 10_000 }).toBe(true);
 
   await page.getByRole('radio', { name: 'English', exact: true }).click();
@@ -239,7 +247,7 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
     };
   });
   const links = () => page.evaluate(() => (window as unknown as { __links: string[] }).__links);
-  // Held until the camera is on Peron, so the baseline is taken before the outage however slow the load. The
+  // Held until the camera is on the incident view, so the baseline is taken before the outage however slow the load. The
   // outage arrives as a delta and then lasts, so the check does not race its end at 07:12.
   const recording = recordingBetween('06:55:00', '07:05:00');
   const last = recording.at(-1)!;
@@ -254,7 +262,7 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
   await installDrawSwitch(page);
   await openViewer(page, { mockRate: 60 });
   await stopDrawing(page);
-  await goPreset(page, 'platform');
+  await goMoreView(page, 'incident', 'ESC-P2');
   expect(await simTime(page), 'held before the outage').not.toMatch(/^07:(0[5-9]|[1-5])/);
   start();
   await waitSimTime(page, '07:05:00');

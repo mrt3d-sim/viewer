@@ -29,8 +29,10 @@
     "src/camera/presets.ts",
     "src/contracts/schema.d.ts",
     "src/contracts/types.ts",
+    "src/crowd/crowdMath.ts",
     "src/scene/layout.ts",
     "src/state/reducer.ts",
+    "src/styles/tokens.ts",
     "src/trains/trackMath.ts"
   ]
 }
