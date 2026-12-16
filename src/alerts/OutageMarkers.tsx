@@ -30,7 +30,7 @@ const PLATE = TOKENS['color-sign'];
 const ICON_SIZE_M = 1.4;
 const RING_SIZE_M = 1.8;
 const TEXTURE_PX = 128;
-/** Drawn last without depth test, so the marker reads through slabs from every preset. */
+/** Drawn last, depth-tested: walls and slabs hide it (owner review v2, shot 09); the ghosted cutaway does not. */
 const RING_ORDER = 1000;
 const ICON_ORDER = 1001;
 
@@ -183,11 +183,11 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
       <Billboard position={markerPosition(id)}>
         <mesh ref={ringRef} renderOrder={RING_ORDER} raycast={noRaycast}>
           <planeGeometry args={[RING_SIZE_M, RING_SIZE_M]} />
-          <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthTest={false} depthWrite={false} />
+          <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthWrite={false} />
         </mesh>
         <mesh renderOrder={ICON_ORDER} raycast={noRaycast}>
           <planeGeometry args={[ICON_SIZE_M, ICON_SIZE_M]} />
-          <meshBasicMaterial map={icon} transparent depthTest={false} depthWrite={false} />
+          <meshBasicMaterial map={icon} transparent depthWrite={false} />
         </mesh>
       </Billboard>
     </group>
@@ -216,11 +216,11 @@ function WarmMarker({ icon, ring }: { icon: CanvasTexture; ring: CanvasTexture }
     <group ref={group} name="outage-marker-warm-up">
       <mesh {...hidden} renderOrder={RING_ORDER}>
         <planeGeometry args={[RING_SIZE_M, RING_SIZE_M]} />
-        <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthTest={false} depthWrite={false} />
+        <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthWrite={false} />
       </mesh>
       <mesh {...hidden} renderOrder={ICON_ORDER}>
         <planeGeometry args={[ICON_SIZE_M, ICON_SIZE_M]} />
-        <meshBasicMaterial map={icon} transparent opacity={0} depthTest={false} depthWrite={false} />
+        <meshBasicMaterial map={icon} transparent opacity={0} depthWrite={false} />
       </mesh>
       <mesh {...hidden}>
         <boxGeometry args={[1, 1, 1]} />

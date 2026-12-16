@@ -93,8 +93,15 @@ describe('markerFrame', () => {
 });
 
 describe('markerPosition', () => {
-  it('floats above the facility on its level', () => {
-    expect(markerPosition('ESC-P2')).toEqual([-3.38, 3, -2.4]);
-    expect(markerPosition('ESC-C1')[1]).toBe(11);
+  it('floats over the lower landing of an escalator, on its level', () => {
+    const at = (id: 'ESC-P2' | 'ESC-C1' | 'ESC-C2') => markerPosition(id).map((v) => +v.toFixed(6));
+    expect(at('ESC-P2')).toEqual([-10.63, 3, -2.4]);
+    // 180: rises −X, lower end +X. −90: rises +Z, lower end −Z.
+    expect(at('ESC-C1')).toEqual([-212, 11, 21.06]);
+    expect(at('ESC-C2')).toEqual([63.22, 11, 21]);
+  });
+
+  it('floats over the centre of other facilities', () => {
+    expect(markerPosition('LFT-1')).toEqual([19.36, 3, 0]);
   });
 });

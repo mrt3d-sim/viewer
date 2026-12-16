@@ -83,8 +83,16 @@ export function markerFrame(elapsedMs: number, severity: Severity, reducedMotion
 
 /** Marker height above the facility's level floor (inside the 5 m platform hall). */
 const MARKER_HEIGHT_M = 3;
+/** Escalators and stairs: the marker stands this far in from the lower end, over the landing, not in the truss. */
+const LANDING_IN_M = 1.5;
 
 export function markerPosition(id: StationFacilityId): Vec3 {
+  const f = FACILITY_LAYOUT[id];
   const [x, , z] = FACILITY_BOXES[id].centre;
-  return [x, FACILITY_LAYOUT[id].position[1] + MARKER_HEIGHT_M, z];
+  const y = f.position[1] + MARKER_HEIGHT_M;
+  if (f.kind !== 'escalator' && f.kind !== 'stair') return [x, y, z];
+  // Rising direction (cos θ, 0, −sin θ); step back from the centre to the lower landing.
+  const a = (f.rotationDeg * Math.PI) / 180;
+  const back = f.length / 2 - LANDING_IN_M;
+  return [x - Math.cos(a) * back, y, z + Math.sin(a) * back];
 }
