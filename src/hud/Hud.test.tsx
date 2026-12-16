@@ -93,6 +93,29 @@ describe('Hud', () => {
     expect(chip).toHaveFocus();
   });
 
+  it('Escape in a header menu is consumed, so a 3D popup listener on window does not also close', () => {
+    mount();
+    let reachedWindow = 0;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) reachedWindow += 1;
+    };
+    window.addEventListener('keydown', onKey);
+    fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    window.removeEventListener('keydown', onKey);
+    expect(reachedWindow).toBe(1);
+  });
+
+  it('a popover closes when focus moves out of it', () => {
+    mount({}, 'mock');
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(id['mode.mock']) }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.focusIn(screen.getByRole('link', { name: id['nav.dashboard'] }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('disconnected reads "Terputus · mencoba lagi"', () => {
     mount({}, 'disconnected');
     expect(screen.getByText('Terputus · mencoba lagi')).toBeTruthy();

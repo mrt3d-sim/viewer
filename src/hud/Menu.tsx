@@ -1,23 +1,29 @@
 import { ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
-/** Closes on Escape (focus back to the trigger) and on a pointer press outside `root`. */
+/**
+ * Closes on Escape (focus back to the trigger), on a pointer press outside `root` and when focus leaves it. Escape is
+ * consumed, so only the innermost open layer closes and the 3D popups (SelectionProvider) keep theirs for the next press.
+ */
 export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, trigger: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
       close();
       trigger.current?.focus();
     };
-    const onDown = (e: PointerEvent) => {
+    const outside = (e: Event) => {
       if (!root.current?.contains(e.target as Node)) close();
     };
     document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
     };
   }, [open, close, root, trigger]);
 }
@@ -52,11 +58,15 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root, button);
 
+  const checked = Math.max(0, items.findIndex((it) => it.id === value));
+  const checkedRef = useRef(checked);
   useEffect(() => {
-    if (!open) return;
-    const i = Math.max(0, items.findIndex((it) => it.id === value));
-    refs.current[i]?.focus();
-  }, [open, items, value]);
+    checkedRef.current = checked;
+  });
+  // Only on opening: a re-render while open (OS theme flip under "system") must not pull focus back.
+  useEffect(() => {
+    if (open) refs.current[checkedRef.current]?.focus();
+  }, [open]);
 
   const choose = (next: T) => {
     onSelect(next);
