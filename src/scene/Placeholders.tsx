@@ -78,12 +78,19 @@ export function slopedEscalator(name: string, rise: number, length: number): Gro
   };
   steps.add(box(`${name}-step`, [0.36, 0.08, 1.0], [pathStart[0], 0.04, 0], tokenMaterial('baffle')));
   root.add(steps);
+  // One `-handrails` node with the props' scroll extras (assets README); the dark rails carry no map to scroll.
+  const handrails = new Group();
+  handrails.name = `${name}-handrails`;
+  handrails.userData = { scrollAxis: 'u', speedMatchesSteps: true, uPerMetre: 4 };
+  handrails.add(
+    box(`${name}-handrail-l`, [run, 0.06, 0.08], [0, 0.93, -0.75], dark),
+    box(`${name}-handrail-r`, [run, 0.06, 0.08], [0, 0.93, 0.75], dark),
+  );
   slope.add(
     box(`${name}-truss`, [run, 0.6, 1.6], [0, -0.3, 0], stainless),
     box(`${name}-balustrade-l`, [run, 0.9, 0.04], [0, 0.45, -0.75], glass),
     box(`${name}-balustrade-r`, [run, 0.9, 0.04], [0, 0.45, 0.75], glass),
-    box(`${name}-handrail-l`, [run, 0.06, 0.08], [0, 0.93, -0.75], dark),
-    box(`${name}-handrail-r`, [run, 0.06, 0.08], [0, 0.93, 0.75], dark),
+    handrails,
   );
   root.add(slope);
   return root;

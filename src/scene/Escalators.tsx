@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { InstancedMesh, Matrix4, Vector3, type Mesh, type Object3D } from 'three';
+import { InstancedMesh, Matrix4, Vector3, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { outOfService } from '../alerts/outages';
 import type { Anchors } from '../assets/anchors';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
@@ -12,8 +12,14 @@ import { useReducedMotion } from './useReducedMotion';
 /** Escalator step travel speed in service (VIEW-09, DESIGN "Alert pulse"); steps stop when out of service. */
 export const STEP_SPEED_MPS = 0.5;
 
-/** Facility id → step phase (m along the path, in [0, stepPitch)) of every placed escalator, for the test hook. */
-export const escalatorSteps = new Map<FacilityId, { phase: number }>();
+/** Step phase (m along the path, in [0, stepPitch)) and handrail U offset (in (−1, 0]) of a placed escalator. */
+export interface StepState {
+  phase: number;
+  rail: number;
+}
+
+/** Facility id → step state of every placed escalator, for the test hook. */
+export const escalatorSteps = new Map<FacilityId, StepState>();
 
 export interface StepPath {
   start: Vector3;
@@ -41,50 +47,82 @@ export function stepPath(steps: Object3D): StepPath {
 
 interface Run {
   id: FacilityId;
-  /** World matrix of the template step (its geometry sits at pathStart). */
+  /** This escalator's steps, a child of its prop clone so glow and outline reach them. */
+  mesh: InstancedMesh;
+  /** Template step matrix in the clone's frame (its geometry sits at pathStart). */
   base: Matrix4;
-  /** Path direction in world space. */
+  /** Path direction in the clone's frame. */
   dir: Vector3;
   pitch: number;
   count: number;
-  first: number;
-  state: { phase: number };
+  state: StepState;
   drawn: number;
+  /** This escalator's own clones of the handrail base-colour maps: their U offset scrolls with the steps. */
+  rails: Texture[];
+  /** The cloned handrail materials holding `rails`, disposed with them. */
+  railMaterials: Material[];
+  /** `-handrails` extras uPerMetre: texture repeats per metre of rail (0 without the node). */
+  uPerMetre: number;
 }
 
 export interface PlacedSteps {
   objects: { id: FacilityId; object: Object3D }[];
-  mesh: InstancedMesh | null;
   runs: Run[];
 }
 
 const shift = new Matrix4();
 const m = new Matrix4();
 
-function writeRun(mesh: InstancedMesh, r: Run): void {
+function writeRun(r: Run): void {
   for (let k = 0; k < r.count; k++) {
     const s = k * r.pitch + r.state.phase;
     shift.makeTranslation(r.dir.x * s, r.dir.y * s, r.dir.z * s);
-    mesh.setMatrixAt(r.first + k, m.multiplyMatrices(shift, r.base));
+    r.mesh.setMatrixAt(k, m.multiplyMatrices(shift, r.base));
   }
   r.drawn = r.state.phase;
-  mesh.instanceMatrix.needsUpdate = true;
+  r.mesh.instanceMatrix.needsUpdate = true;
 }
 
-function advanceRun(mesh: InstancedMesh, r: Run, deltaS: number, running: boolean): void {
-  if (running) r.state.phase = (r.state.phase + STEP_SPEED_MPS * deltaS) % r.pitch;
-  if (r.state.phase !== r.drawn) writeRun(mesh, r);
+function advanceRun(r: Run, deltaS: number, running: boolean): void {
+  if (!running) return;
+  r.state.phase = (r.state.phase + STEP_SPEED_MPS * deltaS) % r.pitch;
+  if (r.state.phase !== r.drawn) writeRun(r);
+  // U grows along the rail in the +X riding direction; a smaller offset moves the pattern that way (all run up).
+  r.state.rail = (r.state.rail - STEP_SPEED_MPS * r.uPerMetre * deltaS) % 1;
+  for (const map of r.rails) map.offset.x = r.state.rail;
 }
+
+/** Gives the clone's `-handrails` meshes their own material and map, so each escalator scrolls or stops alone. */
+function ownRails(object: Object3D, name: string): { rails: Texture[]; railMaterials: Material[]; uPerMetre: number } {
+  const node = object.getObjectByName(`${name}-handrails`);
+  const rails: Texture[] = [];
+  const railMaterials: Material[] = [];
+  node?.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const own = (m: Material): Material => {
+      const map = (m as MeshStandardMaterial).map;
+      if (!map) return m;
+      const c = m.clone() as MeshStandardMaterial;
+      c.map = map.clone();
+      rails.push(c.map);
+      railMaterials.push(c);
+      return c;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+  });
+  return { rails, railMaterials, uPerMetre: Number(node?.userData['uPerMetre'] ?? 0) };
+}
+
+const toLocal = new Matrix4();
 
 /**
- * One clone of `prop` per anchored escalator with its template `-step` hidden, and one InstancedMesh of that step
- * holding every escalator's steps (Σ stepCount instances).
+ * One clone of `prop` per anchored escalator with its template `-step` hidden and an InstancedMesh of that step
+ * (stepCount instances) added to the clone. Anchors are rigid, so metres along the path are the same in its frame.
  */
 export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityId[], anchors: Anchors): PlacedSteps {
   const objects: PlacedSteps['objects'] = [];
   const runs: Run[] = [];
-  let template: Mesh | null = null;
-  let total = 0;
   for (const id of ids) {
     const anchor = anchors.get(id);
     if (!anchor) continue;
@@ -96,27 +134,37 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
     const step = object.getObjectByName(`${name}-step`) as Mesh | undefined;
     if (!steps || !step?.isMesh) continue;
     step.visible = false;
-    template ??= step;
+    toLocal.copy(object.matrixWorld).invert();
     const path = stepPath(steps);
-    const dir = path.dir.clone().transformDirection(steps.matrixWorld);
-    runs.push({ id, base: step.matrixWorld.clone(), dir, pitch: path.pitch, count: path.count, first: total, state: { phase: 0 }, drawn: NaN });
-    total += path.count;
+    const dir = path.dir.clone().transformDirection(steps.matrixWorld).transformDirection(toLocal);
+    const mesh = new InstancedMesh(step.geometry, step.material, path.count);
+    mesh.name = `${name}-steps-instanced`;
+    mesh.castShadow = step.castShadow;
+    mesh.receiveShadow = step.receiveShadow;
+    // The steps move within one pitch of their initial place; culling as a whole would need a refit each frame.
+    mesh.frustumCulled = false;
+    object.add(mesh);
+    const run: Run = {
+      id,
+      mesh,
+      base: toLocal.clone().multiply(step.matrixWorld),
+      dir,
+      pitch: path.pitch,
+      count: path.count,
+      state: { phase: 0, rail: 0 },
+      drawn: NaN,
+      ...ownRails(object, name),
+    };
+    writeRun(run);
+    runs.push(run);
   }
-  if (!template) return { objects, mesh: null, runs };
-  const mesh = new InstancedMesh(template.geometry, template.material, total);
-  mesh.name = `${name}-steps-instanced`;
-  mesh.castShadow = template.castShadow;
-  mesh.receiveShadow = template.receiveShadow;
-  // The steps move within one pitch of their initial place; culling as a whole would need a refit each frame.
-  mesh.frustumCulled = false;
-  for (const r of runs) writeRun(mesh, r);
-  return { objects, mesh, runs };
+  return { objects, runs };
 }
 
 /**
  * Escalator props at their anchors (front +Z, lower landing −X): `escalator` at ESC-P1..P4, `escalator-concourse`
- * at ESC-C1..C4. All run up (the contract has no direction). Steps move only while in service (VIEW-09) and never
- * under reduced motion (DESIGN exempts trains only).
+ * at ESC-C1..C4. All run up (the contract has no direction). Steps and handrails move only while in service
+ * (VIEW-09) and never under reduced motion (DESIGN exempts trains only).
  */
 export function Escalators({ platform, concourse, anchors }: { platform: Object3D; concourse: Object3D; anchors: Anchors }) {
   const store = useStationStore();
@@ -130,7 +178,17 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
     [platform, concourse, anchors],
   );
 
-  useEffect(() => () => kinds.forEach((k) => k.mesh?.dispose()), [kinds]);
+  useEffect(
+    () => () =>
+      kinds.forEach((k) => {
+        for (const r of k.runs) {
+          r.mesh.dispose();
+          for (const map of r.rails) map.dispose();
+          for (const mat of r.railMaterials) mat.dispose();
+        }
+      }),
+    [kinds],
+  );
 
   useFrame((_, delta) => {
     const seen = outages.current;
@@ -140,10 +198,7 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
       seen.version = version;
       seen.ids = station ? outOfService(station.snapshot) : new Set();
     }
-    for (const { mesh, runs } of kinds) {
-      if (!mesh) continue;
-      for (const r of runs) advanceRun(mesh, r, delta, !reduced.current && !seen.ids.has(r.id));
-    }
+    for (const { runs } of kinds) for (const r of runs) advanceRun(r, delta, !reduced.current && !seen.ids.has(r.id));
   });
 
   useEffect(() => {
@@ -164,7 +219,6 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
       {kinds.flatMap((k) => k.objects).map(({ id, object }) => (
         <primitive key={id} object={object} />
       ))}
-      {kinds.map((k, i) => (k.mesh ? <primitive key={i} object={k.mesh} /> : null))}
     </group>
   );
 }
