@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 /**
@@ -92,6 +92,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
         type="button"
         className={triggerClass}
         aria-label={label}
+        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -129,6 +130,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
             >
               {it.icon}
               <span>{it.label}</span>
+              {it.id === value ? <Check className="menu-check" size={16} aria-hidden="true" /> : null}
             </div>
           ))}
           {footer}

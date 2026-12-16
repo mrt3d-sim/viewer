@@ -84,9 +84,9 @@
   "hud.wib": "WIB sekarang",
   "mode.mock": "Rekaman",
   "mode.mock.title": "Rekaman (putar ulang)",
-  "mode.mock.body": "Data diputar ulang dari berkas rekaman, tanpa simulator. Waktu simulasi berjalan terpisah dari WIB sekarang. Kontrol simulasi nonaktif di mode ini.",
+  "mode.mock.body": "Data diputar ulang dari rekaman pagi hari kerja, tanpa simulator. Waktu simulasi berjalan pada {speed} dan tidak mengikuti WIB sekarang, jadi kedua jam berbeda. Kontrol simulasi ada di dasbor dan nonaktif selama rekaman.",
   "mode.live": "Langsung",
-  "mode.live.body": "Simulator berjalan sekarang. Waktu simulasi berjalan terpisah dari WIB sekarang dan dapat dipercepat, dijeda, atau dilompati dari dasbor.",
+  "mode.live.body": "Simulator berjalan sekarang pada {speed}. Waktu simulasi tidak mengikuti WIB sekarang; kecepatan, jeda, dan lompatan waktu diatur dari dasbor.",
   "mode.connecting": "Menghubungkan",
   "mode.connecting.body": "Menghubungkan ke simulator. Stasiun tampil setelah keadaan awal diterima.",
   "mode.disconnected": "Terputus · mencoba lagi",
@@ -104,6 +104,7 @@
   "theme.dark": "Gelap",
   "theme.system": "Ikuti sistem",
   "theme.follow_sim": "Ikuti siang/malam simulasi",
-  "theme.follow_sim_hint": "Tersedia setelah eksterior stasiun ada",
-  "station.bhi.code": "BHI"
+  "theme.follow_sim_hint": "Belum tersedia",
+  "station.bhi.code": "BHI",
+  "alerts.center": "Pusat peringatan"
 }

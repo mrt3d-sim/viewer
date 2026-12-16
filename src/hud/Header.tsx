@@ -1,4 +1,4 @@
-import { LayoutDashboard, Menu as MenuIcon, X } from 'lucide-react';
+import { ExternalLink, Menu as MenuIcon, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import logoDark from '../assets/brand/logo-dark.png';
 import logoLight from '../assets/brand/logo-light.png';
@@ -37,7 +37,7 @@ export function Header({ config }: { config: AppConfig }) {
         <span className="station-code" aria-hidden="true">
           {t('station.bhi.code')}
         </span>
-        <span>{t('station.bhi')}</span>
+        <span className="station-name">{t('station.bhi')}</span>
       </div>
       <span className="header-spacer" />
       <Clocks config={config} />
@@ -58,7 +58,7 @@ export function Header({ config }: { config: AppConfig }) {
           <LanguageMenu />
           <ThemeMenu />
           <a className="header-control dashboard-link" href={config.dashboardUrl} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
-            <LayoutDashboard size={18} aria-hidden="true" />
+            <ExternalLink size={18} aria-hidden="true" />
             <span className="tool-label" aria-hidden="true">
               {t('nav.dashboard')}
             </span>

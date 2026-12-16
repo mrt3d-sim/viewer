@@ -32,6 +32,7 @@ export function AlertsBell() {
         type="button"
         className="header-control bell"
         aria-label={t('alerts.bell', { n: active.length })}
+        title={t('alerts.center')}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -39,7 +40,7 @@ export function AlertsBell() {
       >
         <Bell size={18} aria-hidden="true" />
         <span className="tool-label" aria-hidden="true">
-          {t('alerts.title')}
+          {t('alerts.center')}
         </span>
         {active.length > 0 ? (
           <span className="bell-count" aria-hidden="true">

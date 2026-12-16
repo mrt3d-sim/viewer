@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
+import { Monitor, Moon, Square, Sun, type LucideIcon } from 'lucide-react';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useTheme, type ThemePref } from '../theme/theme';
 import { Menu } from './Menu';
@@ -32,6 +32,7 @@ export function ThemeMenu() {
       onSelect={setPref}
       footer={
         <div className="menu-item" role="menuitemcheckbox" aria-checked={false} aria-disabled="true">
+          <Square size={16} aria-hidden="true" />
           <span>
             {t('theme.follow_sim')}
             <span className="menu-hint-inline">{t('theme.follow_sim_hint')}</span>

@@ -84,9 +84,9 @@
   "hud.wib": "Now (WIB)",
   "mode.mock": "Recording",
   "mode.mock.title": "Recording (replay)",
-  "mode.mock.body": "Data is replayed from a recorded file, without the simulator. Simulation time runs separately from the time now (WIB). Simulation controls are off in this mode.",
+  "mode.mock.body": "Data is replayed from a weekday-morning recording, without the simulator. Simulation time runs at {speed} and does not follow the time now (WIB), so the two clocks differ. Simulation controls live in the dashboard and are off during a recording.",
   "mode.live": "Live",
-  "mode.live.body": "The simulator is running now. Simulation time runs separately from the time now (WIB) and can be sped up, paused or moved from the dashboard.",
+  "mode.live.body": "The simulator is running now at {speed}. Simulation time does not follow the time now (WIB); speed, pause and time jumps are set from the dashboard.",
   "mode.connecting": "Connecting",
   "mode.connecting.body": "Connecting to the simulator. The station appears once its starting state arrives.",
   "mode.disconnected": "Disconnected · retrying",
@@ -104,6 +104,7 @@
   "theme.dark": "Dark",
   "theme.system": "Match system",
   "theme.follow_sim": "Follow simulated day/night",
-  "theme.follow_sim_hint": "Available once the station exterior exists",
-  "station.bhi.code": "BHI"
+  "theme.follow_sim_hint": "Not available yet",
+  "station.bhi.code": "BHI",
+  "alerts.center": "Alerts"
 }

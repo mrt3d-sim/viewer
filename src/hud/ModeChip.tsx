@@ -49,7 +49,7 @@ export function ModeChip({ config }: { config: AppConfig }) {
           <h2 id={`${id}-title`} className="mode-explainer-title">
             {t(mode.title)}
           </h2>
-          <p>{t(mode.body)}</p>
+          <p>{t(mode.body, { speed: t('hud.speed', { n: speed ?? 1 }) })}</p>
           {clock ? (
             <dl className="mode-facts">
               <dt>{t('mode.speed')}</dt>
