@@ -50,6 +50,7 @@ const GHOSTED = [
   'SHELL-passage-floor',
   'SHELL-passage-walls',
   'SHELL-wells',
+  'SHELL-tactile',
 ];
 
 /** y range of each shell part, in the shape of dist/shell.glb (layout v2): a box across the station. */
@@ -67,6 +68,7 @@ const PARTS: Record<string, [number, number]> = {
   'SHELL-passage-walls': [8.1, 8.2],
   'SHELL-wells': [15.5, 17.7],
   'SHELL-street': [17.7, 18],
+  'SHELL-tactile': [18, 18.01],
 };
 
 interface Shell {

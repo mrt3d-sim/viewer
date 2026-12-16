@@ -100,7 +100,15 @@ describe('layout', () => {
   it('places the v2 ambient props from placements.json', () => {
     expect(AMBIENT_PROPS['platform-bench']).toHaveLength(28);
     expect(AMBIENT_PROPS.tvm).toHaveLength(6);
-    expect(AMBIENT_PROPS.planter).toHaveLength(4);
+    expect(AMBIENT_PROPS.planter).toHaveLength(8);
+    expect(AMBIENT_PROPS['waste-bin']).toHaveLength(8);
+    // Entrance B forecourt: planters 2.4 m apart against the north wall, bins by the neck.
+    expect(AMBIENT_PROPS.planter.slice(4).map((p) => p.position.map((v) => +v.toFixed(6)))).toEqual([
+      [40, 8, 25.28],
+      [42.4, 8, 25.28],
+      [54.8, 8, 25.28],
+      [57.2, 8, 25.28],
+    ]);
     expect(AMBIENT_PROPS['crowd-wheelchair']).toHaveLength(6);
     for (const [id, poses] of Object.entries(AMBIENT_PROPS)) {
       for (const p of poses) expect([0, 8, 8.9], id).toContain(p.position[1]);

@@ -20,6 +20,8 @@ const GHOSTED = new Set([
   'SHELL-passage-floor',
   'SHELL-passage-walls',
   'SHELL-wells',
+  // Strips on every level, street ones at y 18: they fade with the wells and floors they lie on.
+  'SHELL-tactile',
 ]);
 const GHOST_OPACITY = 0.12;
 
