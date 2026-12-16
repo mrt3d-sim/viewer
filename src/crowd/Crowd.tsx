@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { CircleGeometry, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type InstancedMesh, type Object3D } from 'three';
+import { Matrix4, MeshStandardMaterial, Quaternion, RingGeometry, Vector3, type InstancedMesh, type Object3D } from 'three';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import { meshPart, type MeshPart } from '../scene/meshPart';
+import { useSelectionStore } from '../selection/SelectionProvider';
 import { CONCOURSE_Y, PLATFORM_Y, type Track } from '../scene/layout';
 import { useStationStore } from '../state/StoreProvider';
 import {
@@ -45,17 +46,24 @@ function concourseGroup(variants: number): CrowdGroup {
   return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: concourseSlots(), look };
 }
 
-function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]; rim: CircleGeometry }) {
+/** Ring opacity: feedback for the selected platform, not a marker that competes with the figures. */
+const RIM_OPACITY = 0.55;
+
+function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]; rim: RingGeometry }) {
   const { y, slots, look, track } = group;
   const max = slots.length / 2;
   const store = useStationStore();
+  const selection = useSelectionStore();
   const meshes = useRef<(InstancedMesh | null)[]>([]);
   const rims = useRef<InstancedMesh>(null);
   const version = useRef(-1);
   const shown = useRef(-1);
   const lastEye = useRef(new Vector3(Infinity, 0, 0));
   const count = useRef(0);
-  const rimMaterial = useMemo(() => new MeshStandardMaterial({ color: CROWD_COLOR.normal, roughness: 1 }), []);
+  const rimMaterial = useMemo(
+    () => new MeshStandardMaterial({ color: CROWD_COLOR.normal, roughness: 1, transparent: true, opacity: RIM_OPACITY, depthWrite: false }),
+    [],
+  );
   const placed = useMemo(() => {
     const q = new Quaternion();
     const up = new Vector3(0, 1, 0);
@@ -84,6 +92,8 @@ function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]
 
   const scratch = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
+    // Rings only while this platform is selected (owner review v2: under every figure they read as debug discs).
+    if (rims.current) rims.current.visible = selection.getState().open.some((t) => t.kind === 'platform' && t.track === track);
     const v = store.getVersion();
     if (v !== version.current) {
       version.current = v;
@@ -139,13 +149,14 @@ function Figures({ group, parts, rim }: { group: CrowdGroup; parts: MeshPart[][]
 }
 
 /**
- * Aggregate platform crowd (VIEW-04): the six figure variants instanced per LOD by camera distance, on a ground
- * ring in the crowd-level colour; the always-visible crowd labels carry the level in text (NFR-22). Plus
+ * Aggregate platform crowd (VIEW-04): the six figure variants instanced per LOD by camera distance; while a platform
+ * is selected its figures stand on a faint ring in the crowd-level colour. The always-visible crowd labels carry the
+ * level in text (NFR-22). Plus
  * CONCOURSE_CROWD static figures on the concourse, without a ring (they carry no crowd level).
  */
 export function Crowd({ figures }: { figures: Record<CrowdId, Object3D[]> }) {
   const parts = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
-  const rim = useMemo(() => new CircleGeometry(0.34, 12), []);
+  const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
   const groups = useMemo(
     () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length)],
     [parts.length],
