@@ -1,13 +1,14 @@
 import { PerformanceMonitor } from '@react-three/drei';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACESFilmicToneMapping, SRGBColorSpace } from 'three';
+import { ACESFilmicToneMapping, Color, SRGBColorSpace } from 'three';
 import type { StationManifest } from '../assets/manifest';
 import { disposeObject, useStationAssets, type StationAssets } from '../assets/useStationAssets';
 import { FLY_IN_START } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { dprFor, START_FACTOR } from './adaptiveDpr';
 import { Lighting } from './Lighting';
+import { cutawayActive } from './cutaway';
 import { createPlaceholderAssets } from './Placeholders';
 import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
@@ -49,6 +50,21 @@ function Station({ manifest, onProgress, onReady }: Omit<StationCanvasProps, 'ch
   return assets ? <StationModel assets={assets} /> : null;
 }
 
+/** DESIGN `mat.wall-white`: inside the shell the clear colour reads as wall, not as a dark crack along seams. */
+const INTERIOR_BG = '#EEF0F2';
+
+/**
+ * Clear colour by camera mode. shell.glb positions are quantized per mesh (~5 mm steps over the 324 m passages), so
+ * shared corners can leave sub-pixel gaps; the dark page colour stays for the cutaway, where the scene floats on it.
+ */
+function Backdrop() {
+  const color = useMemo(() => new Color(TOKENS['color-bg']), []);
+  useFrame(() => {
+    color.set(cutawayActive() ? TOKENS['color-bg'] : INTERIOR_BG);
+  });
+  return <primitive object={color} attach="background" />;
+}
+
 export function StationCanvas({ manifest, onProgress, onReady, children }: StationCanvasProps) {
   const { t } = useI18n();
   const [dpr, setDpr] = useState(() => dprFor(START_FACTOR));
@@ -73,7 +89,7 @@ export function StationCanvas({ manifest, onProgress, onReady, children }: Stati
         onChange={({ factor }) => setDpr(dprFor(factor))}
         onFallback={() => setDpr(dprFor(0))}
       />
-      <color attach="background" args={[TOKENS['color-bg']]} />
+      <Backdrop />
       <Lighting />
       <Station manifest={manifest} onProgress={onProgress} onReady={onReady} />
       {children}
