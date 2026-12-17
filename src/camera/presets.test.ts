@@ -79,6 +79,8 @@ describe('crowd keep-clear of preset eyes', () => {
     const { eye, target } = PRESETS['ent-f'];
     expect(eyeBlocks(eye, target, eye[0] + 1.43, eye[2] - 0.02)).toBe(true);
     expect(eyeBlocks(eye, target, eye[0], eye[2] + 0.9)).toBe(true);
+    expect(eyeBlocks(eye, target, eye[0] + 1.6, eye[2] + 1)).toBe(true);
+    expect(eyeBlocks(eye, target, eye[0] + 1, eye[2] + 1.6)).toBe(false);
     expect(eyeBlocks(eye, target, eye[0], eye[2] + 3)).toBe(false);
   });
 

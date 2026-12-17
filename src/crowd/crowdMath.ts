@@ -65,18 +65,26 @@ function sample(pick: () => [number, number], ok: (x: number, z: number) => bool
   throw new Error('no clear crowd slot');
 }
 
-/** Figure keep-clear around a camera eye: within EYE_CLEAR_M horizontally, or in the EYE_AHEAD_M strip toward the target. */
+/**
+ * Figure keep-clear around a camera eye: within EYE_CLEAR_M horizontally, within EYE_NEAR_M in view (a cropped giant),
+ * or in the EYE_AHEAD_M strip toward the target.
+ */
 export const EYE_CLEAR_M = 1.0;
+export const EYE_NEAR_M = 2.2;
+/** Cosine of 40°, just past half the 16:10 picture. */
+const IN_VIEW = 0.77;
 export const EYE_AHEAD_M = 8;
 export const EYE_STRIP_HALF_M = 0.6;
 
 export function eyeBlocks(eye: readonly number[], target: readonly number[], x: number, z: number): boolean {
   const dx = x - eye[0]!;
   const dz = z - eye[2]!;
-  if (Math.hypot(dx, dz) < EYE_CLEAR_M) return true;
+  const away = Math.hypot(dx, dz);
+  if (away < EYE_CLEAR_M) return true;
   const len = Math.hypot(target[0]! - eye[0]!, target[2]! - eye[2]!);
   if (len === 0) return false;
   const ahead = (dx * (target[0]! - eye[0]!) + dz * (target[2]! - eye[2]!)) / len;
+  if (away < EYE_NEAR_M && ahead > away * IN_VIEW) return true;
   const side = Math.abs(dx * (target[2]! - eye[2]!) - dz * (target[0]! - eye[0]!)) / len;
   return ahead > 0 && ahead < EYE_AHEAD_M && side < EYE_STRIP_HALF_M;
 }
