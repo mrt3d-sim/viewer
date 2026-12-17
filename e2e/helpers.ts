@@ -463,7 +463,8 @@ export const PERON_AIM = {
   trainBody: (trainX: number, track: number): Vec3 =>
     track === 1 ? [trainX - 38, 1.6, -5.1] : [trainX - 30, 2.5, 6.6],
   platform2Floor: [-10, 0.05, 4.4] as Vec3,
-  escalatorFoot: [-37.5, 0.9, -1.4] as Vec3,
+  /** The open lower end: the stair beside it covers the rest. */
+  escalatorFoot: [-38.5, 0.7, -1.4] as Vec3,
 };
 
 /** True when the 3D canvas, not the HUD, a popup or a toast, is topmost at the point. */

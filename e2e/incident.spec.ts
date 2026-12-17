@@ -174,7 +174,7 @@ test('critical, warning and info toasts read by icon and word; info expires', as
 });
 
 /** Lower steps of ESC-P1 seen from Peron and of ESC-P2 seen from the incident view. */
-const LOWER_STEPS: Record<Marked, Vec3> = { 'ESC-P1': [-37.5, 0.9, -1.4], 'ESC-P2': [-9.7, 0.9, -1.4] };
+const LOWER_STEPS: Record<Marked, Vec3> = { 'ESC-P1': [-38.2, 0.6, -1.4], 'ESC-P2': [-9.7, 0.9, -1.4] };
 
 /** A crop over the escalator's lower steps in a frame drawn now, seen from its view. */
 async function stepsShot(page: Page, id: Marked): Promise<string> {
