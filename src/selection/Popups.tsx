@@ -66,15 +66,14 @@ function toastRects(stack: HTMLElement | null, origin: DOMRect): Rect[] {
 /** Layer, canvas and HUD rects, with the toasts and camera presets popups keep off. */
 export function readLayout(canvas: HTMLElement): Layout {
   const origin = (document.querySelector('.popup-layer') ?? canvas).getBoundingClientRect();
-  const pills = relRect(document.querySelector('.hud-bottom-left'), origin);
   const toolbar = relRect(document.querySelector('.camera-toolbar'), origin);
   return {
     origin,
     canvas: canvas.getBoundingClientRect(),
     hudTop: relRect(document.querySelector('.header'), origin),
     chip: relRect(document.querySelector('.disclaimer-bar'), origin),
-    labels: relRect(document.querySelector('.crowd-labels'), origin),
-    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[pills, toolbar].filter((r) => r !== null)],
+    labels: relRect(document.querySelector('.occupancy-strip'), origin),
+    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[toolbar].filter((r) => r !== null)],
     panel: relRect(document.querySelector('.station-panel'), origin),
   };
 }
@@ -86,10 +85,9 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     const layer = document.querySelector('.popup-layer');
     const hud = document.querySelector('.header');
     const chipEl = document.querySelector('.disclaimer-bar');
-    const presets = document.querySelector('.hud-bottom-left');
     const toolbar = document.querySelector('.camera-toolbar');
     const panel = document.querySelector('.station-panel');
-    const labels = document.querySelector('.crowd-labels');
+    const labels = document.querySelector('.occupancy-strip');
     const stack = document.querySelector<HTMLElement>('.toast-stack');
     const measure = () => {
       layout.current = readLayout(gl.domElement);
@@ -97,7 +95,7 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     measure();
     window.addEventListener('resize', measure);
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    for (const el of [layer, hud, chipEl, presets, toolbar, panel, labels, stack, gl.domElement]) if (el && ro) ro.observe(el);
+    for (const el of [layer, hud, chipEl, toolbar, panel, labels, stack, gl.domElement]) if (el && ro) ro.observe(el);
     const mo = stack ? new MutationObserver(measure) : null;
     if (stack) mo?.observe(stack, { childList: true, characterData: true, subtree: true });
     return () => {

@@ -17,6 +17,7 @@ export type FacilityState = Schemas['FacilityState'];
 export type FacilityId = Schemas['FacilityId'];
 export type FacilityType = Schemas['FacilityType'];
 export type Incident = Schemas['Incident'];
+export type IncidentType = Schemas['IncidentType'];
 export type IncidentSpec = Schemas['IncidentSpec'];
 export type Departure = Schemas['Departure'];
 export type Clock = Schemas['Clock'];

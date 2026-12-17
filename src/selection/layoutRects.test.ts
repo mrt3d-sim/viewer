@@ -17,11 +17,11 @@ function box(className: string, rect: { left: number; top: number; width: number
 }
 
 describe('readLayout', () => {
-  it('reads the camera presets and the settled toasts as places for popups to keep off', () => {
+  it('reads the strip and the settled toasts as places for popups to keep off', () => {
     box('popup-layer', { left: 0, top: 0, width: 720, height: 780 });
     box('header', { left: 0, top: 0, width: 720, height: 105 });
     box('disclaimer-bar', { left: 0, top: 716, width: 720, height: 48 });
-    box('hud-bottom-left', { left: 16, top: 662, width: 259, height: 46 });
+    box('occupancy-strip', { left: 68, top: 600, width: 500, height: 104 });
     const stack = box('toast-stack', { left: 344, top: 121, width: 360, height: 580 });
     const toast = document.createElement('div');
     toast.className = 'toast';
@@ -37,11 +37,7 @@ describe('readLayout', () => {
     const layout = readLayout(canvas);
     expect(layout.hudTop?.bottom).toBe(105);
     expect(layout.chip).toEqual({ left: 0, top: 716, right: 720, bottom: 764 });
-    expect(layout.prefer).toEqual(
-      expect.arrayContaining([
-        { left: 16, top: 662, right: 275, bottom: 708 },
-        { left: 344, top: 193, right: 704, bottom: 257 },
-      ]),
-    );
+    expect(layout.labels).toEqual({ left: 68, top: 600, right: 568, bottom: 704 });
+    expect(layout.prefer).toEqual(expect.arrayContaining([{ left: 344, top: 193, right: 704, bottom: 257 }]));
   });
 });
