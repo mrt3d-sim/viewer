@@ -235,55 +235,15 @@ input {
   flex: 1;
 }
 
-.clocks {
-  display: flex;
-  flex: none;
-  border: var(--hairline) solid var(--grid);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-}
-
 .clock {
-  display: grid;
-  padding: 2px var(--space-3) 3px;
-}
-
-.clock + .clock {
-  border-left: var(--hairline) solid var(--grid);
-}
-
-.clock-label {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-.clock-value {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  flex: none;
   font-size: var(--text-clock);
-  line-height: 24px;
-  font-weight: 600;
+  line-height: 26px;
+  font-weight: 500;
   font-stretch: 82%;
   font-variation-settings: 'wdth' var(--wdth-condensed);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.clock-tag {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-info);
-  background: var(--surface-2);
-  font-size: var(--text-xs);
-  line-height: 18px;
-  font-weight: 600;
-}
-
-.clock-tag[data-paused='true'] {
-  background: var(--warn-tint);
-  color: var(--warn-text);
 }
 
 .header-tools-wrap {
@@ -364,16 +324,15 @@ input {
   box-shadow: 0 0 0 var(--hairline) var(--grid);
 }
 
-/* Mode chip: dashed = recording, solid = live; the word always says which (NFR-22). */
+/* Mode chip: dashed = recording, solid = any other mode; the word always says which (NFR-22). */
 .mode-chip {
   padding: 0 var(--space-3);
-  border: var(--hairline) dashed var(--border-control);
+  border: var(--hairline) solid var(--border-control);
   font-weight: 500;
 }
 
-.mode-chip[data-tone='ok'],
-.mode-chip[data-tone='crit'] {
-  border-style: solid;
+.mode-chip[data-mode='recording'] {
+  border-style: dashed;
 }
 
 .mode-chip > svg {
@@ -396,6 +355,11 @@ input {
 .mode-chip[data-tone='ok'] .mode-dot {
   background: var(--ok-signal);
   box-shadow: 0 0 0 3px var(--ok-tint);
+}
+
+.mode-chip[data-tone='warn'] .mode-dot {
+  background: var(--warn-signal);
+  box-shadow: 0 0 0 3px var(--warn-tint);
 }
 
 .mode-chip[data-tone='crit'] .mode-dot {
@@ -570,6 +534,19 @@ input {
   scrollbar-color: var(--border-control) transparent;
 }
 
+.mode-explainer {
+  padding: var(--space-4);
+  overflow: auto;
+}
+
+/* At peek the sheet is too short for it and clips its content: the explainer stands on top of the sheet instead. */
+.bottom-sheet[data-snap='peek'] .mode-explainer {
+  position: fixed;
+  top: auto;
+  right: var(--space-3);
+  bottom: calc(var(--disclaimer-h, 44px) + var(--sheet-h, 0px) + var(--space-2));
+}
+
 .mode-explainer p {
   margin: 0 0 var(--space-3);
   text-wrap: pretty;
@@ -602,7 +579,38 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
-.mode-explainer .mode-simulated {
+.mode-return {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.mode-return .btn-small[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.mode-result {
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.mode-result[data-tone='ok'] {
+  color: var(--ok-text);
+}
+
+.mode-result[data-tone='warn'] {
+  color: var(--warn-text);
+}
+
+.mode-result[data-tone='crit'] {
+  color: var(--crit-text);
+}
+
+.mode-explainer .mode-note {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -1675,6 +1683,16 @@ kbd {
   text-overflow: ellipsis;
 }
 
+.panel-empty b {
+  display: block;
+  color: var(--text);
+}
+
+/* The waiting KPI is in the peek row, so two are left here (G2). */
+.sheet-more .kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .sheet-kpis .kpi-label {
   min-height: 0;
   display: inline-flex;
@@ -1884,6 +1902,7 @@ kbd {
 }
 
 .strip-plot {
+  position: relative;
   min-width: 0;
   overflow: hidden;
 }
@@ -1891,6 +1910,24 @@ kbd {
 .strip-plot svg {
   display: block;
   overflow: visible;
+}
+
+.strip-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .g-grid {
@@ -2328,7 +2365,7 @@ kbd {
   }
 }
 
-/* Mobile (< 600 px, DESIGN Layout): mark, clocks and a menu button; the tools open as a panel under it. */
+/* Mobile (< 600 px, DESIGN Layout): mark, clock and a menu button; the tools open as a panel under it. */
 @media (width < 600px) {
   .station-chip {
     display: none;
@@ -2340,10 +2377,6 @@ kbd {
   }
 
   .clock {
-    padding: 2px var(--space-2);
-  }
-
-  .clock-value {
     font-size: var(--text-md);
     line-height: 20px;
   }

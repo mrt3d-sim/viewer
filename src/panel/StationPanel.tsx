@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, OctagonX, PanelRightClose, PanelRightOpen, TrainFront, TriangleAlert, WifiOff } from 'lucide-react';
+import { ChevronRight, CircleCheck, DoorClosed, OctagonX, PanelRightClose, PanelRightOpen, TrainFront, TriangleAlert, WifiOff } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { alertText } from '../alerts/alertText';
 import type { FacilityId, Snapshot, Train } from '../contracts/types';
@@ -13,6 +13,7 @@ import { HEADER_ICON } from '../selection/Popup';
 import { targetKey, type SelectionTarget } from '../selection/selection';
 import { useSelection } from '../selection/SelectionProvider';
 import { useStation, useStationStore, useStationThrottled } from '../state/StoreProvider';
+import { isClosed } from '../state/simTime';
 import type { AppConfig } from '../config';
 import { useHeightVar } from '../hud/heightVar';
 import { PHONE_QUERY, useMedia } from '../hud/useMedia';
@@ -238,6 +239,8 @@ export function StationPanel({
         : null;
   const chip = attention ? (
     <StatusBadge tone={attention.tone} icon={attention.icon} label={attention.label} />
+  ) : snapshot && isClosed(snapshot) ? (
+    <StatusBadge tone="muted" icon={DoorClosed} label={t('closed.title')} />
   ) : (
     <StatusBadge tone="ok" icon={CircleCheck} label={t('panel.normal')} />
   );
@@ -317,7 +320,7 @@ export function StationPanel({
       {!snapshot ? (
         <Skeleton label={offline ? null : t('panel.loading')} />
       ) : tab === 'station' ? (
-        <StationTab s={snapshot} k={kpis(buffer, snapshot)} row={row} lang={lang} />
+        <StationTab s={snapshot} k={kpis(buffer, snapshot)} row={row} lang={lang} phone={phone} />
       ) : tab === 'trains' ? (
         <TrainsTab s={snapshot} row={row} />
       ) : tab === 'facilities' ? (
@@ -420,20 +423,23 @@ function InService() {
 
 type RowProps = (target: SelectionTarget) => { 'data-target': string; 'aria-pressed': boolean; onClick(): void };
 
-function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpis>; row: RowProps; lang: string }) {
+function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typeof kpis>; row: RowProps; lang: string; phone: boolean }) {
   const { t } = useI18n();
   const next = nextDepartures(s);
   const delta = k.waitingDelta;
   return (
     <>
       <dl className="kpis">
-        <div className="kpi">
-          <dt className="kpi-label">{t('kpi.waiting')}</dt>
-          <dd className="kpi-value num">{k.waiting.toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB')}</dd>
-          <dd className="kpi-note" data-tone={delta !== null && delta > 0 ? 'warn' : undefined}>
-            {delta === null ? t('kpi.delta.pending', { t: k.deltaFrom === null ? '—' : formatHm(k.deltaFrom, lang) }) : t('kpi.delta', { sign: delta > 0 ? '▲' : delta < 0 ? '▼' : '=', n: Math.abs(delta) })}
-          </dd>
-        </div>
+        {/* The sheet's peek row above already carries it (G2). */}
+        {phone ? null : (
+          <div className="kpi">
+            <dt className="kpi-label">{t('kpi.waiting')}</dt>
+            <dd className="kpi-value num">{k.waiting.toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB')}</dd>
+            <dd className="kpi-note" data-tone={delta !== null && delta > 0 ? 'warn' : undefined}>
+              {delta === null ? t('kpi.delta.pending', { t: k.deltaFrom === null ? '—' : formatHm(k.deltaFrom, lang) }) : t('kpi.delta', { sign: delta > 0 ? '▲' : delta < 0 ? '▼' : '=', n: Math.abs(delta) })}
+            </dd>
+          </div>
+        )}
         <div className="kpi">
           <dt className="kpi-label">{t('kpi.departures')}</dt>
           <dd className="kpi-value num">{k.departed}</dd>
@@ -477,7 +483,11 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
 
       <section className="panel-sect" aria-labelledby="panel-next">
         <h3 id="panel-next">{t('panel.next_departures')}</h3>
-        {next.length === 0 ? (
+        {isClosed(s) ? (
+          <p className="panel-empty">
+            <b>{t('closed.title')}</b> {t('closed.hint')}
+          </p>
+        ) : next.length === 0 ? (
           <p className="panel-empty">{t('panel.next.none')}</p>
         ) : (
           <ul className="panel-rows">
@@ -486,7 +496,7 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
                 <button type="button" className="panel-row next-row" {...row({ kind: 'train', id: tr.id })}>
                   <b className="cond">{tr.id}</b>
                   <span>{trainLine(t, tr)}</span>
-                  <span className="num">{tr.scheduled_departure}</span>
+                  <span className="num">{formatHm(tr.scheduled_departure, lang, true)}</span>
                 </button>
               </li>
             ))}
@@ -526,7 +536,7 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
 function TrainsTab({ s, row }: { s: Snapshot; row: RowProps }) {
   const { t } = useI18n();
   const trains = [...s.trains].sort((a, b) => a.scheduled_departure.localeCompare(b.scheduled_departure));
-  if (trains.length === 0) return <p className="panel-empty">{t('panel.trains.none')}</p>;
+  if (trains.length === 0) return <p className="panel-empty">{t(isClosed(s) ? 'closed.title' : 'panel.trains.none')}</p>;
   return (
     <ul className="panel-rows">
       {trains.map((tr) => (
@@ -585,7 +595,7 @@ function FacilitiesTab({ s, row }: { s: Snapshot; row: RowProps }) {
 }
 
 function IncidentsTab({ s, alerts, onFly }: { s: Snapshot; alerts: Snapshot['alerts']; onFly(t: SelectionTarget): void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const active = s.incidents.filter((i) => !i.cleared_at);
   if (active.length === 0) return <p className="panel-empty">{t('panel.incidents.none')}</p>;
   return (
@@ -604,7 +614,7 @@ function IncidentsTab({ s, alerts, onFly }: { s: Snapshot; alerts: Snapshot['ale
               <span className="incident-text">{alert ? alertText(t, alert) : t(`incident.type.${i.type}`)}</span>
               <span className="incident-meta">
                 {alert ? `${t(`alert.severity.${alert.severity}`)} · ` : ''}
-                {t('panel.since_sim', { t: i.started_at })}
+                {t('panel.since_sim', { t: formatHm(i.started_at, lang, true) })}
               </span>
             </span>
             {target ? (

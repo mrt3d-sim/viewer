@@ -40,8 +40,8 @@ measurements are not recorded yet.
 
 - Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5174 in desktop Chrome
   (viewport 1280×800 or larger, or about 720 px wide beside the dashboard). No API needed.
-- Faster playback: http://localhost:5174/?mockRate=10 plays the fixture at 10x; the banner shows the
-  rate when it is not 1.
+- Faster playback: http://localhost:5174/?mockRate=10 plays the fixture at 10x; the "Rekaman"
+  popover shows the rate.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion
   repo `platform`, members only).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
@@ -100,7 +100,7 @@ public source.
 | Crowd rings | The crowd-level ring under each platform figure shows only while that platform is selected, thin and at 55 % opacity; the crowd labels always carry the level | owner review v2 |
 | Mirrors | `SHELL-mirrors` reflect one 256² cube capture from inside the partition (x 11.9, eye height), taken once on the first solid frame with trains, markers, the partition and the mirrors hidden | assets handoff 2026-12-16, NFR-01 |
 | Interior clear colour | Inside the shell the clear colour is `mat.wall-white`; the cutaway keeps the page colour. `shell.glb` positions are quantized per mesh (~5 mm steps over the 324 m passages), so shared corners can leave sub-pixel cracks that otherwise read as dark lines (owner review v2, shot 08) | assets dist `KHR_mesh_quantization` |
-| HUD clock | Labelled `Waktu simulasi` / `Simulation time`; the speed beside it is the rate on screen: the simulation multiplier, times `mockRate` in a recording | owner review v2 |
+| HUD clock | One clock, the stream's `sim_time` as `07.08.58 WIB` / `07:08:58 WIB`; the viewer never reads the device clock. A chip says when it is not real time (`Rekaman`, `Dijeda`, `Simulasi N×`); N is the rate on screen: the simulation multiplier, times `mockRate` in a recording | platform decision 111 |
 | Side-by-side window | From 720 px wide the viewer is supported beside the dashboard (an exception to NFR-20's 1280 px floor). Below an aspect of 16:10 the vertical field of view widens so that the presets keep what 1280×800 shows from side to side (86° at 720×900, at most 100°). Below 1280 px the sign band wraps and the camera presets stand above the disclaimer chip | owner decision 2026-11-22 (2A), PRD Demo script steps 3–6 |
 | Platform camera pose | Eye (−45, 1.8, 3.5), target (−31, 1, −1): the foot of the escalator group, from the assets layout v2 phase 1 report "Suggested camera targets". Other presets (concourse, entrances A, B, E) come from the same report; scissors is `proposed`. Owner review v2: paid area = review shot 14 (the GATE-1 line with its wide gate); entrances C, D and F re-aimed at their passage and stair or escalator; `Insiden`, `Bangku peron`, `Lift & kursi roda` and `Gate lebar` added (`assumption`) | assets layout v2 report, VIEW-11 |
 | Overview cutaway | Overview eye (−150, 60, 55), target (−56.8, 6, 0). `SHELL-baffles`, `SHELL-concourse-ceiling`, `SHELL-platform-ceiling`, `SHELL-led-strips`, `SHELL-passage-ceiling` and `SHELL-street` are hidden; `SHELL-concourse-floor`, `SHELL-concourse-walls`, `SHELL-platform-walls`, `SHELL-passage-floor`, `SHELL-passage-walls`, `SHELL-wells` and `SHELL-tactile` are at opacity 0.12 without depth write. It is on for every flight and while the eye is outside the two levels; inside the concourse or platform level the shell is solid. Hidden and ghosted parts do not block picking. Escalators and stairs pick on their side profile, not their whole box | owner decision 2026-11-22 "full cutaway as probed", picking must work in it |

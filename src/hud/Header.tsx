@@ -9,13 +9,13 @@ import { LanguageMenu } from '../i18n/LanguageMenu';
 import type { SelectionTarget } from '../selection/selection';
 import { useTheme } from '../theme/theme';
 import { AlertsBell } from './AlertsBell';
-import { Clocks } from './Clocks';
+import { Clock } from './Clock';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
 import { ModeChip } from './ModeChip';
 import { ThemeMenu } from './ThemeMenu';
 
-/** Header (DESIGN, direction B): mark, station, clock pair, mode chip, bell, language, theme, dashboard link. */
+/** Header (DESIGN, direction B): mark, station, clock, mode chip, bell, language, theme, dashboard link. */
 export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: (target: SelectionTarget) => void; onRetry?: (() => void) | undefined }) {
   const { t } = useI18n();
   const { resolved } = useTheme();
@@ -44,7 +44,7 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
         <span className="station-name">{t('station.bhi')}</span>
       </div>
       <span className="header-spacer" />
-      <Clocks config={config} />
+      <Clock config={config} />
       <div className="header-tools-wrap" ref={tools}>
         <button
           ref={toggle}

@@ -47,7 +47,7 @@ describe('Toasts', () => {
     const toast = screen.getByRole('status');
     expect(toast.textContent).toContain('Eskalator 2, peron tidak beroperasi');
     expect(toast.textContent).toContain('Peringatan');
-    expect(toast.textContent).toContain('07.05.00 waktu simulasi');
+    expect(toast.textContent).toContain('07.05.00');
     fireEvent.click(screen.getByText('en'));
     expect(screen.getByRole('status').textContent).toContain('Escalator 2, platform out of service');
     expect(screen.getByRole('status').textContent).toContain('Warning');

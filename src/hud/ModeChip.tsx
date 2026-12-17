@@ -1,34 +1,74 @@
 import { Info, RotateCw } from 'lucide-react';
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { AppConfig } from '../config';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
-import type { ConnectionStatus } from '../state/store';
+import { returnToRealtime, type ControlOutcome } from '../source/control';
 import { useStation } from '../state/StoreProvider';
-import { useSpeed } from './Clocks';
 import { useDismiss } from './Menu';
+import { useMode } from './mode';
 
-const MODE: Record<ConnectionStatus, { label: MessageKey; title: MessageKey; body: MessageKey; tone: string }> = {
-  mock: { label: 'mode.mock', title: 'mode.mock.title', body: 'mode.mock.body', tone: 'info' },
-  connected: { label: 'mode.live', title: 'mode.live', body: 'mode.live.body', tone: 'ok' },
-  connecting: { label: 'mode.connecting', title: 'mode.connecting', body: 'mode.connecting.body', tone: 'neutral' },
-  disconnected: { label: 'mode.disconnected', title: 'mode.disconnected', body: 'mode.disconnected.body', tone: 'crit' },
+/** DESIGN "Controls panel": an API result shows inline for 4 s. */
+const RESULT_MS = 4000;
+const RESULT: Record<ControlOutcome, { key: MessageKey; tone: string }> = {
+  ack: { key: 'mode.return.ack', tone: 'ok' },
+  timeout: { key: 'control.timeout', tone: 'warn' },
+  unreachable: { key: 'control.unreachable', tone: 'crit' },
+  replay_mode: { key: 'control.replay_mode', tone: 'crit' },
+  rejected: { key: 'control.rejected', tone: 'crit' },
 };
 
-/** Mode chip + explainer (DESIGN): recording / live / connection state; click explains mode, speed and day type. */
+/** "Kembali ke waktu nyata" with its result; off (but still focusable) once the clock follows real time. */
+function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
+  const { t } = useI18n();
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<ControlOutcome | null>(null);
+  useEffect(() => {
+    if (!outcome) return;
+    const timer = setTimeout(() => setOutcome(null), RESULT_MS);
+    return () => clearTimeout(timer);
+  }, [outcome]);
+  const off = pending || done;
+  const run = async () => {
+    if (off) return;
+    setPending(true);
+    setOutcome(null);
+    setOutcome(await returnToRealtime(config.apiBaseUrl));
+    setPending(false);
+  };
+  return (
+    <div className="mode-return">
+      <button type="button" className="btn-small" aria-disabled={off} onClick={() => void run()}>
+        {t('mode.return')}
+      </button>
+      <span role="status">
+        {outcome ? (
+          <span className="mode-result" data-tone={RESULT[outcome].tone}>
+            {t(RESULT[outcome].key)}
+          </span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Mode chip + explainer (DESIGN, decision 111): shown only when the clock is not real time or the connection is down.
+ * An open explainer outlives the switch to real time, so the result of its own action can still be read.
+ */
 export function ModeChip({ config, onRetry }: { config: AppConfig; onRetry?: (() => void) | undefined }) {
   const { t } = useI18n();
-  const connection = useStation((s) => s.connection);
   const clock = useStation((s) => s.station?.snapshot.clock ?? null);
-  const speed = useSpeed(config);
+  const { kind, label, tone, speed } = useMode(config);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root, button);
-  const mode = MODE[connection];
+  if (kind === 'realtime' && !open) return null;
+  const rate = t('hud.speed', { n: speed });
   const retry =
-    connection === 'disconnected' && onRetry ? (
+    kind === 'disconnected' && onRetry ? (
       <button type="button" className="btn-small retry-btn" aria-label={t('conn.retry.label')} onClick={onRetry}>
         <RotateCw size={14} aria-hidden="true" />
         {t('conn.retry')}
@@ -41,32 +81,35 @@ export function ModeChip({ config, onRetry }: { config: AppConfig; onRetry?: (()
         ref={button}
         type="button"
         className="mode-chip"
-        data-tone={mode.tone}
+        data-tone={tone}
+        data-mode={kind}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="mode-dot" aria-hidden="true" />
-        <span className="mode-label">{t(mode.label)}</span>
+        <span className="mode-label">{label}</span>
         <Info size={16} aria-hidden="true" />
       </button>
       {retry}
       {open ? (
         <div className="menu mode-explainer" role="dialog" id={id} aria-labelledby={`${id}-title`}>
           <h2 id={`${id}-title`} className="mode-explainer-title">
-            {t(mode.title)}
+            {label}
           </h2>
-          <p>{t(mode.body, { speed: t('hud.speed', { n: speed ?? 1 }) })}</p>
+          <p>{t(`mode.${kind}.body`, { speed: rate })}</p>
           {clock ? (
             <dl className="mode-facts">
               <dt>{t('mode.speed')}</dt>
-              <dd>{clock.paused ? t('hud.paused') : t('hud.speed', { n: speed ?? 1 })}</dd>
+              <dd>{kind === 'paused' ? label : rate}</dd>
               <dt>{t('mode.daytype')}</dt>
               <dd>{t(`daytype.${clock.day_type}`)}</dd>
             </dl>
           ) : null}
-          <p className="mode-simulated">{t('mode.simulated')}</p>
+          {kind === 'recording' ? <p>{t('mode.golive')}</p> : null}
+          {kind === 'simulated' || kind === 'paused' || kind === 'realtime' ? <ReturnAction config={config} done={kind === 'realtime'} /> : null}
+          <p className="mode-note">{t('mode.note')}</p>
           {retry}
         </div>
       ) : null}

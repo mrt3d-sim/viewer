@@ -29,7 +29,7 @@ function readEnum(name: string): string[] {
 }
 
 /** Key families built from a template in the source. */
-const DYNAMIC_PREFIXES = ['lang.', 'train.state.', 'crowd.', 'alert.severity.', 'facility.type.', 'level.inline.', 'daytype.', 'panel.tab.', 'incident.type.'];
+const DYNAMIC_PREFIXES = ['lang.', 'train.state.', 'crowd.', 'alert.severity.', 'facility.type.', 'level.inline.', 'daytype.', 'mode.', 'panel.tab.', 'incident.type.'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -40,11 +40,11 @@ function sourceFiles(dir: string): string[] {
 }
 
 const REQUIRED = [
-  'app.title', 'hud.speed', 'hud.paused', 'splash.loading', 'splash.progress', 'camera.group',
+  'app.title', 'hud.speed', 'hud.clock', 'splash.loading', 'splash.progress', 'camera.group',
   'camera.overview', 'camera.concourse', 'camera.platform', 'popup.close', 'popup.train.title',
   'popup.field.state', 'popup.field.track', 'popup.field.load', 'popup.field.delay',
   'popup.field.type', 'popup.field.status', 'popup.field.incident', 'popup.incident.none',
-  'nav.web', 'nav.dashboard', 'scene.label', 'alerts.resolved', 'hud.sim_time', 'hud.wib', 'mode.mock', 'mode.live',
+  'nav.web', 'nav.dashboard', 'scene.label', 'alerts.resolved', 'hud.wib', 'closed.title', 'mode.return',
   'facility.name', 'level.inline.concourse', 'level.inline.platform',
 ];
 
