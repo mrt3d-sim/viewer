@@ -2,7 +2,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 /**
- * Closes on Escape (focus back to the trigger), on a pointer press outside `root` and when focus leaves it. Escape is
+ * Closes on Escape (focus back to the trigger), on a pointer press outside `root` and `trigger` and when focus leaves them. Escape is
  * consumed, so only the innermost open layer closes and the 3D popups (SelectionProvider) keep theirs for the next press.
  */
 export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, trigger: RefObject<HTMLElement | null>): void {
@@ -15,7 +15,7 @@ export function useDismiss(open: boolean, close: () => void, root: RefObject<HTM
       trigger.current?.focus();
     };
     const outside = (e: Event) => {
-      if (!root.current?.contains(e.target as Node)) close();
+      if (![root, trigger].some((r) => r.current?.contains(e.target as Node))) close();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', outside);

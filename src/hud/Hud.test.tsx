@@ -9,6 +9,7 @@ import { createStationStore, type ConnectionStatus } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { Clock } from './Clock';
 import { Hud } from './Hud';
+import { ModePopoverProvider } from './ModePopover';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
 import type { ComponentProps } from 'react';
@@ -59,13 +60,15 @@ describe('Hud', () => {
     render(
       <I18nProvider initialLang={lang}>
         <StoreProvider store={store}>
-          <Clock config={config} />
+          <ModePopoverProvider>
+            <Clock config={config} />
+          </ModePopoverProvider>
         </StoreProvider>
       </I18nProvider>,
     );
-    const group = screen.getByRole('group');
-    expect(group.textContent).toBe(text);
-    expect(group.getAttribute('aria-label')).toBe(lang === 'id' ? 'Jam 07.08 WIB, Simulasi 10×' : 'Clock 07:08 WIB, Simulation 10×');
+    const clock = screen.getByRole('button');
+    expect(clock.textContent).toBe(text);
+    expect(clock.getAttribute('aria-label')).toBe(lang === 'id' ? 'Jam 07.08 WIB, Simulasi 10×' : 'Clock 07:08 WIB, Simulation 10×');
   });
 
   it.each([
@@ -84,7 +87,7 @@ describe('Hud', () => {
 
   it('a fixture without a mode reads as a recording; its popover shows the rate and how to go live, no action', () => {
     mount({ mockMode: true, mockRate: 10 }, 'mock');
-    fireEvent.click(screen.getByRole('button', { name: /Rekaman/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rekaman' }));
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('600×');
     expect(dialog.textContent).toContain(id['mode.golive']);
@@ -93,7 +96,71 @@ describe('Hud', () => {
     expect(screen.queryByRole('button', { name: id['mode.return'] })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: /Rekaman/ })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Rekaman' })).toHaveFocus();
+  });
+
+  const clockButton = () => screen.getByRole('button', { name: /^Jam / });
+  const REALTIME = { clock: { ...CLOCK, multiplier: 1, mode: 'realtime' } } as const;
+
+  it('real time: the clock opens the popover with the day type and the note, no action and no chip', () => {
+    const { store } = mount({}, 'connected');
+    act(() => void store.receive(makeSnapshot(101, REALTIME)));
+    expect(clockButton().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(clockButton());
+    const dialog = screen.getByRole('dialog', { name: id['mode.realtime'] });
+    expect(clockButton().getAttribute('aria-expanded')).toBe('true');
+    expect(dialog).toHaveFocus();
+    expect(dialog.textContent).toContain(id['daytype.weekday']);
+    expect(dialog.textContent).toContain(id['mode.note']);
+    expect(dialog.querySelector('button')).toBeNull();
+    expect(document.querySelector('.mode-chip')).toBeNull();
+    act(() => void store.receive(makeSnapshot(102, { sim_time: '00:00:00', clock: { ...REALTIME.clock, day_type: 'weekend_holiday' } })));
+    expect(dialog.textContent).toContain(id['daytype.weekend_holiday']);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(clockButton()).toHaveFocus();
+  });
+
+  it('the chip and the clock share one popover, anchored to the clock; a press on the chip also closes it', () => {
+    mount({}, 'connected');
+    const chip = screen.getByRole('button', { name: 'Simulasi 60×' });
+    fireEvent.click(clockButton());
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(chip.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.pointerDown(chip);
+    fireEvent.click(chip);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.pointerDown(chip);
+    fireEvent.click(chip);
+    expect(clockButton().parentElement).toContainElement(screen.getByRole('dialog'));
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a chip that goes while focused hands focus to the clock', () => {
+    const { store } = mount({}, 'connected');
+    act(() => screen.getByRole('button', { name: 'Simulasi 60×' }).focus());
+    act(() => void store.receive(makeSnapshot(101, REALTIME)));
+    expect(document.querySelector('.mode-chip')).toBeNull();
+    expect(clockButton()).toHaveFocus();
+  });
+
+  it('focus elsewhere stays there when the chip goes', () => {
+    const { store } = mount({}, 'connected');
+    const link = screen.getByRole('link', { name: id['nav.dashboard'] });
+    act(() => link.focus());
+    act(() => void store.receive(makeSnapshot(101, REALTIME)));
+    expect(link).toHaveFocus();
+  });
+
+  it('closing the popover after its chip is gone focuses the clock', () => {
+    const { store } = mount({}, 'connected');
+    fireEvent.click(screen.getByRole('button', { name: 'Simulasi 60×' }));
+    act(() => void store.receive(makeSnapshot(101, REALTIME)));
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(clockButton()).toHaveFocus();
   });
 
   it.each(['realtime', 'simulated', 'recording'] as const)('a lost connection shows in mode %s, without the return action', (mode) => {
@@ -106,29 +173,41 @@ describe('Hud', () => {
   });
 
   describe('"Kembali ke waktu nyata"', () => {
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
 
     const openReturn = () => {
       const view = mount({}, 'connected');
-      fireEvent.click(screen.getByRole('button', { name: /Simulasi 60×/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Simulasi 60×' }));
       return { ...view, action: screen.getByRole('button', { name: 'Kembali ke waktu nyata' }) };
     };
 
-    it('posts once; the popover keeps the result after the chip would go, then the chip is gone', async () => {
+    it('posts once; the chip and the action go, focus moves to the clock, the result stays readable for 4 s', async () => {
+      vi.useFakeTimers();
       let answer: (r: Response) => void = () => undefined;
       const fetched = vi.fn(() => new Promise<Response>((r) => (answer = r)));
       vi.stubGlobal('fetch', fetched);
       const { store, action } = openReturn();
+      act(() => action.focus());
       fireEvent.click(action);
       fireEvent.click(action);
       expect(fetched).toHaveBeenCalledTimes(1);
       expect(fetched).toHaveBeenCalledWith('http://api/api/v1/control/realtime', expect.objectContaining({ method: 'POST' }));
-      act(() => void store.receive(makeSnapshot(101, { clock: { ...CLOCK, multiplier: 1, mode: 'realtime' } })));
-      await act(async () => answer(new Response('{}')));
-      expect(screen.getByRole('dialog').textContent).toContain(id['mode.return.ack']);
-      expect(action.getAttribute('aria-disabled')).toBe('true');
-      fireEvent.keyDown(document, { key: 'Escape' });
+      act(() => void store.receive(makeSnapshot(101, REALTIME)));
       expect(document.querySelector('.mode-chip')).toBeNull();
+      expect(action).not.toBeInTheDocument();
+      expect(clockButton()).toHaveFocus();
+      await act(async () => answer(new Response('{}')));
+      const dialog = screen.getByRole('dialog');
+      act(() => void vi.advanceTimersByTime(3900));
+      expect(dialog.textContent).toContain(id['mode.return.ack']);
+      act(() => void vi.advanceTimersByTime(200));
+      expect(dialog.textContent).not.toContain(id['mode.return.ack']);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(clockButton()).toHaveFocus();
     });
 
     it.each([
@@ -163,7 +242,7 @@ describe('Hud', () => {
 
   it('a popover closes when focus moves out of it', () => {
     mount({}, 'mock');
-    fireEvent.click(screen.getByRole('button', { name: /Rekaman/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rekaman' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.focusIn(screen.getByRole('link', { name: id['nav.dashboard'] }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -251,7 +330,7 @@ describe('Hud', () => {
     expect(document.querySelector('.disclaimer-bar')).toBe(bar);
     expect(bar.textContent).toContain(en['disclaimer.en']);
     expect(bar.textContent).not.toContain(id['disclaimer.id']);
-    expect(screen.getByRole('group', { name: /^Clock 07:00 WIB/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Clock 07:00 WIB/ })).toBeTruthy();
   });
 
   it('theme menu persists the choice and sets data-theme', () => {

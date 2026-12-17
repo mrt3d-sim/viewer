@@ -6,6 +6,7 @@ import type { SelectionTarget } from '../selection/selection';
 import { CameraToolbar } from './CameraToolbar';
 import { DisclaimerBar } from './DisclaimerBar';
 import { Header } from './Header';
+import { ModePopoverProvider } from './ModePopover';
 import { OccupancyStrip } from '../strip/OccupancyStrip';
 import { PHONE_QUERY, useMedia } from './useMedia';
 
@@ -33,7 +34,7 @@ export function Hud({
   // Capture mode (decision 75): only the disclaimer stays over the scene.
   if (config.capture) return <DisclaimerBar measure />;
   return (
-    <>
+    <ModePopoverProvider>
       <Header config={config} onFly={onFly} onRetry={onRetry} />
       <div className="hud">
         <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} />
@@ -41,6 +42,6 @@ export function Hud({
         <StationPanel config={config} onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />
       </div>
       <DisclaimerBar measure />
-    </>
+    </ModePopoverProvider>
   );
 }

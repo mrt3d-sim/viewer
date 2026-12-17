@@ -44,7 +44,7 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
         <span className="station-name">{t('station.bhi')}</span>
       </div>
       <span className="header-spacer" />
-      <Clock config={config} />
+      <Clock config={config} onRetry={onRetry} />
       <div className="header-tools-wrap" ref={tools}>
         <button
           ref={toggle}

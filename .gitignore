@@ -17,6 +17,7 @@ public/dotlottie/
 test-results/
 playwright-report/
 dist-live/
+dist-dev/
 .vitest/
 .playwright-mcp/
 work/

@@ -136,9 +136,12 @@ export function SheetPeek({
   return (
     <div className="sheet-peek">
       <div className="sheet-title-row">
-        <h2 id={titleId} className="panel-title" title={t('station.bhi')}>
-          {t('station.bhi.short')}
-        </h2>
+        <div className="panel-heading">
+          <h2 id={titleId} className="panel-title" title={t('station.bhi')}>
+            {t('station.bhi.short')}
+          </h2>
+          {s ? <p className="panel-daytype">{t(`daytype.${s.clock.day_type}`)}</p> : null}
+        </div>
         {chip}
         <ModeChip config={config} onRetry={onRetry} />
       </div>

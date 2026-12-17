@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -8,11 +8,12 @@ import { SelectionProvider } from '../selection/SelectionProvider';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore } from '../state/store';
 import { makeSnapshot } from '../state/testMessages';
+import { ModePopoverProvider } from '../hud/ModePopover';
 import { StationPanel } from './StationPanel';
 
 const config = { mockMode: true, mockRate: 1 } as AppConfig;
 
-function mount(over: Partial<Snapshot> = {}) {
+function mountWithStore(over: Partial<Snapshot> = {}) {
   const store = createStationStore();
   store.receive(
     makeSnapshot(100, {
@@ -28,13 +29,17 @@ function mount(over: Partial<Snapshot> = {}) {
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <SelectionProvider store={selection}>
-          <StationPanel config={config} onFly={() => undefined} />
+          <ModePopoverProvider>
+            <StationPanel config={config} onFly={() => undefined} />
+          </ModePopoverProvider>
         </SelectionProvider>
       </StoreProvider>
     </I18nProvider>,
   );
-  return selection;
+  return { store, selection };
 }
+
+const mount = (over?: Partial<Snapshot>) => mountWithStore(over).selection;
 
 beforeEach(() => {
   localStorage.clear();
@@ -74,8 +79,37 @@ describe('StationPanel', () => {
     expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
+  const CLOCK = { day_type: 'weekday', multiplier: 1, paused: false, seed: 42 } as const;
+  const PHONE = (q: string) => ({ matches: q.includes('600px'), addEventListener() {}, removeEventListener() {} });
+
+  describe.each(['dock', 'sheet'] as const)('day type in the %s header', (kind) => {
+    beforeEach(() => {
+      if (kind === 'sheet') vi.stubGlobal('matchMedia', PHONE);
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const header = () => document.querySelector(kind === 'sheet' ? '.sheet-title-row' : '.panel-head')!;
+
+    it.each([
+      ['real time', { mode: 'realtime' }],
+      ['simulated', { mode: 'simulated', multiplier: 10 }],
+      ['paused', { mode: 'simulated', paused: true }],
+      ['recording', { mode: 'recording' }],
+    ] as const)('%s', (_name, over) => {
+      mount({ clock: { ...CLOCK, ...over } });
+      expect(header().textContent).toContain('Hari kerja');
+    });
+
+    it('changes at midnight', async () => {
+      const { store } = mountWithStore({ sim_time: '23:59:59', clock: { ...CLOCK, mode: 'realtime' } });
+      expect(header().textContent).toContain('Hari kerja');
+      act(() => void store.receive(makeSnapshot(101, { sim_time: '00:00:00', clock: { ...CLOCK, mode: 'realtime', day_type: 'weekend_holiday' } })));
+      await waitFor(() => expect(header().textContent).toContain('Akhir pekan/libur'));
+      expect(header().textContent).not.toContain('Hari kerja');
+    });
+  });
+
   it('phone sheet: "Menunggu di peron" shows once, in the peek row (G2)', () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('600px'), addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('matchMedia', PHONE);
     localStorage.setItem('sheet', 'half');
     mount(CLOSED);
     expect(document.querySelector('.bottom-sheet')).not.toBeNull();

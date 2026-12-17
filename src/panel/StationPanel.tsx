@@ -351,9 +351,12 @@ export function StationPanel({
   return (
     <aside ref={aside} className="station-panel" data-expanded="true" aria-labelledby={`${id}-title`} id={id}>
       <header className="panel-head">
-        <h2 id={`${id}-title`} className="panel-title">
-          {t('station.bhi')}
-        </h2>
+        <div className="panel-heading">
+          <h2 id={`${id}-title`} className="panel-title">
+            {t('station.bhi')}
+          </h2>
+          {snapshot ? <p className="panel-daytype">{t(`daytype.${snapshot.clock.day_type}`)}</p> : null}
+        </div>
         {snapshot ? chip : null}
         <button
           ref={toggle}
