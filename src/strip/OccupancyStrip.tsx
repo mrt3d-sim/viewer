@@ -9,8 +9,9 @@ import { facilityNameMsg } from '../selection/facilities';
 import { formatHm } from '../selection/format';
 import { ROW_ICON } from '../selection/Popup';
 import { CROWD_STATUS } from '../selection/popupModels';
-import { useStationStore, useStationThrottled } from '../state/StoreProvider';
-import { formatHeadway, occupancyBufferFor, stripModel, type StripIncident, type StripModel } from './occupancy';
+import { useStation, useStationStore, useStationThrottled } from '../state/StoreProvider';
+import { isClosed } from '../state/simTime';
+import { formatHeadway, occupancyBufferFor, placeLabels, stripModel, type StripIncident, type StripModel } from './occupancy';
 
 const KEY = 'strip';
 const TRACKS: Track[] = [1, 2];
@@ -20,6 +21,9 @@ const AXIS_H = 15;
 /** Text needs this much of a block to sit inside it. */
 const LABEL_MIN_W = 40;
 const GRID_S = 5 * 60;
+/** Widths of the 12 px labels per character, condensed and normal: `shortcut: estimated, measure the text if a label font changes`. */
+const CHAR_W = 5.8;
+const CHAR_W_NORMAL = 6.8;
 
 function initialOpen(): boolean {
   try {
@@ -64,9 +68,13 @@ function Graph({ m, w, h, compact }: { m: StripModel; w: number; h: number; comp
 
   for (let g = Math.ceil(m.from / GRID_S) * GRID_S; g <= m.to; g += GRID_S) {
     out.push(<line key={`g${g}`} className="g-grid" x1={x(g)} x2={x(g)} y1={top - 4} y2={h - AXIS_H} />);
+    const label = formatHm(g, lang);
+    const half = (label.length * CHAR_W) / 2;
+    // A label the plot edge would cut is left out (G4); its grid line stays.
+    if (x(g) < half || x(g) + half > w) continue;
     out.push(
       <text key={`a${g}`} className="g-axis" x={x(g)} y={h - 4} textAnchor="middle">
-        {formatHm(g, lang)}
+        {label}
       </text>,
     );
   }
@@ -105,37 +113,43 @@ function Graph({ m, w, h, compact }: { m: StripModel; w: number; h: number; comp
     }
   }
 
+  const nx = x(m.now);
+  const nowLabel = formatHm(m.now, lang);
+  const incidents = m.incidents.map((i) => ({ i, label: incidentLabel(t, i) }));
+  const places = placeLabels({
+    width: w,
+    now: { x: nx, w: nowLabel.length * CHAR_W_NORMAL },
+    incidents: incidents.map(({ i, label }) => ({ x: x(i.at), w: label.length * CHAR_W_NORMAL })),
+    headways: m.headways.map((hw) => ({ x: x(hw.at), w: formatHeadway(hw.s).length * CHAR_W })),
+  });
   if (!compact) {
-    let last = -Infinity;
-    for (const hw of m.headways) {
-      const hx = x(hw.at);
-      if (hx - last < 44) continue;
-      last = hx;
+    m.headways.forEach((hw, n) => {
+      if (!places.headways[n]) return;
       out.push(
-        <text key={`h${hw.at}`} className="g-head" x={hx} y={top - 6} textAnchor="middle">
+        <text key={`h${hw.at}`} className="g-head" x={x(hw.at)} y={top - 6} textAnchor="middle">
           {formatHeadway(hw.s)}
         </text>,
       );
-    }
+    });
   }
 
-  for (const i of m.incidents) {
+  incidents.forEach(({ i, label }, n) => {
     const ix = x(i.at);
+    const from = places.incidents[n] ?? null;
     out.push(<line key={`n${i.id}`} className="g-inc" x1={ix} x2={ix} y1={top - 4} y2={h - AXIS_H} />);
-    if (!compact) {
+    if (!compact && from !== null) {
       out.push(
-        <text key={`nl${i.id}`} className="g-inc-lbl" x={ix - 4} y={h - AXIS_H - 4} textAnchor="end">
-          {incidentLabel(t, i)}
+        <text key={`nl${i.id}`} className="g-inc-lbl" x={from < ix ? ix - 4 : from} y={top - 6} textAnchor={from < ix ? 'end' : 'start'}>
+          {label}
         </text>,
       );
     }
-  }
+  });
 
-  const nx = x(m.now);
   out.push(<line key="now" className="g-now" x1={nx} x2={nx} y1={top - 6} y2={h - AXIS_H} />);
   out.push(
     <text key="nowl" className="g-now-lbl" x={nx + 4} y={top - 6}>
-      {formatHm(m.now, lang)}
+      {nowLabel}
     </text>,
   );
 
@@ -211,6 +225,15 @@ export function OccupancyStrip({ compact = false }: { compact?: boolean }) {
   const { w, h } = useSize(plot, shown);
   useHeightVar(root, compact ? null : '--strip-h');
   const m = snapshot ? stripModel(buffer, snapshot) : null;
+  const offline = useStation((s) => s.connection === 'disconnected');
+  /** Why the rows are empty (G3); null once there is a train to draw. */
+  const reason = !snapshot
+    ? t(offline ? 'conn.none' : 'panel.loading')
+    : m && m.runs.length > 0
+      ? null
+      : offline
+        ? t('conn.stale', { t: formatHm(snapshot.sim_time, lang, true) })
+        : t(isClosed(snapshot) ? 'closed.title' : 'strip.empty');
   const toggle = () =>
     setOpen((o) => {
       try {
@@ -278,12 +301,11 @@ export function OccupancyStrip({ compact = false }: { compact?: boolean }) {
             className="strip-plot"
             role="img"
             aria-label={
-              m
-                ? t('strip.label', { from: formatHm(m.from, lang), to: formatHm(m.to, lang), n: m.runs.length })
-                : t('panel.loading')
+              reason ?? (m ? t('strip.label', { from: formatHm(m.from, lang), to: formatHm(m.to, lang), n: m.runs.length }) : undefined)
             }
           >
             {m && w > 0 && h > 0 ? <Graph m={m} w={w} h={h} compact={compact} /> : null}
+            {reason ? <p className="strip-empty">{reason}</p> : null}
           </div>
           {m ? <RowsTable m={m} /> : null}
         </div>
