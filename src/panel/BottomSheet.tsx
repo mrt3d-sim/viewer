@@ -73,6 +73,8 @@ export function BottomSheet({
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (snap !== 'full') return;
     if (e.key === 'Escape') {
+      // An open menu or dialog inside the sheet takes Esc first.
+      if ((e.target as HTMLElement).closest('[role=dialog], [role=menu]')) return;
       e.stopPropagation();
       onSnap('half');
       return;

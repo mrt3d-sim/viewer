@@ -134,6 +134,7 @@ export function AlertsBell({ onFly }: { onFly?: ((target: SelectionTarget) => vo
                           aria-label={t('alerts.show3d.label', { alert: text })}
                           onClick={() => {
                             setOpen(false);
+                            button.current?.focus();
                             onFly(target);
                           }}
                         >

@@ -127,6 +127,7 @@ export function StationPanel({
   const [snap, setSnapState] = useState<Snap>(initialSnap);
   const setSnap = (next: Snap) => {
     setSnapState(next);
+    setAuto(null);
     store(SHEET_KEY, next);
   };
   /** Docked/drawer: expanded; bottom sheet: anything above peek. */
@@ -157,6 +158,7 @@ export function StationPanel({
       if (keyAction(e)?.type !== 'panel') return;
       e.preventDefault();
       if (phoneRef.current) {
+        setAuto(null);
         setSnapState((s) => {
           const next = s === 'peek' ? 'half' : 'peek';
           store(SHEET_KEY, next);
