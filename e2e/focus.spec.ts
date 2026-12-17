@@ -67,6 +67,7 @@ test.describe('1440x900', () => {
 
   for (const id of ['LFT-2', 'STR-C3']) {
     test(`${id}: a facility without a view of its own is framed, named and clickable where it is drawn`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem('panel', 'open'));
       await serveFixture(page, [withOutages(snapshotAt(AT), [facilityOutage(id, 'warning', 1)])]);
       await openViewer(page, { focus: id });
       const name = id === 'LFT-2' ? 'Lift 2, concourse' : 'Tangga 3, concourse';
