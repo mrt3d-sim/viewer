@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Train } from '../contracts/types';
 import { makeSnapshot } from '../state/testMessages';
-import { createSelectionStore, selectionReducer, targetKey, type SelectionTarget } from './selection';
+import { createSelectionStore, findTarget, selectionReducer, targetKey, type SelectionTarget } from './selection';
 
 const train = (id: string): SelectionTarget => ({ kind: 'train', id });
 const tr = (id: string): Train => ({
@@ -19,6 +19,19 @@ describe('targetKey', () => {
     expect(targetKey({ kind: 'train', id: 'TS-01' })).toBe('train:TS-01');
     expect(targetKey({ kind: 'platform', track: 1 })).toBe('platform:1');
     expect(targetKey({ kind: 'facility', id: 'ESC-P2' })).toBe('facility:ESC-P2');
+  });
+});
+
+describe('findTarget', () => {
+  const s = makeSnapshot(1, { trains: [tr('TS-01')], facilities: [{ id: 'ESC-P2', status: 'in_service' }] });
+
+  it('finds a facility or a train of the snapshot by its exact id', () => {
+    expect(findTarget('ESC-P2', s)).toEqual({ kind: 'facility', id: 'ESC-P2' });
+    expect(findTarget('TS-01', s)).toEqual({ kind: 'train', id: 'TS-01' });
+  });
+
+  it('is null for an id the snapshot does not hold', () => {
+    for (const id of ['TS-02', 'ESC-P9', 'ESC-P', 'constructor']) expect(findTarget(id, s)).toBeNull();
   });
 });
 

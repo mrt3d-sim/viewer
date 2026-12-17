@@ -24,6 +24,7 @@ const config: AppConfig = {
   mockRate: 1,
   testHooks: false,
   capture: false,
+  focus: null,
 };
 
 function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {

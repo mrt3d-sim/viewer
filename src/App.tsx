@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { loadManifest, type StationManifest } from './assets/manifest';
 import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
 import type { CameraCommand } from './camera/nudge';
 import { PRESETS, type PresetId } from './camera/presets';
 import { viewOf } from './panel/flyTo';
-import type { SelectionTarget } from './selection/selection';
 import { readConfig } from './config';
 import { AppBoundary } from './errors/AppBoundary';
 import { SceneBoundary } from './errors/SceneBoundary';
@@ -14,11 +13,11 @@ import { Hud } from './hud/Hud';
 import { I18nProvider } from './i18n/I18nProvider';
 import { useDataSource } from './source/useDataSource';
 import { LoadingScreen } from './splash/LoadingScreen';
-import { StoreProvider } from './state/StoreProvider';
+import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type AssetsMode } from './scene/StationCanvas';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
-import { createSelectionStore } from './selection/selection';
+import { createSelectionStore, findTarget, type SelectionTarget } from './selection/selection';
 import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
 import { TestHooks } from './testHooks';
@@ -45,6 +44,9 @@ function Shell() {
   const [assetsMode, setAssetsMode] = useState<AssetsMode | null>(null);
   const [sceneFailed, setSceneFailed] = useState(false);
   const ready = assetsMode !== null;
+  const hasData = useStation((s) => s.station !== null);
+  /** `?focus=` until it is used: once, or never when the user flies somewhere first. */
+  const focus = useRef(config.focus);
 
   useEffect(() => {
     let live = true;
@@ -61,16 +63,34 @@ function Shell() {
     setAssetsMode(mode);
   }, []);
 
+  const durationMs = loading ? FLY_IN_MS : PRESET_MS;
   const onPreset = (id: PresetId) => {
-    setShot({ id, pose: PRESETS[id], durationMs: loading ? FLY_IN_MS : PRESET_MS });
+    focus.current = null;
+    setShot({ id, pose: PRESETS[id], durationMs });
   };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
   const onFly = (target: SelectionTarget) => {
+    focus.current = null;
     selection.dispatch({ type: 'open', target });
-    const view = viewOf(target, commands.current?.pose() ?? shot.pose);
+    // Before the fly-in the rig waits at its start, so frame from the view it is about to fly to.
+    const view = viewOf(target, (loading ? null : commands.current?.pose()) ?? shot.pose);
     if (!view) return;
-    setShot({ ...view, durationMs: PRESET_MS });
+    setShot({ ...view, durationMs });
   };
+  const flyToFocus = () => {
+    const snapshot = store.getState().station?.snapshot;
+    if (focus.current === null || !ready || !snapshot) return;
+    const target = findTarget(focus.current, snapshot);
+    focus.current = null;
+    if (target) onFly(target);
+  };
+  const flyToFocusLate = useEffectEvent(flyToFocus);
+  useEffect(() => {
+    if (loading || !ready || !hasData) return;
+    // The next frame: the canvas mounts the snapshot's trains in its own commit.
+    const frame = requestAnimationFrame(() => flyToFocusLate());
+    return () => cancelAnimationFrame(frame);
+  }, [loading, ready, hasData]);
 
   return (
     <div className="app">
@@ -115,7 +135,11 @@ function Shell() {
           progress={ready ? 1 : progress}
           ready={ready}
           reducedMotion={reducedMotion()}
-          onDone={() => setLoading(false)}
+          onDone={() => {
+            // In one commit with the end of loading, so the fly-in itself goes to the focused object.
+            flyToFocus();
+            setLoading(false);
+          }}
         />
       ) : null}
     </div>

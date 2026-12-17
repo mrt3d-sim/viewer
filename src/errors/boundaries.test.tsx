@@ -23,6 +23,7 @@ const config: AppConfig = {
   mockRate: 1,
   testHooks: false,
   capture: false,
+  focus: null,
 };
 
 function Boom(): never {

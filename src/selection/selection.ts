@@ -30,6 +30,12 @@ export function targetKey(t: SelectionTarget): string {
   }
 }
 
+/** The facility or train with this id in the snapshot (`?focus=`). */
+export function findTarget(id: string, s: Snapshot): SelectionTarget | null {
+  if (s.facilities.some((f) => f.id === id)) return { kind: 'facility', id };
+  return s.trains.some((t) => t.id === id) ? { kind: 'train', id } : null;
+}
+
 export const MAX_POPUPS = 2;
 
 export type SelectionAction =

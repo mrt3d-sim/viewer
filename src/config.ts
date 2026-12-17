@@ -9,6 +9,8 @@ export interface AppConfig {
   testHooks: boolean;
   /** `?capture=1`: HUD hidden but the disclaimer, dpr 2, one deterministic orbit (decision 75). */
   capture: boolean;
+  /** `?focus=<facility id | train id>`: the object to fly to after loading. Only id-shaped; not yet known to exist. */
+  focus: string | null;
 }
 
 const DEFAULT_API = 'http://localhost:8080';
@@ -29,8 +31,15 @@ function parseMockRate(search: string): number {
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
+/** Untrusted input: upper-case contract ids (ESC-P2, TS-11) pass, anything else is as if absent. */
+function parseFocus(search: string): string | null {
+  const raw = new URLSearchParams(search).get('focus') ?? '';
+  return /^[A-Z0-9-]{1,32}$/.test(raw) ? raw : null;
+}
+
 export function readConfig(env: Record<string, string | undefined>, search: string): AppConfig {
   const apiBaseUrl = nonEmpty(env['VITE_API_BASE_URL'], DEFAULT_API);
+  const capture = new URLSearchParams(search).get('capture') === '1';
   return {
     apiBaseUrl,
     wsUrl: nonEmpty(env['VITE_WS_URL'], deriveWsUrl(apiBaseUrl)),
@@ -40,6 +49,8 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     mockMode: env['VITE_MOCK_MODE'] === 'true',
     mockRate: parseMockRate(search),
     testHooks: new URLSearchParams(search).get('testHooks') === '1',
-    capture: new URLSearchParams(search).get('capture') === '1',
+    capture,
+    // The capture orbit always starts from the overview (decision 75).
+    focus: capture ? null : parseFocus(search),
   };
 }

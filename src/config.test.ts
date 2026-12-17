@@ -13,6 +13,7 @@ describe('readConfig', () => {
       mockRate: 1,
       testHooks: false,
       capture: false,
+      focus: null,
     });
   });
 
@@ -45,6 +46,22 @@ describe('readConfig', () => {
   it('enables test hooks from query', () => {
     expect(readConfig({}, '?testHooks=1').testHooks).toBe(true);
     expect(readConfig({}, '?testHooks=0').testHooks).toBe(false);
+  });
+
+  it('reads an id-shaped focus, beside the other parameters', () => {
+    expect(readConfig({}, '?focus=ESC-P2').focus).toBe('ESC-P2');
+    expect(readConfig({}, '?mockRate=10&focus=TS-11&testHooks=1')).toMatchObject({ focus: 'TS-11', mockRate: 10, testHooks: true });
+  });
+
+  it.each(['', '?focus=', '?focus=esc-p2', '?focus=%3Cscript%3E', '?focus=ESC-P2%20', '?focus=ESC-P2%0A', '?focus=..%2F..', `?focus=${'A'.repeat(33)}`, '?focus=%E0%A4%A'])(
+    'ignores a missing or malformed focus: %s',
+    (search) => {
+      expect(readConfig({}, search).focus).toBeNull();
+    },
+  );
+
+  it('capture mode ignores focus', () => {
+    expect(readConfig({}, '?capture=1&focus=ESC-P2').focus).toBeNull();
   });
 
   it('removes trailing slashes from the assets base url', () => {

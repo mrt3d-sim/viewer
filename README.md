@@ -42,6 +42,8 @@ measurements are not recorded yet.
   (viewport 1280×800 or larger, or about 720 px wide beside the dashboard). No API needed.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the fixture at 10x; the "Rekaman"
   popover shows the rate.
+- Deep link: `/?focus=<id>` opens the viewer on one facility or train, for example `?focus=ESC-P2` or
+  `?focus=TS-11`. See "Deep link" below.
 - Against the api: `pnpm dev` with the stack up (`make up` in `../platform`, the private companion
   repo `platform`, members only).
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
@@ -61,6 +63,19 @@ measurements are not recorded yet.
 - In the compose stack, from `../platform`: `docker compose --profile viewer build viewer` and
   `docker compose --profile viewer up -d --no-deps --wait viewer`; viewer on http://localhost:5174.
   The image takes the station files from `../assets/dist` (compose context `assets`).
+
+## Deep link: `?focus=<facility id | train id>`
+
+The dashboard's "Lihat di 3D" opens `<viewer>/?focus=<id>`. The fly-in after the loading screen goes to
+that object instead of the overview and selects it, as a click on its row in the station panel does.
+
+- The id is the contract's `FacilityId` or `TrainId`, exact and upper case. A malformed or unknown id is
+  ignored: normal start, no message.
+- A train must be in the station data when the loading screen ends; one that has left or comes later is ignored.
+- When the data comes after the loading screen, the normal fly-in runs and the first snapshot moves the
+  camera to the object, unless the user has chosen a view or an object meanwhile.
+- It is used once per page load. Reduced motion: one cut instead of the flight.
+- It works with `mockRate` and `testHooks`; `capture=1` ignores it.
 
 ## Station assets and placeholder mode
 
