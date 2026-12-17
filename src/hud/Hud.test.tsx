@@ -126,9 +126,27 @@ describe('Hud', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('disconnected reads "Terputus · mencoba lagi"', () => {
-    mount({}, 'disconnected');
+  it('disconnected reads "Terputus · mencoba lagi"; header and panel offer "Coba lagi" with the stale time', () => {
+    const store = createStationStore();
+    store.receive(makeSnapshot(100));
+    store.setConnection('disconnected');
+    let retried = 0;
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <SelectionProvider store={createSelectionStore()}>
+            <Hud config={config} {...hudProps({ onRetry: () => (retried += 1) })} />
+          </SelectionProvider>
+        </StoreProvider>
+      </I18nProvider>,
+    );
     expect(screen.getByText('Terputus · mencoba lagi')).toBeTruthy();
+    const buttons = screen.getAllByRole('button', { name: 'Coba sambungkan lagi sekarang' });
+    expect(buttons.length).toBeGreaterThanOrEqual(1);
+    buttons.forEach((b) => fireEvent.click(b));
+    expect(retried).toBe(buttons.length);
+    act(() => store.setConnection('connected'));
+    expect(screen.queryByRole('button', { name: 'Coba sambungkan lagi sekarang' })).toBeNull();
   });
 
   it('bell counts active alerts and lists them', () => {

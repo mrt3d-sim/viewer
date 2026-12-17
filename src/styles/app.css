@@ -1242,6 +1242,62 @@ kbd {
   outline-offset: -2px;
 }
 
+.panel-stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--crit-signal);
+  border-radius: var(--radius-info);
+  background: var(--crit-tint);
+  color: var(--crit-text);
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+
+.panel-stale > svg {
+  flex: none;
+}
+
+.panel-stale p {
+  flex: 1;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.panel-stale .btn-small {
+  flex: none;
+}
+
+.panel-skeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.skeleton-row {
+  display: block;
+  height: 14px;
+  border-radius: var(--radius-info);
+  background: var(--surface-2);
+}
+
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+}
+
+.mode-root {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.mode-explainer .retry-btn {
+  margin-top: var(--space-3);
+}
+
 .panel-empty {
   margin: 0;
   color: var(--text-muted);

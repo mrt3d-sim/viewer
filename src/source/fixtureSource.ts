@@ -70,6 +70,7 @@ export function createFixtureSource(o: {
         },
       );
     },
+    retry() {},
     stop() {
       running = false;
       if (timer !== null) clearTimeout(timer);

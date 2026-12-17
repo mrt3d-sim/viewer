@@ -32,7 +32,7 @@ function reducedMotion(): boolean {
 }
 
 function Shell() {
-  useDataSource(config, store);
+  const retry = useDataSource(config, store);
   const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: PRESETS.overview, durationMs: FLY_IN_MS });
   const [orbiting, setOrbiting] = useState(false);
   const [dockOffset, setDockOffset] = useState(0);
@@ -105,6 +105,7 @@ function Shell() {
         onPreset={onPreset}
         onFly={onFly}
         onDock={setDockOffset}
+        onRetry={retry}
       />
       {config.capture ? null : <Toasts onFly={onFly} />}
       {loading && !sceneFailed ? (

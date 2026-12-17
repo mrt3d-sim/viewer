@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { AppConfig } from '../config';
 import type { StationStore } from '../state/store';
+import type { DataSource } from './dataSource';
 import { createFixtureSource } from './fixtureSource';
 import { createWsSource } from './wsSource';
 
@@ -12,8 +13,10 @@ async function loadFixture(url: string): Promise<string> {
   return r.text();
 }
 
-export function useDataSource(config: AppConfig, store: StationStore): void {
+/** Starts the configured source; returns its retry action ("Coba lagi"). */
+export function useDataSource(config: AppConfig, store: StationStore): () => void {
   const { mockMode, mockRate, wsUrl } = config;
+  const current = useRef<DataSource | null>(null);
   useEffect(() => {
     const source = mockMode
       ? createFixtureSource({
@@ -22,7 +25,12 @@ export function useDataSource(config: AppConfig, store: StationStore): void {
           rate: mockRate,
         })
       : createWsSource({ url: wsUrl, store });
+    current.current = source;
     source.start();
-    return () => source.stop();
+    return () => {
+      source.stop();
+      current.current = null;
+    };
   }, [mockMode, mockRate, wsUrl, store]);
+  return useCallback(() => current.current?.retry(), []);
 }

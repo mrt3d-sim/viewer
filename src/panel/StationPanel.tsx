@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, OctagonX, PanelRightClose, PanelRightOpen, TrainFront, TriangleAlert } from 'lucide-react';
+import { ChevronRight, CircleCheck, OctagonX, PanelRightClose, PanelRightOpen, TrainFront, TriangleAlert, WifiOff } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { alertText } from '../alerts/alertText';
 import type { FacilityId, Snapshot, Train } from '../contracts/types';
@@ -12,7 +12,7 @@ import { formatDuration, formatHm, formatPercent } from '../selection/format';
 import { HEADER_ICON } from '../selection/Popup';
 import { targetKey, type SelectionTarget } from '../selection/selection';
 import { useSelection } from '../selection/SelectionProvider';
-import { useStationStore, useStationThrottled } from '../state/StoreProvider';
+import { useStation, useStationStore, useStationThrottled } from '../state/StoreProvider';
 import { CrowdMeter } from './CrowdMeter';
 import { FACILITY_ORDER, facilityCounts, kpiBufferFor, kpis, nextDepartures } from './kpis';
 
@@ -83,11 +83,20 @@ const FLASH_MS = 600;
  * Station panel (DESIGN "Station dock"): tabs Stasiun / Kereta / Fasilitas / Insiden. Replaces the platform popover;
  * its rows are the keyboard path to 3D selection and fly the camera there.
  */
-export function StationPanel({ onFly, onDock = noop }: { onFly(target: SelectionTarget): void; onDock?: (px: number) => void }) {
+export function StationPanel({
+  onFly,
+  onDock = noop,
+  onRetry,
+}: {
+  onFly(target: SelectionTarget): void;
+  onDock?: (px: number) => void;
+  onRetry?: (() => void) | undefined;
+}) {
   const { t, lang } = useI18n();
   // Four updates a second: at 60x replay every delta would re-lay the whole panel beside the canvas.
   const snapshot = useStationThrottled((s) => s.station?.snapshot ?? null, PANEL_MS);
   const alerts = snapshot?.alerts;
+  const offline = useStation((s) => s.connection === 'disconnected');
   // Records from mount, collapsed or not, so the KPIs are whole when the panel first opens.
   const buffer = kpiBufferFor(useStationStore());
   const open = useSelection((s) => s.open);
@@ -282,8 +291,9 @@ export function StationPanel({ onFly, onDock = noop }: { onFly(target: Selection
         ))}
       </div>
       <div ref={body} className="panel-body" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0}>
+        {offline ? <StaleNotice at={snapshot?.sim_time ?? null} onRetry={onRetry} /> : null}
         {!snapshot ? (
-          <p className="panel-empty">{t('panel.loading')}</p>
+          <Skeleton label={offline ? null : t('panel.loading')} />
         ) : tab === 'station' ? (
           <StationTab s={snapshot} k={kpis(buffer, snapshot)} row={row} lang={lang} />
         ) : tab === 'trains' ? (
@@ -295,6 +305,34 @@ export function StationPanel({ onFly, onDock = noop }: { onFly(target: Selection
         )}
       </div>
     </aside>
+  );
+}
+
+/** DESIGN "Empty / loading / error": what happened, what the viewer does, and "Coba lagi" in place (F14). */
+function StaleNotice({ at, onRetry }: { at: string | null; onRetry?: (() => void) | undefined }) {
+  const { t, lang } = useI18n();
+  return (
+    <div className="panel-stale" role="status">
+      <WifiOff size={16} aria-hidden="true" />
+      <p>{at ? t('conn.stale', { t: formatHm(at, lang, true) }) : t('conn.none')}</p>
+      {onRetry ? (
+        <button type="button" className="btn-small" aria-label={t('conn.retry.label')} onClick={onRetry}>
+          {t('conn.retry')}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Skeleton rows instead of a spinner; the label names what is loading. */
+function Skeleton({ label }: { label: string | null }) {
+  return (
+    <div className="panel-skeleton" aria-busy="true">
+      {label ? <p className="panel-empty">{label}</p> : null}
+      {[72, 100, 88, 64].map((w) => (
+        <span key={w} className="skeleton-row" style={{ width: `${w}%` }} aria-hidden="true" />
+      ))}
+    </div>
   );
 }
 

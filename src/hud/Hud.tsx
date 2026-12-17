@@ -16,6 +16,7 @@ export function Hud({
   onPreset,
   onFly,
   onDock,
+  onRetry,
 }: {
   config: AppConfig;
   current: PresetId | null;
@@ -24,18 +25,19 @@ export function Hud({
   onPreset(p: PresetId): void;
   onFly(target: SelectionTarget): void;
   onDock?: (px: number) => void;
+  onRetry?: () => void;
 }) {
   // Capture mode (decision 75): only the disclaimer stays over the scene.
   if (config.capture) return <DisclaimerBar measure />;
   return (
     <>
-      <Header config={config} onFly={onFly} />
+      <Header config={config} onFly={onFly} onRetry={onRetry} />
       <div className="hud">
         <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} />
         <div className="hud-bottom-left">
           <CrowdLabels />
         </div>
-        <StationPanel onFly={onFly} {...(onDock ? { onDock } : {})} />
+        <StationPanel onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />
       </div>
       <DisclaimerBar measure />
     </>

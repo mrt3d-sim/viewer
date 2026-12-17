@@ -174,5 +174,9 @@
   "toast.show": "Show",
   "toast.show.label": "Show: {alert}",
   "toast.close": "Close, keep in alerts",
-  "alerts.close": "Close alerts"
+  "alerts.close": "Close alerts",
+  "conn.retry": "Try again",
+  "conn.retry.label": "Reconnect now",
+  "conn.stale": "Data stopped at {t} simulation time. The viewer is reconnecting.",
+  "conn.none": "Not connected to the simulator yet. The viewer keeps trying."
 }

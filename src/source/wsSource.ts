@@ -59,6 +59,13 @@ export function createWsSource(o: {
       store.setConnection('connecting');
       connect();
     },
+    retry() {
+      if (!running || timer === null) return;
+      clearTimeout(timer);
+      timer = null;
+      store.setConnection('connecting');
+      connect();
+    },
     stop() {
       running = false;
       if (timer !== null) clearTimeout(timer);

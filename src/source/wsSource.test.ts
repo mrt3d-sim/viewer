@@ -124,6 +124,22 @@ describe('ws source', () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
 
+  it('retry() during backoff connects once, now; a no-op while connected', () => {
+    const { store, source } = setup();
+    source.start();
+    sock().message(makeSnapshot());
+    source.retry();
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    sock().close();
+    expect(store.getState().connection).toBe('disconnected');
+    source.retry();
+    expect(store.getState().connection).toBe('connecting');
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    source.retry();
+    vi.advanceTimersByTime(60000);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
   it('stop() cancels a pending reconnect', () => {
     const { source } = setup();
     source.start();

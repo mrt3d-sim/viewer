@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { Info, RotateCw } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
 import type { AppConfig } from '../config';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
@@ -15,7 +15,7 @@ const MODE: Record<ConnectionStatus, { label: MessageKey; title: MessageKey; bod
 };
 
 /** Mode chip + explainer (DESIGN): recording / live / connection state; click explains mode, speed and day type. */
-export function ModeChip({ config }: { config: AppConfig }) {
+export function ModeChip({ config, onRetry }: { config: AppConfig; onRetry?: (() => void) | undefined }) {
   const { t } = useI18n();
   const connection = useStation((s) => s.connection);
   const clock = useStation((s) => s.station?.snapshot.clock ?? null);
@@ -27,9 +27,16 @@ export function ModeChip({ config }: { config: AppConfig }) {
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, root, button);
   const mode = MODE[connection];
+  const retry =
+    connection === 'disconnected' && onRetry ? (
+      <button type="button" className="btn-small retry-btn" aria-label={t('conn.retry.label')} onClick={onRetry}>
+        <RotateCw size={14} aria-hidden="true" />
+        {t('conn.retry')}
+      </button>
+    ) : null;
 
   return (
-    <div className="menu-root" ref={root}>
+    <div className="menu-root mode-root" ref={root}>
       <button
         ref={button}
         type="button"
@@ -44,6 +51,7 @@ export function ModeChip({ config }: { config: AppConfig }) {
         <span className="mode-label">{t(mode.label)}</span>
         <Info size={16} aria-hidden="true" />
       </button>
+      {retry}
       {open ? (
         <div className="menu mode-explainer" role="dialog" id={id} aria-labelledby={`${id}-title`}>
           <h2 id={`${id}-title`} className="mode-explainer-title">
@@ -59,6 +67,7 @@ export function ModeChip({ config }: { config: AppConfig }) {
             </dl>
           ) : null}
           <p className="mode-simulated">{t('mode.simulated')}</p>
+          {retry}
         </div>
       ) : null}
     </div>

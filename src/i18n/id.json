@@ -174,5 +174,9 @@
   "toast.show": "Lihat",
   "toast.show.label": "Lihat: {alert}",
   "toast.close": "Tutup, simpan di pusat peringatan",
-  "alerts.close": "Tutup pusat peringatan"
+  "alerts.close": "Tutup pusat peringatan",
+  "conn.retry": "Coba lagi",
+  "conn.retry.label": "Coba sambungkan lagi sekarang",
+  "conn.stale": "Data berhenti pada {t} waktu simulasi. Viewer mencoba menyambung lagi.",
+  "conn.none": "Belum tersambung ke simulator. Viewer terus mencoba."
 }

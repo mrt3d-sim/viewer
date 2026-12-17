@@ -15,7 +15,7 @@ import { ModeChip } from './ModeChip';
 import { ThemeMenu } from './ThemeMenu';
 
 /** Header (DESIGN, direction B): mark, station, clock pair, mode chip, bell, language, theme, dashboard link. */
-export function Header({ config, onFly }: { config: AppConfig; onFly?: (target: SelectionTarget) => void }) {
+export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: (target: SelectionTarget) => void; onRetry?: (() => void) | undefined }) {
   const { t } = useI18n();
   const { resolved } = useTheme();
   const ref = useRef<HTMLElement>(null);
@@ -54,7 +54,7 @@ export function Header({ config, onFly }: { config: AppConfig; onFly?: (target: 
           {open ? <X size={20} aria-hidden="true" /> : <MenuIcon size={20} aria-hidden="true" />}
         </button>
         <div className="header-tools" data-open={open}>
-          <ModeChip config={config} />
+          <ModeChip config={config} onRetry={onRetry} />
           <AlertsBell onFly={onFly} />
           <LanguageMenu />
           <ThemeMenu />
