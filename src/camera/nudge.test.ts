@@ -1,6 +1,10 @@
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { MAX_DISTANCE, MIN_DISTANCE } from './driver';
-import { framePose, PAN_STEP, panPose, rotatePose, zoomPose } from './nudge';
+import { FACILITY_IDS } from '../assets/facilityIds';
+import { FACILITY_BOXES, STREET_Y } from '../scene/layout';
+import { inStation } from './flight';
+import { frameFacility, framePose, PAN_STEP, panPose, rotatePose, zoomPose } from './nudge';
 import type { CameraPose } from './presets';
 
 const P: CameraPose = { eye: [10, 5, 0], target: [0, 0, 0] };
@@ -40,5 +44,22 @@ describe('camera nudges', () => {
     expect(f.eye[0]).toBeGreaterThan(100);
     expect(f.eye[2]).toBeCloseTo(4);
     expect(f.eye[1]).toBeGreaterThan(1);
+  });
+
+  it.each(FACILITY_IDS)('frames %s from above the street, where the shell is cut away, its whole box in view', (id) => {
+    const { centre, size } = FACILITY_BOXES[id];
+    const f = frameFacility(id);
+    expect(f.target).toEqual(centre);
+    expect(f.eye[1]).toBeGreaterThan(STREET_Y);
+    expect(inStation(new Vector3(...f.eye))).toBe(false);
+    if (id.startsWith('PSD')) return; // 120 m of screen doors do not fit
+    const camera = new PerspectiveCamera(50, 1440 / 900, 0.1, 2000);
+    camera.position.set(...f.eye);
+    camera.lookAt(...f.target);
+    camera.updateMatrixWorld();
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const p = new Vector3(centre[0] + (sx * size[0]) / 2, centre[1] + (sy * size[1]) / 2, centre[2] + (sz * size[2]) / 2).project(camera);
+      expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(0.9);
+    }
   });
 });

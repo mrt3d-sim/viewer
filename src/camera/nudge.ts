@@ -1,6 +1,7 @@
-import type { Vec3 } from '../scene/layout';
+import type { StationFacilityId } from '../assets/facilityIds';
+import { FACILITY_BOXES, FACILITY_LAYOUT, type Vec3 } from '../scene/layout';
 import { MAX_DISTANCE, MIN_DISTANCE } from './driver';
-import type { CameraPose } from './presets';
+import { SAFE_Y, type CameraPose } from './presets';
 
 /** DESIGN "Camera and input": one step of the toolbar or keyboard. */
 export const ZOOM_STEP = 0.8;
@@ -10,8 +11,10 @@ export const PAN_STEP = 0.1;
 export const NUDGE_MS = 240;
 /** Cinematic orbit: about 100 s per turn. */
 export const ORBIT_MS = 100_000;
-/** Distance from a framed object (panel click on a train or facility without a view of its own). */
+/** Distance from a framed train, and the least from a framed facility. */
 export const FRAME_M = 14;
+/** Farthest distance from a framed facility: a 120 m row of screen doors does not fit. */
+const FRAME_MAX_M = 45;
 
 export type CameraCommand =
   | { type: 'zoom'; dir: 1 | -1 }
@@ -55,4 +58,29 @@ export function framePose(center: Vec3, from: CameraPose): CameraPose {
   const flat = Math.hypot(o[0], o[2]) || 1;
   const h = FRAME_M * 0.9;
   return { eye: [center[0] + (o[0] / flat) * h, center[1] + FRAME_M * 0.35, center[2] + (o[2] / flat) * h], target: center };
+}
+
+/** Turn off a facility's front, so that a stair runs up and away from its popover, which opens to the upper right. */
+const LEAN = (35 * Math.PI) / 180;
+
+/** Yaw (0 = +Z) of the side a facility is used from: a stair's foot, a lift's door, the unpaid gate side, the platform. */
+function viewYaw(id: StationFacilityId): number {
+  const { kind, position, rotationDeg } = FACILITY_LAYOUT[id];
+  const turn = (rotationDeg * Math.PI) / 180;
+  if (kind === 'gate') return (Math.sign(position[0]) * Math.PI) / 2;
+  if (kind === 'psd') return position[2] < 0 ? 0 : Math.PI;
+  return (kind === 'lift' ? turn : turn - Math.PI / 2) - LEAN;
+}
+
+/**
+ * A facility seen from its front and from above the station (SAFE_Y): the shell is cut away there, so no floor, wall
+ * or canopy hides it or holds the eye. Far enough away for its whole box.
+ */
+export function frameFacility(id: StationFacilityId): CameraPose {
+  const { centre, size } = FACILITY_BOXES[id];
+  const d = Math.min(FRAME_MAX_M, Math.max(FRAME_M, Math.hypot(...size) * 1.7));
+  const up = Math.max(SAFE_Y - centre[1], d * 0.62);
+  const h = Math.max(Math.sqrt(Math.max(0, d * d - up * up)), up * 0.8);
+  const yaw = viewYaw(id);
+  return { eye: [centre[0] + Math.sin(yaw) * h, centre[1] + up, centre[2] + Math.cos(yaw) * h], target: centre };
 }
