@@ -59,6 +59,14 @@ describe('choosePick', () => {
     expect(choosePick([hit(slab(), 5), hit(e, 12)])).toBeNull();
   });
 
+  it('is not blocked by a handrail or railing in front of the facility, only by what is behind the rail', () => {
+    const e = pickable(esc);
+    const rail = slab();
+    rail.name = 'SHELL-steel';
+    expect(choosePick([hit(rail, 5), hit(e, 12)])).toEqual(esc);
+    expect(choosePick([hit(rail, 5), hit(slab(), 8), hit(e, 12)])).toBeNull();
+  });
+
   it('ignores invisible or depth-less non-pickable meshes', () => {
     const e = pickable(esc);
     const ghost = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ depthWrite: false }));

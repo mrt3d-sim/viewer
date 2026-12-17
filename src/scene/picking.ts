@@ -71,9 +71,12 @@ function targetOf(o: Object3D): SelectionTarget | null {
   return null;
 }
 
+/** Handrails and railings: too thin to hide what stands behind them, so a click on one goes there. */
+const RAILS = 'SHELL-steel';
+
 function blocks(o: Object3D): boolean {
   const mesh = o as Mesh;
-  if (!mesh.isMesh || !shown(mesh)) return false;
+  if (!mesh.isMesh || mesh.name === RAILS || !shown(mesh)) return false;
   const mats: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   return mats.some((m) => m.visible && m.depthWrite);
 }
