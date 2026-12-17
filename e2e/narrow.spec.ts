@@ -35,7 +35,7 @@ const STOPPED = snapshotAt('06:58:30');
 /** The longest words the sign band can hold. */
 const LONGEST: Snapshot = {
   ...STOPPED,
-  clock: { ...STOPPED.clock, day_type: 'weekend_holiday', multiplier: 60, paused: true },
+  clock: { ...STOPPED.clock, mode: 'simulated', day_type: 'weekend_holiday', multiplier: 60, paused: true },
 };
 const HOUR_MS = 3_600_000;
 const EPOCH = Date.parse('2026-01-01T00:00:00Z');
@@ -55,7 +55,7 @@ async function advanceState(page: Page): Promise<void> {
   await page.clock.fastForward(HOUR_MS);
 }
 
-const HUD_PARTS = '.brand, .clocks, .clock-label, .clock-value > *, .header-tools > *, .header-toggle, .crowd-labels, .camera-toolbar, .panel-tab, .disclaimer-bar';
+const HUD_PARTS = '.brand, .clock, .header-tools > *, .header-toggle, .crowd-labels, .camera-toolbar, .panel-tab, .disclaimer-bar';
 
 for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
@@ -69,7 +69,7 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
         await installDrawSwitch(page);
         await openViewer(page);
         await stopDrawing(page);
-        await expect(page.locator('.clock-tag[data-paused="true"]')).toBeVisible();
+        await expect(page.locator('.mode-chip[data-mode="paused"]:visible')).toHaveCount(1);
 
         const problems = await page.evaluate((selector) => {
           // Hidden parts (the tools behind the mobile menu button, the toggle on wide screens) are not checked.
@@ -82,7 +82,7 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
             if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) found.push(`${name} is off screen`);
             if (el.closest('.header') && (r.top < band.top || r.bottom > band.bottom)) found.push(`${name} spills out of the band`);
             if (el.tagName !== 'IMG' && el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) found.push(`${name} is clipped`);
-            if (el.matches('.clock-label, .clock-value > *, .mode-label')) {
+            if (el.matches('.clock-sim, .mode-label')) {
               const lines = new Set(
                 Array.from(el.childNodes)
                   .filter((node) => node.nodeType === Node.TEXT_NODE)

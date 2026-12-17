@@ -52,7 +52,7 @@ export const NARROW_VIEWPORTS = [
   { width: 720, height: 900 },
 ];
 
-/** DESIGN Layout < 600 px: the mobile header (mark, clocks, menu button); disclaimer specs run here too (NFR-10). */
+/** DESIGN Layout < 600 px: the mobile header (mark, clock, menu button); disclaimer specs run here too (NFR-10). */
 export const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
 const LOCAL = new Set(['localhost', '127.0.0.1']);

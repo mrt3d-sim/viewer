@@ -63,7 +63,7 @@ test('alerts center: Aktif / Semua from the bell, "Lihat di 3D" flies there; a c
   const center = page.getByRole('dialog', { name: 'Pusat peringatan' });
   await expect(center.getByRole('tab', { name: /^Aktif/ })).toHaveAttribute('aria-selected', 'true');
   await expect(center.locator('.alerts-rows li')).toHaveCount(3);
-  await expect(center).toContainText('waktu simulasi');
+  await expect(center).toContainText('Kritis · 07.16.00');
   await center.getByRole('tab', { name: /^Semua/ }).click();
   await expect(center.locator('.alerts-rows li')).toHaveCount(3);
   await center.getByRole('button', { name: 'Lihat di 3D: Eskalator 2, peron tidak beroperasi' }).click();

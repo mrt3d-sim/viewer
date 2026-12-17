@@ -29,13 +29,16 @@ const MAX_STEP_M = 0.5;
 test('HUD clock advances in recording mode', async ({ page }) => {
   await openViewer(page);
   const clock = page.locator('.clock-sim');
-  await expect(clock).toHaveText(/^\d\d:\d\d:\d\d$/);
-  const first = toSeconds((await clock.textContent())!);
-  await expect.poll(async () => toSeconds((await clock.textContent())!), { timeout: 15_000 }).toBeGreaterThan(first);
+  await expect(clock).toHaveText(/^\d\d\.\d\d\.\d\d WIB$/);
+  const shown = async () => toSeconds((await clock.textContent())!.replace(' WIB', '').replaceAll('.', ':'));
+  const first = await shown();
+  await expect.poll(shown, { timeout: 15_000 }).toBeGreaterThan(first);
   await expect(page.locator('.mode-label')).toHaveText('Rekaman');
 });
 
 test('a train moves within 15 s at mockRate=10', async ({ page }) => {
+  // TS-11 stands at the platform until 07:01:10.
+  await serveFixture(page, recordingBetween('06:59:30', '07:02:00'));
   await openViewer(page, { mockRate: 10 });
   const x = () => page.evaluate(() => window.__viewer?.trainX('TS-11') ?? null);
   await expect.poll(x).not.toBeNull();
@@ -46,12 +49,13 @@ test('a train moves within 15 s at mockRate=10', async ({ page }) => {
 const EPOCH = Date.parse('2026-01-01T00:00:00Z');
 /** Page time between two projection checks: ten 16 ms frames. */
 const CHECK_MS = 160;
-/** TS-11 runs on track 2; its pick point is the middle of the 3.7 m high hit box on the rail. */
+/** The trains of the slices run on track 2; their pick point is the middle of the 3.7 m high hit box on the rail. */
 const PICK_Y = RAIL_Y + 3.7 / 2;
 
 interface Slice {
   name: string;
   preset: PillPreset;
+  train: string;
   from: string;
   to: string;
   /** The recording goes a little further, so that it does not loop inside the slice. */
@@ -62,9 +66,9 @@ interface Slice {
 }
 
 const SLICES: Slice[] = [
-  { name: 'arrival and stop, seen from concourse', preset: 'concourse', from: '06:57:00', to: '06:57:15', recordedTo: '06:57:30', startX: -75, endX: [0, 0] },
-  { name: 'arrival and stop, seen from Peron', preset: 'platform', from: '06:57:00', to: '06:57:15', recordedTo: '06:57:30', startX: -75, endX: [0, 0] },
-  { name: 'departure, the fastest movement', preset: 'platform', from: '07:01:05', to: '07:01:20', recordedTo: '07:01:40', startX: 0, endX: [-100, -80] },
+  { name: 'arrival and stop, seen from concourse', preset: 'concourse', train: 'TS-13', from: '07:07:00', to: '07:07:15', recordedTo: '07:07:30', startX: -75, endX: [0, 0] },
+  { name: 'arrival and stop, seen from Peron', preset: 'platform', train: 'TS-13', from: '07:07:00', to: '07:07:15', recordedTo: '07:07:30', startX: -75, endX: [0, 0] },
+  { name: 'departure, the fastest movement', preset: 'platform', train: 'TS-11', from: '07:01:05', to: '07:01:20', recordedTo: '07:01:40', startX: 0, endX: [-100, -80] },
 ];
 
 /**
@@ -105,17 +109,17 @@ async function startSlice(page: Page, slice: Slice): Promise<void> {
 for (const slice of SLICES) {
   test(`${slice.name}: the rendered train follows, at most 0.5 m per frame`, async ({ page }) => {
     await startSlice(page, slice);
-    await page.evaluate(() => window.__viewer!.startFrameLog('TS-11'));
+    await page.evaluate((id) => window.__viewer!.startFrameLog(id), slice.train);
 
     const pose = PRESETS[slice.preset];
     const durationMs = (toSeconds(slice.to) - toSeconds(slice.from)) * 1000;
     const inView = new Set<number>();
     for (let t = 0; t < durationMs; t += CHECK_MS) {
       await page.clock.runFor(Math.min(CHECK_MS, durationMs - t));
-      const seen = await page.evaluate(() => ({
-        x: window.__viewer!.trainX('TS-11'),
-        point: window.__viewer!.project({ kind: 'train', id: 'TS-11' }),
-      }));
+      const seen = await page.evaluate((id) => ({
+        x: window.__viewer!.trainX(id),
+        point: window.__viewer!.project({ kind: 'train', id }),
+      }), slice.train);
       if (seen.x === null) continue; // the group takes a frame or two to mount; the log below must start at startX
       const expected = screenPointInView(page, pose, [seen.x, PICK_Y, TRACK_Z[2]]);
       if (expected === null) {
@@ -151,7 +155,7 @@ for (const slice of SLICES) {
 
 test('no test hooks without the flag', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.clock-sim')).toHaveText(/^\d\d:\d\d:\d\d$/);
+  await expect(page.locator('.clock-sim')).toHaveText(/^\d\d\.\d\d\.\d\d WIB$/);
   await expect(page.locator('.splash')).toHaveCount(0, { timeout: 30_000 });
   expect(await page.evaluate(() => '__viewer' in window)).toBe(false);
 });
