@@ -1,5 +1,5 @@
 import { Bell, CircleCheck, Info, OctagonAlert, TriangleAlert, X, type LucideIcon } from 'lucide-react';
-import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { alertText } from '../alerts/alertText';
 import { alertTarget } from '../alerts/target';
 import type { Severity } from '../contracts/types';
@@ -30,7 +30,7 @@ export function AlertsBell({ onFly }: { onFly?: ((target: SelectionTarget) => vo
   const button = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
-  const close = useCallback(() => setOpen(false), []);
+  const close = () => setOpen(false);
   useDismiss(open, close, root, button);
   const rows = tab === 'active' ? active : log;
   const counts: Record<Tab, number> = { active: active.length, all: log.length };
@@ -74,7 +74,7 @@ export function AlertsBell({ onFly }: { onFly?: ((target: SelectionTarget) => vo
               {t('alerts.title')}
             </h2>
             <button type="button" className="sheet-close" aria-label={t('alerts.close')} onClick={() => {
-              close();
+              setOpen(false);
               button.current?.focus();
             }}>
               <X size={16} aria-hidden="true" />
@@ -133,7 +133,7 @@ export function AlertsBell({ onFly }: { onFly?: ((target: SelectionTarget) => vo
                           className="btn-small"
                           aria-label={t('alerts.show3d.label', { alert: text })}
                           onClick={() => {
-                            close();
+                            setOpen(false);
                             onFly(target);
                           }}
                         >

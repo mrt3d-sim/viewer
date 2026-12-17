@@ -4,6 +4,7 @@ import logoDark from '../assets/brand/logo-dark.png';
 import logoLight from '../assets/brand/logo-light.png';
 import type { AppConfig } from '../config';
 import { useI18n } from '../i18n/I18nProvider';
+import { useStation } from '../state/StoreProvider';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import type { SelectionTarget } from '../selection/selection';
 import { useTheme } from '../theme/theme';
@@ -21,6 +22,8 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
   const ref = useRef<HTMLElement>(null);
   useHeightVar(ref, '--hud-top-h');
   const [open, setOpen] = useState(false);
+  /** Phones keep the bell inside the menu: its button carries the count instead. */
+  const alerts = useStation((s) => s.station?.alertLog.filter((l) => !l.cleared).length ?? 0);
   const tools = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -47,11 +50,16 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
           ref={toggle}
           type="button"
           className="header-control header-toggle"
-          aria-label={t('header.menu')}
+          aria-label={alerts > 0 ? t('header.menu.alerts', { n: alerts }) : t('header.menu')}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
           {open ? <X size={20} aria-hidden="true" /> : <MenuIcon size={20} aria-hidden="true" />}
+          {alerts > 0 && !open ? (
+            <span className="bell-count" aria-hidden="true">
+              {alerts}
+            </span>
+          ) : null}
         </button>
         <div className="header-tools" data-open={open}>
           <ModeChip config={config} onRetry={onRetry} />

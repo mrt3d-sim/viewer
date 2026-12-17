@@ -427,6 +427,7 @@ input {
 
 .header-control.header-toggle {
   display: none;
+  position: relative;
 }
 
 /* ---------- menus and popovers (language, theme, mode explainer, alerts) ---------- */
@@ -1557,15 +1558,10 @@ kbd {
 }
 
 /* With the panel open the platform rows carry the crowd words; the corner labels would repeat them. */
-/* Below 1200 px the panel is an overlay drawer (DESIGN "Layout"); a little narrower on phones. */
+/* Phones (DESIGN "Layout" < 600 px): the panel is a bottom sheet; the toolbar keeps reset, orbit and views. */
 @media (width < 600px) {
-  .station-panel[data-expanded='true'] {
-    left: var(--space-3);
-    width: auto;
-  }
-
-  /* The open panel covers the scene here: its camera controls go with it. */
-  .hud:has(.station-panel[data-expanded='true']) .camera-toolbar-wrap {
+  /* A full sheet covers the scene: its camera controls go with it. */
+  .hud:has(.bottom-sheet[data-snap='full']) .camera-toolbar-wrap {
     display: none;
   }
 
@@ -1599,6 +1595,125 @@ kbd {
   .cam-tip {
     display: none;
   }
+}
+
+/* ---------- mobile bottom sheet (DESIGN "Mobile bottom sheet"): peek / half / full above the disclaimer ---------- */
+.station-panel.bottom-sheet {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: var(--disclaimer-h, 44px);
+  z-index: var(--z-sheet);
+  width: auto;
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 44px) - var(--space-2));
+  border: 0;
+  border-top: var(--hairline) solid var(--grid);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--surface);
+  box-shadow: 0 -6px 24px rgb(0 0 0 / 0.18);
+  color: var(--text);
+  pointer-events: auto;
+  overflow: hidden;
+  transition: height var(--dur-base) var(--ease-standard);
+}
+
+.bottom-sheet[data-snap='half'] {
+  height: 58dvh;
+}
+
+.bottom-sheet[data-snap='full'] {
+  height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 44px) - var(--space-2));
+}
+
+.sheet-handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+/* The visible grip is small; the hit area spans the sheet width and, with the title row gap, exceeds 44 px. */
+.sheet-grip {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-control);
+}
+
+.sheet-handle:focus-visible {
+  outline-offset: -4px;
+}
+
+.sheet-peek {
+  flex: none;
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-2);
+}
+
+.sheet-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sheet-title-row .panel-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-kpis .kpi-label {
+  min-height: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-kpis .kpi-value {
+  font-size: 1.25rem;
+  line-height: 28px;
+}
+
+.sheet-more {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: var(--hairline) solid var(--grid);
+}
+
+.sheet-more[hidden] {
+  display: none;
+}
+
+.bottom-sheet .panel-tabs {
+  margin-top: var(--space-1);
+}
+
+.bottom-sheet .panel-tabs [role='tab'] {
+  align-items: center;
+}
+
+.bottom-sheet .panel-tabs [role='tab'],
+.bottom-sheet .panel-row,
+.bottom-sheet .mode-chip {
+  min-height: var(--target-min);
+}
+
+.bottom-sheet .btn-small {
+  height: var(--target-min);
 }
 
 /* ---------- track-occupancy strip (DESIGN direction B signature): bottom of the scene, ≤ 13 % of the height ---------- */
@@ -1742,7 +1857,7 @@ kbd {
 }
 
 .occupancy-strip[data-compact='true'] .strip-rows {
-  padding-top: 12px;
+  padding-top: 16px;
 }
 
 .strip-row {
@@ -2280,7 +2395,7 @@ kbd {
     margin-left: auto;
   }
 
-  .bell-count {
+  .header-tools .bell-count {
     position: static;
     border: 0;
   }
@@ -2412,8 +2527,10 @@ kbd {
 
 @media (width < 600px) {
   .toast-stack {
-    top: auto;
-    left: var(--space-3);
+    /* Bounded by header and sheet like on desktop: a tall sheet leaves no room, and the toasts wait in the bell. */
+    top: calc(var(--hud-top-h, 52px) + var(--space-2));
+    /* The toolbar sits top-left on phones; a tall sheet can bring the toasts up beside it. */
+    left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-2));
     right: var(--space-3);
     bottom: calc(var(--disclaimer-h, 44px) + var(--sheet-h, 0px) + var(--space-2));
     justify-content: flex-end;

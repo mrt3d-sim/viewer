@@ -194,5 +194,10 @@
   "strip.col.sched_arr": "Tiba jadwal",
   "strip.col.act_arr": "Tiba aktual",
   "strip.col.sched_dep": "Berangkat jadwal",
-  "strip.col.act_dep": "Berangkat aktual"
+  "strip.col.act_dep": "Berangkat aktual",
+  "sheet.to.peek": "Ciutkan panel stasiun",
+  "sheet.to.half": "Tampilkan detail stasiun",
+  "sheet.to.full": "Perluas panel stasiun",
+  "station.bhi.short": "Bundaran HI",
+  "header.menu.alerts": "Menu, {n} peringatan aktif"
 }

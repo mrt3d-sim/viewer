@@ -7,10 +7,7 @@ import { CameraToolbar } from './CameraToolbar';
 import { DisclaimerBar } from './DisclaimerBar';
 import { Header } from './Header';
 import { OccupancyStrip } from '../strip/OccupancyStrip';
-import { useMedia } from './useMedia';
-
-/** DESIGN Layout: the mobile tier. */
-export const PHONE_QUERY = '(width < 600px)';
+import { PHONE_QUERY, useMedia } from './useMedia';
 
 export function Hud({
   config,
@@ -28,7 +25,7 @@ export function Hud({
   command(c: CameraCommand): void;
   onPreset(p: PresetId): void;
   onFly(target: SelectionTarget): void;
-  onDock?: (px: number) => void;
+  onDock?: (x: number, y: number) => void;
   onRetry?: () => void;
 }) {
   /** Below 600 px the strip is a compact row inside the bottom sheet. */
@@ -41,7 +38,7 @@ export function Hud({
       <div className="hud">
         <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} />
         {phone ? null : <OccupancyStrip />}
-        <StationPanel onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />
+        <StationPanel config={config} onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />
       </div>
       <DisclaimerBar measure />
     </>

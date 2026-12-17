@@ -13,6 +13,10 @@ import { HEADER_ICON } from '../selection/Popup';
 import { targetKey, type SelectionTarget } from '../selection/selection';
 import { useSelection } from '../selection/SelectionProvider';
 import { useStation, useStationStore, useStationThrottled } from '../state/StoreProvider';
+import type { AppConfig } from '../config';
+import { useHeightVar } from '../hud/heightVar';
+import { PHONE_QUERY, useMedia } from '../hud/useMedia';
+import { BottomSheet, initialSnap, SheetPeek, SHEET_KEY, type Snap } from './BottomSheet';
 import { CrowdMeter } from './CrowdMeter';
 import { FACILITY_ORDER, facilityCounts, kpiBufferFor, kpis, nextDepartures } from './kpis';
 
@@ -20,6 +24,7 @@ type Tab = 'station' | 'trains' | 'facilities' | 'incidents';
 const TABS: Tab[] = ['station', 'trains', 'facilities', 'incidents'];
 const KEY = 'panel';
 const noop = (): void => undefined;
+type OnDock = (x: number, y: number) => void;
 /** DESIGN "Layout": docked at ≥ 1200 px; narrower it is an overlay drawer, closed by default. */
 const DOCK_QUERY = '(min-width: 1200px)';
 
@@ -33,13 +38,15 @@ function initialOpen(): boolean {
   }
 }
 
-function storeOpen(open: boolean): void {
+function store(key: string, value: string): void {
   try {
-    localStorage.setItem(KEY, open ? 'open' : 'collapsed');
+    localStorage.setItem(key, value);
   } catch {
     // storage unavailable
   }
 }
+
+const storeOpen = (open: boolean): void => store(KEY, open ? 'open' : 'collapsed');
 
 function trainLine(t: Translate, tr: Train): string {
   const parts = [t('panel.track', { track: tr.track }), t(`train.state.${tr.state}`)];
@@ -51,18 +58,24 @@ const PANEL_MS = 250;
 
 /**
  * Publishes the width the panel takes from the right edge as `--dock-w` (toasts and the strip keep clear of it) and,
- * when docked and open, half of it to `onDock` so the camera re-centres the scene in the space left of the panel.
+ * when docked and open, half of it to `onDock` so the camera re-centres the scene in the space left of the panel. As
+ * a bottom sheet it reports half its height instead (capped: a full sheet hides the scene anyway).
  */
-function useDockWidth(ref: RefObject<HTMLElement | null>, expanded: boolean, onDock: (px: number) => void): void {
+function useDockWidth(ref: RefObject<HTMLElement | null>, expanded: boolean, onDock: OnDock, sheet: boolean): void {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const root = document.documentElement;
     const docked = typeof window.matchMedia === 'function' ? window.matchMedia(DOCK_QUERY) : null;
     const write = (): void => {
-      const w = Math.max(0, Math.ceil(window.innerWidth - el.getBoundingClientRect().left));
+      const r = el.getBoundingClientRect();
+      if (sheet) {
+        onDock(0, Math.round(Math.min(r.height, window.innerHeight * 0.4) / 2));
+        return;
+      }
+      const w = Math.max(0, Math.ceil(window.innerWidth - r.left));
       root.style.setProperty('--dock-w', `${w}px`);
-      onDock(expanded && (docked?.matches ?? true) ? w / 2 : 0);
+      onDock(expanded && (docked?.matches ?? true) ? w / 2 : 0, 0);
     };
     write();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(write) : null;
@@ -72,9 +85,9 @@ function useDockWidth(ref: RefObject<HTMLElement | null>, expanded: boolean, onD
       ro?.disconnect();
       window.removeEventListener('resize', write);
       root.style.removeProperty('--dock-w');
-      onDock(0);
+      onDock(0, 0);
     };
-  }, [ref, expanded, onDock]);
+  }, [ref, expanded, onDock, sheet]);
 }
 /** DESIGN Motion `--dur-highlight`. */
 const FLASH_MS = 600;
@@ -84,12 +97,14 @@ const FLASH_MS = 600;
  * its rows are the keyboard path to 3D selection and fly the camera there.
  */
 export function StationPanel({
+  config,
   onFly,
   onDock = noop,
   onRetry,
 }: {
+  config: AppConfig;
   onFly(target: SelectionTarget): void;
-  onDock?: (px: number) => void;
+  onDock?: OnDock;
   onRetry?: (() => void) | undefined;
 }) {
   const { t, lang } = useI18n();
@@ -108,7 +123,20 @@ export function StationPanel({
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const toggle = useRef<HTMLButtonElement>(null);
   const aside = useRef<HTMLElement>(null);
-  useDockWidth(aside, expanded, onDock);
+  const phone = useMedia(PHONE_QUERY);
+  const [snap, setSnapState] = useState<Snap>(initialSnap);
+  const setSnap = (next: Snap) => {
+    setSnapState(next);
+    store(SHEET_KEY, next);
+  };
+  /** Docked/drawer: expanded; bottom sheet: anything above peek. */
+  const showBody = phone ? snap !== 'peek' : expanded;
+  useDockWidth(aside, expanded, onDock, phone);
+  useHeightVar(aside, phone ? '--sheet-h' : null);
+  const phoneRef = useRef(phone);
+  useEffect(() => {
+    phoneRef.current = phone;
+  });
   /** The two toggles are different buttons: focus moves to the new one when the old one had it. */
   const refocus = useRef(false);
   useEffect(() => {
@@ -128,6 +156,14 @@ export function StationPanel({
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (keyAction(e)?.type !== 'panel') return;
       e.preventDefault();
+      if (phoneRef.current) {
+        setSnapState((s) => {
+          const next = s === 'peek' ? 'half' : 'peek';
+          store(SHEET_KEY, next);
+          return next;
+        });
+        return;
+      }
       refocus.current = document.activeElement === toggle.current;
       setAuto(null);
       setExpanded((o) => {
@@ -151,34 +187,36 @@ export function StationPanel({
     setSeen(newestKey);
     setReveal(newest ?? null);
     if (newest?.kind === 'platform') {
-      if (!expanded) {
+      if (phone && snap === 'peek') {
+        setSnapState('half');
+        setAuto(newestKey);
+      } else if (!phone && !expanded) {
         setExpanded(true);
         setAuto(newestKey);
       }
       setTab('station');
+    } else if (newest && !rowOnTab(tab, newest, snapshot)) {
+      // Trains and facilities have their own lists: show the one that holds the row.
+      setTab(newest.kind === 'train' ? 'trains' : 'facilities');
     }
   }
   const body = useRef<HTMLDivElement>(null);
+  const revealed = useRef<SelectionTarget | null>(null);
   useEffect(() => {
-    if (!reveal || !expanded) return;
+    if (!reveal || !showBody || revealed.current === reveal) return;
     const el = body.current?.querySelector<HTMLElement>(`[data-target="${CSS.escape(targetKey(reveal))}"]`);
-    if (!el) {
-      // Not on this tab: trains and facilities have their own lists.
-      const home: Tab | null = reveal.kind === 'train' ? 'trains' : reveal.kind === 'facility' ? 'facilities' : null;
-      if (home && home !== tab) setTab(home);
-      else setReveal(null);
-      return;
-    }
-    setReveal(null);
+    if (!el) return;
+    revealed.current = reveal;
     if (el === document.activeElement) return;
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     el.dataset['flash'] = 'true';
     // Not cleared on re-run: the effect re-runs as soon as `reveal` resets, and the flash must still end.
     setTimeout(() => delete el.dataset['flash'], FLASH_MS);
-  }, [reveal, expanded, tab, snapshot]);
+  }, [reveal, showBody, tab, snapshot]);
   if (auto !== null && !selected.has(auto)) {
     setAuto(null);
-    setExpanded(false);
+    if (phone) setSnapState('peek');
+    else setExpanded(false);
   }
 
   const out = snapshot?.facilities.filter((f) => f.status === 'out_of_service').length ?? 0;
@@ -212,7 +250,7 @@ export function StationPanel({
     tabRefs.current[to]?.focus();
   };
 
-  if (!expanded) {
+  if (!phone && !expanded) {
     return (
       <aside ref={aside} className="station-panel" data-expanded="false" aria-label={t('panel.label')}>
         <button
@@ -244,6 +282,67 @@ export function StationPanel({
     onClick: () => onFly(target),
   });
 
+  const tabs = (
+    <div className="panel-tabs" role="tablist" aria-label={t('panel.label')} onKeyDown={onTabKey}>
+      {TABS.map((k, i) => (
+        <button
+          key={k}
+          ref={(el) => {
+            tabRefs.current[i] = el;
+          }}
+          type="button"
+          role="tab"
+          id={`${id}-tab-${k}`}
+          aria-selected={tab === k}
+          aria-controls={`${id}-panel`}
+          tabIndex={tab === k ? 0 : -1}
+          onClick={() => setTab(k)}
+        >
+          {t(`panel.tab.${k}`)}
+          {counts[k] !== null ? (
+            <span className="panel-count">
+              <span className="sr-only">, </span>
+              {counts[k]}
+            </span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+  const panelBody = (
+    <div ref={body} className="panel-body" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0}>
+      {offline ? <StaleNotice at={snapshot?.sim_time ?? null} onRetry={onRetry} /> : null}
+      {!snapshot ? (
+        <Skeleton label={offline ? null : t('panel.loading')} />
+      ) : tab === 'station' ? (
+        <StationTab s={snapshot} k={kpis(buffer, snapshot)} row={row} lang={lang} />
+      ) : tab === 'trains' ? (
+        <TrainsTab s={snapshot} row={row} />
+      ) : tab === 'facilities' ? (
+        <FacilitiesTab s={snapshot} row={row} />
+      ) : (
+        <IncidentsTab s={snapshot} alerts={alerts ?? []} onFly={onFly} />
+      )}
+    </div>
+  );
+
+  if (phone) {
+    return (
+      <BottomSheet
+        ref={aside}
+        id={id}
+        snap={snap}
+        onSnap={setSnap}
+        head={
+          <SheetPeek config={config} chip={snapshot ? chip : null} s={snapshot} k={snapshot ? kpis(buffer, snapshot) : null} onRetry={onRetry} titleId={`${id}-title`} />
+        }
+      >
+        {tabs}
+        {panelBody}
+      </BottomSheet>
+    );
+  }
+
   return (
     <aside ref={aside} className="station-panel" data-expanded="true" aria-labelledby={`${id}-title`} id={id}>
       <header className="panel-head">
@@ -265,47 +364,17 @@ export function StationPanel({
           <PanelRightClose size={18} aria-hidden="true" />
         </button>
       </header>
-      <div className="panel-tabs" role="tablist" aria-label={t('panel.label')} onKeyDown={onTabKey}>
-        {TABS.map((k, i) => (
-          <button
-            key={k}
-            ref={(el) => {
-              tabRefs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`${id}-tab-${k}`}
-            aria-selected={tab === k}
-            aria-controls={`${id}-panel`}
-            tabIndex={tab === k ? 0 : -1}
-            onClick={() => setTab(k)}
-          >
-            {t(`panel.tab.${k}`)}
-            {counts[k] !== null ? (
-              <span className="panel-count">
-                <span className="sr-only">, </span>
-                {counts[k]}
-              </span>
-            ) : null}
-          </button>
-        ))}
-      </div>
-      <div ref={body} className="panel-body" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0}>
-        {offline ? <StaleNotice at={snapshot?.sim_time ?? null} onRetry={onRetry} /> : null}
-        {!snapshot ? (
-          <Skeleton label={offline ? null : t('panel.loading')} />
-        ) : tab === 'station' ? (
-          <StationTab s={snapshot} k={kpis(buffer, snapshot)} row={row} lang={lang} />
-        ) : tab === 'trains' ? (
-          <TrainsTab s={snapshot} row={row} />
-        ) : tab === 'facilities' ? (
-          <FacilitiesTab s={snapshot} row={row} />
-        ) : (
-          <IncidentsTab s={snapshot} alerts={alerts ?? []} onFly={onFly} />
-        )}
-      </div>
+      {tabs}
+      {panelBody}
     </aside>
   );
+}
+
+/** Whether `tab` lists a row for `target` (Stasiun shows platforms and the next departures). */
+function rowOnTab(tab: Tab, target: SelectionTarget, s: Snapshot | null): boolean {
+  if (target.kind === 'platform') return tab === 'station';
+  if (target.kind === 'facility') return tab === 'facilities';
+  return tab === 'trains' || (tab === 'station' && s !== null && nextDepartures(s).some((t) => t.id === target.id));
 }
 
 /** DESIGN "Empty / loading / error": what happened, what the viewer does, and "Coba lagi" in place (F14). */

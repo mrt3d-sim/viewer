@@ -55,7 +55,7 @@ function useSize(ref: RefObject<HTMLElement | null>, mounted: boolean): { w: num
 
 function Graph({ m, w, h, compact }: { m: StripModel; w: number; h: number; compact: boolean }) {
   const { t, lang } = useI18n();
-  const top = compact ? 12 : 15;
+  const top = compact ? 16 : 15;
   const rowH = (h - top - AXIS_H) / 2;
   const x = (s: number) => ((s - m.from) / (m.to - m.from)) * w;
   const y = (track: Track) => top + (track - 1) * rowH;

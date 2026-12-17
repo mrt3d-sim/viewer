@@ -35,7 +35,8 @@ function Shell() {
   const retry = useDataSource(config, store);
   const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: PRESETS.overview, durationMs: FLY_IN_MS });
   const [orbiting, setOrbiting] = useState(false);
-  const [dockOffset, setDockOffset] = useState(0);
+  const [shift, setShift] = useState({ x: 0, y: 0 });
+  const onDock = useCallback((x: number, y: number) => setShift((s) => (s.x === x && s.y === y ? s : { x, y })), []);
   const commands = useRef<CameraHandle | null>(null);
   const crossfade = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
@@ -84,7 +85,8 @@ function Shell() {
                 commands={commands}
                 onOrbit={setOrbiting}
                 capture={config.capture}
-                offsetX={config.capture ? 0 : dockOffset}
+                offsetX={config.capture ? 0 : shift.x}
+                offsetY={config.capture ? 0 : shift.y}
               />
               <PopupTracker />
               <SelectionOutline />
@@ -104,7 +106,7 @@ function Shell() {
         command={command}
         onPreset={onPreset}
         onFly={onFly}
-        onDock={setDockOffset}
+        onDock={onDock}
         onRetry={retry}
       />
       {config.capture ? null : <Toasts onFly={onFly} />}

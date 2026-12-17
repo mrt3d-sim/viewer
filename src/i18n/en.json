@@ -194,5 +194,10 @@
   "strip.col.sched_arr": "Arrival, timetable",
   "strip.col.act_arr": "Arrival, actual",
   "strip.col.sched_dep": "Departure, timetable",
-  "strip.col.act_dep": "Departure, actual"
+  "strip.col.act_dep": "Departure, actual",
+  "sheet.to.peek": "Collapse station panel",
+  "sheet.to.half": "Show station details",
+  "sheet.to.full": "Expand station panel",
+  "station.bhi.short": "Bundaran HI",
+  "header.menu.alerts": "Menu, {n} active alerts"
 }

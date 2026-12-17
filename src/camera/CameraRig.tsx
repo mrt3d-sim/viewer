@@ -59,6 +59,7 @@ export function CameraRig({
   onOrbit,
   capture = false,
   offsetX = 0,
+  offsetY = 0,
 }: {
   started: boolean;
   request: CameraRequest;
@@ -69,6 +70,8 @@ export function CameraRig({
   capture?: boolean;
   /** Pixels to shift the projection centre left, so the scene centres in the space beside the docked panel. */
   offsetX?: number;
+  /** Pixels to shift it up, so the scene centres above the mobile bottom sheet. */
+  offsetY?: number;
 }) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -132,15 +135,17 @@ export function CameraRig({
 
   useEffect(() => trackPointerTravel(gl.domElement), [gl]);
 
-  /** The view offset currently applied, eased toward `offsetX` per frame (a lens change, not a camera move). */
-  const shift = useRef(0);
-  const shiftGoal = useRef(offsetX);
-  shiftGoal.current = offsetX;
+  /** The view offset currently applied, eased toward the goal per frame (a lens change, not a camera move). */
+  const shift = useRef({ x: 0, y: 0 });
+  const shiftGoal = useRef({ x: offsetX, y: offsetY });
+  useEffect(() => {
+    shiftGoal.current = { x: offsetX, y: offsetY };
+  }, [offsetX, offsetY]);
   const applyShift = useCallback(
-    (lens: PerspectiveCamera, px: number) => {
+    (lens: PerspectiveCamera, px: { x: number; y: number }) => {
       shift.current = px;
-      if (Math.abs(px) < 0.5) lens.clearViewOffset();
-      else lens.setViewOffset(width, height, px, 0, width, height);
+      if (Math.abs(px.x) < 0.5 && Math.abs(px.y) < 0.5) lens.clearViewOffset();
+      else lens.setViewOffset(width, height, px.x, px.y, width, height);
     },
     [width, height],
   );
@@ -154,11 +159,12 @@ export function CameraRig({
 
   useFrame((_, dt) => {
     const goal = shiftGoal.current;
-    if (shift.current === goal) return;
+    const cur = shift.current;
+    if (cur === goal) return;
     const lens = get().camera as PerspectiveCamera;
     const k = reduced.current ? 1 : 1 - Math.exp(-dt * 12);
-    const next = Math.abs(goal - shift.current) < 0.5 ? goal : shift.current + (goal - shift.current) * k;
-    applyShift(lens, next);
+    const near = Math.abs(goal.x - cur.x) < 0.5 && Math.abs(goal.y - cur.y) < 0.5;
+    applyShift(lens, near ? goal : { x: cur.x + (goal.x - cur.x) * k, y: cur.y + (goal.y - cur.y) * k });
     lens.updateProjectionMatrix();
   });
 
