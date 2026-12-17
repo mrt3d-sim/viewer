@@ -91,7 +91,7 @@ function Shell() {
               <PopupTracker />
               <SelectionOutline />
               {config.testHooks ? (
-                <TestHooks ready={ready} assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')} />
+                <TestHooks ready={ready} assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')} onPreset={onPreset} />
               ) : null}
             </StationCanvas>
           ) : null}

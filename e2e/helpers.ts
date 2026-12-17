@@ -32,6 +32,8 @@ declare global {
       doorLeaves(id: string): { name: string; slide: number; x: number; z: number }[];
       psdSlides(track: 1 | 2): number[];
       stepPhase(id: string): number | null;
+      viewOffset(): Point;
+  preset(id: PresetId): void;
     };
   }
 }
@@ -324,11 +326,35 @@ function viewportOf(page: Page): { width: number; height: number } {
   return size;
 }
 
-/** Where a world point lands on screen with the camera at `pose`. */
+/** The lens shift last read from the page (re-centring beside the docked panel); 0 until read. */
+const viewOffsets = new WeakMap<Page, Point>();
+
+/** Reads the app's current lens shift; screenPoint applies it from then on. Landing helpers call it while they wait. */
+export async function syncViewOffset(page: Page): Promise<Point> {
+  const off = (await page.evaluate(() => window.__viewer?.viewOffset())) ?? { x: 0, y: 0 };
+  viewOffsets.set(page, off);
+  return off;
+}
+
+/** Waits until a selection's auto-opened panel has folded and the lens shift is back at rest, then syncs it. */
+export async function settleViewOffset(page: Page): Promise<void> {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await syncViewOffset(page));
+      const same = now === last;
+      last = now;
+      return same;
+    }, { intervals: [100] })
+    .toBe(true);
+}
+
+/** Where a world point lands on screen with the camera at `pose` (and the lens shift last synced). */
 export function screenPoint(page: Page, pose: CameraPose, world: Vec3): Point {
   const { width, height } = viewportOf(page);
   const v = new Vector3(...world).project(cameraAt(pose, width, height));
-  return { x: ((v.x + 1) / 2) * width, y: ((1 - v.y) / 2) * height };
+  const off = viewOffsets.get(page) ?? { x: 0, y: 0 };
+  return { x: ((v.x + 1) / 2) * width - off.x, y: ((1 - v.y) / 2) * height - off.y };
 }
 
 /** screenPoint, or null where the hook's project() has none: behind the camera or outside the viewport. */
@@ -369,9 +395,11 @@ export function landmarkAt(page: Page, preset: PillPreset, pose: CameraPose = PR
 
 /** Waits until the hook projects the preset's landmark where that preset pose puts it. */
 export async function waitLanded(page: Page, preset: PillPreset): Promise<void> {
-  const expected = landmarkAt(page, preset);
   await expect
-    .poll(async () => distance(await project(page, { kind: 'facility', id: LANDMARK[preset] }), expected), {
+    .poll(async () => {
+      await syncViewOffset(page);
+      return distance(await project(page, { kind: 'facility', id: LANDMARK[preset] }), landmarkAt(page, preset));
+    }, {
       message: `camera lands on the ${preset} preset`,
       timeout: 30_000,
     })
@@ -399,6 +427,12 @@ export async function goPreset(page: Page, preset: PillPreset): Promise<void> {
 }
 
 /** Chooses a view from the views menu and waits until `landmark` projects where that pose puts it. */
+/** Flies to a view by the test hook: a facility's view before its incident, when no menu or data offers it. */
+export async function goHookView(page: Page, view: PresetId, landmark: StationFacilityId): Promise<void> {
+  await page.evaluate((v) => window.__viewer?.preset(v), view);
+  await waitLandedOn(page, view, landmark);
+}
+
 export async function goMoreView(page: Page, view: Exclude<PresetId, PillPreset>, landmark: StationFacilityId): Promise<void> {
   await pickView(page, view);
   await waitLandedOn(page, view, landmark);
@@ -406,9 +440,11 @@ export async function goMoreView(page: Page, view: Exclude<PresetId, PillPreset>
 
 /** Waits until `landmark` projects where the view's pose puts it. */
 export async function waitLandedOn(page: Page, view: PresetId, landmark: StationFacilityId): Promise<void> {
-  const expected = screenPoint(page, PRESETS[view], FACILITY_BOXES[landmark].centre);
   await expect
-    .poll(async () => distance(await project(page, { kind: 'facility', id: landmark }), expected), {
+    .poll(async () => {
+      await syncViewOffset(page);
+      return distance(await project(page, { kind: 'facility', id: landmark }), screenPoint(page, PRESETS[view], FACILITY_BOXES[landmark].centre));
+    }, {
       message: `camera lands on the ${view} view`,
       timeout: 30_000,
     })

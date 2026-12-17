@@ -12,6 +12,8 @@ import {
   expect,
   facilityOutage,
   goMoreView,
+  settleViewOffset,
+  syncViewOffset,
   goPreset,
   gotoViewer,
   installDrawSwitch,
@@ -256,6 +258,7 @@ async function clickOpens(page: Page, key: string, at: Point): Promise<void> {
   await expect(page.locator(SELECTED)).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(page.locator(SELECTED)).toHaveCount(0);
+  await settleViewOffset(page);
 }
 
 /** Clicks each point in the overview and counts those that open `key`. */
@@ -267,6 +270,7 @@ async function opensAt(page: Page, key: string, world: Vec3[]): Promise<number> 
     if ((await popup(page, key).count()) === 1) opened++;
     await page.keyboard.press('Escape');
     await expect(page.locator(SELECTED)).toHaveCount(0);
+    await settleViewOffset(page);
   }
   return opened;
 }
@@ -301,6 +305,9 @@ for (const viewport of VIEWPORTS) {
       await openOverview(page);
       const before = await drawnShot(page, testInfo.outputPath('overview-empty.png'));
       await advance(page);
+      // The outage toasts sit top-centre over the scene; closed, so the gates behind them are measured.
+      while ((await page.locator('.toast').count()) > 0) await page.locator('.toast-close').first().click();
+      await expect(page.locator('.toast')).toHaveCount(0);
       const after = await drawnShot(page, testInfo.outputPath('overview.png'));
 
       // The station is static and nothing changes under an opaque roof; a grey train on grey ballast changes least.
@@ -485,8 +492,8 @@ test.describe('1280x800', () => {
       const [top, bottom] = [Math.max(Math.floor(b.y), area.y), Math.min(Math.ceil(b.y + b.height), area.y + area.height)];
       return { x: Math.floor(b.x), y: top, width: Math.ceil(b.width), height: Math.max(0, bottom - top) };
     };
-    // The corner crowd labels give way to the panel's platform rows once the panel opens.
-    const labelsArea = clip((await page.locator('.crowd-labels').boundingBox())!);
+    // The strip's row labels carry green crowd badges of their own: they are left out of the count.
+    const labelsArea = clip((await page.locator('.occupancy-strip .strip-rows').boundingBox())!);
     const plainShot = await drawnShot(page);
     const plain = await countShade(page, plainShot, 'green', area);
     await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
@@ -495,6 +502,8 @@ test.describe('1280x800', () => {
     await expect(page.locator('.station-panel')).toHaveAttribute('data-expanded', 'true');
     await page.keyboard.press(']');
     await expect(page.locator('.panel-tab')).toBeVisible();
+    // The scene re-centres as the panel folds: wait until the lens is back where the plain shot was taken.
+    await expect.poll(async () => (await syncViewOffset(page)).x, { message: 'lens back to centre' }).toBe(0);
     await nextFrames(page, 3);
     const shot = await drawnShot(page, testInfo.outputPath('rings.png'));
     const beside = async (png: Buffer) => (await countShade(page, png, 'green', area)) - (await countShade(page, png, 'green', labelsArea));

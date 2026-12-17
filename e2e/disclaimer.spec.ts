@@ -87,7 +87,7 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
       });
 
       test('three toasts and two popups stay clear of the bar', async ({ page }, testInfo) => {
-        test.skip(viewport.width < 600, 'mobile scene HUD (popups, toasts) is step 1.6');
+        test.skip(viewport.width < 600, 'phones: popups give way to the sheet; toasts are covered by alerts.spec');
         const alerts = [
           facilityOutage('LFT-1', 'critical', 1),
           facilityOutage('ESC-P2', 'warning', 2),
@@ -110,8 +110,9 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
           await clickPeronEscalator(page);
           await expect(page.locator(SELECTED)).toHaveCount(1);
           await page.keyboard.press(']');
-          await page.locator('.panel-tabs [aria-selected="true"]').focus();
-          await page.keyboard.press('ArrowRight');
+          // The escalator revealed its row on Fasilitas; the train list is on Kereta.
+          await page.getByRole('tab', { name: /^(Kereta|Trains)/ }).focus();
+          await page.keyboard.press('Enter');
           await page.locator('.panel-row[data-target="train:TS-14"]').focus();
           await page.keyboard.press('Enter');
           await page.keyboard.press(']');
@@ -168,17 +169,18 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
         await expectDisclaimer(page, bar, lang);
         await expectUncovered(bar);
 
-        // Decision 74: each platform's crowd level stays readable, whole and clear of popups, toasts and the bar.
-        const labels = page.locator('.crowd-labels');
-        await expect(labels.locator('dt')).toHaveText(lang === 'id' ? ['Peron jalur 1', 'Peron jalur 2'] : ['Platform track 1', 'Platform track 2']);
-        await expect(labels.locator('dd svg')).toHaveCount(2);
+        // Decision 74: each platform's crowd level stays readable in the strip's row labels, whole and clear of popups,
+        // toasts and the bar.
+        const labels = page.locator('.occupancy-strip .strip-rows');
+        await expect(labels.locator('.strip-track')).toHaveText(lang === 'id' ? ['Jalur 1', 'Jalur 2'] : ['Track 1', 'Track 2']);
+        await expect(labels.locator('.status-badge svg')).toHaveCount(2);
         await expectUncovered(labels);
         const l = (await labels.boundingBox())!;
         expect(l.x >= 0 && l.y >= 0 && l.x + l.width <= viewport.width && l.y + l.height <= viewport.height, 'labels on screen').toBe(true);
         for (const el of [...(await popups.all()), ...(await toasts.all()), bar]) {
           const r = (await el.boundingBox())!;
           const apart = r.x >= l.x + l.width || l.x >= r.x + r.width || r.y >= l.y + l.height || l.y >= r.y + r.height;
-          expect(apart, `${JSON.stringify(r)} is clear of the crowd labels ${JSON.stringify(l)}`).toBe(true);
+          expect(apart, `${JSON.stringify(r)} is clear of the strip's crowd labels ${JSON.stringify(l)}`).toBe(true);
         }
         await drawFrames(page);
         await shot(page, testInfo, 'popups-and-toasts');

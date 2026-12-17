@@ -8,7 +8,7 @@ import {
   clickTrain,
   DISCLAIMER_EN,
   expect,
-  goMoreView,
+  goHookView,
   goPreset,
   markerSettledAt,
   openViewer,
@@ -262,7 +262,7 @@ for (const speed of NFR07_SPEEDS) {
     await expect(page.locator('.clock-tag [aria-hidden]')).toHaveText(`${speed}×`);
     await expect(dashboard.locator('.sign-status .sign-num')).toHaveText(`${speed}×`);
 
-    await goMoreView(page, 'incident', 'ESC-P2');
+    await goHookView(page, 'incident', 'ESC-P2');
     await watchMarker(page);
     const before = Date.now();
     await expect.poll(() => markerSettledAt(page, false, before), { message: 'no marker before' }).not.toBeNull();

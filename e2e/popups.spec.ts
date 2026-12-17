@@ -47,7 +47,7 @@ function platformRow(p: Platform): { waiting: string; crowd: string; next: strin
   return {
     waiting: `${p.waiting} menunggu`,
     crowd: `${percent(p.occupancy)}·${ID[`crowd.${p.crowd_level}`]}`,
-    next: p.next_departure ? `berangkat ${p.next_departure}` : null,
+    next: p.next_departure ? `berangkat ${p.next_departure.slice(0, 5).replace(':', '.')}` : null,
   };
 }
 
@@ -131,6 +131,9 @@ for (const viewport of VIEWPORTS) {
       await clickPeronEscalator(page);
       await expect(popup(page, 'facility:ESC-P3').locator('.popup-title')).toHaveText('Eskalator 3, peron');
       await expect(popup(page, 'train:TS-13')).toHaveCount(1);
+      // A facility picked in 3D reveals its own row (owner decision 1.5); the platform stays selected on Stasiun.
+      await expect(page.locator('.panel-row[data-target="facility:ESC-P3"][aria-pressed="true"]')).toHaveCount(1);
+      await page.getByRole('tab', { name: /^Stasiun/ }).click();
       await expect(popup(page, 'platform:2')).toHaveCount(1);
       await expect(page.locator(SELECTED)).toHaveCount(3);
       expect((await readPopup(page, 'facility:ESC-P3')).rows).toEqual({

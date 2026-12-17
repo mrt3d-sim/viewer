@@ -1,7 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Vector3 } from 'three';
+import { Vector3, type PerspectiveCamera } from 'three';
 import type { StationFacilityId } from './assets/facilityIds';
+import type { PresetId } from './camera/presets';
 import { escalatorSteps } from './scene/Escalators';
 import type { AssetsMode } from './scene/StationCanvas';
 import type { Track } from './scene/layout';
@@ -31,6 +32,10 @@ export interface ViewerTestHooks {
   psdSlides(track: Track): number[];
   /** Step phase (m) of the escalator's instanced steps, null if it has none in the scene. */
   stepPhase(id: string): number | null;
+  /** CSS pixels the lens shifts the image left / up (re-centring beside the panel or above the sheet). */
+  viewOffset(): { x: number; y: number };
+  /** Flies to a preset, including those no menu offers (a facility's view before its incident). */
+  preset(id: PresetId): void;
 }
 
 declare global {
@@ -50,6 +55,7 @@ const world = new Vector3();
 interface Props {
   ready: boolean;
   assetsMode: AssetsMode;
+  onPreset: (id: PresetId) => void;
 }
 
 /** In-canvas, for the camera and the frame loop. App mounts it only when `config.testHooks`. */
@@ -105,6 +111,11 @@ export function TestHooks(props: Props) {
       },
       psdSlides: (track: Track) => psdLeaves[track].map((l) => l.object.position.x - l.closedX),
       stepPhase: (id: string) => escalatorSteps.get(id as StationFacilityId)?.phase ?? null,
+      viewOffset() {
+        const view = (camera as PerspectiveCamera).view;
+        return view?.enabled ? { x: view.offsetX, y: view.offsetY } : { x: 0, y: 0 };
+      },
+      preset: (id: PresetId) => latest.current.onPreset(id),
     });
     Object.defineProperty(window, '__viewer', { value: hooks, configurable: true });
     return () => {

@@ -9,8 +9,7 @@ import {
   escalatorMarkerShown,
   expect,
   facilityOutage,
-  goMoreView,
-  viewItem,
+  goHookView,
   goPreset,
   holdRequests,
   installDrawSwitch,
@@ -65,18 +64,18 @@ test('ESC-P2 outage is marked, announced in both languages and resolved', async 
   await installDrawSwitch(page);
   await openViewer(page, { mockRate: 60 });
   await stopDrawing(page);
-  await goMoreView(page, 'incident', 'ESC-P2');
+  await goHookView(page, 'incident', 'ESC-P2');
   expect(await markerOnScreen(page), 'no marker before the incident').toBe(false);
   await goPreset(page, 'platform');
   start();
   await waitSimTime(page, '07:05:00');
   const toast = page.locator('.toast');
   await expect(toast.locator('.toast-text')).toHaveText('Eskalator 2, peron tidak beroperasi');
-  // The alert flies to the Insiden view, which the views menu then checks.
-  await toast.getByRole('button', { name: 'Eskalator 2, peron tidak beroperasi' }).click();
+  // "Lihat" flies to the escalator's view; "Ke insiden aktif" is now on in the views menu.
+  await toast.getByRole('button', { name: 'Lihat: Eskalator 2, peron tidak beroperasi' }).click();
   await waitLandedOn(page, 'incident', 'ESC-P2');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Tampilan', exact: true }).click();
-  await expect(viewItem(page, 'incident')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('menuitem', { name: 'Ke insiden aktif' })).not.toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Escape');
   await expect.poll(() => markerOnScreen(page), { message: 'marker visible', timeout: 10_000 }).toBe(true);
@@ -87,7 +86,7 @@ test('ESC-P2 outage is marked, announced in both languages and resolved', async 
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
   await waitSimTime(page, '07:12:00');
-  await expect(toast.getByText('Resolved', { exact: true })).toBeVisible();
+  await expect(toast.locator('.toast-meta')).toContainText('Resolved');
   const clearedDrawnAt = Date.now();
   await watchMarker(page);
   await expectMarkerSettled(page, false, clearedDrawnAt);
@@ -266,7 +265,7 @@ test('the first outage draws without compiling a shader program (NFR-01)', async
   await installDrawSwitch(page);
   await openViewer(page, { mockRate: 60 });
   await stopDrawing(page);
-  await goMoreView(page, 'incident', 'ESC-P2');
+  await goHookView(page, 'incident', 'ESC-P2');
   expect(await simTime(page), 'held before the outage').not.toMatch(/^07:(0[5-9]|[1-5])/);
   start();
   await waitSimTime(page, '07:05:00');
