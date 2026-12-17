@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { StoreProvider, useStation } from './StoreProvider';
+import { StoreProvider, useStation, useStationThrottled } from './StoreProvider';
 import { createStationStore } from './store';
 import { makeDelta, makeSnapshot } from './testMessages';
 
@@ -73,5 +73,29 @@ describe('station store', () => {
     act(() => store.setConnection('connected'));
     expect(renders).toHaveBeenCalledTimes(2);
     expect(renders).toHaveBeenLastCalledWith('connected');
+  });
+
+  it('useStationThrottled renders once per window for a burst of changes', () => {
+    vi.useFakeTimers();
+    const store = createStationStore();
+    const renders = vi.fn();
+    function Probe() {
+      renders(useStationThrottled((s) => s.station?.snapshot.seq ?? null, 250));
+      return null;
+    }
+    render(
+      <StoreProvider store={store}>
+        <Probe />
+      </StoreProvider>,
+    );
+    act(() => {
+      store.receive(makeSnapshot());
+      for (const seq of [101, 102, 103]) store.receive(makeDelta(seq));
+    });
+    expect(renders).toHaveBeenCalledTimes(1);
+    act(() => void vi.advanceTimersByTime(250));
+    expect(renders).toHaveBeenCalledTimes(2);
+    expect(renders).toHaveBeenLastCalledWith(103);
+    vi.useRealTimers();
   });
 });
