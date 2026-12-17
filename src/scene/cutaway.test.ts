@@ -2,6 +2,8 @@ import { renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
 import {
   BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -188,6 +190,28 @@ describe('createCutaway', () => {
     cutaway.dispose();
     expectSolid(shell);
     expect(new Set(disposed)).toEqual(ghosts);
+  });
+
+  it('leaves out the railings round the openings, not the stair handrails, and draws them again when solid', () => {
+    const root = new Group();
+    const node = new Group();
+    node.name = 'SHELL-steel';
+    // One triangle of the well railing over STR-C2, then one of that stair's handrail head.
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute([
+      32.34, 19.1, 22, 32.34, 19.1, 40, 32.32, 19.06, 22,
+      32.57, 18.9, 41.3, 32.57, 18.9, 41.5, 32.55, 18.86, 41.5,
+    ], 3));
+    geometry.setIndex([0, 1, 2, 3, 4, 5]);
+    const mesh = new Mesh(geometry, new MeshStandardMaterial());
+    node.add(mesh);
+    root.add(node);
+    const cutaway = cutawayOf(root);
+    cutaway.set(true);
+    expect(geometry.drawRange.count).toBe(3);
+    expect(Array.from(geometry.index!.array)).toEqual([3, 4, 5, 0, 1, 2]);
+    cutaway.set(false);
+    expect(geometry.drawRange.count).toBe(Infinity);
   });
 
   it('names the placeholder slab that stands for the concourse floor', () => {

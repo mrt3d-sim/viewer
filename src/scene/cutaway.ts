@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import type { Material, Mesh, Object3D } from 'three';
+import { Vector3, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three';
+import { onOpeningRailing } from './layout';
 
 // Overview cutaway (owner decision 2026-11-22): what is taken away and what stays as a ghost.
 // Layout v2: the passage ceiling and the street plinth go too, the passages and wells stay as ghosts so the
@@ -24,6 +25,8 @@ const GHOSTED = new Set([
   'SHELL-tactile',
 ]);
 const GHOST_OPACITY = 0.12;
+/** Their stair handrails and balustrades stay with the solid stairs; the railings round the floor openings go. */
+const RAILED = new Set(['SHELL-steel', 'SHELL-glass']);
 
 let active = false;
 
@@ -57,6 +60,29 @@ export interface Cutaway {
   dispose(): void;
 }
 
+/**
+ * Moves the triangles of the railings round the floor openings to the end of the index and returns the index count
+ * before them: a draw range then leaves them out without another mesh, so without another draw.
+ */
+function sortRailings(mesh: Mesh): number {
+  const { index, attributes } = mesh.geometry;
+  if (!index) return Infinity;
+  const at = new Vector3();
+  const railing = (i: number): boolean => {
+    at.fromBufferAttribute(attributes['position']!, i).applyMatrix4(mesh.matrixWorld);
+    return onOpeningRailing(at.x, at.y, at.z);
+  };
+  const kept: number[] = [];
+  const railings: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    (tri.every(railing) ? railings : kept).push(...tri);
+  }
+  [...kept, ...railings].forEach((v, i) => index.setX(i, v));
+  index.needsUpdate = true;
+  return kept.length;
+}
+
 /** Switches a shell between solid and cutaway by swapping references: ghost materials are cloned once. */
 export function createCutaway(shell: Object3D): Cutaway {
   const clones = new Map<Material, Material>();
@@ -73,8 +99,16 @@ export function createCutaway(shell: Object3D): Cutaway {
   };
   const roofs: { object: Object3D; visible: boolean }[] = [];
   const ghosts: { mesh: Mesh; solid: Material | Material[]; faint: Material | Material[] }[] = [];
+  const railed: { geometry: BufferGeometry; count: number }[] = [];
+  shell.updateWorldMatrix(true, true);
   shell.traverse((object) => {
     if (HIDDEN.has(object.name)) roofs.push({ object, visible: object.visible });
+    if (RAILED.has(object.name)) {
+      object.traverse((child) => {
+        const mesh = child as Mesh;
+        if (mesh.isMesh) railed.push({ geometry: mesh.geometry, count: sortRailings(mesh) });
+      });
+    }
     if (!GHOSTED.has(object.name)) return;
     object.traverse((child) => {
       const mesh = child as Mesh;
@@ -89,6 +123,7 @@ export function createCutaway(shell: Object3D): Cutaway {
     if (next === open) return;
     open = next;
     for (const { object, visible } of roofs) object.visible = !next && visible;
+    for (const { geometry, count } of railed) geometry.setDrawRange(0, next ? count : Infinity);
     for (const { mesh, solid, faint } of ghosts) {
       mesh.material = next ? faint : solid;
       if (next) ghostMeshes.add(mesh);
