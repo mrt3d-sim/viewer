@@ -305,7 +305,7 @@ export interface components {
         StationId: string;
         /** @description Simulated trainset id TS-01 to TS-16 (SIM-10). */
         TrainId: string;
-        /** @description Facility id per PRD Conventions (C = concourse, P = platform). Numbering is an `assumption`. */
+        /** @description Facility id (C = street to concourse, P = concourse to platform; LFT-1 serves the platform, LFT-2 and LFT-3 the street). The pattern is wider than the registry: `listFacilities` returns the ids that exist. Numbering is an `assumption`. */
         FacilityId: string;
         /** @description Simulated clock time `HH:MM:SS`. */
         SimTime: string;
@@ -1002,48 +1002,58 @@ export interface operations {
                      *           "type": "escalator",
                      *           "level": "concourse",
                      *           "label": {
-                     *             "id": "Eskalator Concourse 1",
-                     *             "en": "Concourse escalator 1"
+                     *             "id": "Eskalator 1, concourse",
+                     *             "en": "Escalator 1, concourse"
                      *           },
-                     *           "source": "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+                     *           "source": "https://bisnis.jakartamrt.co.id/location/details/12"
                      *         },
                      *         {
                      *           "id": "ESC-P2",
                      *           "type": "escalator",
                      *           "level": "platform",
                      *           "label": {
-                     *             "id": "Eskalator Peron 2",
-                     *             "en": "Platform escalator 2"
+                     *             "id": "Eskalator 2, peron",
+                     *             "en": "Escalator 2, platform"
                      *           },
-                     *           "source": "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+                     *           "source": "https://bisnis.jakartamrt.co.id/location/details/12"
                      *         },
                      *         {
                      *           "id": "STR-P1",
                      *           "type": "stair",
                      *           "level": "platform",
                      *           "label": {
-                     *             "id": "Tangga Peron 1",
-                     *             "en": "Platform stair 1"
+                     *             "id": "Tangga 1, peron",
+                     *             "en": "Stairs 1, platform"
                      *           },
-                     *           "source": "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+                     *           "source": "https://bisnis.jakartamrt.co.id/location/details/12"
                      *         },
                      *         {
                      *           "id": "LFT-1",
                      *           "type": "lift",
+                     *           "level": "platform",
+                     *           "label": {
+                     *             "id": "Lift 1, peron",
+                     *             "en": "Lift 1, platform"
+                     *           },
+                     *           "source": "https://bisnis.jakartamrt.co.id/location/details/12"
+                     *         },
+                     *         {
+                     *           "id": "LFT-2",
+                     *           "type": "lift",
                      *           "level": "concourse",
                      *           "label": {
-                     *             "id": "Lift 1",
-                     *             "en": "Lift 1"
+                     *             "id": "Lift 2, concourse",
+                     *             "en": "Lift 2, concourse"
                      *           },
-                     *           "source": "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+                     *           "source": "https://bisnis.jakartamrt.co.id/location/details/12"
                      *         },
                      *         {
                      *           "id": "GATE-1",
                      *           "type": "gate_array",
                      *           "level": "concourse",
                      *           "label": {
-                     *             "id": "Gerbang Tiket 1",
-                     *             "en": "Ticket gates 1"
+                     *             "id": "Gerbang tiket 1, concourse",
+                     *             "en": "Gate array 1, concourse"
                      *           },
                      *           "source": "assumption"
                      *         },
@@ -1052,10 +1062,10 @@ export interface operations {
                      *           "type": "platform_screen_doors",
                      *           "level": "platform",
                      *           "label": {
-                     *             "id": "Pintu Tepi Peron Jalur 1",
-                     *             "en": "Platform screen doors track 1"
+                     *             "id": "Pintu peron 1, peron",
+                     *             "en": "Platform screen doors 1, platform"
                      *           },
-                     *           "source": "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
+                     *           "source": "assumption"
                      *         }
                      *       ]
                      *     }
