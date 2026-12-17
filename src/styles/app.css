@@ -1011,6 +1011,58 @@ kbd {
   color: var(--text);
 }
 
+.shortcut-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.switch-track {
+  flex: none;
+  width: 36px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 3px;
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+}
+
+.switch-track::before {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--border-control);
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+
+[aria-checked='true'] > .switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+[aria-checked='true'] > .switch-track::before {
+  background: var(--on-accent);
+  transform: translateX(16px);
+}
+
+.shortcut-list[data-off='true'] [data-char='true'] {
+  border-style: dashed;
+  text-decoration: line-through;
+}
+
 .shortcut-list {
   display: grid;
   margin: var(--space-2) 0 0;
@@ -1038,6 +1090,11 @@ kbd {
 .shortcut-sheet .menu-hint {
   border-top: 0;
   padding: var(--space-2) 0 0;
+}
+
+.shortcut-sheet .shortcut-switch + .menu-hint {
+  margin: 0;
+  padding: 0;
 }
 
 /* ---------- station panel (DESIGN "Station dock") ---------- */
@@ -1573,7 +1630,7 @@ kbd {
 }
 
 /* With the panel open the platform rows carry the crowd words; the corner labels would repeat them. */
-/* Phones (DESIGN "Layout" < 600 px): the panel is a bottom sheet; the toolbar keeps reset, orbit and views. */
+/* Phones (DESIGN "Layout" < 600 px): the panel is a bottom sheet; the toolbar keeps reset, orbit, views and shortcuts. */
 @media (width < 600px) {
   /* A full sheet covers the scene: its camera controls go with it. */
   .hud:has(.bottom-sheet[data-snap='full']) .camera-toolbar-wrap {
@@ -1598,6 +1655,16 @@ kbd {
     bottom: auto;
     top: 0;
     width: min(300px, calc(100vw - 80px));
+  }
+
+  .menu.shortcut-sheet {
+    top: 0;
+    left: calc(100% + var(--space-2));
+    width: min(340px, calc(100vw - 80px));
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 44px) - 3 * var(--space-3));
+    box-sizing: border-box;
+    overflow-y: auto;
+    transform: none;
   }
 }
 

@@ -2,6 +2,7 @@ import {
   distance,
   expect,
   facilityOutage,
+  MOBILE_VIEWPORT,
   openViewer,
   popup,
   project,
@@ -118,6 +119,46 @@ test.describe('camera keys and toolbar', () => {
     await page.keyboard.press('o');
     await expect(page.getByRole('button', { name: 'Orbit sinematik' })).toHaveAttribute('aria-pressed', 'false');
   });
+
+  for (const viewport of [{ width: 1280, height: 800 }, MOBILE_VIEWPORT]) {
+    test(`${viewport.width}x${viewport.height}: single-key shortcuts switch off, stay off after a reload and come back by keyboard`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await serveFixture(page, [snapshotAt('07:16:30')]);
+      await openViewer(page);
+      await waitLanded(page, 'overview');
+      const sheet = page.getByRole('dialog', { name: 'Pintasan keyboard' });
+      const toggle = page.getByRole('switch', { name: 'Pintasan satu tombol' });
+      const tool = page.getByRole('button', { name: 'Pintasan keyboard' });
+      await tool.click();
+      const box = (await sheet.boundingBox())!;
+      expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, 'sheet on screen').toBe(true);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-checked', 'false');
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+
+      await page.reload();
+      await waitScene(page);
+      await waitLanded(page, 'overview');
+      const gate = () => project(page, { kind: 'facility', id: 'GATE-1' });
+      const before = await gate();
+      for (const key of ['?', 'v', 'q', '+', '-', '3', ']', 'o', 'i', 'w']) await page.keyboard.press(key);
+      await page.waitForTimeout(500);
+      expect(distance(await gate(), before), 'the camera has not moved').toBeLessThanOrEqual(1);
+      await expect(page.locator('[role="dialog"], .views-menu')).toHaveCount(0);
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(async () => distance(await gate(), before), { message: 'arrows still pan' }).toBeGreaterThan(5);
+
+      await tool.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await expect(toggle).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(toggle).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('?');
+      await expect(sheet).toHaveCount(0);
+    });
+  }
 
   test('capture mode: only the disclaimer over the scene, one orbit after the fly-in', async ({ page }) => {
     test.setTimeout(120_000);

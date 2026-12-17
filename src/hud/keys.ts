@@ -1,4 +1,5 @@
 import type { CameraCommand } from '../camera/nudge';
+import { shortcutsOn } from './shortcuts';
 
 export type KeyAction =
   | CameraCommand
@@ -29,9 +30,11 @@ export function isEditable(t: EventTarget | null): boolean {
 /**
  * DESIGN "Camera and input" key map. Nothing while typing, with Ctrl/Meta/Alt (browser shortcuts), or when a menu, tab
  * list or popover already handled the key; arrows only when focus is not in a control or scroll area that uses them.
+ * With single-key shortcuts off no character key acts (WCAG 2.1.4); named keys such as arrows still do.
  */
 export function keyAction(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'defaultPrevented' | 'target'>): KeyAction | null {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) return null;
+  if (e.key.length === 1 && !shortcutsOn()) return null;
   const k = e.key.toLowerCase();
   if (k.startsWith('arrow') && e.target instanceof HTMLElement && e.target.closest('[role="menu"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="tabpanel"], [role="dialog"]')) return null;
   const pan = PAN[k];

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject 
 import { alertText } from '../alerts/alertText';
 import type { FacilityId, Snapshot, Train } from '../contracts/types';
 import { keyAction } from '../hud/keys';
+import { useShortcutsOn } from '../hud/shortcuts';
 import { StatusBadge } from '../hud/StatusBadge';
 import { useI18n } from '../i18n/I18nProvider';
 import type { Translate } from '../i18n/message';
@@ -109,6 +110,7 @@ export function StationPanel({
   onRetry?: (() => void) | undefined;
 }) {
   const { t, lang } = useI18n();
+  const keysOn = useShortcutsOn();
   // Four updates a second: at 60x replay every delta would re-lay the whole panel beside the canvas.
   const snapshot = useStationThrottled((s) => s.station?.snapshot ?? null, PANEL_MS);
   const alerts = snapshot?.alerts;
@@ -264,8 +266,8 @@ export function StationPanel({
           className="panel-tab"
           aria-expanded={false}
           aria-controls={id}
-          aria-keyshortcuts="]"
-          title={`${t('panel.expand')} (])`}
+          aria-keyshortcuts={keysOn ? ']' : undefined}
+          title={t('panel.expand') + (keysOn ? ' (])' : '')}
           onClick={() => setOpen(true)}
         >
           <PanelRightOpen size={18} aria-hidden="true" />
@@ -365,8 +367,8 @@ export function StationPanel({
           aria-expanded={true}
           aria-controls={id}
           aria-label={t('panel.collapse')}
-          aria-keyshortcuts="]"
-          title={`${t('panel.collapse')} (])`}
+          aria-keyshortcuts={keysOn ? ']' : undefined}
+          title={t('panel.collapse') + (keysOn ? ' (])' : '')}
           onClick={() => setOpen(false)}
         >
           <PanelRightClose size={18} aria-hidden="true" />

@@ -101,6 +101,8 @@
   "camera.orbit.reduced": "Orbit sinematik nonaktif karena pengaturan kurangi gerakan",
   "keys.title": "Pintasan keyboard",
   "keys.close_sheet": "Tutup pintasan",
+  "keys.single": "Pintasan satu tombol",
+  "keys.single.hint": "Huruf, angka, dan tanda baca. Esc, Tab, panah, dan Enter selalu berfungsi.",
   "keys.zoom": "Perbesar / perkecil",
   "keys.rotate": "Putar kiri / kanan",
   "keys.pan": "Geser (juga tombol panah)",

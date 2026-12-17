@@ -77,6 +77,12 @@ that object instead of the overview and selects it, as a click on its row in the
 - It is used once per page load. Reduced motion: one cut instead of the flight.
 - It works with `mockRate` and `testHooks`; `capture=1` ignores it.
 
+## Keyboard shortcuts
+
+`?` or the keyboard button in the camera toolbar lists them. "Pintasan satu tombol" / "Single-key
+shortcuts" in that sheet turns every single-character shortcut off (WCAG 2.1.4); Esc, Tab, arrows and Enter
+keep working. Stored in `localStorage` as `shortcuts` = `on` | `off` (default `on`).
+
 ## Station assets and placeholder mode
 
 The scene loads glTF through `/assets/manifest.json`. In dev, preview and build, `vite-plugins/stationAssets.ts`

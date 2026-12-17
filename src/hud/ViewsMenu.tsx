@@ -2,6 +2,7 @@ import { OctagonX } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
+import { useShortcutsOn } from './shortcuts';
 import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS } from './views';
 
 const INCIDENT_KEY = 'I';
@@ -22,6 +23,7 @@ export function ViewsMenu({
   onPick(view: PresetId): void;
 }) {
   const { t } = useI18n();
+  const keysOn = useShortcutsOn();
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export function ViewsMenu({
       data-view={view}
       aria-checked={view === current && !disabled}
       aria-disabled={disabled || undefined}
-      aria-keyshortcuts={shortcut}
+      aria-keyshortcuts={keysOn ? shortcut : undefined}
       tabIndex={-1}
       className={className}
       onClick={() => !disabled && onPick(view)}
@@ -61,7 +63,7 @@ export function ViewsMenu({
       }}
     >
       <span>{label}</span>
-      {shortcut ? <kbd aria-hidden="true">{shortcut}</kbd> : null}
+      {shortcut && keysOn ? <kbd aria-hidden="true">{shortcut}</kbd> : null}
     </div>
   );
 
@@ -95,7 +97,7 @@ export function ViewsMenu({
       <div
         role="menuitem"
         aria-disabled={incident === null || undefined}
-        aria-keyshortcuts={INCIDENT_KEY}
+        aria-keyshortcuts={keysOn ? INCIDENT_KEY : undefined}
         tabIndex={-1}
         className="menu-item views-item views-incident"
         data-active={incident !== null}
@@ -112,7 +114,7 @@ export function ViewsMenu({
           <OctagonX size={16} aria-hidden="true" />
           {t('camera.to_incident')}
         </span>
-        <kbd aria-hidden="true">{INCIDENT_KEY}</kbd>
+        {keysOn ? <kbd aria-hidden="true">{INCIDENT_KEY}</kbd> : null}
       </div>
       {incident === null ? <p className="menu-hint views-hint">{t('camera.to_incident.none')}</p> : null}
     </div>

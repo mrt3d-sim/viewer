@@ -7,6 +7,7 @@ import { useStation } from '../state/StoreProvider';
 import { keyAction } from './keys';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
+import { setShortcuts, useShortcutsOn } from './shortcuts';
 import { activeIncidentView, MAIN_VIEWS } from './views';
 import { ViewsMenu } from './ViewsMenu';
 
@@ -26,13 +27,14 @@ interface ToolProps {
 }
 
 function Tool({ icon: Icon, label, shortcut, onClick, pressed, disabled, menu, buttonRef }: ToolProps) {
+  const keysOn = useShortcutsOn();
   return (
     <button
       ref={buttonRef}
       type="button"
       className="cam-tool"
       aria-label={label}
-      aria-keyshortcuts={shortcut}
+      aria-keyshortcuts={keysOn ? shortcut : undefined}
       aria-pressed={pressed}
       aria-haspopup={menu ? (menu.kind ?? 'menu') : undefined}
       aria-expanded={menu?.open}
@@ -44,7 +46,7 @@ function Tool({ icon: Icon, label, shortcut, onClick, pressed, disabled, menu, b
       <Icon size={18} aria-hidden="true" />
       <span className="cam-tip" aria-hidden="true">
         {label}
-        <kbd>{shortcut}</kbd>
+        {keysOn ? <kbd>{shortcut}</kbd> : null}
       </span>
     </button>
   );
@@ -82,6 +84,7 @@ export function CameraToolbar({
   onPreset(p: PresetId): void;
 }) {
   const { t } = useI18n();
+  const keysOn = useShortcutsOn();
   const incident = useStation((s) => activeIncidentView(s.station?.snapshot ?? null));
   const [views, setViews] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -202,7 +205,7 @@ export function CameraToolbar({
             {views ? <ViewsMenu id={viewsId} current={current} incident={incident} onPick={pick} /> : null}
           </div>
         </div>
-        <div className="cam-group cam-fine">
+        <div className="cam-group">
           <Tool
             icon={Keyboard}
             label={t('keys.title')}
@@ -228,12 +231,19 @@ export function CameraToolbar({
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-          <dl className="shortcut-list">
+          <button type="button" role="switch" className="shortcut-switch" aria-checked={keysOn} aria-describedby={`${sheetId}-single`} onClick={() => setShortcuts(!keysOn)}>
+            {t('keys.single')}
+            <span className="switch-track" aria-hidden="true" />
+          </button>
+          <p className="menu-hint" id={`${sheetId}-single`}>
+            {t('keys.single.hint')}
+          </p>
+          <dl className="shortcut-list" data-off={!keysOn}>
             {SHORTCUTS.map(([label, keys]) => (
               <div key={label}>
                 <dt>{t(label)}</dt>
                 <dd>
-                  {keys.map((k) => (k === '–' ? <span key={k}>–</span> : <kbd key={k}>{k}</kbd>))}
+                  {keys.map((k) => (k === '–' ? <span key={k}>–</span> : <kbd key={k} data-char={k.length === 1}>{k}</kbd>))}
                 </dd>
               </div>
             ))}

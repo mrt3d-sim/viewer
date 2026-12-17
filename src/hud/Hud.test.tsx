@@ -454,4 +454,26 @@ describe('Hud', () => {
     });
     expect(screen.getByRole('menu', { name: id['camera.views'] })).toBeTruthy();
   });
+
+  it('the shortcut sheet switches single-key shortcuts off and, from its toolbar button, on again', () => {
+    mount();
+    const sheetName = { name: id['keys.title'] };
+    fireEvent.keyDown(window, { key: '?' });
+    const toggle = screen.getByRole('switch', { name: id['keys.single'] });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    // No control advertises a key that does nothing; the open sheet ignores ? too.
+    expect(document.querySelector('[aria-keyshortcuts]')).toBeNull();
+    fireEvent.keyDown(window, { key: '?' });
+    expect(screen.getByRole('dialog', sheetName)).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', sheetName)).toBeNull();
+    fireEvent.keyDown(window, { key: '?' });
+    expect(screen.queryByRole('dialog', sheetName)).toBeNull();
+    fireEvent.click(screen.getByRole('button', sheetName));
+    fireEvent.click(screen.getByRole('switch', { name: id['keys.single'] }));
+    fireEvent.keyDown(window, { key: '?' });
+    expect(screen.queryByRole('dialog', sheetName)).toBeNull();
+  });
 });

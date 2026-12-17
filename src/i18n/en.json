@@ -101,6 +101,8 @@
   "camera.orbit.reduced": "Cinematic orbit is off because of the reduce motion setting",
   "keys.title": "Keyboard shortcuts",
   "keys.close_sheet": "Close shortcuts",
+  "keys.single": "Single-key shortcuts",
+  "keys.single.hint": "Letters, digits and punctuation. Esc, Tab, arrows and Enter always work.",
   "keys.zoom": "Zoom in / out",
   "keys.rotate": "Rotate left / right",
   "keys.pan": "Pan (arrow keys too)",
