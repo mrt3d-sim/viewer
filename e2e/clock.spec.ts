@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { Schemas, Snapshot } from '../src/contracts/types';
 import { expect, gotoViewer, serveFixture, setLang, snapshotAt, test, waitScene } from './helpers';
 
-// Decision 111: one clock (the stream's sim_time) and a chip only when it is not real time.
+// Decisions 111, 113: one clock (the stream's sim_time) that opens the popover, a chip only when it is not real time.
 
 const BASE = snapshotAt('07:16:30');
 const at = (clock: Partial<Schemas['Clock']>, over: Partial<Snapshot> = {}): Snapshot => ({ ...BASE, clock: { ...BASE.clock, ...clock }, ...over });
@@ -14,12 +14,15 @@ const CLOSED = at({ mode: 'realtime' }, {
   platforms: BASE.platforms.map(({ track }) => ({ track, waiting: 0, occupancy: 0, crowd_level: 'normal' as const })),
 });
 
-async function open(page: Page, state: Snapshot, sheet = 'peek'): Promise<void> {
+const HOUR_MS = 3_600_000;
+const EPOCH = Date.parse('2026-01-01T00:00:00Z');
+
+async function open(page: Page, state: Snapshot | Snapshot[], sheet = 'peek'): Promise<void> {
   await page.addInitScript((s) => {
     localStorage.setItem('panel', 'open');
     localStorage.setItem('sheet', s);
   }, sheet);
-  await serveFixture(page, [state]);
+  await serveFixture(page, [state].flat());
   await gotoViewer(page);
   await waitScene(page);
 }
@@ -44,6 +47,7 @@ for (const viewport of [
         await expect(page.locator('.clock-sim')).toHaveText('07.16.30 WIB');
         await expect(page.locator('.clock')).toHaveAttribute('aria-label', `Jam 07.16 WIB, ${chip ?? 'Waktu nyata'}`);
         await expect(page.locator('.mode-label:visible')).toHaveText(chip === null ? [] : [chip]);
+        await expect(page.locator('.station-panel .panel-daytype')).toHaveText('Hari kerja');
       });
     }
 
@@ -66,12 +70,62 @@ for (const viewport of [
         const r = el.getBoundingClientRect();
         return [r.top + 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
       }), 'action visible').toBe(true);
+      if (phone) expect((await action.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
       await action.click();
       await expect(dialog.getByRole('status')).toHaveText('Tidak ada respons dari simulator');
       status = 200;
       await action.click();
       await expect(dialog.getByRole('status')).toHaveText('Kembali ke waktu nyata diterima');
       expect(calls).toEqual(['POST', 'POST']);
+    });
+
+    test('real time: the clock opens the popover with the day type and the note, no action', async ({ page }) => {
+      await open(page, at({ mode: 'realtime', day_type: 'weekend_holiday' }));
+      await expect(page.locator('.station-panel .panel-daytype')).toHaveText('Akhir pekan/libur');
+      await page.locator('.clock').click();
+      const dialog = page.getByRole('dialog', { name: 'Waktu nyata' });
+      await expect(dialog).toContainText('Akhir pekan/libur');
+      await expect(dialog).toContainText('Semua data disimulasikan');
+      await expect(dialog.getByRole('button')).toHaveCount(0);
+      const box = (await dialog.boundingBox())!;
+      expect(box.x >= 0 && box.x + box.width <= viewport.width, 'popover on screen').toBe(true);
+      await page.locator('.clock').click();
+      await expect(dialog).toHaveCount(0);
+    });
+
+    test('keyboard only: back to real time ends on the clock, with the result still readable', async ({ page }) => {
+      await page.clock.install({ time: EPOCH });
+      await page.route('**/api/v1/control/realtime', (route) =>
+        route.fulfill({
+          json: { status: 'ack', command: 'return_to_realtime', correlation_id: '00000000-0000-4000-8000-000000000000' },
+          headers: { 'access-control-allow-origin': '*' },
+        }),
+      );
+      // The stream turns to real time an hour later on the fake clock.
+      const stream = [SIMULATED, REALTIME, REALTIME].map((s, i) => ({ ...s, seq: i + 1, emitted_at: new Date(EPOCH + i * HOUR_MS).toISOString() }));
+      await open(page, stream);
+      const chip = page.locator('.mode-chip:visible');
+      for (let i = 0; i < 20 && !(await chip.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+      await expect(chip).toBeFocused();
+      await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name: 'Kembali ke waktu nyata' })).toBeFocused();
+      await page.clock.fastForward(HOUR_MS - 60_000);
+      await page.keyboard.press('Enter');
+      await expect(dialog.getByRole('status')).toHaveText('Kembali ke waktu nyata diterima');
+      await page.keyboard.press('Escape');
+      await expect(chip).toBeFocused();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await page.clock.fastForward(60_000);
+      await expect(page.locator('.mode-chip')).toHaveCount(0);
+      await expect(page.locator('.clock')).toBeFocused();
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator('.clock')).toBeFocused();
     });
 
     test('a recording explains how to go live instead', async ({ page }) => {
