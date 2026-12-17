@@ -30,6 +30,13 @@ test.describe('station panel at 1280x800', () => {
     await expect(page.locator('.kpi-label')).toHaveText(['Menunggu', 'Berangkat/jam', 'Tepat waktu']);
     await expect(page.locator('.kpi-foot')).toContainText('asumsi');
 
+    // By keyboard: focus follows the toggle from one state to the other.
+    await page.getByRole('button', { name: 'Ciutkan panel stasiun' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(panel)).toHaveAttribute('data-expanded', 'false');
+    await expect(page.locator('.panel-tab')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Ciutkan panel stasiun' })).toBeFocused();
     await page.getByRole('button', { name: 'Ciutkan panel stasiun' }).click();
     await expect(page.locator(panel)).toHaveAttribute('data-expanded', 'false');
     await page.reload();
@@ -94,7 +101,15 @@ test.describe('camera keys and toolbar', () => {
     await page.keyboard.press('v');
     await expect(page.getByRole('menu', { name: 'Tampilan' })).toBeVisible();
     await expect(page.getByRole('menuitemradio', { name: 'Ikhtisar', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.keyboard.press('Escape');
+    // A view key flies there and closes the menu.
+    await page.keyboard.press('2');
+    await expect(page.getByRole('menu', { name: 'Tampilan' })).toHaveCount(0);
+    await waitLanded(page, 'concourse');
+    // I with no incident says so instead of doing nothing.
+    await page.keyboard.press('i');
+    await expect(page.locator('.cam-note')).toContainText('Tidak ada insiden aktif');
+    await page.keyboard.press('1');
+    await waitLanded(page, 'overview');
     await page.getByRole('button', { name: 'Orbit sinematik' }).click();
     await expect(page.getByRole('button', { name: 'Orbit sinematik' })).toHaveAttribute('aria-pressed', 'true');
     const orbiting = await gate();

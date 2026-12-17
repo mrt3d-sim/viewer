@@ -20,7 +20,7 @@ interface ToolProps {
   onClick(): void;
   pressed?: boolean;
   disabled?: boolean;
-  menu?: { open: boolean; controls: string };
+  menu?: { open: boolean; controls: string; kind?: 'dialog' };
   buttonRef?: RefObject<HTMLButtonElement | null>;
 }
 
@@ -33,7 +33,7 @@ function Tool({ icon: Icon, label, shortcut, onClick, pressed, disabled, menu, b
       aria-label={label}
       aria-keyshortcuts={shortcut}
       aria-pressed={pressed}
-      aria-haspopup={menu ? 'menu' : undefined}
+      aria-haspopup={menu ? (menu.kind ?? 'menu') : undefined}
       aria-expanded={menu?.open}
       aria-controls={menu?.open ? menu.controls : undefined}
       aria-disabled={disabled || undefined}
@@ -48,6 +48,8 @@ function Tool({ icon: Icon, label, shortcut, onClick, pressed, disabled, menu, b
     </button>
   );
 }
+
+const NOTE_MS = 3000;
 
 const SHORTCUTS: [MessageKey, string[]][] = [
   ['keys.zoom', ['+', '−']],
@@ -96,6 +98,13 @@ export function CameraToolbar({
   useDismiss(views, closeViews, viewsRoot, viewsButton);
   useDismiss(sheet, closeSheet, sheetRoot, sheetReturn);
   const reduced = prefersReducedMotion();
+  /** `I` with no incident to show: said for a moment beside the toolbar instead of doing nothing. */
+  const [noIncident, setNoIncident] = useState(false);
+  useEffect(() => {
+    if (!noIncident) return;
+    const timer = setTimeout(() => setNoIncident(false), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [noIncident]);
 
   const pick = (p: PresetId) => {
     setViews(false);
@@ -118,9 +127,11 @@ export function CameraToolbar({
         case 'reset':
           return l.onPreset(l.preset);
         case 'view':
+          setViews(false);
           return l.onPreset(MAIN_VIEWS[a.n - 1]!.id);
         case 'incident':
-          return l.incident ? l.onPreset(l.incident) : undefined;
+          setViews(false);
+          return l.incident ? l.onPreset(l.incident) : setNoIncident(true);
         case 'orbit-toggle':
           return l.command({ type: 'orbit', on: !l.orbiting });
         case 'views-menu':
@@ -197,7 +208,7 @@ export function CameraToolbar({
             icon={Keyboard}
             label={t('keys.title')}
             shortcut="?"
-            menu={{ open: sheet, controls: sheetId }}
+            menu={{ open: sheet, controls: sheetId, kind: 'dialog' }}
             onClick={() => {
               sheetReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
               setSheet((o) => !o);
@@ -205,6 +216,9 @@ export function CameraToolbar({
           />
         </div>
       </div>
+      <p className="cam-note" role="status">
+        {noIncident ? t('camera.to_incident.none') : null}
+      </p>
       {sheet ? (
         <div className="menu shortcut-sheet" role="dialog" id={sheetId} aria-labelledby={`${sheetId}-title`}>
           <div className="shortcut-head">

@@ -25,6 +25,12 @@ export interface CameraRequest {
   durationMs: number;
 }
 
+/** What the rig hands its parent: toolbar and keyboard commands, and the pose it is heading for. */
+export interface CameraHandle {
+  run(c: CameraCommand): void;
+  pose(): CameraPose | null;
+}
+
 /** Capture mode (decision 75): one deterministic orbit turn after the fly-in, then `<html data-capture="done">`. */
 export const CAPTURE_MS = 24_000;
 
@@ -56,8 +62,8 @@ export function CameraRig({
   started: boolean;
   request: CameraRequest;
   overlay: RefObject<HTMLCanvasElement | null>;
-  /** Filled by the rig: toolbar and keyboard commands. */
-  commands: RefObject<((c: CameraCommand) => void) | null>;
+  /** Filled by the rig. */
+  commands: RefObject<CameraHandle | null>;
   onOrbit(on: boolean): void;
   capture?: boolean;
 }) {
@@ -87,7 +93,9 @@ export function CameraRig({
 
   useImperativeHandle(
     commands,
-    () => (c: CameraCommand) => {
+    () => ({
+      pose: () => driver.current?.goal() ?? null,
+      run: (c: CameraCommand) => {
       const d = driver.current;
       if (!d) return;
       if (c.type === 'orbit') {
@@ -108,7 +116,8 @@ export function CameraRig({
       pendingCut.current = null;
       if (reduced.current) d.cut(next);
       else d.glide(next, NUDGE_MS);
-    },
+      },
+    }),
     [reduced, stopOrbit],
   );
 

@@ -794,9 +794,30 @@ input {
   }
 }
 
-/* An open menu or sheet beside the toolbar takes the tooltip's place. */
-.camera-toolbar:has([aria-expanded='true']) .cam-tip {
+/* An open menu or sheet beside the toolbar takes the tooltip's place; the hovered tool outranks the focused one. */
+.camera-toolbar:has([aria-expanded='true']) .cam-tip,
+.camera-toolbar:hover .cam-tool:not(:hover) .cam-tip {
   display: none;
+}
+
+.cam-note:empty {
+  display: none;
+}
+
+.cam-note {
+  position: absolute;
+  left: calc(100% + var(--space-2));
+  bottom: 0;
+  max-width: 260px;
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: 3px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
+  z-index: var(--z-menu);
 }
 
 kbd {
@@ -1045,6 +1066,10 @@ kbd {
 
 .panel-tab-warn {
   color: var(--warn-text);
+}
+
+.panel-tab-warn[data-tone='bad'] {
+  color: var(--crit-text);
 }
 
 .panel-head {
@@ -1441,6 +1466,11 @@ kbd {
   .station-panel[data-expanded='true'] {
     left: var(--space-3);
     width: auto;
+  }
+
+  /* The open panel covers the scene here: its camera controls go with it. */
+  .hud:has(.station-panel[data-expanded='true']) .camera-toolbar-wrap {
+    display: none;
   }
 
   .cam-fine {

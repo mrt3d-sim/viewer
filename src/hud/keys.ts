@@ -28,12 +28,12 @@ export function isEditable(t: EventTarget | null): boolean {
 
 /**
  * DESIGN "Camera and input" key map. Nothing while typing, with Ctrl/Meta/Alt (browser shortcuts), or when a menu, tab
- * list or popover already handled the key; arrows only when focus is not on a control that uses them itself.
+ * list or popover already handled the key; arrows only when focus is not in a control or scroll area that uses them.
  */
 export function keyAction(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'defaultPrevented' | 'target'>): KeyAction | null {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) return null;
   const k = e.key.toLowerCase();
-  if (k.startsWith('arrow') && e.target instanceof HTMLElement && e.target.closest('[role="menu"], [role="tablist"], [role="radiogroup"], [role="toolbar"]')) return null;
+  if (k.startsWith('arrow') && e.target instanceof HTMLElement && e.target.closest('[role="menu"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="tabpanel"], [role="dialog"]')) return null;
   const pan = PAN[k];
   if (pan) return { type: 'pan', x: pan[0], z: pan[1] };
   switch (k) {

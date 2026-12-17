@@ -50,4 +50,15 @@ describe('keyAction', () => {
     expect(keyAction(ev('ArrowRight', { target: tab }))).toBeNull();
     expect(keyAction(ev('d', { target: tab }))).toEqual({ type: 'pan', x: 1, z: 0 });
   });
+
+  it('leaves arrows to the scrolling panel body and dialogs', () => {
+    for (const role of ['tabpanel', 'dialog']) {
+      const box = document.createElement('div');
+      box.setAttribute('role', role);
+      const row = document.createElement('button');
+      box.append(row);
+      expect(keyAction(ev('ArrowDown', { target: row }))).toBeNull();
+      expect(keyAction(ev('s', { target: row }))).toEqual({ type: 'pan', x: 0, z: -1 });
+    }
+  });
 });

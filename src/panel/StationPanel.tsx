@@ -57,7 +57,8 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
   // Four updates a second: at 60x replay every delta would re-lay the whole panel beside the canvas.
   const snapshot = useStationThrottled((s) => s.station?.snapshot ?? null, PANEL_MS);
   const alerts = snapshot?.alerts;
-  const store = useStationStore();
+  // Records from mount, collapsed or not, so the KPIs are whole when the panel first opens.
+  const buffer = kpiBufferFor(useStationStore());
   const open = useSelection((s) => s.open);
   const [expanded, setExpanded] = useState(initialOpen);
   const [tab, setTab] = useState<Tab>('station');
@@ -66,8 +67,16 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
   const id = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const toggle = useRef<HTMLButtonElement>(null);
+  /** The two toggles are different buttons: focus moves to the new one when the old one had it. */
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    toggle.current?.focus();
+  }, [expanded]);
 
   const setOpen = (next: boolean) => {
+    refocus.current = document.activeElement === toggle.current;
     setAuto(null);
     setExpanded(next);
     storeOpen(next);
@@ -77,6 +86,7 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (keyAction(e)?.type !== 'panel') return;
       e.preventDefault();
+      refocus.current = document.activeElement === toggle.current;
       setAuto(null);
       setExpanded((o) => {
         storeOpen(!o);
@@ -116,12 +126,18 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
     facilities: snapshot ? `${snapshot.facilities.length - out}/${snapshot.facilities.length}` : null,
     incidents: snapshot ? String(activeIncidents.length) : null,
   };
-  const chip =
-    out > 0 ? (
-      <StatusBadge tone="warn" icon={TriangleAlert} label={t('panel.faults', { n: out })} />
-    ) : (
-      <StatusBadge tone="ok" icon={CircleCheck} label={t('panel.normal')} />
-    );
+  // Worst first: an active incident outranks facility faults; "Normal" only when neither.
+  const attention =
+    activeIncidents.length > 0
+      ? { tone: 'bad' as const, icon: OctagonX, label: t('panel.incidents', { n: activeIncidents.length }) }
+      : out > 0
+        ? { tone: 'warn' as const, icon: TriangleAlert, label: t('panel.faults', { n: out }) }
+        : null;
+  const chip = attention ? (
+    <StatusBadge tone={attention.tone} icon={attention.icon} label={attention.label} />
+  ) : (
+    <StatusBadge tone="ok" icon={CircleCheck} label={t('panel.normal')} />
+  );
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = TABS.indexOf(tab);
@@ -148,10 +164,10 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
         >
           <PanelRightOpen size={18} aria-hidden="true" />
           <span className="panel-tab-label">{t('panel.tab')}</span>
-          {out > 0 ? (
-            <span className="panel-tab-warn" title={t('panel.faults', { n: out })}>
-              <TriangleAlert size={14} aria-hidden="true" />
-              <span className="sr-only">{t('panel.faults', { n: out })}</span>
+          {attention ? (
+            <span className="panel-tab-warn" data-tone={attention.tone} title={attention.label}>
+              <attention.icon size={14} aria-hidden="true" />
+              <span className="sr-only">{attention.label}</span>
             </span>
           ) : null}
         </button>
@@ -202,7 +218,12 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
             onClick={() => setTab(k)}
           >
             {t(`panel.tab.${k}`)}
-            {counts[k] !== null ? <span className="panel-count">{counts[k]}</span> : null}
+            {counts[k] !== null ? (
+              <span className="panel-count">
+                <span className="sr-only">, </span>
+                {counts[k]}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -210,7 +231,7 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
         {!snapshot ? (
           <p className="panel-empty">{t('panel.loading')}</p>
         ) : tab === 'station' ? (
-          <StationTab s={snapshot} k={kpis(kpiBufferFor(store), snapshot)} row={row} lang={lang} />
+          <StationTab s={snapshot} k={kpis(buffer, snapshot)} row={row} lang={lang} />
         ) : tab === 'trains' ? (
           <TrainsTab s={snapshot} row={row} />
         ) : tab === 'facilities' ? (
@@ -281,6 +302,24 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
         </ul>
       </section>
 
+      <section className="panel-sect" aria-labelledby="panel-next">
+        <h3 id="panel-next">{t('panel.next_departures')}</h3>
+        {next.length === 0 ? (
+          <p className="panel-empty">{t('panel.next.none')}</p>
+        ) : (
+          <ul className="panel-rows">
+            {next.map((tr) => (
+              <li key={tr.id}>
+                <button type="button" className="panel-row next-row" {...row({ kind: 'train', id: tr.id })}>
+                  <b className="cond">{tr.id}</b>
+                  <span>{trainLine(t, tr)}</span>
+                  <span className="num">{tr.scheduled_departure}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section className="panel-sect" aria-labelledby="panel-facilities">
         <h3 id="panel-facilities">
           {t('panel.facilities')} <span>{t('panel.facilities.meta')}</span>
@@ -307,24 +346,6 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
         </ul>
       </section>
 
-      <section className="panel-sect" aria-labelledby="panel-next">
-        <h3 id="panel-next">{t('panel.next_departures')}</h3>
-        {next.length === 0 ? (
-          <p className="panel-empty">{t('panel.next.none')}</p>
-        ) : (
-          <ul className="panel-rows">
-            {next.map((tr) => (
-              <li key={tr.id}>
-                <button type="button" className="panel-row next-row" {...row({ kind: 'train', id: tr.id })}>
-                  <b className="cond">{tr.id}</b>
-                  <span>{trainLine(t, tr)}</span>
-                  <span className="num">{tr.scheduled_departure}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </>
   );
 }

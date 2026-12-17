@@ -136,6 +136,7 @@
   "panel.tab.facilities": "Fasilitas",
   "panel.tab.incidents": "Insiden",
   "panel.faults": "{n} gangguan",
+  "panel.incidents": "Insiden: {n}",
   "panel.normal": "Normal",
   "panel.loading": "Memuat data stasiun…",
   "panel.platforms": "Peron",

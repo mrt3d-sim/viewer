@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadManifest, type StationManifest } from './assets/manifest';
-import { CameraRig, type CameraRequest } from './camera/CameraRig';
+import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
 import type { CameraCommand } from './camera/nudge';
 import { PRESETS, type PresetId } from './camera/presets';
@@ -36,7 +36,7 @@ function Shell() {
   const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: PRESETS.overview, durationMs: FLY_IN_MS });
   const [preset, setPreset] = useState<PresetId>('overview');
   const [orbiting, setOrbiting] = useState(false);
-  const commands = useRef<((c: CameraCommand) => void) | null>(null);
+  const commands = useRef<CameraHandle | null>(null);
   const crossfade = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
   const [manifest, setManifest] = useState<StationManifest | null | undefined>(undefined);
@@ -64,10 +64,10 @@ function Shell() {
     setPreset(id);
     setShot({ id, pose: PRESETS[id], durationMs: loading ? FLY_IN_MS : PRESET_MS });
   };
-  const command = useCallback((c: CameraCommand) => commands.current?.(c), []);
+  const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
   const onFly = (target: SelectionTarget) => {
     selection.dispatch({ type: 'open', target });
-    const view = viewOf(target, shot.pose);
+    const view = viewOf(target, commands.current?.pose() ?? shot.pose);
     if (!view) return;
     if (view.id) setPreset(view.id);
     setShot({ ...view, durationMs: PRESET_MS });
