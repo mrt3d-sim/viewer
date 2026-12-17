@@ -248,7 +248,7 @@ export interface paths {
         put?: never;
         /**
          * Inject a simulated incident
-         * @description Injects a facility outage (SIM-16) or a train delay (SIM-17). The ack carries the new `incident_id`.
+         * @description Injects a facility outage (SIM-16) or a train delay (SIM-17). The ack carries the new `incident_id`. A delay that would push any departure past 23:59:59 is rejected with 422 `delay_past_service_end` and changes nothing (decision 112).
          */
         post: operations["injectIncident"];
         delete?: never;
@@ -365,10 +365,10 @@ export interface components {
         /** @enum {string} */
         IncidentType: "facility_out_of_service" | "train_delay";
         /**
-         * @description Stable error / reject reason key (API-07, API-08, API-11, SIM-22).
+         * @description Stable error / reject reason key (API-07, API-08, API-11, SIM-22). Keys may be added in any version; clients show a generic rejection for a key they do not know.
          * @enum {string}
          */
-        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure";
+        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure" | "delay_past_service_end";
         /** @enum {string} */
         CommandName: "set_speed" | "pause" | "resume" | "jump" | "set_day_type" | "inject_incident" | "clear_incident" | "reset" | "return_to_realtime";
         /**
