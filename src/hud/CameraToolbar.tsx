@@ -70,15 +70,12 @@ const SHORTCUTS: [MessageKey, string[]][] = [
  */
 export function CameraToolbar({
   current,
-  preset,
   orbiting,
   command,
   onPreset,
 }: {
   /** The view the camera is on; null after a framed-object flight. */
   current: PresetId | null;
-  /** The last preset chosen: where reset (0) goes. */
-  preset: PresetId;
   orbiting: boolean;
   command(c: CameraCommand): void;
   onPreset(p: PresetId): void;
@@ -112,9 +109,9 @@ export function CameraToolbar({
     onPreset(p);
   };
 
-  const latest = useRef({ command, onPreset, preset, incident, orbiting, reduced });
+  const latest = useRef({ command, onPreset, incident, orbiting, reduced });
   useEffect(() => {
-    latest.current = { command, onPreset, preset, incident, orbiting, reduced };
+    latest.current = { command, onPreset, incident, orbiting, reduced };
   });
 
   useEffect(() => {
@@ -125,7 +122,7 @@ export function CameraToolbar({
       e.preventDefault();
       switch (a.type) {
         case 'reset':
-          return l.onPreset(l.preset);
+          return l.onPreset('overview');
         case 'view':
           setViews(false);
           return l.onPreset(MAIN_VIEWS[a.n - 1]!.id);
@@ -182,7 +179,7 @@ export function CameraToolbar({
           <Tool icon={RotateCw} label={t('camera.rotate_right')} shortcut="E" onClick={() => command({ type: 'rotate', dir: 1 })} />
         </div>
         <div className="cam-group">
-          <Tool icon={Home} label={t('camera.reset')} shortcut="0" onClick={() => onPreset(preset)} />
+          <Tool icon={Home} label={t('camera.reset')} shortcut="0" onClick={() => onPreset('overview')} />
           <Tool
             icon={Orbit}
             label={reduced ? t('camera.orbit.reduced') : t('camera.orbit')}

@@ -58,6 +58,7 @@ export function CameraRig({
   commands,
   onOrbit,
   capture = false,
+  offsetX = 0,
 }: {
   started: boolean;
   request: CameraRequest;
@@ -66,6 +67,8 @@ export function CameraRig({
   commands: RefObject<CameraHandle | null>;
   onOrbit(on: boolean): void;
   capture?: boolean;
+  /** Pixels to shift the projection centre left, so the scene centres in the space beside the docked panel. */
+  offsetX?: number;
 }) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -129,11 +132,35 @@ export function CameraRig({
 
   useEffect(() => trackPointerTravel(gl.domElement), [gl]);
 
+  /** The view offset currently applied, eased toward `offsetX` per frame (a lens change, not a camera move). */
+  const shift = useRef(0);
+  const shiftGoal = useRef(offsetX);
+  shiftGoal.current = offsetX;
+  const applyShift = useCallback(
+    (lens: PerspectiveCamera, px: number) => {
+      shift.current = px;
+      if (Math.abs(px) < 0.5) lens.clearViewOffset();
+      else lens.setViewOffset(width, height, px, 0, width, height);
+    },
+    [width, height],
+  );
+
   useLayoutEffect(() => {
     const lens = get().camera as PerspectiveCamera;
     lens.fov = fovFor(width, height);
+    applyShift(lens, shift.current);
     lens.updateProjectionMatrix();
-  }, [get, camera, width, height]);
+  }, [get, camera, width, height, applyShift]);
+
+  useFrame((_, dt) => {
+    const goal = shiftGoal.current;
+    if (shift.current === goal) return;
+    const lens = get().camera as PerspectiveCamera;
+    const k = reduced.current ? 1 : 1 - Math.exp(-dt * 12);
+    const next = Math.abs(goal - shift.current) < 0.5 ? goal : shift.current + (goal - shift.current) * k;
+    applyShift(lens, next);
+    lens.updateProjectionMatrix();
+  });
 
   useEffect(() => {
     if (!started || !driver.current) return;

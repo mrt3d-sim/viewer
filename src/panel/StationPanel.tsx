@@ -1,5 +1,5 @@
 import { ChevronRight, CircleCheck, OctagonX, PanelRightClose, PanelRightOpen, TrainFront, TriangleAlert } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { alertText } from '../alerts/alertText';
 import type { FacilityId, Snapshot, Train } from '../contracts/types';
 import { keyAction } from '../hud/keys';
@@ -8,17 +8,18 @@ import { useI18n } from '../i18n/I18nProvider';
 import type { Translate } from '../i18n/message';
 import { resolveMsg } from '../i18n/message';
 import { facilityMeta, facilityNameMsg } from '../selection/facilities';
-import { formatDuration, formatPercent } from '../selection/format';
+import { formatDuration, formatHm, formatPercent } from '../selection/format';
 import { HEADER_ICON } from '../selection/Popup';
 import { targetKey, type SelectionTarget } from '../selection/selection';
 import { useSelection } from '../selection/SelectionProvider';
 import { useStationStore, useStationThrottled } from '../state/StoreProvider';
 import { CrowdMeter } from './CrowdMeter';
-import { clockText, FACILITY_ORDER, facilityCounts, kpiBufferFor, kpis, nextDepartures } from './kpis';
+import { FACILITY_ORDER, facilityCounts, kpiBufferFor, kpis, nextDepartures } from './kpis';
 
 type Tab = 'station' | 'trains' | 'facilities' | 'incidents';
 const TABS: Tab[] = ['station', 'trains', 'facilities', 'incidents'];
 const KEY = 'panel';
+const noop = (): void => undefined;
 /** DESIGN "Layout": docked at ≥ 1200 px; narrower it is an overlay drawer, closed by default. */
 const DOCK_QUERY = '(min-width: 1200px)';
 
@@ -49,10 +50,40 @@ function trainLine(t: Translate, tr: Train): string {
 const PANEL_MS = 250;
 
 /**
+ * Publishes the width the panel takes from the right edge as `--dock-w` (toasts and the strip keep clear of it) and,
+ * when docked and open, half of it to `onDock` so the camera re-centres the scene in the space left of the panel.
+ */
+function useDockWidth(ref: RefObject<HTMLElement | null>, expanded: boolean, onDock: (px: number) => void): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const docked = typeof window.matchMedia === 'function' ? window.matchMedia(DOCK_QUERY) : null;
+    const write = (): void => {
+      const w = Math.max(0, Math.ceil(window.innerWidth - el.getBoundingClientRect().left));
+      root.style.setProperty('--dock-w', `${w}px`);
+      onDock(expanded && (docked?.matches ?? true) ? w / 2 : 0);
+    };
+    write();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(write) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', write);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', write);
+      root.style.removeProperty('--dock-w');
+      onDock(0);
+    };
+  }, [ref, expanded, onDock]);
+}
+/** DESIGN Motion `--dur-highlight`. */
+const FLASH_MS = 600;
+
+/**
  * Station panel (DESIGN "Station dock"): tabs Stasiun / Kereta / Fasilitas / Insiden. Replaces the platform popover;
  * its rows are the keyboard path to 3D selection and fly the camera there.
  */
-export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }) {
+export function StationPanel({ onFly, onDock = noop }: { onFly(target: SelectionTarget): void; onDock?: (px: number) => void }) {
   const { t, lang } = useI18n();
   // Four updates a second: at 60x replay every delta would re-lay the whole panel beside the canvas.
   const snapshot = useStationThrottled((s) => s.station?.snapshot ?? null, PANEL_MS);
@@ -67,6 +98,8 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
   const id = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const toggle = useRef<HTMLButtonElement>(null);
+  const aside = useRef<HTMLElement>(null);
+  useDockWidth(aside, expanded, onDock);
   /** The two toggles are different buttons: focus moves to the new one when the old one had it. */
   const refocus = useRef(false);
   useEffect(() => {
@@ -103,8 +136,11 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
   const newestKey = newest ? targetKey(newest) : null;
   const [seen, setSeen] = useState(newestKey);
   const selected = new Set(open.map(targetKey));
+  /** A selection made in 3D (or elsewhere) whose panel row should scroll into view and flash once. */
+  const [reveal, setReveal] = useState<SelectionTarget | null>(null);
   if (newestKey !== seen) {
     setSeen(newestKey);
+    setReveal(newest ?? null);
     if (newest?.kind === 'platform') {
       if (!expanded) {
         setExpanded(true);
@@ -113,6 +149,24 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
       setTab('station');
     }
   }
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!reveal || !expanded) return;
+    const el = body.current?.querySelector<HTMLElement>(`[data-target="${CSS.escape(targetKey(reveal))}"]`);
+    if (!el) {
+      // Not on this tab: trains and facilities have their own lists.
+      const home: Tab | null = reveal.kind === 'train' ? 'trains' : reveal.kind === 'facility' ? 'facilities' : null;
+      if (home && home !== tab) setTab(home);
+      else setReveal(null);
+      return;
+    }
+    setReveal(null);
+    if (el === document.activeElement) return;
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el.dataset['flash'] = 'true';
+    // Not cleared on re-run: the effect re-runs as soon as `reveal` resets, and the flash must still end.
+    setTimeout(() => delete el.dataset['flash'], FLASH_MS);
+  }, [reveal, expanded, tab, snapshot]);
   if (auto !== null && !selected.has(auto)) {
     setAuto(null);
     setExpanded(false);
@@ -151,7 +205,7 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
 
   if (!expanded) {
     return (
-      <aside className="station-panel" data-expanded="false" aria-label={t('panel.label')}>
+      <aside ref={aside} className="station-panel" data-expanded="false" aria-label={t('panel.label')}>
         <button
           ref={toggle}
           type="button"
@@ -182,7 +236,7 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
   });
 
   return (
-    <aside className="station-panel" data-expanded="true" aria-labelledby={`${id}-title`} id={id}>
+    <aside ref={aside} className="station-panel" data-expanded="true" aria-labelledby={`${id}-title`} id={id}>
       <header className="panel-head">
         <h2 id={`${id}-title`} className="panel-title">
           {t('station.bhi')}
@@ -227,7 +281,7 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
           </button>
         ))}
       </div>
-      <div className="panel-body" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0}>
+      <div ref={body} className="panel-body" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0}>
         {!snapshot ? (
           <p className="panel-empty">{t('panel.loading')}</p>
         ) : tab === 'station' ? (
@@ -244,6 +298,17 @@ export function StationPanel({ onFly }: { onFly(target: SelectionTarget): void }
   );
 }
 
+/** Only faults get a tinted chip (owner, 1.4 report): in service is a quiet icon + word. */
+function InService() {
+  const { t } = useI18n();
+  return (
+    <span className="in-service">
+      <CircleCheck size={14} aria-hidden="true" />
+      {t('facility.in_service')}
+    </span>
+  );
+}
+
 type RowProps = (target: SelectionTarget) => { 'data-target': string; 'aria-pressed': boolean; onClick(): void };
 
 function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpis>; row: RowProps; lang: string }) {
@@ -257,14 +322,14 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
           <dt className="kpi-label">{t('kpi.waiting')}</dt>
           <dd className="kpi-value num">{k.waiting.toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB')}</dd>
           <dd className="kpi-note" data-tone={delta !== null && delta > 0 ? 'warn' : undefined}>
-            {delta === null ? t('kpi.delta.pending') : t('kpi.delta', { sign: delta > 0 ? '▲' : delta < 0 ? '▼' : '=', n: Math.abs(delta) })}
+            {delta === null ? t('kpi.delta.pending', { t: k.deltaFrom === null ? '—' : formatHm(k.deltaFrom, lang) }) : t('kpi.delta', { sign: delta > 0 ? '▲' : delta < 0 ? '▼' : '=', n: Math.abs(delta) })}
           </dd>
         </div>
         <div className="kpi">
           <dt className="kpi-label">{t('kpi.departures')}</dt>
           <dd className="kpi-value num">{k.departed}</dd>
           <dd className="kpi-note">
-            {k.partialFrom === null ? t('kpi.scheduled', { n: k.scheduled }) : t('kpi.since', { n: k.scheduled, t: clockText(k.partialFrom) })}
+            {k.partialFrom === null ? t('kpi.scheduled', { n: k.scheduled }) : t('kpi.since', { n: k.scheduled, t: formatHm(k.partialFrom, lang) })}
           </dd>
         </div>
         <div className="kpi">
@@ -277,7 +342,6 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
           <dd className="kpi-note">{t('kpi.on_time.of', { n: k.onTime, of: k.departed })}</dd>
         </div>
       </dl>
-      <p className="kpi-foot">{t('kpi.on_time.hint')}</p>
 
       <section className="panel-sect" aria-labelledby="panel-platforms">
         <h3 id="panel-platforms">
@@ -295,7 +359,7 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
                   </span>
                   <span className="plat-waiting num">{t('panel.waiting', { n: p.waiting })}</span>
                   <CrowdMeter occupancy={p.occupancy} level={p.crowd_level} />
-                  {p.next_departure ? <span className="plat-next">{t('panel.next', { t: p.next_departure })}</span> : null}
+                  {p.next_departure ? <span className="plat-next">{t('panel.next', { t: formatHm(p.next_departure, lang) })}</span> : null}
                 </button>
               </li>
             ))}
@@ -338,7 +402,7 @@ function StationTab({ s, k, row, lang }: { s: Snapshot; k: ReturnType<typeof kpi
                 {down > 0 ? (
                   <StatusBadge tone="bad" icon={OctagonX} label={t('panel.down', { n: down })} />
                 ) : (
-                  <StatusBadge tone="ok" icon={CircleCheck} label={t('facility.in_service')} />
+                  <InService />
                 )}
               </li>
             );
@@ -398,7 +462,7 @@ function FacilitiesTab({ s, row }: { s: Snapshot; row: RowProps }) {
                     {f.status === 'out_of_service' ? (
                       <StatusBadge tone="bad" icon={OctagonX} label={t('facility.out_of_service')} />
                     ) : (
-                      <StatusBadge tone="ok" icon={CircleCheck} label={t('facility.in_service')} />
+                      <InService />
                     )}
                   </button>
                 </li>

@@ -12,3 +12,11 @@ export function formatDuration(seconds: number | null): string {
 export function formatPercent(fraction: number): string {
   return `${Math.round(fraction * 100)} %`;
 }
+
+/** DESIGN Copy: sim time in text and axes is `07.08` (ID) / `07:08` (EN); takes `HH:MM[:SS]` or seconds of day. */
+export function formatHm(t: string | number, lang: string): string {
+  const s = typeof t === 'number' ? t : t.split(':').reduce((acc, x, i) => acc + Number(x) * [3600, 60, 1][i]!, 0);
+  const day = ((Math.floor(s) % 86400) + 86400) % 86400;
+  const p = (x: number) => String(Math.floor(x)).padStart(2, '0');
+  return `${p(day / 3600)}${lang === 'id' ? '.' : ':'}${p((day % 3600) / 60)}`;
+}

@@ -33,6 +33,7 @@ describe('station KPIs', () => {
     const k = kpis(buf, s);
     expect(k.waiting).toBe(62);
     expect(k.waitingDelta).toBeNull();
+    expect(k.deltaFrom).not.toBeNull();
     expect(k.departed).toBe(3);
     // TS-02..04 plus the overdue TS-05; TS-06 is later, TS-01 before the hour.
     expect(k.scheduled).toBe(4);

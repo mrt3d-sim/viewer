@@ -11,19 +11,19 @@ import { Header } from './Header';
 export function Hud({
   config,
   current,
-  preset,
   orbiting,
   command,
   onPreset,
   onFly,
+  onDock,
 }: {
   config: AppConfig;
   current: PresetId | null;
-  preset: PresetId;
   orbiting: boolean;
   command(c: CameraCommand): void;
   onPreset(p: PresetId): void;
   onFly(target: SelectionTarget): void;
+  onDock?: (px: number) => void;
 }) {
   // Capture mode (decision 75): only the disclaimer stays over the scene.
   if (config.capture) return <DisclaimerBar measure />;
@@ -31,11 +31,11 @@ export function Hud({
     <>
       <Header config={config} />
       <div className="hud">
-        <CameraToolbar current={current} preset={preset} orbiting={orbiting} command={command} onPreset={onPreset} />
+        <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} />
         <div className="hud-bottom-left">
           <CrowdLabels />
         </div>
-        <StationPanel onFly={onFly} />
+        <StationPanel onFly={onFly} {...(onDock ? { onDock } : {})} />
       </div>
       <DisclaimerBar measure />
     </>

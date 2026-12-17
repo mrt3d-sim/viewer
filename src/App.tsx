@@ -34,8 +34,8 @@ function reducedMotion(): boolean {
 function Shell() {
   useDataSource(config, store);
   const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: PRESETS.overview, durationMs: FLY_IN_MS });
-  const [preset, setPreset] = useState<PresetId>('overview');
   const [orbiting, setOrbiting] = useState(false);
+  const [dockOffset, setDockOffset] = useState(0);
   const commands = useRef<CameraHandle | null>(null);
   const crossfade = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
@@ -61,7 +61,6 @@ function Shell() {
   }, []);
 
   const onPreset = (id: PresetId) => {
-    setPreset(id);
     setShot({ id, pose: PRESETS[id], durationMs: loading ? FLY_IN_MS : PRESET_MS });
   };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
@@ -69,7 +68,6 @@ function Shell() {
     selection.dispatch({ type: 'open', target });
     const view = viewOf(target, commands.current?.pose() ?? shot.pose);
     if (!view) return;
-    if (view.id) setPreset(view.id);
     setShot({ ...view, durationMs: PRESET_MS });
   };
 
@@ -86,6 +84,7 @@ function Shell() {
                 commands={commands}
                 onOrbit={setOrbiting}
                 capture={config.capture}
+                offsetX={config.capture ? 0 : dockOffset}
               />
               <PopupTracker />
               <SelectionOutline />
@@ -101,11 +100,11 @@ function Shell() {
       <Hud
         config={config}
         current={shot.id}
-        preset={preset}
         orbiting={orbiting}
         command={command}
         onPreset={onPreset}
         onFly={onFly}
+        onDock={setDockOffset}
       />
       {config.capture ? null : <Toasts onFly={onPreset} />}
       {loading && !sceneFailed ? (

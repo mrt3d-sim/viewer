@@ -26,7 +26,7 @@ const config: AppConfig = {
 };
 
 function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {
-  return { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, ...over };
+  return { current: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, ...over };
 }
 
 function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus) {
@@ -194,7 +194,7 @@ describe('Hud', () => {
       <I18nProvider initialLang="id">
         <StoreProvider store={createStationStore()}>
           <SelectionProvider store={createSelectionStore()}>
-            <Hud config={config} {...hudProps({ preset: 'platform', command: (c) => commands.push(c), onPreset: (p) => picked.push(p) })} />
+            <Hud config={config} {...hudProps({ current: 'platform', command: (c) => commands.push(c), onPreset: (p) => picked.push(p) })} />
           </SelectionProvider>
         </StoreProvider>
       </I18nProvider>,
@@ -209,7 +209,7 @@ describe('Hud', () => {
     expect(commands).toEqual([{ type: 'zoom', dir: 1 }, { type: 'rotate', dir: 1 }, { type: 'orbit', on: true }]);
     expect(screen.getByRole('button', { name: id['camera.orbit'] }).getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: id['camera.reset'] }));
-    expect(picked).toEqual(['platform']);
+    expect(picked).toEqual(['overview']);
     expect(bar.querySelectorAll('[tabindex="0"]').length).toBeLessThanOrEqual(1);
   });
 
@@ -241,7 +241,6 @@ describe('Hud', () => {
       id['camera.lift'],
       id['camera.benches'],
       id['camera.scissors'],
-      id['camera.incident'],
     ]);
     const b = screen.getByRole('menuitemradio', { name: 'B' });
     expect(b.getAttribute('aria-checked')).toBe('true');

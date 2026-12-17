@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY, formatDuration, formatPercent } from './format';
+import { EMPTY, formatDuration, formatHm, formatPercent } from './format';
 
 describe('format (dashboard parity)', () => {
   it('formatDuration', () => {
@@ -17,5 +17,11 @@ describe('format (dashboard parity)', () => {
 
   it('EMPTY is an em dash', () => {
     expect(EMPTY).toBe('—');
+  });
+
+  it('formatHm: dot in ID, colon in EN, from text or seconds', () => {
+    expect(formatHm('07:08:58', 'id')).toBe('07.08');
+    expect(formatHm('07:08', 'en')).toBe('07:08');
+    expect(formatHm(25 * 3600 + 60, 'id')).toBe('01.01');
   });
 });

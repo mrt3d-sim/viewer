@@ -1181,20 +1181,24 @@ kbd {
   text-wrap: pretty;
 }
 
+/* Figures on a hairline baseline, unboxed (critique F19). */
 .kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
-  border: var(--hairline) solid var(--grid);
-  border-radius: var(--radius-info);
-  background: var(--surface);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--hairline) solid var(--grid);
 }
 
 .kpi {
   display: grid;
   align-content: start;
-  padding: var(--space-2) 10px;
+  padding: 0 10px;
   min-width: 0;
+}
+
+.kpi:first-child {
+  padding-left: 0;
 }
 
 .kpi + .kpi {
@@ -1209,7 +1213,7 @@ kbd {
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: 16px;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .kpi-value {
@@ -1232,12 +1236,14 @@ kbd {
   font-weight: 600;
 }
 
-.kpi-foot {
-  margin: calc(var(--space-2) * -1) 0 0;
+.in-service {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: 16px;
-  text-wrap: pretty;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .panel-sect h3 {
@@ -1301,6 +1307,17 @@ kbd {
 .panel-row[aria-pressed='true'] {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.panel-row[data-flash='true'] {
+  animation: row-flash var(--dur-highlight) var(--ease-exit);
+}
+
+@keyframes row-flash {
+  from {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
 }
 
 .plat-row {

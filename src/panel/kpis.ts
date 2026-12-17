@@ -46,6 +46,8 @@ export interface Kpis {
   waiting: number;
   /** Change against 15 minutes ago; null until the buffer covers that long. */
   waitingDelta: number | null;
+  /** Sim time the delta becomes available; null once it is (or before any sample). */
+  deltaFrom: number | null;
   departed: number;
   scheduled: number;
   onTime: number;
@@ -69,6 +71,7 @@ export function kpis(buf: KpiBuffer, s: Snapshot): Kpis {
   return {
     waiting,
     waitingDelta: base && base.t <= now - DELTA_S ? waiting - base.n : null,
+    deltaFrom: base && base.t > now - DELTA_S ? base.t + DELTA_S : null,
     departed: departed.length,
     scheduled: deps.filter((d) => inHour(d.scheduled)).length + overdue.length,
     onTime: departed.filter((d) => Math.abs(seconds(d.actual) - seconds(d.scheduled)) <= ON_TIME_S).length,
