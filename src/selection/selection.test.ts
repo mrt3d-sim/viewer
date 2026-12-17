@@ -23,12 +23,20 @@ describe('targetKey', () => {
 });
 
 describe('selectionReducer', () => {
-  it('opens up to two and replaces the oldest with a third', () => {
+  it('opens up to two popovers and replaces the oldest with a third', () => {
     let s = selectionReducer([], { type: 'open', target: train('A') });
-    s = selectionReducer(s, { type: 'open', target: { kind: 'platform', track: 1 } });
-    expect(s.map(targetKey)).toEqual(['train:A', 'platform:1']);
+    s = selectionReducer(s, { type: 'open', target: train('B') });
     s = selectionReducer(s, { type: 'open', target: { kind: 'facility', id: 'ESC-P2' } });
-    expect(s.map(targetKey)).toEqual(['platform:1', 'facility:ESC-P2']);
+    expect(s.map(targetKey)).toEqual(['train:B', 'facility:ESC-P2']);
+  });
+
+  it('a platform takes no popover slot, and one platform replaces the other', () => {
+    let s = selectionReducer([train('A'), train('B')], { type: 'open', target: { kind: 'platform', track: 1 } });
+    expect(s.map(targetKey)).toEqual(['train:A', 'train:B', 'platform:1']);
+    s = selectionReducer(s, { type: 'open', target: { kind: 'platform', track: 2 } });
+    expect(s.map(targetKey)).toEqual(['train:A', 'train:B', 'platform:2']);
+    s = selectionReducer(s, { type: 'open', target: train('C') });
+    expect(s.map(targetKey)).toEqual(['train:B', 'platform:2', 'train:C']);
   });
 
   it('re-opening an open target is a no-op', () => {

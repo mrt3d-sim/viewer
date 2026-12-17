@@ -87,7 +87,7 @@ for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
-    test('train, platform and escalator from Peron; the third replaces the oldest', async ({ page }, testInfo) => {
+    test('train, platform and escalator from Peron; a platform takes no popover slot', async ({ page }, testInfo) => {
       const state = snapshotAt('07:11:30');
       await serveFixture(page, [state]);
       await openUndrawn(page);
@@ -130,19 +130,21 @@ for (const viewport of VIEWPORTS) {
 
       await clickPeronEscalator(page);
       await expect(popup(page, 'facility:ESC-P3').locator('.popup-title')).toHaveText('Eskalator 3, peron');
-      await expect(popup(page, 'train:TS-13')).toHaveCount(0);
+      await expect(popup(page, 'train:TS-13')).toHaveCount(1);
       await expect(popup(page, 'platform:2')).toHaveCount(1);
-      await expect(page.locator(SELECTED)).toHaveCount(2);
+      await expect(page.locator(SELECTED)).toHaveCount(3);
       expect((await readPopup(page, 'facility:ESC-P3')).rows).toEqual({
         Jenis: 'Eskalator',
         Status: 'Beroperasi',
         Insiden: 'Tidak ada',
       });
-      await drawnShot(page, testInfo, 'third-replaces-oldest');
+      await drawnShot(page, testInfo, 'platform-takes-no-slot');
 
       await page.keyboard.press('Escape');
       await expect(popup(page, 'facility:ESC-P3')).toHaveCount(0);
       await expect(popup(page, 'platform:2')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(popup(page, 'platform:2')).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(page.locator(SELECTED)).toHaveCount(0);
     });

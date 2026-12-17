@@ -38,13 +38,21 @@ export type SelectionAction =
   | { type: 'closeLast' }
   | { type: 'prune'; snapshot: Snapshot };
 
-/** Open popups, oldest first: max 2, a third replaces the oldest, removed trains close (VIEW-05…08). */
+/**
+ * Selected targets, oldest first. Popovers: max 2, a third replaces the oldest, removed trains close (VIEW-05…08).
+ * A platform has no popover (redesign 1.4) and takes no popover slot; one platform at a time.
+ */
 export function selectionReducer(state: SelectionTarget[], action: SelectionAction): SelectionTarget[] {
   switch (action.type) {
     case 'open': {
       const key = targetKey(action.target);
       if (state.some((t) => targetKey(t) === key)) return state;
-      return [...state, action.target].slice(-MAX_POPUPS);
+      const next = [...state, action.target];
+      const keep = new Set([
+        ...next.filter((t) => t.kind !== 'platform').slice(-MAX_POPUPS),
+        ...next.filter((t) => t.kind === 'platform').slice(-1),
+      ]);
+      return next.filter((t) => keep.has(t));
     }
     case 'close': {
       const next = state.filter((t) => targetKey(t) !== action.key);
