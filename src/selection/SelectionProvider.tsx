@@ -1,11 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { isEditable } from '../hud/keys';
 import { useStationStore } from '../state/StoreProvider';
 import { SelectionContext, type SelectionHandlers, type SelectionState, type SelectionStore } from './selection';
 
-function isEditable(t: EventTarget | null): boolean {
-  if (!(t instanceof HTMLElement)) return false;
-  return t.isContentEditable || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
-}
 
 const SelectionStoreContext = createContext<SelectionStore | null>(null);
 

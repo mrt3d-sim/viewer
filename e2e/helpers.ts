@@ -93,6 +93,10 @@ export function catalog(lang: 'id' | 'en'): Record<string, string> {
 export async function gotoViewer(page: Page, query: Record<string, string | number> = {}): Promise<void> {
   const params = new URLSearchParams({ testHooks: '1' });
   for (const [k, v] of Object.entries(query)) params.set(k, String(v));
+  // The scene specs click across the full width: the station panel starts collapsed unless a spec stored a state.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('panel') === null) localStorage.setItem('panel', 'collapsed');
+  });
   await page.goto(`/?${params.toString()}`);
 }
 
@@ -343,7 +347,7 @@ function pixelsPerMetre(page: Page, pose: CameraPose, world: Vec3): number {
   return height / (2 * depth * Math.tan((fovFor(width, height) * Math.PI) / 360));
 }
 
-/** The presets with a HUD pill; the others are in the "more views" select. */
+/** The Utama views with a landmark (keys 1–3). */
 export type PillPreset = 'overview' | 'concourse' | 'platform';
 
 /** A facility each preset has on screen, used to see where the camera is. */
@@ -374,18 +378,29 @@ export async function waitLanded(page: Page, preset: PillPreset): Promise<void> 
     .toBeLessThanOrEqual(LANDED_PX);
 }
 
-export function presetPill(page: Page, preset: PillPreset): Locator {
-  return page.locator('.camera-presets').getByRole('radio').nth(['overview', 'concourse', 'platform'].indexOf(preset));
+export function viewItem(page: Page, view: PresetId): Locator {
+  return page.locator(`.views-menu [data-view="${view}"]`);
+}
+
+/** Chooses a view from the toolbar's views menu with the mouse. */
+export async function pickView(page: Page, view: PresetId): Promise<void> {
+  await page.locator('.cam-tool[aria-keyshortcuts="V"]').click();
+  await viewItem(page, view).click();
+}
+
+/** Chooses a Utama view by its key (1–3); the pointer does not move. */
+export async function pressPreset(page: Page, preset: PillPreset): Promise<void> {
+  await page.keyboard.press(String(['overview', 'concourse', 'platform'].indexOf(preset) + 1));
 }
 
 export async function goPreset(page: Page, preset: PillPreset): Promise<void> {
-  await presetPill(page, preset).click();
+  await pickView(page, preset);
   await waitLanded(page, preset);
 }
 
-/** Chooses a view from the "more views" select and waits until `landmark` projects where that pose puts it. */
+/** Chooses a view from the views menu and waits until `landmark` projects where that pose puts it. */
 export async function goMoreView(page: Page, view: Exclude<PresetId, PillPreset>, landmark: StationFacilityId): Promise<void> {
-  await page.getByRole('combobox').selectOption(view);
+  await pickView(page, view);
   await waitLandedOn(page, view, landmark);
 }
 
@@ -457,9 +472,15 @@ export async function clickPeronEscalator(page: Page): Promise<void> {
   await clickScene(page, (await onScene(page, centre!)) ? centre! : foot);
 }
 
+/** An open popover, or for a platform (no popover since redesign 1.4) its selected row in the station panel. */
 export function popup(page: Page, key: string): Locator {
-  return page.locator(`.popup-anchor[data-target="${key}"]`);
+  return key.startsWith('platform:')
+    ? page.locator(`.panel-row[data-target="${key}"][aria-pressed="true"]`)
+    : page.locator(`.popup-anchor[data-target="${key}"]`);
 }
+
+/** One element per selected target: its popover, or a platform's selected panel row. */
+export const SELECTED = '.popup-anchor, .plat-row[aria-pressed="true"]';
 
 type Rgb = [red: number, green: number, blue: number];
 

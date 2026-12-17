@@ -10,6 +10,7 @@ import {
   expect,
   facilityOutage,
   goMoreView,
+  viewItem,
   goPreset,
   holdRequests,
   installDrawSwitch,
@@ -71,11 +72,13 @@ test('ESC-P2 outage is marked, announced in both languages and resolved', async 
   await waitSimTime(page, '07:05:00');
   const toast = page.locator('.toast');
   await expect(toast.locator('.toast-text')).toHaveText('Eskalator 2, peron tidak beroperasi');
-  // The alert flies to the Insiden view, which the select then shows.
+  // The alert flies to the Insiden view, which the views menu then checks.
   await toast.getByRole('button', { name: 'Eskalator 2, peron tidak beroperasi' }).click();
   await waitLandedOn(page, 'incident', 'ESC-P2');
-  await expect(page.getByRole('combobox')).toHaveValue('');
-  expect(await page.getByRole('combobox').evaluate((s: HTMLSelectElement) => s.selectedOptions[0]?.textContent)).toBe('Insiden');
+  await page.getByRole('button', { name: 'Tampilan', exact: true }).click();
+  await expect(viewItem(page, 'incident')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('menuitem', { name: 'Ke insiden aktif' })).not.toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
   await expect.poll(() => markerOnScreen(page), { message: 'marker visible', timeout: 10_000 }).toBe(true);
 
   await page.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }).click();

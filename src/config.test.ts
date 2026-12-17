@@ -12,6 +12,7 @@ describe('readConfig', () => {
       mockMode: false,
       mockRate: 1,
       testHooks: false,
+      capture: false,
     });
   });
 

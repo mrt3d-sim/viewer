@@ -28,6 +28,8 @@ for (const deviceScaleFactor of [2, 1]) {
     test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor });
 
     test(`60 s at 60x across the cutaway, flights and the incident keeps 55 fps at dpr ${deviceScaleFactor} (NFR-01)`, async ({ page }, testInfo) => {
+      // The user's default at 1280 is the station panel open; PANEL=collapsed measures without it.
+      await page.addInitScript((v) => localStorage.setItem('panel', v), process.env['PANEL'] ?? 'open');
       await openViewer(page, { mockRate: 60 });
       await page.evaluate((ms) => {
         const state = { running: true, result: null as Promise<Capture> | null };

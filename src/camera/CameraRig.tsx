@@ -1,13 +1,15 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { TOUCH } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
 import { setCutawayActive } from '../scene/cutaway';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
 import { fovFor } from './fov';
-import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
+import { NUDGE_MS, ORBIT_MS, panPose, rotatePose, ROTATE_STEP, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
+import { FLY_IN_START, type CameraPose, type PresetId } from './presets';
 
 /** DESIGN "Reduced motion rule": presets and fly-in cut with this crossfade. */
 const CROSSFADE_MS = 200;
@@ -16,11 +18,17 @@ const CAMERA_PRIORITY = -0.5;
 /** After the effect composer (1): the drawing buffer is readable only in the task that rendered it. */
 const AFTER_RENDER_PRIORITY = 2;
 
-/** A new object per click, so choosing the selected preset again flies back to it. */
+/** A new object per click, so choosing the selected preset again flies back to it. `id` null = a framed object. */
 export interface CameraRequest {
-  id: PresetId;
+  pose: CameraPose;
+  id: PresetId | null;
   durationMs: number;
 }
+
+/** Capture mode (decision 75): one deterministic orbit turn after the fly-in, then `<html data-capture="done">`. */
+export const CAPTURE_MS = 24_000;
+
+const TWO_PI = Math.PI * 2;
 
 function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement): void {
   const context = overlay.getContext('2d');
@@ -41,10 +49,17 @@ export function CameraRig({
   started,
   request,
   overlay,
+  commands,
+  onOrbit,
+  capture = false,
 }: {
   started: boolean;
   request: CameraRequest;
   overlay: RefObject<HTMLCanvasElement | null>;
+  /** Filled by the rig: toolbar and keyboard commands. */
+  commands: RefObject<((c: CameraCommand) => void) | null>;
+  onOrbit(on: boolean): void;
+  capture?: boolean;
 }) {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -55,6 +70,47 @@ export function CameraRig({
   const destination = useRef<CameraPose>(null);
   const pendingCut = useRef<CameraPose>(null);
   const reduced = useReducedMotion();
+  /** Cinematic orbit: the pose it started from, when, and how long one turn takes. */
+  const orbit = useRef<{ from: CameraPose; at: number | null; turnMs: number; once: boolean } | null>(null);
+  /** The fly-in has landed (capture starts its orbit there). */
+  const flown = useRef({ was: false, landed: false });
+  const onOrbitRef = useRef(onOrbit);
+  useEffect(() => {
+    onOrbitRef.current = onOrbit;
+  });
+
+  const stopOrbit = useCallback(() => {
+    if (!orbit.current) return;
+    orbit.current = null;
+    onOrbitRef.current(false);
+  }, []);
+
+  useImperativeHandle(
+    commands,
+    () => (c: CameraCommand) => {
+      const d = driver.current;
+      if (!d) return;
+      if (c.type === 'orbit') {
+        if (!c.on || reduced.current) return stopOrbit();
+        d.cancel();
+        orbit.current = { from: d.goal(), at: null, turnMs: ORBIT_MS, once: false };
+        onOrbitRef.current(true);
+        return;
+      }
+      stopOrbit();
+      const goal = d.goal();
+      const next =
+        c.type === 'zoom'
+          ? zoomPose(goal, c.dir > 0 ? ZOOM_STEP : 1 / ZOOM_STEP)
+          : c.type === 'rotate'
+            ? rotatePose(goal, c.dir * ROTATE_STEP)
+            : panPose(goal, c.x, c.z);
+      pendingCut.current = null;
+      if (reduced.current) d.cut(next);
+      else d.glide(next, NUDGE_MS);
+    },
+    [reduced, stopOrbit],
+  );
 
   useLayoutEffect(() => {
     if (!controls.current) return;
@@ -72,7 +128,8 @@ export function CameraRig({
 
   useEffect(() => {
     if (!started || !driver.current) return;
-    const pose = PRESETS[request.id];
+    stopOrbit();
+    const pose = request.pose;
     destination.current = pose;
     pendingCut.current = null;
     if (reduced.current) {
@@ -81,7 +138,7 @@ export function CameraRig({
     } else {
       driver.current.flyTo(pose, request.durationMs);
     }
-  }, [started, request, reduced]);
+  }, [started, request, reduced, stopOrbit]);
 
   useFrame(() => {
     const d = driver.current;
@@ -90,7 +147,24 @@ export function CameraRig({
       d.cancel();
       pendingCut.current = destination.current;
     }
-    d.step(performance.now());
+    const now = performance.now();
+    const o = orbit.current;
+    if (o && !d.flying) {
+      o.at ??= now;
+      const turn = Math.min(1, (now - o.at) / o.turnMs);
+      d.cut(rotatePose(o.from, (o.once ? turn : (now - o.at) / o.turnMs) * TWO_PI));
+      if (o.once && turn === 1) {
+        stopOrbit();
+        document.documentElement.dataset['capture'] = 'done';
+      }
+    }
+    if (flown.current.was && !d.flying) flown.current.landed = true;
+    flown.current.was = d.flying;
+    if (capture && flown.current.landed && !orbit.current && document.documentElement.dataset['capture'] === undefined) {
+      document.documentElement.dataset['capture'] = 'orbit';
+      orbit.current = { from: d.goal(), at: null, turnMs: CAPTURE_MS, once: true };
+    }
+    d.step(now);
     // Here, not where a cut happens: the crossfade copies the old pose in the old mode.
     setCutawayActive(d.cutaway);
   }, CAMERA_PRIORITY);
@@ -107,9 +181,12 @@ export function CameraRig({
     <OrbitControls
       ref={controls}
       enableDamping
+      zoomToCursor
+      touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }}
       onStart={() => {
         driver.current?.cancel();
         pendingCut.current = null;
+        stopOrbit();
       }}
     />
   );

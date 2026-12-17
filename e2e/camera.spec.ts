@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { FLY_IN_START, PRESETS } from '../src/camera/presets';
 import { FACILITY_BOXES } from '../src/scene/layout';
 import {
+  SELECTED,
   distance,
   expect,
   goPreset,
@@ -11,7 +12,7 @@ import {
   landmarkAt,
   nextFrames,
   openViewer,
-  presetPill,
+  pickView,
   project,
   screenPoint,
   test,
@@ -86,7 +87,7 @@ test('a press during the fly-in cancels it and orbit works', async ({ page }) =>
   await page.mouse.move(700, 420, { steps: 5 });
   await expect.poll(async () => distance(await project(page, target), held)).toBeGreaterThan(LANDED_PX);
   await page.mouse.up();
-  await expect(page.locator('.popup-anchor')).toHaveCount(0);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
 });
 
 test('an orbit drag that starts on a facility opens no popup', async ({ page }) => {
@@ -99,7 +100,7 @@ test('an orbit drag that starts on a facility opens no popup', async ({ page }) 
   await page.mouse.move(c.x, c.y, { steps: 3 });
   await page.mouse.up();
   await nextFrames(page, 2);
-  await expect(page.locator('.popup-anchor')).toHaveCount(0);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
 });
 
 test.describe('reduced motion', () => {
@@ -125,7 +126,7 @@ test.describe('reduced motion', () => {
     const from = screenPoint(page, PRESETS.overview, FACILITY_BOXES[LANDMARK.concourse].centre);
     const to = landmarkAt(page, 'concourse');
     const stopPreset = await recordLandmark(page, 'concourse');
-    await presetPill(page, 'concourse').click();
+    await pickView(page, 'concourse');
     await waitLanded(page, 'concourse');
     for (const p of await stopPreset()) {
       expect(Math.min(distance(p, from), distance(p, to)), 'preset is a cut').toBeLessThanOrEqual(LANDED_PX);

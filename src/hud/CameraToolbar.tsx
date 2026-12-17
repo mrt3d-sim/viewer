@@ -1,0 +1,233 @@
+import { Home, Keyboard, LayoutGrid, Minus, Orbit, Plus, RotateCcw, RotateCw, X, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import type { CameraCommand } from '../camera/nudge';
+import type { PresetId } from '../camera/presets';
+import { useI18n, type MessageKey } from '../i18n/I18nProvider';
+import { useStation } from '../state/StoreProvider';
+import { keyAction } from './keys';
+import { useDismiss } from './Menu';
+import { activeIncidentView, MAIN_VIEWS } from './views';
+import { ViewsMenu } from './ViewsMenu';
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+interface ToolProps {
+  icon: LucideIcon;
+  label: string;
+  shortcut: string;
+  onClick(): void;
+  pressed?: boolean;
+  disabled?: boolean;
+  menu?: { open: boolean; controls: string };
+  buttonRef?: RefObject<HTMLButtonElement | null>;
+}
+
+function Tool({ icon: Icon, label, shortcut, onClick, pressed, disabled, menu, buttonRef }: ToolProps) {
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="cam-tool"
+      aria-label={label}
+      aria-keyshortcuts={shortcut}
+      aria-pressed={pressed}
+      aria-haspopup={menu ? 'menu' : undefined}
+      aria-expanded={menu?.open}
+      aria-controls={menu?.open ? menu.controls : undefined}
+      aria-disabled={disabled || undefined}
+      tabIndex={-1}
+      onClick={() => !disabled && onClick()}
+    >
+      <Icon size={18} aria-hidden="true" />
+      <span className="cam-tip" aria-hidden="true">
+        {label}
+        <kbd>{shortcut}</kbd>
+      </span>
+    </button>
+  );
+}
+
+const SHORTCUTS: [MessageKey, string[]][] = [
+  ['keys.zoom', ['+', '−']],
+  ['keys.rotate', ['Q', 'E']],
+  ['keys.pan', ['W', 'A', 'S', 'D']],
+  ['keys.reset', ['0']],
+  ['keys.orbit', ['O']],
+  ['keys.views', ['1', '–', '4', 'V']],
+  ['keys.incident', ['I']],
+  ['keys.panel', [']']],
+  ['keys.close', ['Esc']],
+  ['keys.all', ['?']],
+];
+
+/**
+ * Camera toolbar (DESIGN "Camera toolbar"): zoom · rotate · reset, orbit, views; tooltips name the key. Owns the
+ * global key map (DESIGN "Camera and input") and the "?" shortcut sheet.
+ */
+export function CameraToolbar({
+  current,
+  preset,
+  orbiting,
+  command,
+  onPreset,
+}: {
+  /** The view the camera is on; null after a framed-object flight. */
+  current: PresetId | null;
+  /** The last preset chosen: where reset (0) goes. */
+  preset: PresetId;
+  orbiting: boolean;
+  command(c: CameraCommand): void;
+  onPreset(p: PresetId): void;
+}) {
+  const { t } = useI18n();
+  const incident = useStation((s) => activeIncidentView(s.station?.snapshot ?? null));
+  const [views, setViews] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const viewsId = useId();
+  const sheetId = useId();
+  const viewsRoot = useRef<HTMLDivElement>(null);
+  const viewsButton = useRef<HTMLButtonElement>(null);
+  const sheetRoot = useRef<HTMLDivElement>(null);
+  const sheetReturn = useRef<HTMLElement | null>(null);
+  const closeViews = useCallback(() => setViews(false), []);
+  const closeSheet = useCallback(() => setSheet(false), []);
+  useDismiss(views, closeViews, viewsRoot, viewsButton);
+  useDismiss(sheet, closeSheet, sheetRoot, sheetReturn);
+  const reduced = prefersReducedMotion();
+
+  const pick = (p: PresetId) => {
+    setViews(false);
+    viewsButton.current?.focus();
+    onPreset(p);
+  };
+
+  const latest = useRef({ command, onPreset, preset, incident, orbiting, reduced });
+  useEffect(() => {
+    latest.current = { command, onPreset, preset, incident, orbiting, reduced };
+  });
+
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const a = keyAction(e);
+      if (!a || a.type === 'panel') return;
+      const l = latest.current;
+      e.preventDefault();
+      switch (a.type) {
+        case 'reset':
+          return l.onPreset(l.preset);
+        case 'view':
+          return l.onPreset(MAIN_VIEWS[a.n - 1]!.id);
+        case 'incident':
+          return l.incident ? l.onPreset(l.incident) : undefined;
+        case 'orbit-toggle':
+          return l.command({ type: 'orbit', on: !l.orbiting });
+        case 'views-menu':
+          return setViews((o) => !o);
+        case 'shortcuts':
+          sheetReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          return setSheet((o) => !o);
+        default:
+          return l.command(a);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (sheet) sheetRoot.current?.querySelector<HTMLElement>('.shortcut-sheet button')?.focus();
+  }, [sheet]);
+
+  // Roving tabindex (WAI-ARIA toolbar): one stop in the tab order, arrows move.
+  const bar = useRef<HTMLDivElement>(null);
+  const [focusIndex, setFocusIndex] = useState(0);
+  useEffect(() => {
+    const tools = Array.from(bar.current?.querySelectorAll<HTMLElement>('.cam-tool') ?? []).filter((el) => el.offsetParent !== null);
+    tools.forEach((el, i) => (el.tabIndex = i === Math.min(focusIndex, tools.length - 1) ? 0 : -1));
+  });
+  const onBarKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!(e.target as HTMLElement).classList.contains('cam-tool')) return;
+    const tools = Array.from(bar.current?.querySelectorAll<HTMLElement>('.cam-tool') ?? []).filter((el) => el.offsetParent !== null);
+    const i = tools.indexOf(e.target as HTMLElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    const to = step ? (i + step + tools.length) % tools.length : e.key === 'Home' ? 0 : e.key === 'End' ? tools.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setFocusIndex(to);
+    tools[to]?.focus();
+  };
+
+  return (
+    <div className="camera-toolbar-wrap" ref={sheetRoot}>
+      <div className="camera-toolbar" role="toolbar" aria-label={t('camera.group')} aria-orientation="vertical" ref={bar} onKeyDown={onBarKey}>
+        <div className="cam-group cam-fine">
+          <Tool icon={Plus} label={t('camera.zoom_in')} shortcut="+" onClick={() => command({ type: 'zoom', dir: 1 })} />
+          <Tool icon={Minus} label={t('camera.zoom_out')} shortcut="−" onClick={() => command({ type: 'zoom', dir: -1 })} />
+        </div>
+        <div className="cam-group cam-fine">
+          <Tool icon={RotateCcw} label={t('camera.rotate_left')} shortcut="Q" onClick={() => command({ type: 'rotate', dir: -1 })} />
+          <Tool icon={RotateCw} label={t('camera.rotate_right')} shortcut="E" onClick={() => command({ type: 'rotate', dir: 1 })} />
+        </div>
+        <div className="cam-group">
+          <Tool icon={Home} label={t('camera.reset')} shortcut="0" onClick={() => onPreset(preset)} />
+          <Tool
+            icon={Orbit}
+            label={reduced ? t('camera.orbit.reduced') : t('camera.orbit')}
+            shortcut="O"
+            pressed={orbiting}
+            disabled={reduced}
+            onClick={() => command({ type: 'orbit', on: !orbiting })}
+          />
+          <div className="menu-root" ref={viewsRoot}>
+            <Tool
+              icon={LayoutGrid}
+              label={t('camera.views')}
+              shortcut="V"
+              buttonRef={viewsButton}
+              menu={{ open: views, controls: viewsId }}
+              onClick={() => setViews((o) => !o)}
+            />
+            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} onPick={pick} /> : null}
+          </div>
+        </div>
+        <div className="cam-group cam-fine">
+          <Tool
+            icon={Keyboard}
+            label={t('keys.title')}
+            shortcut="?"
+            menu={{ open: sheet, controls: sheetId }}
+            onClick={() => {
+              sheetReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              setSheet((o) => !o);
+            }}
+          />
+        </div>
+      </div>
+      {sheet ? (
+        <div className="menu shortcut-sheet" role="dialog" id={sheetId} aria-labelledby={`${sheetId}-title`}>
+          <div className="shortcut-head">
+            <h2 id={`${sheetId}-title`} className="mode-explainer-title">
+              {t('keys.title')}
+            </h2>
+            <button type="button" className="sheet-close" aria-label={t('keys.close_sheet')} onClick={closeSheet}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <dl className="shortcut-list">
+            {SHORTCUTS.map(([label, keys]) => (
+              <div key={label}>
+                <dt>{t(label)}</dt>
+                <dd>
+                  {keys.map((k) => (k === '–' ? <span key={k}>–</span> : <kbd key={k}>{k}</kbd>))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="menu-hint">{t('keys.mouse')}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}

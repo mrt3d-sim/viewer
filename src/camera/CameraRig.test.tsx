@@ -54,12 +54,13 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
   const overlay = { current: null };
+  const commands = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
-      <CameraRig started={started} request={request} overlay={overlay} />
+      <CameraRig started={started} request={request} overlay={overlay} commands={commands} onOrbit={() => undefined} />
     </StrictMode>
   );
-  const first = { id: 'overview', durationMs: PRESET_MS } as const;
+  const first = { id: 'overview', pose: PRESETS.overview, durationMs: PRESET_MS } as const;
   const view = render(ui(false, first));
   const frame = () => {
     const ordered = [...r3f.frames].sort((a, b) => a[1] - b[1]);
@@ -68,7 +69,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
   };
-  const go = (id: PresetId) => act(() => view.rerender(ui(true, { id, durationMs: PRESET_MS })));
+  const go = (id: PresetId) => act(() => view.rerender(ui(true, { id, pose: PRESETS[id], durationMs: PRESET_MS })));
   const resize = (next: { width: number; height: number }) => {
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));

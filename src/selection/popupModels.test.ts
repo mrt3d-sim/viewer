@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Alert, Platform, Train } from '../contracts/types';
+import type { Alert, Train } from '../contracts/types';
 import en from '../i18n/en.json';
 import id from '../i18n/id.json';
 import { makeT, resolveMsg } from '../i18n/message';
 import { makeSnapshot } from '../state/testMessages';
-import { facilityPopup, platformPopup, trainPopup, type PopupModel } from './popupModels';
+import { facilityPopup, trainPopup, type PopupModel } from './popupModels';
 
 const tId = makeT(id);
 const tEn = makeT(en);
@@ -17,14 +17,6 @@ const train = (over: Partial<Train> = {}): Train => ({
   delay_s: 180,
   position_m: 0,
   scheduled_departure: '07:05:00',
-  ...over,
-});
-
-const platform = (over: Partial<Platform> = {}): Platform => ({
-  track: 1,
-  waiting: 42,
-  occupancy: 0.72,
-  crowd_level: 'busy',
   ...over,
 });
 
@@ -67,30 +59,6 @@ describe('trainPopup', () => {
 
   it('returns null for an unknown train', () => {
     expect(trainPopup(makeSnapshot(1), 'TS-07')).toBeNull();
-  });
-});
-
-describe('platformPopup', () => {
-  it('shows waiting as the key figure, crowd level with icon, word and meter', () => {
-    const m = platformPopup(makeSnapshot(1, { platforms: [platform({ next_departure: '07:06:00' })] }), 1);
-    expect(resolveMsg(tId, m!.title)).toBe('Peron jalur 1');
-    expect(text(m, 'popup.field.waiting')).toBe('42');
-    expect(row(m, 'popup.field.waiting').key).toBe(true);
-    const crowd = row(m, 'popup.field.crowd');
-    expect(resolveMsg(tId, crowd.value)).toBe('Ramai');
-    expect(crowd.status).toBe('warn');
-    expect(crowd.icon).toBe('crowd-busy');
-    expect(crowd.meter).toEqual({ occupancy: 0.72, level: 'busy' });
-    expect(text(m, 'popup.field.next_departure')).toBe('07:06:00');
-  });
-
-  it('shows an em dash without next_departure', () => {
-    const m = platformPopup(makeSnapshot(1, { platforms: [platform()] }), 1);
-    expect(text(m, 'popup.field.next_departure')).toBe('—');
-  });
-
-  it('returns null for a platform not in the stream', () => {
-    expect(platformPopup(makeSnapshot(1), 2)).toBeNull();
   });
 });
 

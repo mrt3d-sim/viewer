@@ -1,5 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import {
+  SELECTED,
   clickPeronEscalator,
   clickTrain,
   DISCLAIMER_EN,
@@ -99,9 +100,22 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
         await waitScene(page);
         await stopDrawing(page);
         await goPreset(page, 'platform');
-        await clickTrain(page, 'TS-14', 1);
-        await expect(page.locator('.popup-anchor')).toHaveCount(1);
-        await clickPeronEscalator(page);
+        if (viewport.width >= 1200) {
+          await clickTrain(page, 'TS-14', 1);
+          await expect(page.locator(SELECTED)).toHaveCount(1);
+          await clickPeronEscalator(page);
+        } else {
+          // Below 1200 px the camera toolbar covers track 1's only gap seen from Peron: the train is chosen in the
+          // station panel instead (the keyboard path to 3D selection), which flies to it.
+          await clickPeronEscalator(page);
+          await expect(page.locator(SELECTED)).toHaveCount(1);
+          await page.keyboard.press(']');
+          await page.locator('.panel-tabs [aria-selected="true"]').focus();
+          await page.keyboard.press('ArrowRight');
+          await page.locator('.panel-row[data-target="train:TS-14"]').focus();
+          await page.keyboard.press('Enter');
+          await page.keyboard.press(']');
+        }
 
         const popups = page.locator('.popup-anchor[data-placed] .popup-box');
         const toasts = page.locator('.toast');

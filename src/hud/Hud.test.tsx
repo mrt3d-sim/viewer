@@ -9,6 +9,9 @@ import { createStationStore, type ConnectionStatus } from '../state/store';
 import { makeSnapshot } from '../state/testMessages';
 import { Clocks } from './Clocks';
 import { Hud } from './Hud';
+import { createSelectionStore } from '../selection/selection';
+import { SelectionProvider } from '../selection/SelectionProvider';
+import type { ComponentProps } from 'react';
 
 const config: AppConfig = {
   apiBaseUrl: 'http://api',
@@ -19,7 +22,12 @@ const config: AppConfig = {
   mockMode: false,
   mockRate: 1,
   testHooks: false,
+  capture: false,
 };
+
+function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {
+  return { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, ...over };
+}
 
 function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus) {
   const store = createStationStore();
@@ -29,7 +37,9 @@ function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus) {
   const view = render(
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
-        <Hud config={{ ...config, ...over }} preset="overview" onPreset={onPreset} />
+        <SelectionProvider store={createSelectionStore()}>
+          <Hud config={{ ...config, ...over }} {...hudProps({ onPreset })} />
+        </SelectionProvider>
       </StoreProvider>
     </I18nProvider>,
   );
@@ -177,74 +187,108 @@ describe('Hud', () => {
     expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).toBe('http://dash');
   });
 
-  it('camera presets are a radiogroup, keyboard operable', () => {
+  it('camera toolbar: grouped tools named with their key, roving tabindex, orbit pressed state', () => {
+    const commands: unknown[] = [];
     const picked: string[] = [];
-    const store = createStationStore();
     render(
       <I18nProvider initialLang="id">
-        <StoreProvider store={store}>
-          <Hud config={config} preset="overview" onPreset={(p) => picked.push(p)} />
+        <StoreProvider store={createStationStore()}>
+          <SelectionProvider store={createSelectionStore()}>
+            <Hud config={config} {...hudProps({ preset: 'platform', command: (c) => commands.push(c), onPreset: (p) => picked.push(p) })} />
+          </SelectionProvider>
         </StoreProvider>
       </I18nProvider>,
     );
-    const group = screen.getByRole('radiogroup', { name: id['camera.group'] });
-    expect(group).toBeTruthy();
-    const overview = screen.getByRole('radio', { name: id['camera.overview'] });
-    expect(overview.getAttribute('aria-checked')).toBe('true');
-    act(() => {
-      fireEvent.keyDown(group, { key: 'ArrowRight' });
-    });
-    expect(picked).toEqual(['concourse']);
-    fireEvent.click(overview);
-    expect(picked).toEqual(['concourse', 'overview']);
+    const bar = screen.getByRole('toolbar', { name: id['camera.group'] });
+    const zoomIn = screen.getByRole('button', { name: id['camera.zoom_in'] });
+    expect(zoomIn.getAttribute('aria-keyshortcuts')).toBe('+');
+    expect(zoomIn.querySelector('.cam-tip kbd')?.textContent).toBe('+');
+    fireEvent.click(zoomIn);
+    fireEvent.click(screen.getByRole('button', { name: id['camera.rotate_right'] }));
+    fireEvent.click(screen.getByRole('button', { name: id['camera.orbit'] }));
+    expect(commands).toEqual([{ type: 'zoom', dir: 1 }, { type: 'rotate', dir: 1 }, { type: 'orbit', on: true }]);
+    expect(screen.getByRole('button', { name: id['camera.orbit'] }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: id['camera.reset'] }));
+    expect(picked).toEqual(['platform']);
+    expect(bar.querySelectorAll('[tabindex="0"]').length).toBeLessThanOrEqual(1);
   });
 
-  it('more views: a labelled select of the incident, paid area, details, entrances A-F and the scissors crossing', () => {
+  it('views menu: groups, the current view checked, re-selecting flies again; "Ke insiden aktif" off without an incident', () => {
     const picked: string[] = [];
-    const store = createStationStore();
-    const view = render(
+    render(
       <I18nProvider initialLang="id">
-        <StoreProvider store={store}>
-          <Hud config={config} preset="overview" onPreset={(p) => picked.push(p)} />
+        <StoreProvider store={createStationStore()}>
+          <SelectionProvider store={createSelectionStore()}>
+            <Hud config={config} {...hudProps({ current: 'ent-b', onPreset: (p) => picked.push(p) })} />
+          </SelectionProvider>
         </StoreProvider>
       </I18nProvider>,
     );
-    const select = screen.getByRole('combobox', { name: id['camera.more'] }) as HTMLSelectElement;
-    const options = screen.getAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual([
-      id['camera.incident'],
-      id['camera.paid'],
-      id['camera.wide_gate'],
-      id['camera.benches'],
-      id['camera.lift'],
-      ...['A', 'B', 'C', 'D', 'E', 'F'].map((l) => id['camera.ent'].replace('{letter}', l)),
-      id['camera.scissors'],
+    fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
+    const menu = screen.getByRole('menu', { name: id['camera.views'] });
+    expect(Array.from(menu.querySelectorAll('[role="group"]'), (g) => g.getAttribute('aria-label'))).toEqual([
+      id['camera.group.main'],
+      id['camera.group.entrances'],
+      id['camera.group.detail'],
     ]);
-    expect(select.value).toBe('');
-    fireEvent.change(select, { target: { value: 'ent-b' } });
+    const items = screen.getAllByRole('menuitemradio');
+    expect(items.map((i) => i.textContent)).toEqual([
+      `${id['camera.overview']}1`,
+      `${id['camera.concourse']}2`,
+      `${id['camera.platform']}3`,
+      `${id['camera.paid']}4`,
+      'A', 'B', 'C', 'D', 'E', 'F',
+      id['camera.lift'],
+      id['camera.benches'],
+      id['camera.scissors'],
+      id['camera.incident'],
+    ]);
+    const b = screen.getByRole('menuitemradio', { name: 'B' });
+    expect(b.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(b);
+    fireEvent.click(b);
     expect(picked).toEqual(['ent-b']);
-    view.rerender(
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
+    const toIncident = screen.getByRole('menuitem', { name: new RegExp(id['camera.to_incident']) });
+    expect(toIncident.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(toIncident);
+    expect(picked).toEqual(['ent-b']);
+  });
+
+  it('keys drive the camera and open the views menu and the shortcut sheet, never while typing', () => {
+    const commands: unknown[] = [];
+    const picked: string[] = [];
+    render(
       <I18nProvider initialLang="id">
-        <StoreProvider store={store}>
-          <Hud config={config} preset="ent-b" onPreset={(p) => picked.push(p)} />
+        <StoreProvider store={createStationStore()}>
+          <SelectionProvider store={createSelectionStore()}>
+            <Hud config={config} {...hudProps({ command: (c) => commands.push(c), onPreset: (p) => picked.push(p) })} />
+          </SelectionProvider>
         </StoreProvider>
       </I18nProvider>,
     );
-    expect(select.value).toBe('');
-    expect(select.selectedOptions[0]?.textContent).toBe('Pintu Masuk B');
-    fireEvent.change(select, { target: { value: 'ent-b' } });
-    expect(picked).toEqual(['ent-b', 'ent-b']);
-    for (const radio of screen.getAllByRole('radio', { name: /Ikhtisar|Concourse|Peron/ })) {
-      expect(radio.getAttribute('aria-checked')).toBe('false');
-    }
-    // A main button resets the select to its prompt.
-    view.rerender(
-      <I18nProvider initialLang="id">
-        <StoreProvider store={store}>
-          <Hud config={config} preset="platform" onPreset={(p) => picked.push(p)} />
-        </StoreProvider>
-      </I18nProvider>,
-    );
-    expect(select.selectedOptions[0]?.textContent).toBe(id['camera.more']);
+    fireEvent.keyDown(window, { key: 'q' });
+    fireEvent.keyDown(window, { key: 'w' });
+    fireEvent.keyDown(window, { key: '3' });
+    fireEvent.keyDown(window, { key: '0' });
+    expect(commands).toEqual([{ type: 'rotate', dir: -1 }, { type: 'pan', x: 0, z: 1 }]);
+    expect(picked).toEqual(['platform', 'overview']);
+    const input = document.createElement('input');
+    document.body.append(input);
+    fireEvent.keyDown(input, { key: 'e' });
+    expect(commands).toHaveLength(2);
+    input.remove();
+    act(() => {
+      fireEvent.keyDown(window, { key: '?' });
+    });
+    const sheet = screen.getByRole('dialog', { name: id['keys.title'] });
+    expect(sheet.textContent).toContain(id['keys.orbit']);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: id['keys.title'] })).toBeNull();
+    act(() => {
+      fireEvent.keyDown(window, { key: 'v' });
+    });
+    expect(screen.getByRole('menu', { name: id['camera.views'] })).toBeTruthy();
   });
 });

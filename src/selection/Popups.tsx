@@ -13,9 +13,12 @@ export function PopupLayer() {
   const open = useSelection((s) => s.open);
   return (
     <div className="popup-layer">
-      {open.map((t) => (
-        <Popup key={targetKey(t)} target={t} />
-      ))}
+      {/* A platform's figures live in the station panel (redesign 1.4), so it has no popover. */}
+      {open
+        .filter((t) => t.kind !== 'platform')
+        .map((t) => (
+          <Popup key={targetKey(t)} target={t} />
+        ))}
     </div>
   );
 }
@@ -43,8 +46,10 @@ interface Layout {
   chip: Rect | null;
   /** Always-visible platform crowd labels (decision 74): never covered, like the chip. */
   labels: Rect | null;
-  /** Toasts and camera presets. */
+  /** Toasts, the crowd labels' column and the camera toolbar. */
   prefer: Rect[];
+  /** The station panel: never covered. */
+  panel: Rect | null;
 }
 
 /** A toast's settled box: offsets leave out the transform it slides in with. */
@@ -62,13 +67,15 @@ function toastRects(stack: HTMLElement | null, origin: DOMRect): Rect[] {
 export function readLayout(canvas: HTMLElement): Layout {
   const origin = (document.querySelector('.popup-layer') ?? canvas).getBoundingClientRect();
   const pills = relRect(document.querySelector('.hud-bottom-left'), origin);
+  const toolbar = relRect(document.querySelector('.camera-toolbar'), origin);
   return {
     origin,
     canvas: canvas.getBoundingClientRect(),
     hudTop: relRect(document.querySelector('.header'), origin),
     chip: relRect(document.querySelector('.disclaimer-bar'), origin),
     labels: relRect(document.querySelector('.crowd-labels'), origin),
-    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...(pills ? [pills] : [])],
+    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[pills, toolbar].filter((r) => r !== null)],
+    panel: relRect(document.querySelector('.station-panel'), origin),
   };
 }
 
@@ -80,6 +87,8 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     const hud = document.querySelector('.header');
     const chipEl = document.querySelector('.disclaimer-bar');
     const presets = document.querySelector('.hud-bottom-left');
+    const toolbar = document.querySelector('.camera-toolbar');
+    const panel = document.querySelector('.station-panel');
     const labels = document.querySelector('.crowd-labels');
     const stack = document.querySelector<HTMLElement>('.toast-stack');
     const measure = () => {
@@ -88,7 +97,7 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     measure();
     window.addEventListener('resize', measure);
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    for (const el of [layer, hud, chipEl, presets, labels, stack, gl.domElement]) if (el && ro) ro.observe(el);
+    for (const el of [layer, hud, chipEl, presets, toolbar, panel, labels, stack, gl.domElement]) if (el && ro) ro.observe(el);
     const mo = stack ? new MutationObserver(measure) : null;
     if (stack) mo?.observe(stack, { childList: true, characterData: true, subtree: true });
     return () => {
@@ -120,7 +129,7 @@ export function PopupTracker() {
     for (const k of lastRect.keys()) if (!popupElements.has(k)) lastRect.delete(k);
     const l = layout.current;
     if (popupElements.size === 0 || !l) return;
-    const { origin, canvas, hudTop, chip, labels, prefer } = l;
+    const { origin, canvas, hudTop, chip, labels, prefer, panel } = l;
     const topInset = hudTop?.bottom ?? 0;
     const viewport = { width: origin.width, height: origin.height };
 
@@ -147,7 +156,7 @@ export function PopupTracker() {
     });
     const rects = placePopups(
       entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
-      { viewport, topInset, avoid: [chip, labels].filter((r) => r !== null), prefer },
+      { viewport, topInset, avoid: [chip, labels, panel].filter((r) => r !== null), prefer },
     );
     entries.forEach(({ key, el, box, dot, lines }, i) => {
       const r = rects[i]!;

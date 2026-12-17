@@ -4,6 +4,7 @@ import type { Snapshot, Train } from '../src/contracts/types';
 import { CROWD_FULL, crowdSlots } from '../src/crowd/crowdMath';
 import { FACILITY_BOXES, gateCabinets, TRACK_Z, type Vec3 } from '../src/scene/layout';
 import {
+  SELECTED,
   clickScene,
   distance,
   drawFrames,
@@ -23,7 +24,8 @@ import {
   PERON_AIM,
   pixelsOf,
   popup,
-  presetPill,
+  pickView,
+  pressPreset,
   project,
   screenPoint,
   serveFixture,
@@ -251,9 +253,9 @@ const STEPS_BEHIND_A_BOX: [key: string, steps: Vec3][] = [
 async function clickOpens(page: Page, key: string, at: Point): Promise<void> {
   await clickScene(page, at);
   await expect(popup(page, key), `a click at ${at.x},${at.y} opens ${key}`).toHaveCount(1);
-  await expect(page.locator('.popup-anchor')).toHaveCount(1);
+  await expect(page.locator(SELECTED)).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.popup-anchor')).toHaveCount(0);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
 }
 
 /** Clicks each point in the overview and counts those that open `key`. */
@@ -264,7 +266,7 @@ async function opensAt(page: Page, key: string, world: Vec3[]): Promise<number> 
     await nextFrames(page, 2);
     if ((await popup(page, key).count()) === 1) opened++;
     await page.keyboard.press('Escape');
-    await expect(page.locator('.popup-anchor')).toHaveCount(0);
+    await expect(page.locator(SELECTED)).toHaveCount(0);
   }
   return opened;
 }
@@ -287,7 +289,7 @@ const PLATFORM_SHOWN: Record<1 | 2, Vec3[]> = {
 async function clickOpensNothing(page: Page, at: Point): Promise<void> {
   await clickScene(page, at);
   await nextFrames(page, 3);
-  await expect(page.locator('.popup-anchor')).toHaveCount(0);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
 }
 
 for (const viewport of VIEWPORTS) {
@@ -450,7 +452,7 @@ for (const viewport of VIEWPORTS) {
       let from: PillPreset = 'overview';
       for (const to of ['concourse', 'platform', 'overview'] as const) {
         const start = screenPoint(page, PRESETS[from], FACILITY_BOXES[LANDMARK[to]].centre);
-        await presetPill(page, to).click();
+        await pickView(page, to);
         await page.clock.runFor(32);
         await halfWay(start, to, `${from}-to-${to}`, 1200);
         from = to;
@@ -479,17 +481,27 @@ test.describe('1280x800', () => {
     );
     await land(page, 'platform');
     const area = sceneArea(page);
-    const plain = await countShade(page, await drawnShot(page), 'green', area);
+    const clip = (b: { x: number; y: number; width: number; height: number }) => {
+      const [top, bottom] = [Math.max(Math.floor(b.y), area.y), Math.min(Math.ceil(b.y + b.height), area.y + area.height)];
+      return { x: Math.floor(b.x), y: top, width: Math.ceil(b.width), height: Math.max(0, bottom - top) };
+    };
+    // The corner crowd labels give way to the panel's platform rows once the panel opens.
+    const labelsArea = clip((await page.locator('.crowd-labels').boundingBox())!);
+    const plainShot = await drawnShot(page);
+    const plain = await countShade(page, plainShot, 'green', area);
     await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
-    const card = popup(page, 'platform:2').locator('.popup-box');
-    await expect(card).toBeVisible();
-    const b = (await card.boundingBox())!;
-    const cardArea = { x: Math.floor(b.x), y: Math.floor(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) };
+    await expect(popup(page, 'platform:2')).toHaveCount(1);
+    // The selection opens the station panel over the platform's right half: fold it away, the selection stays.
+    await expect(page.locator('.station-panel')).toHaveAttribute('data-expanded', 'true');
+    await page.keyboard.press(']');
+    await expect(page.locator('.panel-tab')).toBeVisible();
+    await nextFrames(page, 3);
     const shot = await drawnShot(page, testInfo.outputPath('rings.png'));
-    const rings = (await countShade(page, shot, 'green', area)) - (await countShade(page, shot, 'green', cardArea)) - plain;
+    const beside = async (png: Buffer) => (await countShade(page, png, 'green', area)) - (await countShade(page, png, 'green', labelsArea));
+    const rings = (await beside(shot)) - (await beside(plainShot));
     expect(rings, 'green rings under platform 2').toBeGreaterThan(100);
     await page.keyboard.press('Escape');
-    await expect(page.locator('.popup-anchor')).toHaveCount(0);
+    await expect(page.locator(SELECTED)).toHaveCount(0);
     expect(await countShade(page, await drawnShot(page), 'green', area), 'rings gone with the selection').toBeLessThanOrEqual(plain + 20);
   });
 
@@ -519,8 +531,7 @@ test.describe('1280x800', () => {
     expect(edges, 'full-strength outline pixels').toBeGreaterThan(100);
 
     // The keyboard moves the camera without moving the pointer.
-    await presetPill(page, 'platform').focus();
-    await page.keyboard.press('Space');
+    await pressPreset(page, 'platform');
     await waitFlightOver(page, 'platform');
     await expect.poll(() => page.evaluate(() => document.body.style.cursor)).toBe('');
     await expect.poll(shown).toBe('auto');
@@ -542,8 +553,7 @@ test.describe('1280x800', () => {
         await page.mouse.move(start.x, start.y);
         await expect.poll(cursor, { message: `hover in ${from}` }).toBe('pointer');
 
-        await presetPill(page, to).focus();
-        await page.keyboard.press('Space');
+        await pressPreset(page, to);
         await waitFlightOver(page, to);
         await expect.poll(cursor, { message: 'the switch clears the hover' }).toBe('');
         await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');

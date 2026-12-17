@@ -7,7 +7,6 @@ import {
   OctagonX,
   Ticket,
   TrainFront,
-  TrainTrack,
   User,
   Users,
   UsersRound,
@@ -20,17 +19,15 @@ import { StatusBadge } from '../hud/StatusBadge';
 import { useI18n } from '../i18n/I18nProvider';
 import { resolveMsg } from '../i18n/message';
 import { useStation } from '../state/StoreProvider';
-import { formatPercent } from './format';
 import { registerPopupElement } from './popupDom';
-import { facilityPopup, platformPopup, trainPopup, type PopupModel, type PopupRow, type RowIcon } from './popupModels';
+import { facilityPopup, trainPopup, type PopupModel, type PopupRow, type RowIcon } from './popupModels';
 import { targetKey, type SelectionTarget } from './selection';
 import { useSelectionStore } from './SelectionProvider';
 
 const HIGHLIGHT_MS = 600;
 
-const HEADER_ICON: Record<PopupModel['icon'], LucideIcon> = {
+export const HEADER_ICON: Record<PopupModel['icon'], LucideIcon> = {
   train: TrainFront,
-  platform: TrainTrack,
   escalator: MoveUpRight,
   stair: Footprints,
   lift: ArrowUpDown,
@@ -47,33 +44,6 @@ export const ROW_ICON: Record<RowIcon, LucideIcon> = {
 };
 
 function RowValue({ row, text }: { row: PopupRow; text: string }) {
-  const { t } = useI18n();
-  if (row.meter) {
-    const Icon = row.icon ? ROW_ICON[row.icon] : User;
-    const pct = Math.min(100, Math.max(0, Math.round(row.meter.occupancy * 100)));
-    return (
-      <div className="popup-crowd crowd-meter" data-level={row.meter.level}>
-        <div
-          className="crowd-meter-track"
-          role="meter"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-          aria-label={t('popup.occupancy')}
-        >
-          <div className="crowd-meter-fill" style={{ width: `${pct}%` }} />
-          <span className="crowd-meter-tick" style={{ left: '60%' }} aria-hidden="true" />
-          <span className="crowd-meter-tick" style={{ left: '85%' }} aria-hidden="true" />
-        </div>
-        <span className="crowd-meter-read" data-tone={row.status}>
-          <Icon size={16} aria-hidden="true" />
-          <span className="num">{formatPercent(row.meter.occupancy)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{text}</span>
-        </span>
-      </div>
-    );
-  }
   if (row.status && row.icon) return <StatusBadge tone={row.status} icon={ROW_ICON[row.icon]} label={text} />;
   return <span className={row.key ? 'popup-stat' : undefined}>{text}</span>;
 }
@@ -151,7 +121,7 @@ function modelFor(s: Snapshot, target: SelectionTarget): PopupModel | null {
     case 'train':
       return trainPopup(s, target.id);
     case 'platform':
-      return platformPopup(s, target.track);
+      return null;
     case 'facility':
       return facilityPopup(s, target.id);
   }

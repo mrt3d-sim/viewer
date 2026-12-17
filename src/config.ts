@@ -7,6 +7,8 @@ export interface AppConfig {
   mockMode: boolean;
   mockRate: number;
   testHooks: boolean;
+  /** `?capture=1`: HUD hidden but the disclaimer, dpr 2, one deterministic orbit (decision 75). */
+  capture: boolean;
 }
 
 const DEFAULT_API = 'http://localhost:8080';
@@ -38,5 +40,6 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     mockMode: env['VITE_MOCK_MODE'] === 'true',
     mockRate: parseMockRate(search),
     testHooks: new URLSearchParams(search).get('testHooks') === '1',
+    capture: new URLSearchParams(search).get('capture') === '1',
   };
 }

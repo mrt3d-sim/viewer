@@ -11,7 +11,7 @@ import {
   LANDMARK,
   landmarkAt,
   openViewer,
-  presetPill,
+  pickView,
   project,
   recordingBetween,
   screenPointInView,
@@ -91,7 +91,7 @@ async function startSlice(page: Page, slice: Slice): Promise<void> {
   await advanceUntil('scene ready, loading screen gone', () =>
     page.evaluate(() => window.__viewer?.ready === true && !document.querySelector('.splash')),
   );
-  await presetPill(page, slice.preset).click();
+  await pickView(page, slice.preset);
   const landed = landmarkAt(page, slice.preset);
   await advanceUntil(`camera on ${slice.preset}`, async () => {
     return distance(await project(page, { kind: 'facility', id: LANDMARK[slice.preset] }), landed) <= LANDED_PX;

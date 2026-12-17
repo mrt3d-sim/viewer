@@ -3,6 +3,7 @@ import { PRESETS } from '../src/camera/presets';
 import type { Snapshot } from '../src/contracts/types';
 import { TRACK_Z } from '../src/scene/layout';
 import {
+  SELECTED,
   clickPeronEscalator,
   clickScene,
   clickTrain,
@@ -54,7 +55,7 @@ async function advanceState(page: Page): Promise<void> {
   await page.clock.fastForward(HOUR_MS);
 }
 
-const HUD_PARTS = '.brand, .clocks, .clock-label, .clock-value > *, .header-tools > *, .header-toggle, .crowd-labels, .camera-pills, .disclaimer-bar';
+const HUD_PARTS = '.brand, .clocks, .clock-label, .clock-value > *, .header-tools > *, .header-toggle, .crowd-labels, .camera-toolbar, .panel-tab, .disclaimer-bar';
 
 for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
@@ -115,7 +116,7 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
           await page.keyboard.press('Tab');
           reached.add(await page.evaluate(() => document.activeElement?.className ?? ''));
         }
-        for (const part of mobile ? ['brand', 'header-toggle', 'pill'] : ['brand', 'lang-button', 'pill']) {
+        for (const part of mobile ? ['brand', 'header-toggle', 'cam-tool'] : ['brand', 'lang-button', 'cam-tool']) {
           expect([...reached].some((name) => name.split(' ').includes(part)), `Tab reaches .${part}`).toBe(true);
         }
       });
@@ -134,19 +135,19 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
       await clickScene(page, screenPoint(page, PRESETS.overview, [5, 2.5, TRACK_Z[track]]));
       await expect(popup(page, `train:${train.id}`)).toHaveCount(1);
       await page.keyboard.press('Escape');
-      await expect(page.locator('.popup-anchor')).toHaveCount(0);
+      await expect(page.locator(SELECTED)).toHaveCount(0);
 
       await goPreset(page, 'platform');
       await clickTrain(page, train.id, track);
       await expect(popup(page, `train:${train.id}`)).toHaveCount(1);
       await page.keyboard.press('Escape');
-      await expect(page.locator('.popup-anchor')).toHaveCount(0);
+      await expect(page.locator(SELECTED)).toHaveCount(0);
 
       // Platform 1 is behind group 1 from Peron since layout v2: the floor click is on platform 2.
       await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
       await expect(popup(page, 'platform:2')).toHaveCount(1);
       await page.keyboard.press('Escape');
-      await expect(page.locator('.popup-anchor')).toHaveCount(0);
+      await expect(page.locator(SELECTED)).toHaveCount(0);
 
       await clickPeronEscalator(page);
       await expect(popup(page, `facility:${PERON_ESCALATOR}`)).toHaveCount(1);

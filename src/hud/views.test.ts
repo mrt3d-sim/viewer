@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { makeSnapshot } from '../state/testMessages';
+import { activeIncidentView } from './views';
+
+describe('activeIncidentView', () => {
+  it('is null without an active incident on a facility with a view', () => {
+    expect(activeIncidentView(null)).toBeNull();
+    expect(activeIncidentView(makeSnapshot(1))).toBeNull();
+    const other = makeSnapshot(1, { incidents: [{ id: 'I1', facility_id: 'LFT-1', started_at: '07:00:00' }] as never });
+    expect(activeIncidentView(other)).toBeNull();
+    const cleared = makeSnapshot(1, { incidents: [{ id: 'I1', facility_id: 'ESC-P2', started_at: '07:00:00', cleared_at: '07:10:00' }] as never });
+    expect(activeIncidentView(cleared)).toBeNull();
+  });
+
+  it('is the incident view while ESC-P2 is out', () => {
+    const s = makeSnapshot(1, { incidents: [{ id: 'I1', facility_id: 'ESC-P2', started_at: '07:00:00' }] as never });
+    expect(activeIncidentView(s)).toBe('incident');
+  });
+});

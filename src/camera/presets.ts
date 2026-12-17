@@ -14,8 +14,7 @@ export type PresetId =
   | 'scissors'
   | 'incident'
   | 'benches'
-  | 'lift'
-  | 'wide-gate';
+  | 'lift';
 
 export interface CameraPose {
   eye: Vec3;
@@ -31,7 +30,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
   concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
   platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
-  // Owner review v2 shot 14 (eye 0.5 m east, clear of the D/E connector's x range): the GATE-1 line and wide gate.
+  // Owner review v2 shot 14 (eye 0.5 m east, clear of the D/E connector's x range): the GATE-1 line and wide gate,
+  // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
   paid: { eye: [-50.5, 9.8, -9.0], target: [-44.3, 8.5, -3] },
   'ent-a': { eye: [-200, 9.6, 21], target: [-221, 12, 22] },
   'ent-b': { eye: [57, 9.6, 12], target: [63.22, 12, 30] },
@@ -48,8 +48,6 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Owner review v2 shots 12 and 13.
   benches: { eye: [6, 1.7, 3.9], target: [14, 0.5, 0.6] },
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
-  // The GATE-1 wide gate (WIDE_GATES) close up, from the unpaid side.
-  'wide-gate': { eye: [-49.5, 9.6, -8.4], target: [-44.3, 8.6, -5.1] },
 };
 
 /** Facilities whose alert toast flies to a view of them: the demo incident (decision 91). */

@@ -1,0 +1,27 @@
+import { FACILITY_PRESET, type PresetId } from '../camera/presets';
+import type { Snapshot } from '../contracts/types';
+import type { MessageKey } from '../i18n/I18nProvider';
+
+/** Views menu groups (DESIGN "Views menu"); Utama carries keys 1–4. */
+export const MAIN_VIEWS: { id: PresetId; label: MessageKey }[] = [
+  { id: 'overview', label: 'camera.overview' },
+  { id: 'concourse', label: 'camera.concourse' },
+  { id: 'platform', label: 'camera.platform' },
+  { id: 'paid', label: 'camera.paid' },
+];
+export const ENTRANCE_VIEWS = ['A', 'B', 'C', 'D', 'E', 'F'].map((l) => ({ id: `ent-${l.toLowerCase()}` as PresetId, letter: l }));
+export const DETAIL_VIEWS: { id: PresetId; label: MessageKey }[] = [
+  { id: 'lift', label: 'camera.lift' },
+  { id: 'benches', label: 'camera.benches' },
+  { id: 'scissors', label: 'camera.scissors' },
+  { id: 'incident', label: 'camera.incident' },
+];
+
+/** The view of the first active incident whose facility has one; null disables "Ke insiden aktif". */
+export function activeIncidentView(s: Snapshot | null): PresetId | null {
+  for (const i of s?.incidents ?? []) {
+    const view = i.cleared_at || !i.facility_id ? undefined : FACILITY_PRESET[i.facility_id];
+    if (view) return view;
+  }
+  return null;
+}

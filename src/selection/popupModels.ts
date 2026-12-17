@@ -1,5 +1,5 @@
 import { alertMessage } from '../alerts/alertText';
-import type { CrowdLevel, FacilityId, FacilityType, Snapshot, Track } from '../contracts/types';
+import type { CrowdLevel, FacilityId, FacilityType, Snapshot } from '../contracts/types';
 import type { MessageKey, Msg } from '../i18n/message';
 import { facilityMeta, facilityNameMsg } from './facilities';
 import { EMPTY, formatDuration, formatPercent } from './format';
@@ -15,12 +15,11 @@ export interface PopupRow {
   key?: boolean;
   status?: RowStatus;
   icon?: RowIcon;
-  meter?: { occupancy: number; level: CrowdLevel };
 }
 
 export interface PopupModel {
   title: Msg | string;
-  icon: 'train' | 'platform' | FacilityType;
+  icon: 'train' | FacilityType;
   rows: PopupRow[];
 }
 
@@ -37,26 +36,6 @@ export function trainPopup(s: Snapshot, id: string): PopupModel | null {
       { label: 'popup.field.state', value: { key: `train.state.${tr.state}` } },
       { label: 'popup.field.track', value: String(tr.track) },
       { label: 'popup.field.delay', value: tr.delay_s === 0 ? EMPTY : formatDuration(tr.delay_s) },
-    ],
-  };
-}
-
-export function platformPopup(s: Snapshot, track: Track): PopupModel | null {
-  const p = s.platforms.find((x) => x.track === track);
-  if (!p) return null;
-  return {
-    title: { key: 'popup.platform.title', params: { track: p.track } },
-    icon: 'platform',
-    rows: [
-      { label: 'popup.field.waiting', value: String(p.waiting), key: true },
-      {
-        label: 'popup.field.crowd',
-        value: { key: `crowd.${p.crowd_level}` },
-        status: CROWD_STATUS[p.crowd_level],
-        icon: `crowd-${p.crowd_level}`,
-        meter: { occupancy: p.occupancy, level: p.crowd_level },
-      },
-      { label: 'popup.field.next_departure', value: p.next_departure ?? EMPTY },
     ],
   };
 }

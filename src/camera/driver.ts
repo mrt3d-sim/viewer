@@ -1,5 +1,6 @@
 import { Vector3, type Camera } from 'three';
 import { flightPath, inStation } from './flight';
+import type { Vec3 } from '../scene/layout';
 import type { CameraPose } from './presets';
 
 export const MAX_POLAR = 0.49 * Math.PI;
@@ -23,6 +24,10 @@ export interface CameraDriver {
   /** Open on every flight and wherever the eye is not inside one of the station's rooms. */
   readonly cutaway: boolean;
   flyTo(to: CameraPose, durationMs: number): void;
+  /** A short straight eased move (toolbar, keys, orbit) that leaves the cutaway to the room the eye is in. */
+  glide(to: CameraPose, durationMs: number): void;
+  /** Where the camera is going: the end of the current move, or where it is. */
+  goal(): CameraPose;
   cut(to: CameraPose): void;
   cancel(): void;
   step(now: number): void;
@@ -30,8 +35,21 @@ export interface CameraDriver {
 
 const scratch = new Vector3();
 
+const easeOutCubic = (t: number): number => 1 - (1 - t) ** 3;
+const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+export function lerpPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
+  return { eye: lerp3(a.eye, b.eye, t), target: lerp3(a.target, b.target, t) };
+}
+
 export function createCameraDriver(camera: Camera, controls: RigControls): CameraDriver {
-  let flight: { path(t: number): CameraPose; durationMs: number; startedAt: number | null } | null = null;
+  let flight: {
+    path(t: number): CameraPose;
+    durationMs: number;
+    startedAt: number | null;
+    glide: boolean;
+    to: CameraPose;
+  } | null = null;
 
   /**
    * controls.update() clamps to its limits, so each written pose widens them as far as it needs: a landed pose
@@ -75,7 +93,7 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
       return flight !== null;
     },
     get cutaway() {
-      return flight !== null || !inStation(camera.position);
+      return (flight !== null && !flight.glide) || !inStation(camera.position);
     },
     flyTo(to, durationMs) {
       // Choosing the preset the camera is on is no flight, so the cutaway does not open for it.
@@ -86,7 +104,16 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
       const from = { eye: camera.position.toArray(), target: controls.target.toArray() };
       dropMomentum();
       write(from);
-      flight = { path: flightPath(from, to), durationMs, startedAt: null };
+      flight = { path: flightPath(from, to), durationMs, startedAt: null, glide: false, to };
+    },
+    glide(to, durationMs) {
+      const from = { eye: camera.position.toArray(), target: controls.target.toArray() };
+      dropMomentum();
+      write(from);
+      flight = { path: (t) => lerpPose(from, to, easeOutCubic(t)), durationMs, startedAt: null, glide: true, to };
+    },
+    goal() {
+      return flight?.to ?? { eye: camera.position.toArray(), target: controls.target.toArray() };
     },
     cut,
     cancel() {

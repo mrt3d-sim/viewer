@@ -194,3 +194,19 @@ describe('createCameraDriver', () => {
     camera.matrixWorldInverse.elements.forEach((v, i) => expect(v).toBeCloseTo(expected.elements[i]!, 6));
   });
 });
+
+describe('glide', () => {
+  it('moves straight to the pose without opening the cutaway inside a room', () => {
+    land('platform');
+    const to = { eye: [-44, 1.8, 3.5] as Vec3, target: [-30, 1.0, -1] as Vec3 };
+    driver.glide(to, 240);
+    expect(driver.goal()).toBe(to);
+    frame(0);
+    frame(120);
+    expect(driver.flying).toBe(true);
+    expect(driver.cutaway).toBe(false);
+    frame(260);
+    expectAt(to.eye, to.target);
+    expect(driver.flying).toBe(false);
+  });
+});

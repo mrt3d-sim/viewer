@@ -31,6 +31,7 @@ function mount() {
     makeSnapshot(100, {
       trains: [train()],
       platforms: [{ track: 1, waiting: 12, occupancy: 0.9, crowd_level: 'crowded' }],
+      facilities: [{ id: 'LFT-1', status: 'in_service' }],
     }),
   );
   const selection = createSelectionStore();
@@ -87,25 +88,20 @@ describe('Popups', () => {
     const { selection } = mount();
     act(() => {
       selection.dispatch({ type: 'open', target: { kind: 'train', id: 'TS-07' } });
-      selection.dispatch({ type: 'open', target: { kind: 'platform', track: 1 } });
+      selection.dispatch({ type: 'open', target: { kind: 'facility', id: 'LFT-1' } });
     });
     expect(screen.getAllByRole('heading')).toHaveLength(2);
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('heading', { name: 'Peron jalur 1' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Lift 1/ })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Kereta TS-07' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     expect(screen.queryAllByRole('heading')).toHaveLength(0);
   });
 
-  it('shows the platform crowd level as icon, word and meter', () => {
+  it('a platform opens no popover: its figures live in the station panel', () => {
     const { selection } = mount();
     act(() => selection.dispatch({ type: 'open', target: { kind: 'platform', track: 1 } }));
-    expect(screen.getByText('12')).toBeTruthy();
-    const meter = screen.getByRole('meter');
-    expect(meter.getAttribute('aria-valuenow')).toBe('90');
-    const word = screen.getByText('Padat');
-    expect(word.closest('.popup-crowd')?.querySelector('svg')).not.toBeNull();
-    expect(screen.getByText('90 %')).toBeTruthy();
+    expect(screen.queryAllByRole('heading')).toHaveLength(0);
   });
 });
 

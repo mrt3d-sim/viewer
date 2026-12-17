@@ -14,6 +14,7 @@ const base: AppConfig = {
   mockMode: false,
   mockRate: 1,
   testHooks: false,
+  capture: false,
 };
 
 function Probe({ config, store }: { config: AppConfig; store: ReturnType<typeof createStationStore> }) {

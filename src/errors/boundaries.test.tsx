@@ -5,6 +5,8 @@ import { Hud } from '../hud/Hud';
 import { I18nProvider } from '../i18n/I18nProvider';
 import en from '../i18n/en.json';
 import id from '../i18n/id.json';
+import { createSelectionStore } from '../selection/selection';
+import { SelectionProvider } from '../selection/SelectionProvider';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore } from '../state/store';
 import { AppBoundary } from './AppBoundary';
@@ -20,18 +22,23 @@ const config: AppConfig = {
   mockMode: false,
   mockRate: 1,
   testHooks: false,
+  capture: false,
 };
 
 function Boom(): never {
   throw new Error('scene child exploded');
 }
 
+const HUD_PROPS = { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined } as const;
+
 function Shell({ children, onFail }: { children: React.ReactNode; onFail?: () => void }) {
   return (
     <I18nProvider initialLang="id">
       <StoreProvider store={createStationStore()}>
         <SceneBoundary onFail={onFail}>{children}</SceneBoundary>
-        <Hud config={config} preset="overview" onPreset={() => undefined} />
+        <SelectionProvider store={createSelectionStore()}>
+          <Hud config={config} {...HUD_PROPS} />
+        </SelectionProvider>
       </StoreProvider>
     </I18nProvider>
   );

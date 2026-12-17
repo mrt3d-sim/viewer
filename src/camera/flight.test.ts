@@ -53,7 +53,6 @@ describe('presets', () => {
       incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.6] },
       benches: { eye: [6, 1.7, 3.9], target: [14, 0.5, 0.6] },
       lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
-      'wide-gate': { eye: [-49.5, 9.6, -8.4], target: [-44.3, 8.6, -5.1] },
     });
     expect(FLY_IN_START).toEqual({ eye: [-300, 80, 0], target: [-56.8, 18, 0] });
     expect(SAFE_Y).toBe(22);

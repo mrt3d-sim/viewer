@@ -1,0 +1,71 @@
+import type { CameraCommand } from '../camera/nudge';
+
+export type KeyAction =
+  | CameraCommand
+  | { type: 'orbit-toggle' }
+  | { type: 'reset' }
+  | { type: 'view'; n: 1 | 2 | 3 | 4 }
+  | { type: 'views-menu' }
+  | { type: 'incident' }
+  | { type: 'shortcuts' }
+  | { type: 'panel' };
+
+const PAN: Record<string, [number, number]> = {
+  w: [0, 1],
+  arrowup: [0, 1],
+  s: [0, -1],
+  arrowdown: [0, -1],
+  a: [-1, 0],
+  arrowleft: [-1, 0],
+  d: [1, 0],
+  arrowright: [1, 0],
+};
+
+export function isEditable(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  return t.isContentEditable || t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+}
+
+/**
+ * DESIGN "Camera and input" key map. Nothing while typing, with Ctrl/Meta/Alt (browser shortcuts), or when a menu, tab
+ * list or popover already handled the key; arrows only when focus is not on a control that uses them itself.
+ */
+export function keyAction(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'defaultPrevented' | 'target'>): KeyAction | null {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) return null;
+  const k = e.key.toLowerCase();
+  if (k.startsWith('arrow') && e.target instanceof HTMLElement && e.target.closest('[role="menu"], [role="tablist"], [role="radiogroup"], [role="toolbar"]')) return null;
+  const pan = PAN[k];
+  if (pan) return { type: 'pan', x: pan[0], z: pan[1] };
+  switch (k) {
+    case '+':
+    case '=':
+      return { type: 'zoom', dir: 1 };
+    case '-':
+    case '_':
+    case '−':
+      return { type: 'zoom', dir: -1 };
+    case 'q':
+      return { type: 'rotate', dir: -1 };
+    case 'e':
+      return { type: 'rotate', dir: 1 };
+    case '0':
+      return { type: 'reset' };
+    case 'o':
+      return { type: 'orbit-toggle' };
+    case '1':
+    case '2':
+    case '3':
+    case '4':
+      return { type: 'view', n: Number(k) as 1 | 2 | 3 | 4 };
+    case 'v':
+      return { type: 'views-menu' };
+    case 'i':
+      return { type: 'incident' };
+    case '?':
+      return { type: 'shortcuts' };
+    case ']':
+      return { type: 'panel' };
+    default:
+      return null;
+  }
+}

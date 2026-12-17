@@ -2,6 +2,7 @@ import { PRESETS } from '../src/camera/presets';
 import type { Platform, Train } from '../src/contracts/types';
 import type { Page, TestInfo } from '@playwright/test';
 import {
+  SELECTED,
   catalog,
   clickPeronEscalator,
   clickScene,
@@ -42,12 +43,21 @@ function trainRows(t: Train): Record<string, string> {
   };
 }
 
-function platformRows(p: Platform): Record<string, string> {
+function platformRow(p: Platform): { waiting: string; crowd: string; next: string | null } {
   return {
-    Menunggu: String(p.waiting),
-    Kepadatan: `${percent(p.occupancy)}·${ID[`crowd.${p.crowd_level}`]}`,
-    'Keberangkatan berikutnya': p.next_departure ?? EMPTY,
+    waiting: `${p.waiting} menunggu`,
+    crowd: `${percent(p.occupancy)}·${ID[`crowd.${p.crowd_level}`]}`,
+    next: p.next_departure ? `berangkat ${p.next_departure}` : null,
   };
+}
+
+/** The platform's row in the station panel. */
+function readPlatformRow(page: Page, track: number): Promise<{ waiting: string; crowd: string; next: string | null }> {
+  return page.locator(`.panel-row[data-target="platform:${track}"]`).evaluate((row) => ({
+    waiting: row.querySelector('.plat-waiting')?.textContent ?? '',
+    crowd: row.querySelector('.crowd-meter-read')?.textContent ?? '',
+    next: row.querySelector('.plat-next')?.textContent ?? null,
+  }));
 }
 
 /** The popup's rows and the HUD clock, read in one task so both show the same store update. */
@@ -90,17 +100,12 @@ for (const viewport of VIEWPORTS) {
       expect((await readPopup(page, 'train:TS-13')).rows).toEqual(trainRows(train));
       await drawnShot(page, testInfo, 'train');
 
-      // A train stands at this edge: the floor in front of it must still select the platform.
-      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
-      await expect(popup(page, 'platform:2').locator('.popup-title')).toHaveText('Peron jalur 2');
-      expect((await readPopup(page, 'platform:2')).rows).toEqual(platformRows(state.platforms.find((p) => p.track === 2)!));
-      await expect(page.locator('.popup-anchor')).toHaveCount(2);
       // V5: the 1 px teal leader rides on a --surface halo along the same path, and the dot has the same ring.
       // The tracker writes the line on the next frame after the popup mounts.
       await expect
-        .poll(() => popup(page, 'platform:2').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
+        .poll(() => popup(page, 'train:TS-13').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
         .toBe(true);
-      const leader = await popup(page, 'platform:2').evaluate((el) => {
+      const leader = await popup(page, 'train:TS-13').evaluate((el) => {
         const [halo, core] = Array.from(el.querySelectorAll('line'), (l) => ({
           at: ['x1', 'y1', 'x2', 'y2'].map((a) => l.getAttribute(a)),
           width: parseFloat(getComputedStyle(l).strokeWidth),
@@ -115,11 +120,19 @@ for (const viewport of VIEWPORTS) {
       expect(leader.halo!.at).toEqual(leader.core!.at);
       expect(leader.ring).toContain('rgb(255, 255, 255)');
 
+      // A train stands at this edge: the floor in front of it must still select the platform. A platform has no
+      // popover (redesign 1.4): the collapsed station panel opens on Stasiun with the platform's row selected.
+      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
+      await expect(popup(page, 'platform:2')).toHaveCount(1);
+      await expect(page.getByRole('tab', { name: /^Stasiun/ })).toHaveAttribute('aria-selected', 'true');
+      expect(await readPlatformRow(page, 2)).toEqual(platformRow(state.platforms.find((p) => p.track === 2)!));
+      await expect(page.locator(SELECTED)).toHaveCount(2);
+
       await clickPeronEscalator(page);
       await expect(popup(page, 'facility:ESC-P3').locator('.popup-title')).toHaveText('Eskalator 3, peron');
       await expect(popup(page, 'train:TS-13')).toHaveCount(0);
       await expect(popup(page, 'platform:2')).toHaveCount(1);
-      await expect(page.locator('.popup-anchor')).toHaveCount(2);
+      await expect(page.locator(SELECTED)).toHaveCount(2);
       expect((await readPopup(page, 'facility:ESC-P3')).rows).toEqual({
         Jenis: 'Eskalator',
         Status: 'Beroperasi',
@@ -131,7 +144,7 @@ for (const viewport of VIEWPORTS) {
       await expect(popup(page, 'facility:ESC-P3')).toHaveCount(0);
       await expect(popup(page, 'platform:2')).toHaveCount(1);
       await page.keyboard.press('Escape');
-      await expect(page.locator('.popup-anchor')).toHaveCount(0);
+      await expect(page.locator(SELECTED)).toHaveCount(0);
     });
 
     test('gate from the concourse preset', async ({ page }, testInfo) => {
@@ -149,7 +162,7 @@ for (const viewport of VIEWPORTS) {
       });
       await drawnShot(page, testInfo, 'gate');
       await page.keyboard.press('Escape');
-      await expect(page.locator('.popup-anchor')).toHaveCount(0);
+      await expect(page.locator(SELECTED)).toHaveCount(0);
     });
 
     test('load changes during boarding without reopening', async ({ page }) => {

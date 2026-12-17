@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadManifest, type StationManifest } from './assets/manifest';
 import { CameraRig, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
-import type { PresetId } from './camera/presets';
+import type { CameraCommand } from './camera/nudge';
+import { PRESETS, type PresetId } from './camera/presets';
+import { viewOf } from './panel/flyTo';
+import type { SelectionTarget } from './selection/selection';
 import { readConfig } from './config';
 import { AppBoundary } from './errors/AppBoundary';
 import { SceneBoundary } from './errors/SceneBoundary';
@@ -30,7 +33,10 @@ function reducedMotion(): boolean {
 
 function Shell() {
   useDataSource(config, store);
-  const [shot, setShot] = useState<CameraRequest>({ id: 'overview', durationMs: FLY_IN_MS });
+  const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: PRESETS.overview, durationMs: FLY_IN_MS });
+  const [preset, setPreset] = useState<PresetId>('overview');
+  const [orbiting, setOrbiting] = useState(false);
+  const commands = useRef<((c: CameraCommand) => void) | null>(null);
   const crossfade = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
   const [manifest, setManifest] = useState<StationManifest | null | undefined>(undefined);
@@ -54,15 +60,33 @@ function Shell() {
     setAssetsMode(mode);
   }, []);
 
-  const onPreset = (id: PresetId) => setShot({ id, durationMs: loading ? FLY_IN_MS : PRESET_MS });
+  const onPreset = (id: PresetId) => {
+    setPreset(id);
+    setShot({ id, pose: PRESETS[id], durationMs: loading ? FLY_IN_MS : PRESET_MS });
+  };
+  const command = useCallback((c: CameraCommand) => commands.current?.(c), []);
+  const onFly = (target: SelectionTarget) => {
+    selection.dispatch({ type: 'open', target });
+    const view = viewOf(target, shot.pose);
+    if (!view) return;
+    if (view.id) setPreset(view.id);
+    setShot({ ...view, durationMs: PRESET_MS });
+  };
 
   return (
     <div className="app">
       <main className="scene-slot">
         <SceneBoundary onFail={() => setSceneFailed(true)}>
           {manifest !== undefined ? (
-            <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady}>
-              <CameraRig started={!loading} request={shot} overlay={crossfade} />
+            <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady} fixedDpr={config.capture ? 2 : undefined}>
+              <CameraRig
+                started={!loading}
+                request={shot}
+                overlay={crossfade}
+                commands={commands}
+                onOrbit={setOrbiting}
+                capture={config.capture}
+              />
               <PopupTracker />
               <SelectionOutline />
               {config.testHooks ? (
@@ -73,9 +97,17 @@ function Shell() {
         </SceneBoundary>
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
       </main>
-      <PopupLayer />
-      <Hud config={config} preset={shot.id} onPreset={onPreset} />
-      <Toasts onFly={onPreset} />
+      {config.capture ? null : <PopupLayer />}
+      <Hud
+        config={config}
+        current={shot.id}
+        preset={preset}
+        orbiting={orbiting}
+        command={command}
+        onPreset={onPreset}
+        onFly={onFly}
+      />
+      {config.capture ? null : <Toasts onFly={onPreset} />}
       {loading && !sceneFailed ? (
         <LoadingScreen
           progress={ready ? 1 : progress}
