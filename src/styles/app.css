@@ -510,10 +510,62 @@ input {
 }
 
 .mode-explainer,
-.alerts-list {
-  width: 320px;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+.alerts-center {
+  width: 380px;
+  max-width: calc(100vw - 2 * var(--space-3));
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 44px) - 3 * var(--space-3));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
   cursor: auto;
+}
+
+.alerts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-3) 0 var(--space-4);
+}
+
+.alerts-head .mode-explainer-title {
+  margin: 0;
+}
+
+.alerts-tabs {
+  display: flex;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+  border-bottom: var(--hairline) solid var(--grid);
+}
+
+.alerts-tabs [role='tab'] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.alerts-tabs [role='tab'][aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.alerts-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-control) transparent;
 }
 
 .mode-explainer p {
@@ -555,33 +607,50 @@ input {
   line-height: 18px;
 }
 
-.alerts-list ul {
+.alerts-rows {
   display: grid;
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.alerts-list li {
+.alerts-rows li {
   display: flex;
   gap: var(--space-2);
   align-items: flex-start;
+  padding: var(--space-2) 0;
 }
 
-.alerts-list li > svg {
+.alerts-rows li + li {
+  border-top: var(--hairline) solid var(--grid);
+}
+
+.alerts-rows li > svg {
   flex: none;
   margin-top: 2px;
 }
 
-.alerts-list li[data-severity='info'] > svg {
+.alerts-rows li[data-severity='info'] > svg {
   color: var(--info-signal);
 }
-.alerts-list li[data-severity='warning'] > svg {
+.alerts-rows li[data-severity='warning'] > svg {
   color: var(--warn-signal);
 }
-.alerts-list li[data-severity='critical'] > svg {
+.alerts-rows li[data-severity='critical'] > svg {
   color: var(--crit-signal);
+}
+.alerts-rows li[data-cleared='true'] > svg,
+.alerts-rows li[data-cleared='true'] .alerts-text {
+  color: var(--text-muted);
+}
+
+.alerts-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.alerts-rows .btn-small {
+  flex: none;
 }
 
 .alerts-text {
@@ -597,7 +666,7 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
-.alerts-list .menu-hint {
+.alerts-center .menu-hint {
   margin: 0;
   padding: 0;
   border: 0;
@@ -1958,19 +2027,21 @@ kbd {
 }
 
 /*
- * Toast stack: top-right under the header, bounded above the disclaimer bar; toasts
- * that do not fit are clipped, so the bar is never covered (--hud-top-h / --disclaimer-h are measured).
+ * Toast stack (DESIGN "Alerts center"): top centre of the scene, between the camera toolbar and the panel (both
+ * measured: --toolbar-w, --dock-w), bounded above the strip and the disclaimer; toasts that do not fit are clipped.
+ * Below 600 px it sits above the bottom sheet instead.
  */
 .toast-stack {
   position: absolute;
-  top: calc(var(--hud-top-h, 51px) + var(--space-4));
-  right: var(--space-4);
-  bottom: calc(var(--space-4) + var(--disclaimer-h, 64px) + var(--space-4));
-  /* Above popups, under an open header menu: a menu the user opened must not hide behind a toast (step 1.5 moves toasts). */
+  top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  right: calc(var(--dock-w, 52px) + var(--space-3));
+  bottom: calc(var(--disclaimer-h, 44px) + var(--strip-h, 0px) + var(--space-3));
+  /* Above popups, under an open header menu: a menu the user opened must not hide behind a toast. */
   z-index: calc(var(--z-menu) - 1);
-  width: min(360px, calc(100vw - 2 * var(--space-4)));
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
   overflow: hidden;
   pointer-events: none;
@@ -1979,12 +2050,16 @@ kbd {
 .toast {
   flex: none;
   box-sizing: border-box;
+  width: min(520px, 100%);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--grid);
+  /* Severity stripe: DESIGN "Alerts center" pins it; icon + word carry the meaning too (NFR-22). */
   border-left: 4px solid var(--toast-signal);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-info);
+  box-shadow: var(--shadow-pop);
   background: var(--surface);
   color: var(--text);
   pointer-events: auto;
@@ -2004,15 +2079,23 @@ kbd {
   --toast-signal: var(--text-muted);
 }
 
-/* A toast whose facility has a camera view: its text flies there. */
-.toast-fly {
-  all: unset;
+.toast-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text-muted);
   cursor: pointer;
-  text-decoration: underline;
 }
-.toast-fly:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+
+.toast-close:hover {
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 .toast-icon {
@@ -2049,14 +2132,33 @@ kbd {
   color: var(--text-muted);
 }
 
-.toast .status-badge {
+.toast .btn-small {
   flex: none;
 }
 
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateY(-8px);
+  }
+}
+
+@media (width < 600px) {
+  .toast-stack {
+    top: auto;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(var(--disclaimer-h, 44px) + var(--sheet-h, 0px) + var(--space-2));
+    justify-content: flex-end;
+  }
+
+  .toast-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .toast .btn-small {
+    height: 44px;
   }
 }
 

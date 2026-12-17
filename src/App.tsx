@@ -106,7 +106,7 @@ function Shell() {
         onFly={onFly}
         onDock={setDockOffset}
       />
-      {config.capture ? null : <Toasts onFly={onPreset} />}
+      {config.capture ? null : <Toasts onFly={onFly} />}
       {loading && !sceneFailed ? (
         <LoadingScreen
           progress={ready ? 1 : progress}

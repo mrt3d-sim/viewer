@@ -1,13 +1,13 @@
 import { useEffect, type RefObject } from 'react';
 
-/** Mirrors an element's height into a CSS custom property on <html> (toast stack clearance). */
-export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string | null): void {
+/** Mirrors an element's height (or width) into a CSS custom property on <html> (toast and strip clearance). */
+export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string | null, dim: 'height' | 'width' = 'height'): void {
   useEffect(() => {
     const el = ref.current;
     if (!el || !name) return;
     const root = document.documentElement;
     const write = (): void => {
-      const h = el.getBoundingClientRect().height;
+      const h = el.getBoundingClientRect()[dim];
       if (h > 0) root.style.setProperty(name, `${Math.ceil(h)}px`);
     };
     write();
@@ -18,5 +18,5 @@ export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string | 
       ro.disconnect();
       root.style.removeProperty(name);
     };
-  }, [ref, name]);
+  }, [ref, name, dim]);
 }

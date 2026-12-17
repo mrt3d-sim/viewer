@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Alert, Severity } from '../contracts/types';
 import type { LoggedAlert } from '../state/reducer';
-import { EMPTY_TOASTS, nextExpiry, toastQueue, visibleToasts, type ToastState } from './toastQueue';
+import { dismissToast, EMPTY_TOASTS, nextExpiry, toastQueue, visibleToasts, type ToastState } from './toastQueue';
 
 function alert(id: string, severity: Severity, raised_at = '07:05:00'): Alert {
   return {
@@ -112,4 +112,17 @@ describe('toastQueue', () => {
     s = toastQueue(s, [logged(alert('i1', 'info')), logged(w, true)], 2000);
     expect(nextExpiry(s)).toBe(6000);
   });
+
+  it('a dismissed toast stays gone until its alert is raised again', () => {
+    const a = alert('a1', 'warning');
+    let s = toastQueue(EMPTY_TOASTS, [logged(a)], 0);
+    s = dismissToast(s, s.items[0]!.key);
+    expect(s.items).toHaveLength(0);
+    s = toastQueue(s, [logged(a)], 1000);
+    expect(s.items).toHaveLength(0);
+    s = toastQueue(s, [logged(alert('a1', 'warning', '07:20:00')), logged(a)], 2000);
+    expect(s.items.map((t) => t.alert.raised_at)).toEqual(['07:20:00']);
+    expect(dismissToast(s, 'missing')).toBe(s);
+  });
 });
+

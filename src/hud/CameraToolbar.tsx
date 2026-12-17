@@ -5,6 +5,7 @@ import type { PresetId } from '../camera/presets';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
 import { keyAction } from './keys';
+import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
 import { activeIncidentView, MAIN_VIEWS } from './views';
 import { ViewsMenu } from './ViewsMenu';
@@ -150,6 +151,7 @@ export function CameraToolbar({
 
   // Roving tabindex (WAI-ARIA toolbar): one stop in the tab order, arrows move.
   const bar = useRef<HTMLDivElement>(null);
+  useHeightVar(bar, '--toolbar-w', 'width');
   const [focusIndex, setFocusIndex] = useState(0);
   useEffect(() => {
     const tools = Array.from(bar.current?.querySelectorAll<HTMLElement>('.cam-tool') ?? []).filter((el) => el.offsetParent !== null);

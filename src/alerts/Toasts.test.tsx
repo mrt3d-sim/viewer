@@ -5,6 +5,7 @@ import { I18nProvider, useI18n } from '../i18n/I18nProvider';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
+import type { SelectionTarget } from '../selection/selection';
 import { Toasts } from './Toasts';
 
 const outage: Alert = {
@@ -21,7 +22,7 @@ function EnButton() {
   return <button onClick={() => setLang('en')}>en</button>;
 }
 
-function mount(alerts: Alert[], now?: () => number, onFly?: (p: string) => void) {
+function mount(alerts: Alert[], now?: () => number, onFly?: (t: SelectionTarget) => void) {
   const store = createStationStore();
   store.receive(makeSnapshot(100, { alerts }));
   render(
@@ -46,7 +47,7 @@ describe('Toasts', () => {
     const toast = screen.getByRole('status');
     expect(toast.textContent).toContain('Eskalator 2, peron tidak beroperasi');
     expect(toast.textContent).toContain('Peringatan');
-    expect(toast.textContent).toContain('07:05:00');
+    expect(toast.textContent).toContain('07.05.00 waktu simulasi');
     fireEvent.click(screen.getByText('en'));
     expect(screen.getByRole('status').textContent).toContain('Escalator 2, platform out of service');
     expect(screen.getByRole('status').textContent).toContain('Warning');
@@ -79,15 +80,16 @@ describe('Toasts', () => {
     });
     const toast = screen.getByRole('alert');
     expect(toast.getAttribute('data-cleared')).toBe('true');
-    expect(toast.textContent).toContain('Selesai');
+    expect(toast.textContent).toContain('Selesai · 07.12.00');
   });
 
-  it('the demo incident toast flies to its view; other facilities stay plain text', () => {
-    const flown: string[] = [];
-    const other: Alert = { ...outage, id: 'alr-0005', params: { facility_id: 'ESC-P3' }, subject: { kind: 'facility', id: 'ESC-P3' } };
-    mount([outage, other], undefined, (p) => flown.push(p));
-    fireEvent.click(screen.getByRole('button', { name: 'Eskalator 2, peron tidak beroperasi' }));
-    expect(flown).toEqual(['incident']);
-    expect(screen.queryByRole('button', { name: /Eskalator 3/ })).toBeNull();
+  it('"Lihat" flies to the subject; closing moves the toast to the bell only', () => {
+    const flown: SelectionTarget[] = [];
+    const store = mount([outage], undefined, (t) => flown.push(t));
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat: Eskalator 2, peron tidak beroperasi' }));
+    expect(flown).toEqual([{ kind: 'facility', id: 'ESC-P2' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup, simpan di pusat peringatan' }));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(store.getState().station?.alertLog).toHaveLength(1);
   });
 });

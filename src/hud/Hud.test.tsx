@@ -6,7 +6,7 @@ import en from '../i18n/en.json';
 import id from '../i18n/id.json';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore, type ConnectionStatus } from '../state/store';
-import { makeSnapshot } from '../state/testMessages';
+import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { Clocks } from './Clocks';
 import { Hud } from './Hud';
 import { createSelectionStore } from '../selection/selection';
@@ -145,6 +145,37 @@ describe('Hud', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Pusat peringatan, 1 aktif' }));
     expect(screen.getByRole('dialog').textContent).toContain('Peron jalur 2 padat');
+    expect(screen.getByRole('dialog').textContent).toContain('Peringatan · 07.05.00 waktu simulasi');
+    act(() => {
+      store.receive(makeDelta(102, { alerts: [{ id: 'A1', key: 'alert.platform_crowded', severity: 'warning', params: { track: '2' }, subject: { kind: 'platform', id: '2' }, raised_at: '07:05:00', cleared_at: '07:09:00' }] }));
+    });
+    expect(screen.getByRole('tab', { name: /^Aktif,\s?0$/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('dialog').textContent).not.toContain('Peron jalur 2 padat');
+    fireEvent.click(screen.getByRole('tab', { name: /^Semua,\s?1$/ }));
+    expect(screen.getByRole('dialog').textContent).toContain('Selesai · 07.09.00');
+  });
+
+  it('"Lihat di 3D" in the alerts center flies to the subject and closes the center', () => {
+    const flown: unknown[] = [];
+    const store = createStationStore();
+    store.receive(
+      makeSnapshot(100, {
+        alerts: [{ id: 'A1', key: 'alert.platform_crowded', severity: 'warning', params: { track: '2' }, subject: { kind: 'platform', id: '2' }, raised_at: '07:05:00' }],
+      }),
+    );
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={store}>
+          <SelectionProvider store={createSelectionStore()}>
+            <Hud config={config} {...hudProps({ onFly: (t) => flown.push(t) })} />
+          </SelectionProvider>
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pusat peringatan, 1 aktif' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat di 3D: Peron jalur 2 padat' }));
+    expect(flown).toEqual([{ kind: 'platform', track: 2 }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('disclaimer bar: ID shows both lines, EN only EN, language switch without remount', () => {

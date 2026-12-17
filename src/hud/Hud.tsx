@@ -29,7 +29,7 @@ export function Hud({
   if (config.capture) return <DisclaimerBar measure />;
   return (
     <>
-      <Header config={config} />
+      <Header config={config} onFly={onFly} />
       <div className="hud">
         <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} />
         <div className="hud-bottom-left">

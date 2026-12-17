@@ -78,3 +78,9 @@ export function nextExpiry(s: ToastState): number | null {
   }
   return min;
 }
+
+/** The user closed a toast: it goes to the bell; `seen` keeps it from coming back until its alert is raised again. */
+export function dismissToast(s: ToastState, key: string): ToastState {
+  const items = s.items.filter((t) => t.key !== key);
+  return items.length === s.items.length ? s : { ...s, items };
+}

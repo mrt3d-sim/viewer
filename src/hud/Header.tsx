@@ -5,6 +5,7 @@ import logoLight from '../assets/brand/logo-light.png';
 import type { AppConfig } from '../config';
 import { useI18n } from '../i18n/I18nProvider';
 import { LanguageMenu } from '../i18n/LanguageMenu';
+import type { SelectionTarget } from '../selection/selection';
 import { useTheme } from '../theme/theme';
 import { AlertsBell } from './AlertsBell';
 import { Clocks } from './Clocks';
@@ -14,7 +15,7 @@ import { ModeChip } from './ModeChip';
 import { ThemeMenu } from './ThemeMenu';
 
 /** Header (DESIGN, direction B): mark, station, clock pair, mode chip, bell, language, theme, dashboard link. */
-export function Header({ config }: { config: AppConfig }) {
+export function Header({ config, onFly }: { config: AppConfig; onFly?: (target: SelectionTarget) => void }) {
   const { t } = useI18n();
   const { resolved } = useTheme();
   const ref = useRef<HTMLElement>(null);
@@ -54,7 +55,7 @@ export function Header({ config }: { config: AppConfig }) {
         </button>
         <div className="header-tools" data-open={open}>
           <ModeChip config={config} />
-          <AlertsBell />
+          <AlertsBell onFly={onFly} />
           <LanguageMenu />
           <ThemeMenu />
           <a className="header-control dashboard-link" href={config.dashboardUrl} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>

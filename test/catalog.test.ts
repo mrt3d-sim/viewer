@@ -44,7 +44,7 @@ const REQUIRED = [
   'camera.overview', 'camera.concourse', 'camera.platform', 'popup.close', 'popup.train.title',
   'popup.field.state', 'popup.field.track', 'popup.field.load', 'popup.field.delay',
   'popup.field.type', 'popup.field.status', 'popup.field.incident', 'popup.incident.none',
-  'nav.web', 'nav.dashboard', 'scene.label', 'alert.cleared', 'hud.sim_time', 'hud.wib', 'mode.mock', 'mode.live',
+  'nav.web', 'nav.dashboard', 'scene.label', 'alerts.resolved', 'hud.sim_time', 'hud.wib', 'mode.mock', 'mode.live',
   'facility.name', 'level.inline.concourse', 'level.inline.platform',
 ];
 

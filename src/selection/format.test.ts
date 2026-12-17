@@ -23,5 +23,6 @@ describe('format (dashboard parity)', () => {
     expect(formatHm('07:08:58', 'id')).toBe('07.08');
     expect(formatHm('07:08', 'en')).toBe('07:08');
     expect(formatHm(25 * 3600 + 60, 'id')).toBe('01.01');
+    expect(formatHm('07:08:58', 'id', true)).toBe('07.08.58');
   });
 });
