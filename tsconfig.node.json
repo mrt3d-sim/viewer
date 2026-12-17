@@ -32,6 +32,7 @@
     "src/crowd/crowdMath.ts",
     "src/scene/layout.ts",
     "src/state/reducer.ts",
+    "src/state/simTime.ts",
     "src/styles/genTokens.ts",
     "src/styles/tokens.ts",
     "src/trains/trackMath.ts"

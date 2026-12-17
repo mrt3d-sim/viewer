@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Train } from '../contracts/types';
 import { makeSnapshot } from '../state/testMessages';
-import { createOccupancyBuffer, DWELL_S, formatHeadway, recordRuns, stripModel } from './occupancy';
+import { createOccupancyBuffer, DWELL_S, formatHeadway, placeLabels, recordRuns, stripModel } from './occupancy';
 
 const h = (t: string) => t.split(':').reduce((a, x, i) => a + Number(x) * [3600, 60, 1][i]!, 0);
 const train = (id: string, sd: string, state: Train['state'], delay_s = 0, track: 1 | 2 = 1): Train => ({
@@ -40,6 +40,52 @@ describe('occupancy buffer', () => {
     expect(buf.runs.size).toBe(0);
   });
 
+  it('keeps its runs across midnight, on one time line', () => {
+    const buf = createOccupancyBuffer();
+    const departures = [{ train_id: 'TS-01', track: 1 as const, scheduled: '23:50:00', actual: '23:50:30' }];
+    recordRuns(buf, makeSnapshot(1, { sim_time: '23:58:00', recent_departures: departures, trains: [train('TS-02', '00:03:00', 'boarding')] }));
+    const incidents = [{ id: 'I1', type: 'facility_out_of_service' as const, facility_id: 'ESC-P2' as const, started_at: '23:59:00' }];
+    const s = makeSnapshot(2, { sim_time: '00:01:00', recent_departures: departures, trains: [train('TS-02', '00:03:00', 'boarding')], incidents });
+    recordRuns(buf, s);
+    const m = stripModel(buf, s);
+    expect(m.now).toBe(h('24:01:00'));
+    expect(m.runs.map((r) => [r.train, r.schedDep])).toEqual([['TS-01', h('23:50:00')], ['TS-02', h('24:03:00')]]);
+    expect(m.headways.map((x) => x.s)).toEqual([750]);
+    expect(m.incidents.map((i) => i.at)).toEqual([h('23:59:00')]);
+  });
+
+  it('a join just after midnight places the last departures before it', () => {
+    const buf = createOccupancyBuffer();
+    const s = makeSnapshot(1, { sim_time: '00:05:00', recent_departures: [{ train_id: 'TS-01', track: 1, scheduled: '23:50:00', actual: '23:50:00' }] });
+    recordRuns(buf, s);
+    expect(stripModel(buf, s).runs.map((r) => r.actDep)).toEqual([-600]);
+  });
+
+  it('starts over on a jump forward, so no run stays open from before it', () => {
+    const buf = createOccupancyBuffer();
+    recordRuns(buf, makeSnapshot(1, { sim_time: '07:06:00', trains: [train('TS-12', '07:08:00', 'boarding')] }));
+    const s = makeSnapshot(2, { sim_time: '14:30:00' });
+    recordRuns(buf, s);
+    expect(stripModel(buf, s).runs).toEqual([]);
+  });
+
+  it('starts over on the return to real time, however near the two times are', () => {
+    const buf = createOccupancyBuffer();
+    const clock = { day_type: 'weekday' as const, multiplier: 10, paused: false, seed: 42 };
+    recordRuns(buf, makeSnapshot(1, { sim_time: '07:06:00', clock: { ...clock, mode: 'simulated' }, trains: [train('TS-12', '07:08:00', 'boarding')] }));
+    recordRuns(buf, makeSnapshot(2, { sim_time: '07:09:00', clock: { ...clock, multiplier: 1, mode: 'realtime' } }));
+    expect(buf.runs.size).toBe(0);
+  });
+
+  it('keeps its runs when a demo mode starts at the same time', () => {
+    const buf = createOccupancyBuffer();
+    const clock = { day_type: 'weekday' as const, multiplier: 1, paused: false, seed: 42 };
+    const trains = [train('TS-12', '07:08:00', 'boarding')];
+    recordRuns(buf, makeSnapshot(1, { sim_time: '07:06:00', clock: { ...clock, mode: 'realtime' }, trains }));
+    recordRuns(buf, makeSnapshot(2, { sim_time: '07:06:01', clock: { ...clock, paused: true, mode: 'simulated' }, trains }));
+    expect(buf.runs.size).toBe(1);
+  });
+
   it('model: window, headways across tracks, incidents; old runs dropped', () => {
     const buf = createOccupancyBuffer();
     const s = makeSnapshot(1, {
@@ -60,5 +106,23 @@ describe('occupancy buffer', () => {
     expect(m.headways.map((x) => formatHeadway(x.s))).toEqual(['7′20″', '12′20″']);
     expect(m.incidents).toEqual([{ id: 'I1', at: h('07:05:00'), type: 'facility_out_of_service', facility: 'ESC-P2' }]);
     expect(buf.runs.has('TS-01|06:20:00')).toBe(false);
+  });
+});
+
+describe('strip labels (G1)', () => {
+  it('an incident label sits left of its line, right of it at the plot edge; headways give way to it and to the now label', () => {
+    const p = placeLabels({
+      width: 600,
+      now: { x: 450, w: 30 },
+      incidents: [{ x: 300, w: 100 }, { x: 20, w: 100 }],
+      headways: [{ x: 60, w: 30 }, { x: 170, w: 30 }, { x: 195, w: 30 }, { x: 250, w: 30 }, { x: 330, w: 30 }, { x: 470, w: 30 }],
+    });
+    expect(p.incidents).toEqual([196, 24]);
+    expect(p.headways).toEqual([false, true, false, false, true, false]);
+  });
+
+  it('an incident label with no free side is left out; its line stays', () => {
+    const p = placeLabels({ width: 400, now: { x: 60, w: 30 }, incidents: [{ x: 50, w: 100 }], headways: [] });
+    expect(p.incidents).toEqual([null]);
   });
 });

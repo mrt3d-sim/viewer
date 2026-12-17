@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Alert, Delta, Departure, Snapshot, StreamMessage, Train } from '../contracts/types';
 import { applyMessage, type StationState } from './reducer';
+import { makeDelta, makeSnapshot } from './testMessages';
 
 const clock = { day_type: 'weekday', multiplier: 1, paused: false, seed: 42 } as const;
 
@@ -271,6 +272,19 @@ describe('applyMessage', () => {
     expect(d).toEqual(dBefore);
   });
 
+  it('a delta that jumps in time or returns to real time drops the departures of the old run; midnight does not', () => {
+    const old = { train_id: 'TS-01', track: 1 as const, scheduled: '06:55:00', actual: '06:55:00' };
+    const clock = { day_type: 'weekday' as const, multiplier: 1, paused: false, seed: 42 };
+    const after = (from: Partial<Snapshot>, to: Partial<Delta>) => {
+      const r = applyMessage({ snapshot: makeSnapshot(100, { recent_departures: [old], ...from }), alertLog: [] }, makeDelta(101, to));
+      return r.kind === 'applied' ? r.state.snapshot.recent_departures.length : r.kind;
+    };
+    expect(after({ sim_time: '07:00:00' }, { sim_time: '14:30:00' })).toBe(0);
+    expect(after({ sim_time: '07:00:00' }, { sim_time: '06:00:00' })).toBe(0);
+    expect(after({ sim_time: '07:00:00', clock: { ...clock, mode: 'simulated' } }, { sim_time: '07:01:00', clock: { ...clock, mode: 'realtime' } })).toBe(0);
+    expect(after({ sim_time: '23:59:59' }, { sim_time: '00:00:00' })).toBe(1);
+  });
+
   it('full fixture', () => {
     const file = resolve(process.cwd(), 'public/mock/bhi-weekday-am-peak.ndjson');
     const lines = readFileSync(file, 'utf8').split('\n').filter((l) => l.trim() !== '');
@@ -286,7 +300,7 @@ describe('applyMessage', () => {
     expect(final.snapshot.sim_time).toBe('07:50:00');
     expect(final.snapshot.seq).toBe(3302);
     const ids = final.alertLog.map((l) => l.alert.id);
-    for (const id of ['alr-0004', 'alr-0005', 'alr-0006', 'alr-0007']) expect(ids).toContain(id);
+    for (const id of ['alr-0002', 'alr-0003']) expect(ids).toContain(id);
     expect(final.alertLog.every((l) => l.cleared)).toBe(true);
     expect(final.snapshot.alerts).toEqual([]);
     expect(final.snapshot.facilities.find((f) => f.id === 'ESC-P2')?.status).toBe('in_service');

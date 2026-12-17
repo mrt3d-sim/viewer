@@ -55,7 +55,7 @@ const EMPTY: Snapshot = {
 /** A train standing on each track and a full, still green, platform on both sides. */
 const BUSY: Snapshot = {
   ...EMPTY,
-  trains: [...BASE.trains, ...snapshotAt('07:04:30').trains] as Train[],
+  trains: [BASE, snapshotAt('07:04:30')].flatMap((s) => s.trains.filter((t) => t.position_m === 150)) as Train[],
   platforms: EMPTY.platforms.map((p) => ({ ...p, occupancy: 1 })),
 };
 const BUSY_WITH_OUTAGES = withOutages(

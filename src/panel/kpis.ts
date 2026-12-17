@@ -1,5 +1,6 @@
 import type { Departure, FacilityType, Snapshot, Train } from '../contracts/types';
 import { facilityMeta } from '../selection/facilities';
+import { near, rebuilt, seconds } from '../state/simTime';
 import type { StationStore } from '../state/store';
 
 /** DESIGN "KPI card": waiting delta over a client 15-minute rolling buffer. */
@@ -8,38 +9,40 @@ export const HOUR_S = 60 * 60;
 /** Decision 106 (`assumption`): a departure within ±60 s of its schedule is on time. */
 export const ON_TIME_S = 60;
 
-export function seconds(t: string): number {
-  const [h = 0, m = 0, s = 0] = t.split(':').map(Number);
-  return h * 3600 + m * 60 + s;
-}
-
 /** Client-side history the snapshot does not keep: departures for an hour, waiting totals for the delta. */
 export interface KpiBuffer {
   departures: Map<string, Departure>;
   waiting: { t: number; n: number }[];
   /** Earliest sim time the buffer has seen, from samples or the oldest departure it was given. */
   since: number | null;
+  prev: Snapshot | null;
 }
 
 export function createKpiBuffer(): KpiBuffer {
-  return { departures: new Map(), waiting: [], since: null };
+  return { departures: new Map(), waiting: [], since: null, prev: null };
 }
 
 const waitingOf = (s: Snapshot): number => s.platforms.reduce((sum, p) => sum + p.waiting, 0);
 
-/** Adds one store state; a sim clock that runs backwards (recording restarts, a jump) starts a new buffer. */
+/** The snapshot's time on the buffer's time line. */
+function nowOn(buf: KpiBuffer, s: Snapshot): number {
+  const last = buf.waiting.at(-1)?.t;
+  return last === undefined ? seconds(s.sim_time) : near(s.sim_time, last);
+}
+
+/** Adds one store state, on a time line that counts on past midnight; a rebuilt clock starts a new buffer. */
 export function recordKpis(buf: KpiBuffer, s: Snapshot): void {
-  const now = seconds(s.sim_time);
-  const last = buf.waiting.at(-1);
-  if (last && now < last.t) Object.assign(buf, createKpiBuffer());
+  if (buf.prev && rebuilt(buf.prev, s)) Object.assign(buf, createKpiBuffer());
+  buf.prev = s;
+  const now = nowOn(buf, s);
   for (const d of s.recent_departures) {
     buf.departures.set(`${d.train_id}|${d.scheduled}`, d);
-    buf.since = Math.min(buf.since ?? now, seconds(d.actual));
+    buf.since = Math.min(buf.since ?? now, near(d.actual, now));
   }
   buf.since ??= now;
-  if (last?.t !== now) buf.waiting.push({ t: now, n: waitingOf(s) });
+  if (buf.waiting.at(-1)?.t !== now) buf.waiting.push({ t: now, n: waitingOf(s) });
   while (buf.waiting.length > 1 && buf.waiting[1]!.t <= now - DELTA_S) buf.waiting.shift();
-  for (const [k, d] of buf.departures) if (seconds(d.actual) <= now - HOUR_S && seconds(d.scheduled) <= now - HOUR_S) buf.departures.delete(k);
+  for (const [k, d] of buf.departures) if (near(d.actual, now) <= now - HOUR_S && near(d.scheduled, now) <= now - HOUR_S) buf.departures.delete(k);
 }
 
 export interface Kpis {
@@ -56,10 +59,10 @@ export interface Kpis {
 }
 
 export function kpis(buf: KpiBuffer, s: Snapshot): Kpis {
-  const now = seconds(s.sim_time);
+  const now = nowOn(buf, s);
   const from = now - HOUR_S;
   const inHour = (t: string) => {
-    const x = seconds(t);
+    const x = near(t, now);
     return x > from && x <= now;
   };
   const deps = [...buf.departures.values()];
@@ -74,7 +77,7 @@ export function kpis(buf: KpiBuffer, s: Snapshot): Kpis {
     deltaFrom: base && base.t > now - DELTA_S ? base.t + DELTA_S : null,
     departed: departed.length,
     scheduled: deps.filter((d) => inHour(d.scheduled)).length + overdue.length,
-    onTime: departed.filter((d) => Math.abs(seconds(d.actual) - seconds(d.scheduled)) <= ON_TIME_S).length,
+    onTime: departed.filter((d) => Math.abs(near(d.actual, now) - near(d.scheduled, now)) <= ON_TIME_S).length,
     partialFrom: buf.since !== null && buf.since > from ? buf.since : null,
   };
 }
@@ -94,11 +97,6 @@ export function nextDepartures(s: Snapshot, n = 3): Train[] {
     .filter((t) => t.state !== 'departed')
     .sort((a, b) => seconds(a.scheduled_departure) - seconds(b.scheduled_departure))
     .slice(0, n);
-}
-
-export function clockText(t: number): string {
-  const p = (x: number) => String(Math.floor(x)).padStart(2, '0');
-  return `${p(t / 3600)}:${p((t % 3600) / 60)}`;
 }
 
 const buffers = new WeakMap<StationStore, KpiBuffer>();

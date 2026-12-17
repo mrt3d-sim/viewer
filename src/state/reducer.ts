@@ -1,4 +1,5 @@
 import type { Alert, Delta, Snapshot, StreamMessage } from '../contracts/types';
+import { rebuilt } from './simTime';
 
 export interface LoggedAlert {
   alert: Alert;
@@ -67,7 +68,10 @@ function fromDelta(state: StationState, delta: Delta): StationState {
   const { snapshot } = state;
   const removed = new Set(delta.trains_removed ?? []);
   const trains = upsertBy(snapshot.trains, delta.trains, (t) => t.id).filter((t) => !removed.has(t.id));
-  const departures = [...snapshot.recent_departures, ...(delta.departures ?? [])].slice(
+  const clock = delta.clock ?? snapshot.clock;
+  // A rebuild sends its delta first and its own departures in the snapshot after it.
+  const past = rebuilt(snapshot, { sim_time: delta.sim_time, clock }) ? [] : snapshot.recent_departures;
+  const departures = [...past, ...(delta.departures ?? [])].slice(
     -RECENT_DEPARTURES_MAX,
   );
   return {
@@ -76,7 +80,7 @@ function fromDelta(state: StationState, delta: Delta): StationState {
       seq: delta.seq,
       sim_time: delta.sim_time,
       emitted_at: delta.emitted_at,
-      clock: delta.clock ?? snapshot.clock,
+      clock,
       trains,
       platforms: upsertBy(snapshot.platforms, delta.platforms, (p) => p.track),
       facilities: upsertBy(snapshot.facilities, delta.facilities, (f) => f.id),

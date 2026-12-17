@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Departure, Platform, Train } from '../contracts/types';
 import { makeSnapshot } from '../state/testMessages';
 import { createKpiBuffer, facilityCounts, kpis, nextDepartures, recordKpis } from './kpis';
+import { isClosed } from '../state/simTime';
 
 const dep = (id: string, scheduled: string, actual = scheduled, track: 1 | 2 = 1): Departure => ({ train_id: id, track, scheduled, actual });
 const plat = (track: 1 | 2, waiting: number): Platform => ({ track, waiting, occupancy: 0.1, crowd_level: 'normal' });
@@ -65,6 +66,36 @@ describe('station KPIs', () => {
     recordKpis(buf, restart);
     expect(buf.departures.size).toBe(0);
     expect(kpis(buf, restart).partialFrom).toBe(7 * 3600);
+  });
+
+  it('the hour and the 15-minute delta run across midnight', () => {
+    const buf = createKpiBuffer();
+    const recent_departures = [dep('TS-01', '23:20:00'), dep('TS-02', '23:31:30', '23:33:30')];
+    recordKpis(buf, makeSnapshot(1, { sim_time: '23:50:00', platforms: [plat(1, 12)], recent_departures }));
+    recordKpis(buf, makeSnapshot(2, { sim_time: '23:59:59', platforms: [plat(1, 6)], recent_departures }));
+    const s = makeSnapshot(3, { sim_time: '00:06:00', platforms: [plat(1, 2)], recent_departures });
+    recordKpis(buf, s);
+    expect(kpis(buf, s)).toMatchObject({ waitingDelta: -10, departed: 2, scheduled: 2, onTime: 1, partialFrom: 23 * 3600 + 20 * 60 });
+  });
+
+  it('a jump forward or the return to real time starts over', () => {
+    const buf = createKpiBuffer();
+    const clock = { day_type: 'weekday' as const, multiplier: 10, paused: false, seed: 42 };
+    recordKpis(buf, makeSnapshot(1, { sim_time: '07:00:00', platforms: [plat(1, 50)], recent_departures: [dep('TS-01', '06:50:00')] }));
+    const jumped = makeSnapshot(2, { sim_time: '14:30:00', platforms: [plat(1, 5)], clock: { ...clock, mode: 'simulated' } });
+    recordKpis(buf, jumped);
+    expect(kpis(buf, jumped)).toMatchObject({ waitingDelta: null, partialFrom: 14.5 * 3600 });
+    recordKpis(buf, makeSnapshot(3, { sim_time: '14:32:00', clock: { ...clock, multiplier: 1, mode: 'realtime' } }));
+    expect(buf.waiting.map((w) => w.t)).toEqual([14 * 3600 + 32 * 60]);
+  });
+
+  it('closed: no trains and no next departure on any platform', () => {
+    const next = { ...plat(1, 0), next_departure: '05:06:30' };
+    expect(isClosed(makeSnapshot(1, { platforms: [plat(1, 0), plat(2, 0)] }))).toBe(true);
+    expect(isClosed(makeSnapshot(1, { platforms: [next, plat(2, 0)] }))).toBe(false);
+    expect(isClosed(makeSnapshot(1, { trains: [train('A', '23:31:30')], platforms: [plat(1, 0)] }))).toBe(false);
+    // No platforms at all is missing data, not a closed station.
+    expect(isClosed(makeSnapshot(1))).toBe(false);
   });
 
   it('facility counts by type and next departures by schedule', () => {

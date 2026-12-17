@@ -1,9 +1,9 @@
 import type { FacilityId, IncidentType, Snapshot, Track, TrainState } from '../contracts/types';
-import { seconds } from '../panel/kpis';
+import { near, rebuilt, seconds } from '../state/simTime';
 import type { StationStore } from '../state/store';
 
 /** Dwell between arrival and departure: `assumption`, simulator `internal/config/assumptions.json` `dwell_s`. */
-export const DWELL_S = 240;
+export const DWELL_S = 420;
 export const WINDOW_BACK_S = 30 * 60;
 export const WINDOW_AHEAD_S = 10 * 60;
 
@@ -35,38 +35,46 @@ export interface StripIncident {
 export interface OccupancyBuffer {
   runs: Map<string, Run>;
   incidents: Map<string, StripIncident>;
+  /** The last sim time on a time line that counts on past midnight. */
   last: number | null;
+  prev: Snapshot | null;
 }
 
 export function createOccupancyBuffer(): OccupancyBuffer {
-  return { runs: new Map(), incidents: new Map(), last: null };
+  return { runs: new Map(), incidents: new Map(), last: null, prev: null };
 }
 
-function run(buf: OccupancyBuffer, train: string, track: Track, scheduled: string): Run {
+function run(buf: OccupancyBuffer, train: string, track: Track, scheduled: string, now: number): Run {
   const key = `${train}|${scheduled}`;
   let r = buf.runs.get(key);
   if (!r) {
-    const schedDep = seconds(scheduled);
+    const schedDep = near(scheduled, now);
     r = { key, train, track, schedArr: schedDep - DWELL_S, schedDep, actArr: null, actDep: null, watched: false };
     buf.runs.set(key, r);
   }
   return r;
 }
 
-/** Adds one store state; a sim clock that runs backwards (the recording loops, a jump) starts a new buffer. */
+/** The snapshot's time on the buffer's time line. */
+function nowOn(buf: OccupancyBuffer, s: Snapshot): number {
+  return buf.last === null ? seconds(s.sim_time) : near(s.sim_time, buf.last);
+}
+
+/** Adds one store state; a rebuilt clock (a jump, the recording looping, the return to real time) starts a new buffer. */
 export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
-  const now = seconds(s.sim_time);
-  if (buf.last !== null && now < buf.last) Object.assign(buf, createOccupancyBuffer());
+  if (buf.prev && rebuilt(buf.prev, s)) Object.assign(buf, createOccupancyBuffer());
+  buf.prev = s;
+  const now = nowOn(buf, s);
   buf.last = now;
   for (const d of s.recent_departures) {
-    const r = run(buf, d.train_id, d.track, d.scheduled);
-    r.actDep = seconds(d.actual);
+    const r = run(buf, d.train_id, d.track, d.scheduled, now);
+    r.actDep = near(d.actual, now);
     // Departed before the viewer saw it arrive (a mid-run join): arrival estimated one dwell earlier.
     r.actArr ??= r.actDep - DWELL_S;
   }
   for (const t of s.trains) {
     if (t.state === 'departed') continue;
-    const r = run(buf, t.id, t.track, t.scheduled_departure);
+    const r = run(buf, t.id, t.track, t.scheduled_departure, now);
     if (!AT_PLATFORM.has(t.state)) {
       if (t.state !== 'departing') r.watched = true;
     } else if (r.actArr === null) {
@@ -77,7 +85,7 @@ export function recordRuns(buf: OccupancyBuffer, s: Snapshot): void {
     if (buf.incidents.has(i.id)) continue;
     buf.incidents.set(i.id, {
       id: i.id,
-      at: seconds(i.started_at),
+      at: near(i.started_at, now),
       type: i.type,
       ...(i.facility_id ? { facility: i.facility_id } : {}),
       ...(i.train_id ? { train: i.train_id } : {}),
@@ -99,7 +107,7 @@ export interface StripModel {
 }
 
 export function stripModel(buf: OccupancyBuffer, s: Snapshot): StripModel {
-  const now = seconds(s.sim_time);
+  const now = nowOn(buf, s);
   const from = now - WINDOW_BACK_S;
   const to = now + WINDOW_AHEAD_S;
   const runs = [...buf.runs.values()]
@@ -109,6 +117,31 @@ export function stripModel(buf: OccupancyBuffer, s: Snapshot): StripModel {
   const headways = deps.slice(1).map((t, i) => ({ at: (t + deps[i]!) / 2, s: t - deps[i]! }));
   const incidents = [...buf.incidents.values()].filter((i) => i.at >= from && i.at <= to);
   return { from, to, now, runs, headways, incidents };
+}
+
+export interface LabelBox {
+  x: number;
+  w: number;
+}
+
+/**
+ * Who gets the top band of the strip (G1), in plot pixels: the now label, then incident labels (left of their line, or
+ * right of it at the edge; null = no room, the line stays), then the headway figures that still fit between them.
+ */
+export function placeLabels(o: { width: number; now: LabelBox; incidents: LabelBox[]; headways: LabelBox[] }): {
+  incidents: (number | null)[];
+  headways: boolean[];
+} {
+  const taken: [number, number][] = [[o.now.x + 4, o.now.x + 4 + o.now.w]];
+  const take = (from: number, w: number): boolean => {
+    if (from < 0 || from + w > o.width || taken.some(([a, b]) => from < b + 4 && a < from + w + 4)) return false;
+    taken.push([from, from + w]);
+    return true;
+  };
+  return {
+    incidents: o.incidents.map((i) => [i.x - 4 - i.w, i.x + 4].find((from) => take(from, i.w)) ?? null),
+    headways: o.headways.map((hw) => take(hw.x - hw.w / 2, hw.w)),
+  };
 }
 
 /** DESIGN Copy: durations in charts read `7′20″`. */
