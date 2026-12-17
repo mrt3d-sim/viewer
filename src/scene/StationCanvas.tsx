@@ -12,6 +12,7 @@ import { cutawayActive } from './cutaway';
 import { createPlaceholderAssets } from './Placeholders';
 import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
+import { useTheme } from '../theme/theme';
 
 /** fps band of the dpr monitor: drei's default upper bound (60) is never exceeded on a 60 Hz screen, so dpr could only fall. */
 const DPR_BOUNDS = (): [number, number] => [50, 58];
@@ -19,13 +20,15 @@ const DPR_BOUNDS = (): [number, number] => [50, 58];
 export type AssetsMode = StationAssets['mode'];
 
 interface StationCanvasProps {
+  /** Capture mode pins dpr 2 (decision 75). */
+  fixedDpr?: number;
   manifest: StationManifest | null;
   onProgress(progress: number): void;
   onReady(mode: AssetsMode): void;
   children?: ReactNode;
 }
 
-function Station({ manifest, onProgress, onReady }: Omit<StationCanvasProps, 'children'>) {
+function Station({ manifest, onProgress, onReady }: Omit<StationCanvasProps, 'children' | 'fixedDpr'>) {
   const loaded = useStationAssets(manifest, onProgress);
   const usePlaceholder = manifest === null || loaded.status === 'failed';
   const placeholder = useMemo(() => (usePlaceholder ? createPlaceholderAssets() : null), [usePlaceholder]);
@@ -55,23 +58,27 @@ const INTERIOR_BG = '#EEF0F2';
 
 /**
  * Clear colour by camera mode. shell.glb positions are quantized per mesh (~5 mm steps over the 324 m passages), so
- * shared corners can leave sub-pixel gaps; the dark page colour stays for the cutaway, where the scene floats on it.
+ * shared corners can leave sub-pixel gaps. The cutaway void follows the UI theme (F6); light uses `--grid`, one step
+ * darker than the page, so the white walls and glass of the cut-away station keep an edge against it.
  */
+const VOID = { light: TOKENS.light.grid, dark: TOKENS.dark.bg } as const;
+
 function Backdrop() {
+  const { resolved } = useTheme();
   const color = useMemo(() => new Color(TOKENS.dark.bg), []);
   useFrame(() => {
-    color.set(cutawayActive() ? TOKENS.dark.bg : INTERIOR_BG);
+    color.set(cutawayActive() ? VOID[resolved] : INTERIOR_BG);
   });
   return <primitive object={color} attach="background" />;
 }
 
-export function StationCanvas({ manifest, onProgress, onReady, children }: StationCanvasProps) {
+export function StationCanvas({ manifest, onProgress, onReady, fixedDpr, children }: StationCanvasProps) {
   const { t } = useI18n();
   const [dpr, setDpr] = useState(() => dprFor(START_FACTOR));
   return (
     <Canvas
       shadows="percentage"
-      dpr={dpr}
+      dpr={fixedDpr ?? dpr}
       gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
       camera={{ position: FLY_IN_START.eye, fov: 50, near: 0.1, far: 2000 }}
       onCreated={({ gl, camera }) => {

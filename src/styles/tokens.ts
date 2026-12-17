@@ -2,6 +2,7 @@
 export const TOKENS = {
   light: {
     'bg': '#F2F4F3',
+    'grid': '#D3DCD8',
     'text': '#161C1B',
     'accent': '#086A71',
     'ok-signal': '#23893F',
@@ -15,6 +16,7 @@ export const TOKENS = {
   },
   dark: {
     'bg': '#101514',
+    'grid': '#2B3634',
     'text': '#E5ECE9',
     'accent': '#5BC4C9',
     'ok-signal': '#4CBF6E',

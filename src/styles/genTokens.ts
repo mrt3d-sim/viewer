@@ -1,6 +1,7 @@
 /** The tokens.css colours the 3D layer needs as values (it cannot read CSS custom properties). */
 const NAMES = [
   'bg',
+  'grid',
   'text',
   'accent',
   'ok-signal',
