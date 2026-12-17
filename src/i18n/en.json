@@ -15,7 +15,7 @@
   "facility.type.escalator": "Escalator",
   "facility.type.stair": "Stairs",
   "facility.type.lift": "Lift",
-  "facility.type.gate_array": "Ticket gates",
+  "facility.type.gate_array": "Gate array",
   "facility.type.platform_screen_doors": "Platform screen doors",
   "facility.name": "{type} {n}, {level}",
   "level.inline.concourse": "concourse",

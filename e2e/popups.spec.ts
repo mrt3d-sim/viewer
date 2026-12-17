@@ -129,14 +129,14 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator(SELECTED)).toHaveCount(2);
 
       await clickPeronEscalator(page);
-      await expect(popup(page, 'facility:ESC-P3').locator('.popup-title')).toHaveText('Eskalator 3, peron');
+      await expect(popup(page, 'facility:ESC-P1').locator('.popup-title')).toHaveText('Eskalator 1, peron');
       await expect(popup(page, 'train:TS-13')).toHaveCount(1);
       // A facility picked in 3D reveals its own row (owner decision 1.5); the platform stays selected on Stasiun.
-      await expect(page.locator('.panel-row[data-target="facility:ESC-P3"][aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.locator('.panel-row[data-target="facility:ESC-P1"][aria-pressed="true"]')).toHaveCount(1);
       await page.getByRole('tab', { name: /^Stasiun/ }).click();
       await expect(popup(page, 'platform:2')).toHaveCount(1);
       await expect(page.locator(SELECTED)).toHaveCount(3);
-      expect((await readPopup(page, 'facility:ESC-P3')).rows).toEqual({
+      expect((await readPopup(page, 'facility:ESC-P1')).rows).toEqual({
         Jenis: 'Eskalator',
         Status: 'Beroperasi',
         Insiden: 'Tidak ada',
@@ -144,7 +144,7 @@ for (const viewport of VIEWPORTS) {
       await drawnShot(page, testInfo, 'platform-takes-no-slot');
 
       await page.keyboard.press('Escape');
-      await expect(popup(page, 'facility:ESC-P3')).toHaveCount(0);
+      await expect(popup(page, 'facility:ESC-P1')).toHaveCount(0);
       await expect(popup(page, 'platform:2')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(popup(page, 'platform:2')).toHaveCount(0);

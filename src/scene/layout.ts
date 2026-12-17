@@ -121,7 +121,7 @@ export const WIDE_GATES: Record<GateId, Pose> = {
 };
 
 /** The escalator prop fits only the 8 m platform rise (assets README "Prop placement convention"). */
-export const ESCALATOR_PROP_IDS = ['ESC-P1', 'ESC-P2', 'ESC-P3', 'ESC-P4'] as const satisfies readonly FacilityId[];
+export const ESCALATOR_PROP_IDS = ['ESC-P1', 'ESC-P2'] as const satisfies readonly FacilityId[];
 /** Concourse-to-street escalators (10 m rise): the escalator-concourse prop. */
 export const ESCALATOR_CONCOURSE_IDS = ['ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4'] as const satisfies readonly FacilityId[];
 
@@ -149,18 +149,18 @@ export const FACILITY_LAYOUT: Record<FacilityId, FacilityLayout> = {
   'ESC-C2': fac('escalator', 'concourse', 63.22, 30.0, 21, 1.6, -90),
   'ESC-C3': fac('escalator', 'concourse', -97.0, -21.46, 21, 1.6, 180),
   'ESC-C4': fac('escalator', 'concourse', -39.3, -21.0, 21, 1.6, 0),
-  'ESC-P1': fac('escalator', 'platform', -31.16, -2.4, 17.5, 1.6),
-  'ESC-P2': fac('escalator', 'platform', -3.38, -2.4, 17.5, 1.6),
-  'ESC-P3': fac('escalator', 'platform', -31.16, -0.4, 17.5, 1.6),
-  'ESC-P4': fac('escalator', 'platform', -3.38, -0.4, 17.5, 1.6),
-  'STR-C1': fac('stair', 'concourse', -220.5, 23.46, 20, 2.4, 180),
-  'STR-C2': fac('stair', 'concourse', 33.64, 29.5, 20, 2.4, -90),
-  'STR-P1': fac('stair', 'platform', -31.16, 2.0, 16, 2.4),
-  'STR-P2': fac('stair', 'platform', -3.38, 2.0, 16, 2.4),
-  'STR-P3': fac('stair', 'platform', 33.22, 0, 16, 2.0),
-  'STR-P4': fac('stair', 'platform', 33.22, -2.4, 16, 2.0),
-  'STR-P5': fac('stair', 'platform', 33.22, 2.4, 16, 2.0),
+  'ESC-P1': fac('escalator', 'platform', -31.16, -1.4, 17.5, 1.6),
+  'ESC-P2': fac('escalator', 'platform', -3.38, -1.4, 17.5, 1.6),
+  'STR-C1': fac('stair', 'concourse', -220.7, 23.26, 21.6, 2.4, 180),
+  'STR-C2': fac('stair', 'concourse', 33.64, 30.8, 21.6, 2.4, -90),
+  'STR-C3': fac('stair', 'concourse', -39.6, -23.04, 21.6, 2.4),
+  'STR-C4': fac('stair', 'concourse', 73.8, -20.35, 21.6, 2.4),
+  'STR-P1': fac('stair', 'platform', -30.96, 1.0, 17.1, 2.4),
+  'STR-P2': fac('stair', 'platform', -3.18, 1.0, 17.1, 2.4),
+  'STR-P3': fac('stair', 'platform', 32.67, 0, 17.1, 2.4),
   'LFT-1': fac('lift', 'platform', 19.36, 0, 2, 2, -90),
+  'LFT-2': fac('lift', 'concourse', -59.24, -22.16, 2, 2),
+  'LFT-3': fac('lift', 'concourse', 48.66, 27.15, 2, 2, -90),
   'GATE-1': fac('gate', 'concourse', -44.3, -1.05, 10.2, 3, 90),
   'GATE-2': fac('gate', 'concourse', 45.6, -1.05, 10.2, 3, 90),
   'PSD-1': fac('psd', 'platform', 0, -PLATFORM_EDGE, 120, 0.3),
@@ -183,23 +183,18 @@ export const ENTRANCES: Record<`ENT-${EntranceLetter}`, StreetAnchor> = {
   'ENT-F': { position: [85, STREET_Y, -20.35], rotationDeg: 0 },
 };
 
-/** shell.yaml street_lifts (LIFT-STREET-* on the concourse floor, lift-street prop); assumption (layout v2 trace). */
-export const STREET_LIFTS: Record<'LIFT-STREET-B' | 'LIFT-STREET-DE', StreetAnchor> = {
-  'LIFT-STREET-B': { position: [48.66, CONCOURSE_Y, 27.15], rotationDeg: -90 },
-  'LIFT-STREET-DE': { position: [-59.24, CONCOURSE_Y, -22.16], rotationDeg: 0 },
-};
-
-/** Lift shaft height: platform to concourse floor. */
-export const LIFT_HEIGHT = CONCOURSE_Y - PLATFORM_Y;
 /** Gate cabinet hit height (assumption: cabinet 1.0 m plus top overhang). */
 export const GATE_HIT_HEIGHT = 1.2;
+
+/** Lift shafts stand this far above the upper floor they serve (the lift props: 11 m and 13 m). */
+const LIFT_HEAD_M = 3;
 
 export interface HitBox {
   size: Vec3;
   centre: Vec3;
 }
 
-/** Rise of an escalator or stair from its floor: platform to concourse, concourse to street. */
+/** Rise of an escalator, stair or lift car from its floor: platform to concourse, concourse to street. */
 export function facilityRise(id: FacilityId): number {
   return FACILITY_LAYOUT[id].position[1] === PLATFORM_Y ? CONCOURSE_Y - PLATFORM_Y : STREET_Y - CONCOURSE_Y;
 }
@@ -213,7 +208,7 @@ function hitBox(id: FacilityId): HitBox {
       case 'stair':
         return facilityRise(id);
       case 'lift':
-        return LIFT_HEIGHT;
+        return facilityRise(id) + LIFT_HEAD_M;
       case 'gate':
         return GATE_HIT_HEIGHT;
       case 'psd':
@@ -261,7 +256,7 @@ const benches = (x: number, count: number): Pose[] => [...row(x, 0, 0.56, 0, cou
 
 /**
  * Wheelchair users (assumption, layout v2 phase 1): two beside LFT-1's door (anchor −90 turns the door +Z to −X),
- * one at each street-lift door (LIFT-STREET-B door −X, LIFT-STREET-DE door +Z) and one on the unpaid side of each
+ * one at each street-lift door (LFT-3 door −X, LFT-2 door +Z) and one on the unpaid side of each
  * wide gate, each facing the door or gate.
  */
 export const WHEELCHAIRS: readonly Pose[] = [
@@ -305,7 +300,7 @@ export const AMBIENT_PROPS: Record<AmbientPropId, readonly Pose[]> = {
     at(25, 8.9, -9.515, 0),
     at(67, 8.9, -9.515, 0),
   ],
-  'platform-bench': [...benches(-58.955, 6), ...benches(-17.27, 1), ...benches(10.365, 2), ...benches(46.11, 5)],
+  'platform-bench': [...benches(-58.755, 6), ...benches(-17.07, 1), ...benches(10.365, 2), ...benches(46.11, 5)],
   'crowd-wheelchair': WHEELCHAIRS,
 };
 
@@ -383,35 +378,55 @@ export const PLATFORM_OBSTACLES: readonly Rect[] = [
   // shell.yaml facilities: ESC-P, STR-P and LFT-1 footprints plus 0.4 m approach.
   ...PLATFORM_FACILITY_IDS.map((id) => grow(facilityRect(id), 0.4)),
   // assets README "Partition": spans on the centreline (0.3 m thick, 0.05 m spare).
-  ...([[-60, -42.91], [-19.41, -15.13], [8.37, 15.36], [44.22, 60]] as const).map(([x0, x1]) => rect(x0, x1, -0.2, 0.2)),
+  ...([[-60, -42.51], [-19.41, -14.73], [8.37, 15.36], [44.22, 60]] as const).map(([x0, x1]) => rect(x0, x1, -0.2, 0.2)),
   // placements.json platform-bench and waste-bin (y 0); WHEELCHAIRS are kept apart (WHEELCHAIR_RECTS).
   ...ambientRects((y) => y === PLATFORM_Y),
 ];
 
-/** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a concourse-floor void. */
+/** shell.yaml entrances[].wells: openings of the street plinth over the street escalators and stairs; assumption. */
+const WELLS: readonly Rect[] = [
+  rect(-231.5, -209.9, 20.26, 24.46),
+  rect(32.44, 34.84, 20, 41.6),
+  rect(62.42, 64.02, 19.5, 40.5),
+  rect(-186.5, -184.1, -32.1, -10.5),
+  rect(-107.5, -86.5, -22.26, -20.66),
+  rect(-50.4, -28.8, -24.24, -20.2),
+  rect(63, 84.6, -21.55, -19.15),
+];
+/** shell.yaml voids: the ESC-P / STR-P / LFT-1 footprints pierce the concourse floor. */
+const VOIDS: readonly Rect[] = PLATFORM_FACILITY_IDS.map(facilityRect);
+
+/** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a floor opening. */
 const RAILING_OUT = 0.15;
+/** shell.yaml railings.height. */
+const RAILING_HEIGHT = 1.1;
+/** dist/shell.glb positions are quantized to about 5 mm. */
+const QUANTIZED = 0.02;
+
+/**
+ * Whether a point of SHELL-steel or SHELL-glass belongs to the railing round a void (on the concourse floor) or a
+ * well (on the street): beside the opening, where a stair's own handrails and balustrades are inside it.
+ */
+export function onOpeningRailing(x: number, y: number, z: number): boolean {
+  const over = (floor: number) => y > floor - QUANTIZED && y < floor + RAILING_HEIGHT + QUANTIZED;
+  const openings = over(STREET_Y) ? WELLS : over(CONCOURSE_Y) ? VOIDS : [];
+  return openings.some((r) => inRect(r, x, z, -RAILING_OUT - QUANTIZED)) && !openings.some((r) => inRect(r, x, z));
+}
+
 const PAID_FENCE_Z = 6.74;
 const FENCE_HALF = 0.3;
 const GATE_X = [FACILITY_LAYOUT['GATE-1'].position[0], FACILITY_LAYOUT['GATE-2'].position[0]] as const;
 
 /** Where no concourse figure may stand (assumption, layout v2 phase 1; `shell.yaml` = ../assets/params/shell.yaml). */
 export const CONCOURSE_OBSTACLES: readonly Rect[] = [
-  // shell.yaml voids: ESC-P / STR-P / LFT-1 footprints pierce the concourse floor; glass railings round them.
-  ...PLATFORM_FACILITY_IDS.map((id) => grow(facilityRect(id), RAILING_OUT)),
+  // The voids and the glass railings round them.
+  ...VOIDS.map((r) => grow(r, RAILING_OUT)),
   ...EXIT_CLEAR_RECTS,
-  // shell.yaml facilities: GATE-1/2 footprints (z −6.15..4.05 × 3 m), ESC-C / STR-C plus 0.4 m approach.
+  // shell.yaml facilities: GATE-1/2 footprints (z −6.15..4.05 × 3 m), ESC-C / STR-C / LFT-2..3 plus 0.4 m approach.
   ...CONCOURSE_FACILITY_IDS.map((id) => (FACILITY_LAYOUT[id].kind === 'gate' ? facilityRect(id) : grow(facilityRect(id), 0.4))),
-  // shell.yaml entrances[].wells (street escalators and stairs) and street_lifts plus 0.4 m.
-  ...[
-    rect(-231.5, -210.5, 20.26, 24.66),
-    rect(32.44, 34.84, 19.5, 39.5),
-    rect(62.42, 64.02, 19.5, 40.5),
-    rect(-186.8, -184.4, -32, -12),
-    rect(-107.5, -86.5, -22.26, -20.66),
-    rect(-49.8, -28.8, -24.4, -20.2),
-    rect(63.6, 83.6, -21.55, -19.15),
-  ].map((r) => grow(r, 0.4)),
-  ...Object.values(STREET_LIFTS).map((l) => grow(footprint(l.position[0], l.position[2], [2, 2]), 0.4)),
+  // The wells (street escalators and stairs) plus 0.4 m, and the exit of Entrance C's stair, which has no ID.
+  ...WELLS.map((r) => grow(r, 0.4)),
+  rect(-186.5, -184.1, -10.5, -10.5 + EXIT_CLEAR),
   // shell.yaml ticket_offices (4.0 × 2.4 m + 0.35 m counter), amenities and retail_units: rooms on the walls.
   rect(-69, -66.25, -2.5, 1.5),
   rect(66.21, 68.96, 0.2, 4.2),

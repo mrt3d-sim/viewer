@@ -162,7 +162,7 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
 }
 
 /**
- * Escalator props at their anchors (front +Z, lower landing −X): `escalator` at ESC-P1..P4, `escalator-concourse`
+ * Escalator props at their anchors (front +Z, lower landing −X): `escalator` at ESC-P1 and ESC-P2, `escalator-concourse`
  * at ESC-C1..C4. All run up (the contract has no direction). Steps and handrails move only while in service
  * (VIEW-09) and never under reduced motion (DESIGN exempts trains only).
  */

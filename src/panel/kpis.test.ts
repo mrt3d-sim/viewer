@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Departure, Platform, Train } from '../contracts/types';
+import { FACILITY_IDS } from '../assets/facilityIds';
+import type { Departure, Platform, Snapshot, Train } from '../contracts/types';
 import { makeSnapshot } from '../state/testMessages';
 import { createKpiBuffer, facilityCounts, kpis, nextDepartures, recordKpis } from './kpis';
 import { isClosed } from '../state/simTime';
@@ -96,6 +99,13 @@ describe('station KPIs', () => {
     expect(isClosed(makeSnapshot(1, { trains: [train('A', '23:31:30')], platforms: [plat(1, 0)] }))).toBe(false);
     // No platforms at all is missing data, not a closed station.
     expect(isClosed(makeSnapshot(1))).toBe(false);
+  });
+
+  it('counts 6 escalators, 7 stairs, 3 lifts, 2 gate arrays and 2 door sets in the recording', () => {
+    const file = resolve(process.cwd(), 'public/mock/bhi-weekday-am-peak.ndjson');
+    const first = JSON.parse(readFileSync(file, 'utf8').split('\n', 1)[0]!) as Snapshot;
+    expect(facilityCounts(first).map((c) => c.total)).toEqual([6, 7, 3, 2, 2]);
+    expect(first.facilities.map((f) => f.id).sort()).toEqual([...FACILITY_IDS].sort());
   });
 
   it('facility counts by type and next departures by schedule', () => {

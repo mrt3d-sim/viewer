@@ -9,7 +9,6 @@ import {
   CONCOURSE_Y,
   ESCALATOR_PROP_IDS,
   FACILITY_BOXES,
-  LIFT_HEIGHT,
   PASSAGES,
   PSD_YAW,
   PSD_Z,
@@ -18,6 +17,7 @@ import {
   TRACKBED_Z,
   TRACK_Z,
   WIDE_GATES,
+  onOpeningRailing,
   gateCabinets,
   psdBayCentres,
 } from './layout';
@@ -34,7 +34,6 @@ describe('layout', () => {
     expect(BOX_WIDTH).toBe(20);
     expect(BOX_CENTRE_X).toBe(-56.8);
     expect(TRACKBED_Z).toEqual({ 1: [-9.7, -5], 2: [5, 9.7] });
-    expect(LIFT_HEIGHT).toBe(8);
   });
 
   it('has the public concourse and the six entrance passages', () => {
@@ -80,21 +79,33 @@ describe('layout', () => {
   });
 
   it('sizes hit boxes from the shell facility list, swapping X and Z when turned ±90°', () => {
-    expect(FACILITY_BOXES['ESC-P1']).toEqual({ size: [17.5, 8, 1.6], centre: [-31.16, 4, -2.4] });
+    expect(FACILITY_BOXES['ESC-P1']).toEqual({ size: [17.5, 8, 1.6], centre: [-31.16, 4, -1.4] });
     expect(FACILITY_BOXES['ESC-C1']).toEqual({ size: [21, 10, 1.6], centre: [-221, 13, 21.06] });
     expect(FACILITY_BOXES['ESC-C2']).toEqual({ size: [1.6, 10, 21], centre: [63.22, 13, 30] });
-    expect(FACILITY_BOXES['STR-C2']).toEqual({ size: [2.4, 10, 20], centre: [33.64, 13, 29.5] });
-    expect(FACILITY_BOXES['STR-P3']).toEqual({ size: [16, 8, 2], centre: [33.22, 4, 0] });
-    expect(FACILITY_BOXES['LFT-1']).toEqual({ size: [2, 8, 2], centre: [19.36, 4, 0] });
+    expect(FACILITY_BOXES['STR-C2']).toEqual({ size: [2.4, 10, 21.6], centre: [33.64, 13, 30.8] });
+    expect(FACILITY_BOXES['STR-P3']).toEqual({ size: [17.1, 8, 2.4], centre: [32.67, 4, 0] });
+    expect(FACILITY_BOXES['LFT-1']).toEqual({ size: [2, 11, 2], centre: [19.36, 5.5, 0] });
+    expect(FACILITY_BOXES['LFT-2']).toEqual({ size: [2, 13, 2], centre: [-59.24, 14.5, -22.16] });
     expect(FACILITY_BOXES['GATE-1']).toEqual({ size: [3, 1.2, 10.2], centre: [-44.3, 8.6, -1.05] });
     expect(FACILITY_BOXES['PSD-2']).toEqual({ size: [120, 2.4, 0.3], centre: [0, 1.2, 4.875] });
   });
 
   it('places the escalator prop only at the platform escalators', () => {
-    expect(ESCALATOR_PROP_IDS).toEqual(['ESC-P1', 'ESC-P2', 'ESC-P3', 'ESC-P4']);
+    expect(ESCALATOR_PROP_IDS).toEqual(['ESC-P1', 'ESC-P2']);
     for (const id of ['ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4']) {
       expect(ESCALATOR_PROP_IDS).not.toContain(id);
     }
+  });
+
+  it('tells the railings round voids and wells from the handrails inside them', () => {
+    // dist/shell.glb: the void railing beside ESC-P1 and the well railing over STR-C2.
+    expect(onOpeningRailing(-31, 9.1, -2.31)).toBe(true);
+    expect(onOpeningRailing(32.34, 19.1, 30)).toBe(true);
+    // STR-P1's handrail at its head, STR-C2's at the street and its end post on the concourse, the paid-area fence.
+    expect(onOpeningRailing(-22.5, 8.9, -0.07)).toBe(false);
+    expect(onOpeningRailing(32.57, 18.9, 41.5)).toBe(false);
+    expect(onOpeningRailing(32.57, 8.5, 19.71)).toBe(false);
+    expect(onOpeningRailing(0, 9.05, 6.74)).toBe(false);
   });
 
   it('places the v2 ambient props from placements.json', () => {

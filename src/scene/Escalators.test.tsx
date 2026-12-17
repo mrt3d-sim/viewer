@@ -82,8 +82,8 @@ describe('placeSteps', () => {
     const steps = props.escalator.getObjectByName('escalator-steps');
     if (!steps) throw new Error('no steps node');
     const { objects, runs } = placeSteps(props.escalator, 'escalator', ESCALATOR_PROP_IDS, anchors);
-    expect(objects).toHaveLength(4);
-    expect(runs.map((r) => r.mesh.count)).toEqual([0, 1, 2, 3].map(() => stepPath(steps).count));
+    expect(objects).toHaveLength(2);
+    expect(runs.map((r) => r.mesh.count)).toEqual([0, 1].map(() => stepPath(steps).count));
     objects.forEach(({ object }, i) => {
       expect(object.getObjectByName('escalator-step')?.visible).toBe(false);
       // A child of the clone: the outline and the outage glow traverse it with the prop.
@@ -113,11 +113,11 @@ describe('placeSteps handrails', () => {
     const shared = rail.material as MeshStandardMaterial;
     shared.map = new Texture();
     const { runs, objects } = placeSteps(props.escalator, 'escalator', ESCALATOR_PROP_IDS, anchors);
-    expect(runs.map((r) => r.uPerMetre)).toEqual([4, 4, 4, 4]);
+    expect(runs.map((r) => r.uPerMetre)).toEqual([4, 4]);
     const maps = runs.flatMap((r) => r.rails);
     // Two rails per escalator, each a clone of the shared map.
-    expect(maps).toHaveLength(8);
-    expect(new Set(maps).size).toBe(8);
+    expect(maps).toHaveLength(4);
+    expect(new Set(maps).size).toBe(4);
     expect(maps.every((m) => m !== shared.map)).toBe(true);
     const own = objects[0]?.object.getObjectByName('escalator-handrail-l') as Mesh;
     expect((own.material as MeshStandardMaterial).map).toBe(runs[0]?.rails[0]);

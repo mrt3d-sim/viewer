@@ -13,6 +13,7 @@ import {
   goPreset,
   holdRequests,
   installDrawSwitch,
+  MARKER_VIEW,
   markerSettledAt,
   nextFrames,
   openViewer,
@@ -36,7 +37,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-type Marked = 'ESC-P2' | 'ESC-P3';
+type Marked = 'ESC-P2' | 'ESC-P1';
 
 /** Whether the marker is on screen in a frame drawn now. */
 async function markerOnScreen(page: Page, id: Marked = 'ESC-P2'): Promise<boolean> {
@@ -95,7 +96,7 @@ test('ESC-P2 outage is marked, announced in both languages and resolved', async 
   await expect(toast).toHaveCount(0, { timeout: 15_000 });
 });
 
-// On the escalator Peron faces (ESC-P2 is behind group 1 there since layout v2), so its popup opens by a click.
+// On the escalator Peron faces (ESC-P2 is behind group 1 there), so its popup opens by a click.
 test('outage marker and facility popup follow the data', async ({ page }, testInfo) => {
   const base = snapshotAt('07:16:30');
   const alert = facilityOutage(PERON_ESCALATOR, 'warning', 2);
@@ -119,7 +120,7 @@ test('outage marker and facility popup follow the data', async ({ page }, testIn
   await clickPeronEscalator(page);
   const box = popup(page, `facility:${PERON_ESCALATOR}`);
   await expect(box).toContainText('Tidak beroperasi');
-  await expect(box).toContainText('inc-902 · Eskalator 3, peron tidak beroperasi');
+  await expect(box).toContainText('inc-902 · Eskalator 1, peron tidak beroperasi');
   await drawFrames(page);
   await page.screenshot({ path: testInfo.outputPath('marker-and-popup.png') });
 });
@@ -172,36 +173,27 @@ test('critical, warning and info toasts read by icon and word; info expires', as
   await expect(page.locator('.toast')).toHaveCount(2);
 });
 
-type Side = 1 | -1;
+/** Lower steps of ESC-P1 seen from Peron and of ESC-P2 seen from the incident view. */
+const LOWER_STEPS: Record<Marked, Vec3> = { 'ESC-P1': [-37.5, 0.9, -1.4], 'ESC-P2': [-9.7, 0.9, -1.4] };
 
-/** Lower steps seen from Peron: ESC-P1 (−1) beside the screen doors and ESC-P3 (1) in front of it. */
-const LOWER_STEPS: Record<Side, Vec3> = { [-1]: [-39, 0.9, -2.4], 1: [-36, 1.0, -0.4] };
-
-/** One crop over the lower steps of the given escalators in a frame drawn now, seen from Peron. */
-async function stepsShot(page: Page, ...sides: Side[]): Promise<string> {
+/** A crop over the escalator's lower steps in a frame drawn now, seen from its view. */
+async function stepsShot(page: Page, id: Marked): Promise<string> {
   await drawFrames(page);
-  const centres = sides.map((side) => screenPoint(page, PRESETS.platform, LOWER_STEPS[side]));
-  const xs = centres.map((c) => c.x);
-  const ys = centres.map((c) => c.y);
-  const x = Math.min(...xs) - 35;
-  const y = Math.min(...ys) - 35;
-  return page
-    .screenshot({ clip: { x, y, width: Math.max(...xs) + 35 - x, height: Math.max(...ys) + 35 - y }, scale: 'css' })
-    .then((b) => b.toString('base64'));
+  const c = screenPoint(page, PRESETS[MARKER_VIEW[id]], LOWER_STEPS[id]);
+  return page.screenshot({ clip: { x: c.x - 35, y: c.y - 35, width: 70, height: 70 }, scale: 'css' }).then((b) => b.toString('base64'));
 }
 
-async function expectStepsMove(page: Page, side: Side): Promise<void> {
-  const first = await stepsShot(page, side);
-  await expect.poll(() => stepsShot(page, side), { message: 'steps move', timeout: 10_000 }).not.toBe(first);
+async function expectStepsMove(page: Page, id: Marked): Promise<void> {
+  const first = await stepsShot(page, id);
+  await expect.poll(() => stepsShot(page, id), { message: `${id} steps move`, timeout: 10_000 }).not.toBe(first);
 }
 
-/** Several escalators share one screenshot per check: on CI each screenshot costs seconds. */
-async function expectStepsStill(page: Page, ...sides: Side[]): Promise<void> {
-  const first = await stepsShot(page, ...sides);
+async function expectStepsStill(page: Page, id: Marked): Promise<void> {
+  const first = await stepsShot(page, id);
   for (let i = 0; i < 4; i++) {
     await page.waitForTimeout(230);
     await nextFrames(page, 2);
-    expect(await stepsShot(page, ...sides), 'steps are still').toBe(first);
+    expect(await stepsShot(page, id), `${id} steps are still`).toBe(first);
   }
 }
 
@@ -218,13 +210,14 @@ test('steps move in service and stop during an outage', async ({ page }) => {
   await openOnPeron(page);
   const phase = (id: string) => page.evaluate((i) => window.__viewer!.stepPhase(i), id);
   const stopped = await phase('ESC-P1');
-  const running = await phase('ESC-P3');
+  const running = await phase('ESC-P2');
   expect(stopped, 'ESC-P1 has instanced steps').not.toBeNull();
-  await expect.poll(() => phase('ESC-P3'), { message: 'ESC-P3 steps advance' }).not.toBe(running);
+  await expect.poll(() => phase('ESC-P2'), { message: 'ESC-P2 steps advance' }).not.toBe(running);
   expect(await phase('ESC-P1'), 'ESC-P1 steps stand still').toBe(stopped);
   await page.waitForTimeout(800); // the marker's glow rises for 400 ms
-  await expectStepsMove(page, 1);
-  await expectStepsStill(page, -1);
+  await expectStepsStill(page, 'ESC-P1');
+  await goHookView(page, 'incident', 'ESC-P2');
+  await expectStepsMove(page, 'ESC-P2');
 });
 
 test.describe('reduced motion', () => {
@@ -235,7 +228,7 @@ test.describe('reduced motion', () => {
     await openOnPeron(page);
     await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
     await nextFrames(page, 3);
-    await expectStepsStill(page, -1, 1);
+    await expectStepsStill(page, 'ESC-P1');
   });
 });
 

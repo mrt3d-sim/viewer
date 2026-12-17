@@ -2,8 +2,10 @@ import type { Page } from '@playwright/test';
 import { FLY_IN_START, PRESETS } from '../src/camera/presets';
 import { FACILITY_BOXES } from '../src/scene/layout';
 import {
+  clickScene,
   distance,
   expect,
+  facilityOutage,
   gotoViewer,
   LANDED_PX,
   MOBILE_VIEWPORT,
@@ -14,6 +16,7 @@ import {
   screenPoint,
   SELECTED,
   serveFixture,
+  settleViewOffset,
   snapshotAt,
   test,
   waitHooks,
@@ -21,6 +24,7 @@ import {
   waitLandedOn,
   waitScene,
   waitSimTime,
+  withOutages,
   type Target,
 } from './helpers';
 
@@ -60,6 +64,27 @@ test.describe('1440x900', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator(SELECTED)).toHaveCount(0);
   });
+
+  for (const id of ['LFT-2', 'STR-C3']) {
+    test(`${id}: a facility without a view of its own is framed, named and clickable where it is drawn`, async ({ page }) => {
+      await serveFixture(page, [withOutages(snapshotAt(AT), [facilityOutage(id, 'warning', 1)])]);
+      await openViewer(page, { focus: id });
+      const name = id === 'LFT-2' ? 'Lift 2, concourse' : 'Tangga 3, concourse';
+      const card = popup(page, `facility:${id}`);
+      await expect(card.locator('.popup-title')).toHaveText(name);
+      await expect(card).toContainText('Tidak beroperasi');
+      await waitFramed(page, { kind: 'facility', id });
+      const row = page.locator(`.panel-row[data-target="facility:${id}"]`);
+      await expect(row).toHaveAttribute('aria-pressed', 'true');
+      await expect(row).toContainText(name);
+      // Closed and picked again in the scene, on its own pick volume.
+      await page.keyboard.press('Escape');
+      await expect(page.locator(SELECTED)).toHaveCount(0);
+      await settleViewOffset(page);
+      await clickScene(page, (await project(page, { kind: 'facility', id }))!);
+      await expect(card.locator('.popup-title')).toHaveText(name);
+    });
+  }
 
   test('a train: framed with its popover, and its row shows in the open panel', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('panel', 'open'));

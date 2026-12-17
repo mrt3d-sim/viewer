@@ -35,18 +35,19 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   paid: { eye: [-50.5, 9.8, -9.0], target: [-44.3, 8.5, -3] },
   'ent-a': { eye: [-200, 9.6, 21], target: [-221, 12, 22] },
   'ent-b': { eye: [57, 9.6, 12], target: [63.22, 12, 30] },
-  // shell.yaml street_stairs C: x −185.6, foot at z −12, enclosed shaft against the west wall.
-  'ent-c': { eye: [-181, 9.8, 1.5], target: [-185.6, 11.5, -20] },
+  // shell.yaml street_stairs C: x −185.3, foot at z −10.5, enclosed shaft against the west wall.
+  'ent-c': { eye: [-181, 9.8, 1.5], target: [-185.3, 11.5, -20] },
   // shell.yaml D-strip z −24.24…−19.24 (5.0 m): inside the strip, beside ESC-C3's foot.
   'ent-d': { eye: [-74, 10.2, -21.74], target: [-100, 12.5, -21.5] },
-  'ent-e': { eye: [-55, 9.6, -22], target: [-30, 12, -22] },
+  // Between LFT-2's shaft (x −58.24) and the foot of STR-C3 and ESC-C4.
+  'ent-e': { eye: [-57.4, 9.6, -21.6], target: [-30, 11.6, -22.2] },
   // shell.yaml F-foot (z −22.01…−18.68): from its west end along the street stair.
-  'ent-f': { eye: [56, 9.8, -20.0], target: [80, 13, -20.35] },
+  'ent-f': { eye: [56, 9.8, -20.0], target: [80, 12.2, -20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: ESC-P2 from the track 1 side of the platform, its lower landing and outage marker in view.
-  incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.6] },
-  // Owner review v2 shots 12 and 13.
-  benches: { eye: [6, 1.7, 3.9], target: [14, 0.5, 0.6] },
+  incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
+  // Owner review v2 shots 12 and 13; the bench eye stands clear of STR-P2's head (x 5.37).
+  benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
 };
 

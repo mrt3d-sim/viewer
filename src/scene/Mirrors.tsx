@@ -5,7 +5,7 @@ import { cutawayActive } from './cutaway';
 
 /**
  * Inside the partition span x 8.37…15.36 (layout PLATFORM_OBSTACLES), at eye height: with the partition hidden
- * the camera sees both platform halves. x 0 is the gap at group 2, inside ESC-P4's truss.
+ * the camera sees both platform halves. x 0 is the gap at group 2, inside ESC-P2's truss.
  */
 const EYE: [number, number, number] = [11.9, 1.6, 0];
 const SIZE_PX = 256;

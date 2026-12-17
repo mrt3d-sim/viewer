@@ -35,7 +35,7 @@ describe('pickVolume', () => {
   });
 
   // Fractions along the run (0 = lower end) and heights as a share of the rise, on the drawn steps.
-  it.each(['ESC-P1', 'ESC-C4', 'STR-P1'] as StationFacilityId[])('%s is hit on what is drawn', (id) => {
+  it.each(['ESC-P1', 'ESC-C4', 'STR-P1', 'STR-C3'] as StationFacilityId[])('%s is hit on what is drawn', (id) => {
     const { length } = FACILITY_LAYOUT[id];
     const rise = FACILITY_BOXES[id].size[1];
     for (const [f, h] of [[0.03, 0.05], [0.5, 0.45], [0.97, 0.95]]) {
@@ -43,11 +43,26 @@ describe('pickVolume', () => {
     }
   });
 
-  it.each(['ESC-P1', 'ESC-C4', 'STR-P1'] as StationFacilityId[])('%s is not hit in the air of its box', (id) => {
+  it.each(['ESC-P1', 'ESC-C4', 'STR-P1', 'STR-C3'] as StationFacilityId[])('%s is not hit in the air of its box', (id) => {
     const { length } = FACILITY_LAYOUT[id];
     const rise = FACILITY_BOXES[id].size[1];
     for (const [f, h] of [[0.1, 0.6], [0.3, 0.9]]) {
       expect(hitsFromSide(id, (f! - 0.5) * length, h! * rise), `${f},${h}`).toBe(false);
+    }
+  });
+
+  // assets handoff: flights of 12 risers (3.3 m, 2 m up), landings 1.2 m deep.
+  it.each(['STR-P1', 'STR-C2', 'STR-C3'] as StationFacilityId[])('%s covers every flight and landing up to the handrail', (id) => {
+    const { length, rotationDeg, position: [x, y, z] } = FACILITY_LAYOUT[id];
+    const a = (rotationDeg * Math.PI) / 180;
+    for (let flight = 1; flight * 2 < FACILITY_BOXES[id].size[1]; flight++) {
+      for (const run of [flight * 4.5 - 1.2, flight * 4.5]) {
+        const along = run - length / 2;
+        const at: Vec3 = [x + Math.cos(a) * along, 0, z - Math.sin(a) * along];
+        const top = Math.max(...hitYs(id, [at[0], y + 30, at[2]], at)) - y - flight * 2;
+        expect(top, `landing ${flight}`).toBeGreaterThan(0);
+        expect(top, `landing ${flight}`).toBeLessThan(0.9);
+      }
     }
   });
 
@@ -65,8 +80,8 @@ describe('pickVolume', () => {
   });
 
   it.each([
-    ['ESC-P1', 'ESC-P3', [-31.16, 5.1, -2.4]],
-    ['STR-P3', 'STR-P5', [33.22, 4.2, 0]],
+    ['ESC-P1', 'STR-P1', [-31.16, 5.1, -1.4]],
+    ['ESC-P2', 'STR-P2', [-3.38, 5.1, -1.4]],
   ] as [StationFacilityId, StationFacilityId, Vec3][])('from the overview, a ray to the steps of %s misses the air of %s', (id, other, steps) => {
     expect(hits(id, PRESETS.overview.eye, steps)).toBe(true);
     expect(hits(other, PRESETS.overview.eye, steps)).toBe(false);

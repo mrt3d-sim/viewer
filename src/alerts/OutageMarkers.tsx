@@ -16,6 +16,7 @@ import {
 import type { StationFacilityId } from '../assets/facilityIds';
 import type { Severity } from '../contracts/types';
 import { FACILITY_BOXES } from '../scene/layout';
+import { PickGeometry } from '../scene/PickGeometry';
 import { outlineRegistry } from '../scene/picking';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useStation } from '../state/StoreProvider';
@@ -130,10 +131,9 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
   const boxRef = useRef<Mesh>(null);
   const setGlow = useRef<(intensity: number) => void>(noGlow);
   const start = useRef<number | null>(null);
-  const box = FACILITY_BOXES[id];
 
   useEffect(() => {
-    // Outline-only proxies (stairs) sit off layer 0; those facilities glow as their hit-volume box instead.
+    // Outline-only proxies (stairs) sit off layer 0; those facilities glow as their pick volume instead.
     const roots = (outlineRegistry.get(`facility:${id}`) ?? []).filter((r) => r.layers.isEnabled(0));
     const volume = boxRef.current;
     if (roots.length === 0 && volume) {
@@ -169,8 +169,8 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
 
   return (
     <group name={`outage:${id}`}>
-      <mesh ref={boxRef} visible={false} position={box.centre} raycast={noRaycast}>
-        <boxGeometry args={box.size} />
+      <mesh ref={boxRef} visible={false} position={FACILITY_BOXES[id].centre} raycast={noRaycast}>
+        <PickGeometry id={id} />
         <meshStandardMaterial
           color="#000000"
           emissive={SIGNAL}

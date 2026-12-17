@@ -21,7 +21,8 @@ export function facilityMeta(id: FacilityId): FacilityMeta | null {
   const [prefix = '', rest = ''] = id.split('-');
   const type = TYPES[prefix];
   if (!type) return null;
-  const level = rest.startsWith('P') || prefix === 'PSD' ? 'platform' : 'concourse';
+  // The ids of lifts and doors do not carry their level: LFT-1 serves the platform, the other lifts the street.
+  const level = rest.startsWith('P') || prefix === 'PSD' || id === 'LFT-1' ? 'platform' : 'concourse';
   return { id, type, level, number: Number(rest.replace(/\D/g, '')) };
 }
 

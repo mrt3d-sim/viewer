@@ -380,7 +380,7 @@ export type PillPreset = 'overview' | 'concourse' | 'platform';
 export const LANDMARK = {
   overview: 'GATE-1',
   concourse: 'GATE-1',
-  platform: 'ESC-P3',
+  platform: 'ESC-P1',
 } as const satisfies Record<PillPreset, keyof typeof FACILITY_BOXES>;
 
 export const LANDED_PX = 1;
@@ -451,11 +451,8 @@ export async function waitLandedOn(page: Page, view: PresetId, landmark: Station
     .toBeLessThan(1e-6);
 }
 
-/**
- * The escalator the Peron preset faces (group 1, in front of ESC-P1). ESC-P2, the demo incident, stands behind
- * group 1 from there since layout v2 and only its marker shows.
- */
-export const PERON_ESCALATOR = 'ESC-P3';
+/** The escalator the Peron preset faces (group 1). ESC-P2, the demo incident, stands behind group 1 from there. */
+export const PERON_ESCALATOR = 'ESC-P1';
 
 /**
  * Points on parts visible from the Peron preset. The pick points of the platforms and of a stopped train are
@@ -466,7 +463,7 @@ export const PERON_AIM = {
   trainBody: (trainX: number, track: number): Vec3 =>
     track === 1 ? [trainX - 38, 1.6, -5.1] : [trainX - 30, 2.5, 6.6],
   platform2Floor: [-10, 0.05, 4.4] as Vec3,
-  escalatorFoot: [-36, 1.1, -0.4] as Vec3,
+  escalatorFoot: [-37.5, 0.9, -1.4] as Vec3,
 };
 
 /** True when the 3D canvas, not the HUD, a popup or a toast, is topmost at the point. */
@@ -558,13 +555,13 @@ const ICON_SIZE_M = 1.4;
 const ICON_UNIT = 0.72 / 24;
 
 /** An escalator whose outage marker the specs read; the demo incident is on ESC-P2. */
-export type MarkedEscalator = 'ESC-P2' | 'ESC-P3';
+export type MarkedEscalator = 'ESC-P2' | 'ESC-P1';
 
 /**
  * The view each marked escalator's marker is read from: walls and props hide markers since owner review v2, and
  * ESC-P2 is behind group 1 from Peron.
  */
-export const MARKER_VIEW = { 'ESC-P2': 'incident', 'ESC-P3': 'platform' } as const satisfies Record<MarkedEscalator, PresetId>;
+export const MARKER_VIEW = { 'ESC-P2': 'incident', 'ESC-P1': 'platform' } as const satisfies Record<MarkedEscalator, PresetId>;
 
 /** Where an escalator's marker has salmon strokes and where the dark plate shows between them, seen from its view. */
 function markerProbe(page: Page, id: MarkedEscalator): { points: Point[]; strokes: number; clip: Clip } {

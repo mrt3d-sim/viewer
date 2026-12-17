@@ -222,17 +222,17 @@ const OVERVIEW_AIM = {
   'facility:ESC-C2': [63.22, 13.1, 30],
   'facility:ESC-C3': [-97, 13.1, -21.46],
   'facility:ESC-C4': [-39.3, 13.1, -21],
-  'facility:ESC-P1': [-31.16, 4.1, -2.4],
-  'facility:ESC-P2': [-3.38, 4.1, -2.4],
-  'facility:ESC-P3': [-31.16, 4.1, -0.4],
-  'facility:ESC-P4': [-3.38, 4.1, -0.4],
-  'facility:STR-C2': [33.64, 13.1, 29.5],
-  'facility:STR-P1': [-31.16, 3.6, 2],
-  'facility:STR-P2': [-3.38, 4.1, 2],
-  'facility:STR-P3': [33.22, 4.1, 0],
-  'facility:STR-P4': [33.22, 4.1, -2.4],
-  'facility:STR-P5': [33.22, 4.1, 2.4],
+  'facility:ESC-P1': [-31.16, 4.1, -1.4],
+  'facility:ESC-P2': [-3.38, 4.1, -1.4],
+  'facility:STR-C2': [33.64, 13.1, 30.8],
+  'facility:STR-C3': [-33, 16, -23.04],
+  'facility:STR-C4': [73.8, 13.1, -20.35],
+  'facility:STR-P1': [-30.96, 4.1, 1],
+  'facility:STR-P2': [-3.18, 4.1, 1],
+  'facility:STR-P3': [32.67, 4.1, 0],
   'facility:LFT-1': [19.36, 7, 0],
+  'facility:LFT-2': [-59.24, 13, -22.16],
+  'facility:LFT-3': [48.66, 13, 27.15],
   'facility:GATE-1': [-44.3, 8.9, -3.56],
   'facility:GATE-2': [45.6, 8.9, -3.6],
   'facility:PSD-1': [-50, 1.5, -4.8],
@@ -242,13 +242,13 @@ const OVERVIEW_AIM = {
 /** Points along ESC-C1 and STR-C1 (both rising toward −X) seen from the Entrance A view. */
 const ENTRANCE_A_AIM: Record<'ESC-C1' | 'STR-C1', Vec3[]> = {
   'ESC-C1': [-227, -224, -221, -218].map((x) => [x, 12, 21.06]),
-  'STR-C1': [-226.5, -223.5, -220.5, -217.5].map((x) => [x, 12, 23.46]),
+  'STR-C1': [-226.5, -223.5, -220.5, -217.5].map((x) => [x, 12, 23.26]),
 };
 
 /** Steps that the empty half of a neighbour's box lies in front of. */
 const STEPS_BEHIND_A_BOX: [key: string, steps: Vec3][] = [
-  ['facility:ESC-P1', [-31.16, 5.1, -2.4]],
-  ['facility:STR-P3', [33.22, 4.2, 0]],
+  ['facility:ESC-P1', [-31.16, 5.1, -1.4]],
+  ['facility:ESC-P2', [-3.38, 5.1, -1.4]],
 ];
 
 /** A real click that must open exactly this popup. */
@@ -556,7 +556,7 @@ test.describe('1280x800', () => {
         if (from !== 'overview') await land(page, from);
         // R3F sees no new object here: the escalator's own volume is the nearest one in both presets.
         const aim = (preset: 'overview' | 'platform') =>
-          screenPoint(page, PRESETS[preset], preset === 'overview' ? OVERVIEW_AIM['facility:ESC-P3'] : PERON_AIM.escalatorFoot);
+          screenPoint(page, PRESETS[preset], preset === 'overview' ? OVERVIEW_AIM['facility:ESC-P1'] : PERON_AIM.escalatorFoot);
         const cursor = () => page.evaluate(() => document.body.style.cursor);
         const start = aim(from);
         await page.mouse.move(start.x, start.y);
@@ -584,7 +584,7 @@ test.describe('1280x800', () => {
     test.use({ reducedMotion: 'reduce' });
 
     test('an outage glows and restores across both switches', async ({ page }, testInfo) => {
-      const out = withOutages(EMPTY, [facilityOutage('ESC-P3', 'warning', 2)]);
+      const out = withOutages(EMPTY, [facilityOutage('ESC-P1', 'warning', 2)]);
       await serveStates(page, [EMPTY, out, EMPTY, out, EMPTY]);
       await openOverview(page);
       // The escalator's lower half, where only the glow turns red.
@@ -607,7 +607,7 @@ test.describe('1280x800', () => {
       expect((await crop('overview', 'outage-cutaway.png')).red, 'glow in the cutaway').toBeGreaterThan(cutawayClear.red + 50);
       await land(page, 'platform');
       expect((await crop('platform', 'outage-solid.png')).red, 'glow after the switch to solid').toBeGreaterThan(solidClear.red + 50);
-      expect(await escalatorMarkerShown(page, 'ESC-P3'), 'marker after the switch to solid').toBe(true);
+      expect(await escalatorMarkerShown(page, 'ESC-P1'), 'marker after the switch to solid').toBe(true);
       await advance(page); // clears in solid
       expect((await crop('platform')).image, 'solid restored').toBe(solidClear.image);
 

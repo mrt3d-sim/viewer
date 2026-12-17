@@ -149,7 +149,7 @@ describe('crowdLook', () => {
 });
 
 describe('escalator and stair exits', () => {
-  it.each(['ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4', 'STR-C1', 'STR-C2', 'ESC-P1', 'ESC-P4', 'STR-P3'] as const)(
+  it.each(['ESC-C1', 'ESC-C2', 'ESC-C3', 'ESC-C4', 'STR-C1', 'STR-C2', 'STR-C3', 'STR-C4', 'ESC-P1', 'ESC-P2', 'STR-P1', 'STR-P3'] as const)(
     '%s: no concourse figure within 2.5 m beyond either long end',
     (id) => {
       const { centre, size } = FACILITY_BOXES[id];
