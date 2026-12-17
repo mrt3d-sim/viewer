@@ -60,9 +60,21 @@ describe('pickVolume', () => {
         const along = run - length / 2;
         const at: Vec3 = [x + Math.cos(a) * along, 0, z - Math.sin(a) * along];
         const top = Math.max(...hitYs(id, [at[0], y + 30, at[2]], at)) - y - flight * 2;
-        expect(top, `landing ${flight}`).toBeGreaterThan(0);
-        expect(top, `landing ${flight}`).toBeLessThan(0.9);
+        expect(top, `landing ${flight}`).toBeGreaterThan(0.5);
+        expect(top, `landing ${flight}`).toBeLessThan(1.7);
       }
+    }
+  });
+
+  // Handrail of STR-C1 in dist/shell.glb, on the side of ESC-C1: 1.22 m at the foot, 2.15 m over the first flight.
+  it('a click on the near handrail of STR-C1 from the Entrance A view is on the stair', () => {
+    for (const rail of [[-210.6, 9.5, 22.14], [-211.9, 10.15, 22.14], [-214.2, 10.94, 22.14]] as Vec3[]) {
+      const [near] = new Raycaster(
+        new Vector3(...PRESETS['ent-a'].eye),
+        new Vector3(...rail).sub(new Vector3(...PRESETS['ent-a'].eye)).normalize(),
+      ).intersectObject(volume('STR-C1'));
+      const reach = new Vector3(...rail).distanceTo(new Vector3(...PRESETS['ent-a'].eye));
+      expect(near?.distance ?? Infinity, `${rail}`).toBeLessThan(reach + 0.05);
     }
   });
 

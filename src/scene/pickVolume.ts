@@ -12,9 +12,9 @@ function escalatorProfile(length: number, rise: number): Profile {
   return [[0, 0], [1.5, 0], [length, rise - 1], [length, rise], [length - 3, rise], [1.5, 1.75], [0, 1.1]];
 }
 
-/** SHELL-stairs: a solid wedge under the steps; the straight top edge clears every flight end and stays in the handrails over the landings. */
+/** SHELL-stairs with its handrails and balustrades: they are opaque shell, so a click on one counts only inside the volume. */
 function stairProfile(length: number, rise: number): Profile {
-  return [[0, 0], [length, 0], [length, rise], [length - 0.5, rise], [0, 0.6]];
+  return [[0, 0], [length, 0], [length, rise], [length - 2.5, rise], [0, 1.3]];
 }
 
 /**
