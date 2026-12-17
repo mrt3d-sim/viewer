@@ -10,7 +10,7 @@
 /* ---------- theme-independent ---------- */
 :root {
   /* type: Archivo (OFL, variable wght 100–900, wdth 62–125); self-host via @fontsource-variable/archivo */
-  --font-ui: "Archivo", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-ui: "Archivo Variable", "Archivo", system-ui, sans-serif;
   --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* code blocks in api-docs only */
   --wdth-normal: 100;
   --wdth-condensed: 82; /* time axes, table columns, train ids */
