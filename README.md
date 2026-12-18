@@ -21,7 +21,7 @@ the simulator through the api; see the organisation page https://github.com/mrt3
 | Light | Dark |
 |---|---|
 | ![Platform level in the light theme: escalators and stairs beside the platform screen doors, a train at the platform](docs/media/platform-light.png) | ![The same platform view with the dark theme interface](docs/media/platform-dark.png) |
-| ![Cutaway overview of the whole station in the light theme with the morning sky](docs/media/overview-light.png) | ![Cutaway overview in the dark theme, the sky tinted toward the dark page](docs/media/overview-dark.png) |
+| ![Cutaway overview of the whole station in the light theme with the afternoon sky (16:30 simulated)](docs/media/overview-light.png) | ![Cutaway overview in the dark theme, the sky tinted toward the dark page](docs/media/overview-dark.png) |
 
 Screenshots show the Indonesian UI (English is one click away in the header).
 
