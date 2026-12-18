@@ -103,6 +103,29 @@ test('an orbit drag that starts on a facility opens no popup', async ({ page }) 
   await expect(page.locator(SELECTED)).toHaveCount(0);
 });
 
+test('mouse (decision 130): left-drag pans, right-drag rotates', async ({ page }) => {
+  await openViewer(page);
+  await goPreset(page, 'overview');
+  const cam = () => page.evaluate(() => window.__viewer!.camera());
+  const drag = async (button: 'left' | 'right') => {
+    await page.mouse.move(640, 420);
+    await page.mouse.down({ button });
+    await page.mouse.move(760, 460, { steps: 6 });
+    await page.mouse.up({ button });
+    await page.waitForTimeout(800); // damping settles
+  };
+  const angle = (a: number[], b: number[]) => Math.acos(Math.min(1, a.reduce((s, v, i) => s + v * b[i]!, 0)));
+  const before = await cam();
+  await drag('left');
+  const panned = await cam();
+  expect(angle(before.dir, panned.dir), 'pan keeps the view direction').toBeLessThan(0.01);
+  expect(Math.hypot(...panned.eye.map((v, i) => v - before.eye[i]!)), 'pan moves the eye').toBeGreaterThan(1);
+  await drag('right');
+  const rotated = await cam();
+  expect(angle(panned.dir, rotated.dir), 'rotate turns the view').toBeGreaterThan(0.05);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
+});
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 

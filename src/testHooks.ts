@@ -34,6 +34,8 @@ export interface ViewerTestHooks {
   stepPhase(id: string): number | null;
   /** CSS pixels the lens shifts the image left / up (re-centring beside the panel or above the sheet). */
   viewOffset(): { x: number; y: number };
+  /** Camera position and view direction on the last rendered frame. */
+  camera(): { eye: [number, number, number]; dir: [number, number, number] };
   /** Flies to a preset, including those no menu offers (a facility's view before its incident). */
   preset(id: PresetId): void;
 }
@@ -115,6 +117,7 @@ export function TestHooks(props: Props) {
         const view = (camera as PerspectiveCamera).view;
         return view?.enabled ? { x: view.offsetX, y: view.offsetY } : { x: 0, y: 0 };
       },
+      camera: () => ({ eye: camera.position.toArray(), dir: camera.getWorldDirection(new Vector3()).toArray() }),
       preset: (id: PresetId) => latest.current.onPreset(id),
     });
     Object.defineProperty(window, '__viewer', { value: hooks, configurable: true });

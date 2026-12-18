@@ -1,7 +1,7 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
-import { TOUCH } from 'three';
+import { MOUSE, TOUCH } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
 import { setCutawayActive } from '../scene/cutaway';
@@ -224,6 +224,8 @@ export function CameraRig({
       ref={controls}
       enableDamping
       zoomToCursor
+      // Decision 130: left-drag pans, right-drag rotates; touch unchanged.
+      mouseButtons={{ LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.ROTATE }}
       touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }}
       onStart={() => {
         driver.current?.cancel();

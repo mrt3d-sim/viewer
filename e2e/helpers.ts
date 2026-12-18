@@ -34,6 +34,7 @@ declare global {
       stepPhase(id: string): number | null;
       viewOffset(): Point;
   preset(id: PresetId): void;
+      camera(): { eye: number[]; dir: number[] };
     };
   }
 }
