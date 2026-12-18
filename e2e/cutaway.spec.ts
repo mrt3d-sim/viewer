@@ -124,7 +124,7 @@ async function changes(page: Page, before: Buffer, after: Buffer, points: Point[
   return a.map((rgb, i) => Math.max(...rgb.map((v, c) => Math.abs(v - b[i]![c]!))));
 }
 
-type Shade = 'green' | 'red';
+type Shade = 'green' | 'red' | 'dark';
 type Area = { x: number; y: number; width: number; height: number };
 
 /** Pixels of a shade in part of a screenshot. */
@@ -145,6 +145,7 @@ async function countShade(page: Page, png: Buffer, shade: Shade, area: Area): Pr
         const [r, g, b] = [rgba[i]!, rgba[i + 1]!, rgba[i + 2]!];
         if (wanted === 'green' && g > r + 15 && g > b + 15) count++;
         if (wanted === 'red' && r > g + 40 && r > b + 40) count++;
+        if (wanted === 'dark' && Math.max(r, g, b) < 70) count++;
       }
       return count;
     },
@@ -451,7 +452,12 @@ for (const viewport of VIEWPORTS) {
         await page.clock.runFor(16);
         await stopDrawing(page);
         const png = await page.screenshot({ path: testInfo.outputPath(`flight-${name}.png`), scale: 'css' });
-        expect(await countShade(page, png, 'green', sceneArea(page)), `crowd visible during ${name}`).toBeGreaterThan(40);
+        // Figures, rails and props are the dark pixels; the strip below the scene (green crowd badges) is left out.
+        const strip = (await page.locator('.occupancy-strip').boundingBox())!;
+        const area = sceneArea(page);
+        const above = { ...area, height: Math.min(area.height, Math.floor(strip.y) - area.y) };
+        const dark = await countShade(page, png, 'dark', above);
+        expect(dark, `station detail visible during ${name}`).toBeGreaterThan(400);
         await page.clock.runFor(flightMs);
       };
 
