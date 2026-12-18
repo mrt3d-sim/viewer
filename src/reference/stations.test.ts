@@ -6,7 +6,7 @@ describe('stations.json', () => {
   it('lists the 13 North–South stations south to north, only Bundaran HI live', () => {
     expect(LINE.stations).toHaveLength(13);
     expect(LINE.stations[0]).toEqual({ id: 'lebak-bulus', name: 'Lebak Bulus', status: 'not_simulated' });
-    expect(LINE.stations.at(-1)).toEqual({ id: 'bundaran-hi', name: 'Bundaran HI Bank Jakarta', status: 'live' });
+    expect(LINE.stations.at(-1)).toEqual({ id: 'bundaran-hi', name: 'Bundaran HI', status: 'live' });
     expect(LINE.stations.filter((s) => s.status === 'live').map((s) => s.id)).toEqual(['bundaran-hi']);
     expect(LIVE_STATION.id).toBe('bundaran-hi');
     expect(LINE.name).toEqual({ id: 'Lin Utara–Selatan', en: 'North–South line' });

@@ -65,7 +65,7 @@
   "error.app.title": "Simulasi tidak dapat ditampilkan",
   "error.app.body": "Terjadi masalah tak terduga. Muat ulang halaman untuk mencoba lagi.",
   "error.reload": "Muat ulang",
-  "station.bhi": "Bundaran HI Bank Jakarta",
+  "station.bhi": "Bundaran HI",
   "header.menu": "Menu",
   "mode.connecting": "Menghubungkan",
   "mode.connecting.body": "Menghubungkan ke simulator. Stasiun tampil setelah keadaan awal diterima.",

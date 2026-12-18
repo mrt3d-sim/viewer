@@ -961,7 +961,7 @@ export interface operations {
                      *       "stations": [
                      *         {
                      *           "id": "BHI",
-                     *           "name": "Bundaran HI Bank Jakarta",
+                     *           "name": "Bundaran HI",
                      *           "source": "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta"
                      *         }
                      *       ]

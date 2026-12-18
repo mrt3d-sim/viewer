@@ -7,7 +7,7 @@
     "to": "bundaran-hi"
   },
   "source": "https://www.jakartamrt.co.id/layanan-pelanggan/stasiun/bundaran-hi-bank-jakarta",
-  "notes": "Operating stations in line order, south to north. Names without naming-rights suffixes except Bundaran HI Bank Jakarta (decision 94; orchestrator assumption, decision 134). Only status 'live' is simulated.",
+  "notes": "Operating stations in line order, south to north. Names without naming-rights suffixes (decisions 136, 146). Only status 'live' is simulated.",
   "stations": [
     { "id": "lebak-bulus", "name": "Lebak Bulus", "status": "not_simulated" },
     { "id": "fatmawati", "name": "Fatmawati", "status": "not_simulated" },
@@ -21,6 +21,6 @@
     { "id": "bendungan-hilir", "name": "Bendungan Hilir", "status": "not_simulated" },
     { "id": "setiabudi", "name": "Setiabudi", "status": "not_simulated" },
     { "id": "dukuh-atas", "name": "Dukuh Atas", "status": "not_simulated" },
-    { "id": "bundaran-hi", "name": "Bundaran HI Bank Jakarta", "status": "live" }
+    { "id": "bundaran-hi", "name": "Bundaran HI", "status": "live" }
   ]
 }

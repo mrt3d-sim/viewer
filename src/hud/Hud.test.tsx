@@ -384,7 +384,7 @@ describe('Hud', () => {
 
   it('station menu: the line in order, only Bundaran HI can be chosen (decision 134)', () => {
     mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Stasiun: BHI Bundaran HI Bank Jakarta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stasiun: BHI Bundaran HI' }));
     const items = screen.getAllByRole('menuitemradio');
     expect(items).toHaveLength(13);
     expect(items[0]).toHaveTextContent('Lebak Bulusbelum disimulasikan');

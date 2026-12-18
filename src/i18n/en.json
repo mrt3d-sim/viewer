@@ -65,7 +65,7 @@
   "error.app.title": "The simulation can’t be shown",
   "error.app.body": "Something unexpected went wrong. Reload the page to try again.",
   "error.reload": "Reload",
-  "station.bhi": "Bundaran HI Bank Jakarta",
+  "station.bhi": "Bundaran HI",
   "header.menu": "Menu",
   "mode.connecting": "Connecting",
   "mode.connecting.body": "Connecting to the simulator. The station appears once its starting state arrives.",
