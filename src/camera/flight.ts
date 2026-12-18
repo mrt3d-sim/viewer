@@ -67,13 +67,14 @@ export function roomOf({ x, y, z }: Vector3): Room | null {
 
 /**
  * Pavement round entrances A and B (assets handoff batch 3: A x −248…−195, z 10…32; B x 22…76, z 10…52, a margin
- * added) from the street datum to eye heights a pedestrian or a low drone would have.
+ * added) at pedestrian eye heights.
  */
 const STREET_AREAS: readonly Rect[] = [
   { x: [-262, -185], z: [2, 45] },
   { x: [12, 90], z: [2, 65] },
 ];
-const STREET_EYE_Y: [number, number] = [STREET_Y - 0.6, STREET_Y + 12];
+// Below SAFE_Y: framed facilities and flights cross at SAFE_Y and above, where the cutaway must stay open.
+const STREET_EYE_Y: [number, number] = [STREET_Y - 0.6, STREET_Y + 3.5];
 
 /** The eye is on the pavement by entrance A or B: the solid shell, the street and the sky are what to look at. */
 export function onStreet({ x, y, z }: Vector3): boolean {

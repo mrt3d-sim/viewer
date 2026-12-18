@@ -63,13 +63,20 @@ export function framePose(center: Vec3, from: CameraPose): CameraPose {
 /** Turn off a facility's front, so that a stair runs up and away from its popover, which opens to the upper right. */
 const LEAN = (35 * Math.PI) / 180;
 
-/** Yaw (0 = +Z) of the side a facility is used from: a stair's foot, a lift's door, the unpaid gate side, the platform. */
+/** Leaning the other way keeps GATE-1, on the concourse above, off the line to STR-P1's foot (batch 2 review). */
+const LEAN_OTHER_WAY: ReadonlySet<StationFacilityId> = new Set(['STR-P1']);
+
+/**
+ * Yaw (0 = +Z) of the side a facility is used from: a stair's foot, a lift's door, the unpaid gate side. Screen doors
+ * are seen along their line from the south end, so the stairs and escalators in the middle of the platform do not
+ * stand in front of them (batch 2 review).
+ */
 function viewYaw(id: StationFacilityId): number {
   const { kind, position, rotationDeg } = FACILITY_LAYOUT[id];
   const turn = (rotationDeg * Math.PI) / 180;
   if (kind === 'gate') return (Math.sign(position[0]) * Math.PI) / 2;
-  if (kind === 'psd') return position[2] < 0 ? 0 : Math.PI;
-  return (kind === 'lift' ? turn : turn - Math.PI / 2) - LEAN;
+  if (kind === 'psd') return -Math.PI / 2;
+  return (kind === 'lift' ? turn : turn - Math.PI / 2) + (LEAN_OTHER_WAY.has(id) ? LEAN : -LEAN);
 }
 
 /**
