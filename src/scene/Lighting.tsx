@@ -142,8 +142,9 @@ export function Lighting() {
     d.visible = (outdoors || cutaway) && minute !== null;
     if (d.visible) d.position.copy(camera.position);
     // Per frame, but only a uniform: it moves during the 200 ms theme fade and otherwise rests.
-    sky.material.uniforms['tintAmount']!.value = cutaway ? themeMix() * DARK_SKY_TINT : 0;
-    sky.material.uniforms['lift']!.value = cutaway ? 1 : 0;
+    const uniforms = (d.material as ShaderMaterial).uniforms;
+    uniforms['tintAmount']!.value = cutaway ? themeMix() * DARK_SKY_TINT : 0;
+    uniforms['lift']!.value = cutaway ? 1 : 0;
     const key = `${outdoors ? entrance : 'in'}:${minute ?? ''}`;
     if (key === applied.current.key) return;
     applied.current.key = key;
