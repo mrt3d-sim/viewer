@@ -11,7 +11,7 @@ export interface AppConfig {
   testHooks: boolean;
   /** `?capture=1`: HUD hidden but the disclaimer, dpr 2, one deterministic orbit (decision 75). */
   capture: boolean;
-  /** `?fixture=pm`: mock mode plays the 16:29–16:41 recording instead of the AM peak (decision 150, capture). */
+  /** `?fixture=pm`: the capture look with the HUD (decision 150): mock mode plays the 16:29–16:41 recording, light uses Neutral tone mapping. */
   pmFixture: boolean;
   /** `?focus=<facility id | train id>`: the object to fly to after loading. Only id-shaped; not yet known to exist. */
   focus: string | null;

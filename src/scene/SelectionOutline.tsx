@@ -63,10 +63,11 @@ function seeThroughGhosts(fx: OutlineEffect): () => void {
  * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
  * get the dim OUTLINE_HIDDEN_COLOR. The selection is synced per frame (moving cars enter/leave the box). The composer
  * renders to a target, which skips the renderer's tone mapping, so ACES is applied here as the last effect.
- * Light capture (decision 150) uses Khronos PBR Neutral instead: ACES lifts the white ghost shell toward the pale sky,
- * Neutral keeps it white against a deeper sky. Chosen by eye; the app and the dark capture keep ACES.
+ * The light capture look (decision 150: `?capture=1` or `?fixture=pm`, also the README stills) uses Khronos PBR Neutral
+ * instead: ACES lifts the white ghost shell toward the pale sky, Neutral keeps it white against a deeper sky. Chosen by
+ * eye; the app and the dark capture keep ACES.
  */
-export function SelectionOutline({ capture = false }: { capture?: boolean }) {
+export function SelectionOutline({ captureLook = false }: { captureLook?: boolean }) {
   const selection = useSelectionStore();
   const { resolved } = useTheme();
   const effect = useRef<OutlineEffect>(null);
@@ -122,7 +123,7 @@ export function SelectionOutline({ capture = false }: { capture?: boolean }) {
         edgeStrength={2}
         xRay
       />
-      <ToneMapping mode={capture && resolved === 'light' ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
+      <ToneMapping mode={captureLook && resolved === 'light' ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   );
 }
