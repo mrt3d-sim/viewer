@@ -122,7 +122,7 @@ it('names every facility like its label in the simulator seed (internal/seed/fac
     'Stairs 1, concourse', 'Stairs 2, concourse', 'Stairs 3, concourse', 'Stairs 4, concourse',
     'Stairs 1, platform', 'Stairs 2, platform', 'Stairs 3, platform',
     'Lift 1, platform', 'Lift 2, concourse', 'Lift 3, concourse',
-    'Gate array 1, concourse', 'Gate array 2, concourse',
+    'Ticket gates 1, concourse', 'Ticket gates 2, concourse',
     'Platform screen doors 1, platform', 'Platform screen doors 2, platform',
   ]);
 });
