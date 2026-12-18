@@ -88,7 +88,10 @@ test('"Dalam kereta" stands in a docked car with its platform-side doors open (d
   await page.setViewportSize(VIEWPORTS[0]!);
   await serveFixture(page, [STOPPED]);
   await openViewer(page);
-  await expect.poll(() => page.evaluate((id) => window.__viewer!.doorLeaves(id).length, A!.id)).toBeGreaterThan(0);
+  // Placeholder cars (CI, no ../assets/dist) have no door leaves; the view itself works the same.
+  if ((await page.evaluate(() => window.__viewer!.assetsMode)) === 'manifest') {
+    await expect.poll(() => page.evaluate((id) => window.__viewer!.doorLeaves(id).length, A!.id)).toBeGreaterThan(0);
+  }
   await pickView(page, 'train-1');
   const eye = PRESETS['train-1'].eye;
   await expect
