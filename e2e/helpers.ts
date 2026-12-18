@@ -34,6 +34,7 @@ declare global {
       psdSlides(track: 1 | 2): number[];
       stepPhase(id: string): number | null;
       viewOffset(): Point;
+      themeMix(): number;
   preset(id: PresetId): void;
       camera(): { eye: number[]; dir: number[] };
     };

@@ -2145,6 +2145,14 @@ kbd {
   }
 }
 
+/* Decision 144: a theme change cross-fades the whole page (theme.ts starts the transition, never under reduced motion). */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-standard);
+}
+
 /* ---------- disclaimer (NFR-10): full-width opaque bar, its own ground, top layer ---------- */
 .disclaimer-bar {
   position: absolute;

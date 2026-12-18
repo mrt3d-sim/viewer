@@ -8,6 +8,7 @@ import type { AssetsMode } from './scene/StationCanvas';
 import type { Track } from './scene/layout';
 import { pickRegistry } from './scene/picking';
 import { psdLeaves } from './scene/Psd';
+import { themeMix } from './scene/themeFade';
 import { projectPickPoint } from './scene/pickPoint';
 import { targetKey, type SelectionTarget } from './selection/selection';
 import { useStationStore } from './state/StoreProvider';
@@ -36,6 +37,8 @@ export interface ViewerTestHooks {
   stepPhase(id: string): number | null;
   /** CSS pixels the lens shifts the image left / up (re-centring beside the panel or above the sheet). */
   viewOffset(): { x: number; y: number };
+  /** How dark the theme-dependent 3D colours (void, sky tint) are now: 0 light … 1 dark (decision 144). */
+  themeMix(): number;
   /** Camera position and view direction on the last rendered frame. */
   camera(): { eye: [number, number, number]; dir: [number, number, number] };
   /** Flies to a preset, including those no menu offers (a facility's view before its incident). */
@@ -133,6 +136,7 @@ export function TestHooks(props: Props) {
         const view = (camera as PerspectiveCamera).view;
         return view?.enabled ? { x: view.offsetX, y: view.offsetY } : { x: 0, y: 0 };
       },
+      themeMix: () => themeMix(),
       camera: () => ({ eye: camera.position.toArray(), dir: camera.getWorldDirection(new Vector3()).toArray() }),
       preset: (id: PresetId) => latest.current.onPreset(id),
       look: (pose: CameraPose) => latest.current.onLook(pose),

@@ -1,3 +1,5 @@
+import type { Lang } from './i18n/I18nProvider';
+
 export interface AppConfig {
   apiBaseUrl: string;
   wsUrl: string;
@@ -53,4 +55,12 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     // The capture orbit always starts from the overview (decision 75).
     focus: capture ? null : parseFocus(search),
   };
+}
+
+/** A link to another app (web, dashboard). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. */
+export function appUrl(base: string, theme: 'light' | 'dark' | 'system', lang: Lang): string {
+  const url = new URL(base, location.href);
+  url.searchParams.set('theme', theme);
+  url.searchParams.set('lang', lang);
+  return url.toString();
 }

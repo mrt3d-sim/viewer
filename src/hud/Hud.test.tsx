@@ -9,6 +9,7 @@ import { createStationStore, type ConnectionStatus } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { Clock } from './Clock';
 import { Hud } from './Hud';
+import { setTheme } from '../theme/theme';
 import { ModePopoverProvider } from './ModePopover';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
@@ -364,10 +365,21 @@ describe('Hud', () => {
   it('mark links home, an icon link goes to the dashboard', () => {
     mount();
     const brand = screen.getByRole('link', { name: /^MRT3D Sim/ });
-    expect(brand.getAttribute('href')).toBe('http://web');
+    // Decision 144: cross-app links carry the current theme and language.
+    expect(brand.getAttribute('href')).toBe('http://web/?theme=system&lang=id');
     // Decision 132: the mark only, no product label beside it.
     expect(brand.textContent).toBe('');
-    expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).toBe('http://dash');
+    const dashboard = screen.getByRole('link', { name: id['nav.dashboard'] });
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=system&lang=id');
+    fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: en['lang.en'] }));
+    act(() => setTheme('dark'));
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=dark&lang=en');
+    expect(brand.getAttribute('href')).toBe('http://web/?theme=dark&lang=en');
+    act(() => setTheme('sim'));
+    // "Follow simulated day/night" is the viewer's own: the link sends what shows (light until the first clock).
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=light&lang=en');
+    act(() => setTheme('system'));
   });
 
   it('station menu: the line in order, only Bundaran HI can be chosen (decision 134)', () => {

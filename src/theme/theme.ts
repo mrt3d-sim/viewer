@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 
 /** `sim`: light from simulated sunrise to sunset, dark otherwise (decision 109, off by default). */
 export type ThemePref = 'light' | 'dark' | 'system' | 'sim';
@@ -40,8 +41,20 @@ export function setTheme(next: ThemePref): void {
   } catch {
     // storage unavailable
   }
-  applyTheme(next);
-  for (const fn of [...listeners]) fn();
+  crossFade(() => {
+    applyTheme(next);
+    for (const fn of [...listeners]) fn();
+  });
+}
+
+/**
+ * Decision 144: a theme change cross-fades the page (200 ms, app.css); at once under reduced motion or without View
+ * Transitions. The 3D colours lerp alongside (scene/themeFade). The first paint never comes through here.
+ */
+function crossFade(swap: () => void): void {
+  const still = typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still || typeof document.startViewTransition !== 'function') swap();
+  else document.startViewTransition(() => flushSync(swap));
 }
 
 /** The simulation clock crossed sunrise or sunset (only `sim` follows it). */
@@ -49,8 +62,10 @@ export function setSimDay(day: boolean): void {
   if (day === simDay) return;
   simDay = day;
   if (pref !== 'sim') return;
-  applyTheme(pref);
-  for (const fn of [...listeners]) fn();
+  crossFade(() => {
+    applyTheme(pref);
+    for (const fn of [...listeners]) fn();
+  });
 }
 
 function subscribe(fn: () => void): () => void {

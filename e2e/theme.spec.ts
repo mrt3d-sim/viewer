@@ -1,0 +1,111 @@
+import type { Page } from '@playwright/test';
+import { expect, gotoViewer, openViewer, test, waitHooks } from './helpers';
+
+const bg = { light: 'rgb(242, 244, 243)', dark: 'rgb(16, 21, 20)' } as const;
+
+test('?theme=&lang= from another app: stored, painted first, stripped; focus and the others stay (decision 144)', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.route('**/app/*.js', (r) => r.abort());
+  await page.goto('/?theme=dark&focus=ESC-P2&lang=en&mockRate=10#x', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  expect(new URL(page.url()).search + new URL(page.url()).hash).toBe('?focus=ESC-P2&mockRate=10#x');
+  expect(await page.evaluate(() => [localStorage.getItem('theme'), localStorage.getItem('lang')])).toEqual(['dark', 'en']);
+
+  await page.unroute('**/app/*.js');
+  await gotoViewer(page, { theme: 'neon', lang: 'fr' });
+  await waitHooks(page);
+  await expect(page.locator('body')).toHaveCSS('background-color', bg.dark);
+  await expect(page.getByRole('button', { name: 'Language: English' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('theme')).toBe(false);
+  expect(new URL(page.url()).searchParams.has('lang')).toBe(false);
+});
+
+test('links to the dashboard and the landing page carry the current theme and language (decision 144)', async ({ page }) => {
+  await openViewer(page);
+  const dashboard = page.locator('a.dashboard-link');
+  const web = page.locator('a.brand');
+  await expect(dashboard).toHaveAttribute('href', 'http://localhost:5173/?theme=system&lang=id');
+  await expect(web).toHaveAttribute('href', 'http://localhost:4321/?theme=system&lang=id');
+  await page.getByRole('button', { name: /^Tema/ }).click();
+  await page.getByRole('menuitemradio', { name: 'Gelap' }).click();
+  await page.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await expect(dashboard).toHaveAttribute('href', 'http://localhost:5173/?theme=dark&lang=en');
+  await expect(web).toHaveAttribute('href', 'http://localhost:4321/?theme=dark&lang=en');
+});
+
+/** themeMix on every animation frame until it reaches `to`. */
+const sampleMix = (page: Page, to: number) =>
+  page.evaluate(
+    (goal) =>
+      new Promise<number[]>((done) => {
+        const seen: number[] = [];
+        const t0 = performance.now();
+        const tick = () => {
+          const m = window.__viewer!.themeMix();
+          seen.push(m);
+          if (m === goal || performance.now() - t0 > 2000) done(seen);
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+    to,
+  );
+
+test('a theme change cross-fades the page and the 3D colours over 200 ms; the first paint does not', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openViewer(page);
+  // First paint: already dark, no fade.
+  expect(await page.evaluate(() => window.__viewer!.themeMix())).toBe(1);
+  await page.evaluate(() => {
+    const w = window as Window & { __fades?: number[] };
+    w.__fades = [];
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((cb: () => void) => {
+      const vt = start(cb);
+      void vt.ready.then(() => {
+        for (const a of document.getAnimations()) {
+          if ((a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith('::view-transition')) w.__fades!.push(Number(a.effect!.getTiming().duration));
+        }
+      });
+      return vt;
+    }) as typeof document.startViewTransition;
+  });
+  await page.getByRole('button', { name: /^Tema/ }).click();
+  const started = Date.now();
+  const mixes = sampleMix(page, 0);
+  await page.getByRole('menuitemradio', { name: 'Terang' }).click();
+  const seen = await mixes;
+  expect(seen.some((m) => m > 0 && m < 1), `in-between 3D colours: ${seen.join(', ')}`).toBe(true);
+  expect(seen.at(-1)).toBe(0);
+  expect(Date.now() - started).toBeLessThan(2000);
+  await expect.poll(() => page.evaluate(() => (window as Window & { __fades?: number[] }).__fades!.length)).toBeGreaterThan(0);
+  expect(new Set(await page.evaluate(() => (window as Window & { __fades?: number[] }).__fades))).toEqual(new Set([200]));
+});
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('a theme change switches at once, the 3D colours too', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openViewer(page);
+    expect(await page.evaluate(() => window.__viewer!.themeMix())).toBe(0);
+    const transitions = await page.evaluate(() => {
+      const w = window as Window & { __vt?: number };
+      w.__vt = 0;
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = ((cb: () => void) => {
+        w.__vt! += 1;
+        return start(cb);
+      }) as typeof document.startViewTransition;
+      return w.__vt;
+    });
+    expect(transitions).toBe(0);
+    await page.getByRole('button', { name: /^Tema/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Gelap' }).click();
+    await expect(page.locator('body')).toHaveCSS('background-color', bg.dark);
+    expect(await page.evaluate(() => window.__viewer!.themeMix())).toBe(1);
+    expect(await page.evaluate(() => (window as Window & { __vt?: number }).__vt)).toBe(0);
+  });
+});

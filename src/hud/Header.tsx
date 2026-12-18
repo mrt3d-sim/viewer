@@ -2,7 +2,7 @@ import { ExternalLink, Menu as MenuIcon, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import logoDark from '../assets/brand/logo-dark.png';
 import logoLight from '../assets/brand/logo-light.png';
-import type { AppConfig } from '../config';
+import { appUrl, type AppConfig } from '../config';
 import { useI18n } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
 import { LanguageMenu } from '../i18n/LanguageMenu';
@@ -18,8 +18,10 @@ import { ThemeMenu } from './ThemeMenu';
 
 /** Header (DESIGN, direction B): mark (decision 132), station menu (decision 134), clock, mode chip, bell, language, theme, dashboard link. */
 export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: (target: SelectionTarget) => void; onRetry?: (() => void) | undefined }) {
-  const { t } = useI18n();
-  const { resolved } = useTheme();
+  const { t, lang } = useI18n();
+  const { resolved, pref } = useTheme();
+  // Decision 144: the other apps know light, dark and system; "follow simulated day/night" sends what shows now.
+  const theme = pref === 'sim' ? resolved : pref;
   const ref = useRef<HTMLElement>(null);
   useHeightVar(ref, '--hud-top-h');
   const [open, setOpen] = useState(false);
@@ -32,7 +34,7 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
 
   return (
     <header className="header" ref={ref}>
-      <a className="brand" href={config.webUrl} title={t('nav.web')}>
+      <a className="brand" href={appUrl(config.webUrl, theme, lang)} title={t('nav.web')}>
         <span className="brand-logo">
           <img src={resolved === 'dark' ? logoDark : logoLight} alt={t('brand.logo_alt')} height={22} />
         </span>
@@ -61,7 +63,7 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
           <AlertsBell onFly={onFly} />
           <LanguageMenu />
           <ThemeMenu />
-          <a className="header-control dashboard-link" href={config.dashboardUrl} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
+          <a className="header-control dashboard-link" href={appUrl(config.dashboardUrl, theme, lang)} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
             <ExternalLink size={18} aria-hidden="true" />
             <span className="tool-label" aria-hidden="true">
               {t('nav.dashboard')}

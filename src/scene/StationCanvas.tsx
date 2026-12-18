@@ -1,6 +1,6 @@
 import { PerformanceMonitor } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ACESFilmicToneMapping, Color, SRGBColorSpace } from 'three';
 import type { StationManifest } from '../assets/manifest';
 import { disposeObject, useStationAssets, type StationAssets } from '../assets/useStationAssets';
@@ -9,6 +9,8 @@ import { useI18n } from '../i18n/I18nProvider';
 import { dprFor, START_FACTOR } from './adaptiveDpr';
 import { Lighting } from './Lighting';
 import { cutawayActive } from './cutaway';
+import { fadeTheme, themeMix } from './themeFade';
+import { useReducedMotion } from './useReducedMotion';
 import { createPlaceholderAssets } from './Placeholders';
 import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
@@ -59,15 +61,23 @@ const INTERIOR_BG = '#EEF0F2';
 /**
  * Clear colour by camera mode. shell.glb positions are quantized per mesh (~5 mm steps over the 324 m passages), so
  * shared corners can leave sub-pixel gaps. The cutaway void follows the UI theme (F6); light uses `--grid`, one step
- * darker than the page, so the white walls and glass of the cut-away station keep an edge against it.
+ * darker than the page, so the white walls and glass of the cut-away station keep an edge against it. With a sim clock
+ * the sky dome covers it (decision 138); the void shows before the first clock message.
  */
 const VOID = { light: TOKENS.light.grid, dark: TOKENS.dark.bg } as const;
 
+const VOID_LIGHT = new Color(VOID.light);
+const VOID_DARK = new Color(VOID.dark);
+
+/** Decision 144: the void lerps with the UI's theme cross-fade (themeFade); never on first paint or under reduced motion. */
 function Backdrop() {
   const { resolved } = useTheme();
+  const reduced = useReducedMotion();
   const color = useMemo(() => new Color(TOKENS.dark.bg), []);
+  useLayoutEffect(() => fadeTheme(resolved, !reduced.current), [resolved, reduced]);
   useFrame(() => {
-    color.set(cutawayActive() ? VOID[resolved] : INTERIOR_BG);
+    if (cutawayActive()) color.lerpColors(VOID_LIGHT, VOID_DARK, themeMix());
+    else color.set(INTERIOR_BG);
   });
   return <primitive object={color} attach="background" />;
 }
