@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-export type ThemePref = 'light' | 'dark' | 'system';
+/** `sim`: light from simulated sunrise to sunset, dark otherwise (decision 109, off by default). */
+export type ThemePref = 'light' | 'dark' | 'system' | 'sim';
 export type ResolvedTheme = 'light' | 'dark';
 
 const KEY = 'theme';
@@ -9,7 +10,7 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 export function readTheme(): ThemePref {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === 'light' || v === 'dark' || v === 'system') return v;
+    if (v === 'light' || v === 'dark' || v === 'system' || v === 'sim') return v;
   } catch {
     // storage unavailable
   }
@@ -19,8 +20,11 @@ export function readTheme(): ThemePref {
 /** Same rule as the inline script in index.html: an attribute only for light/dark, none for system (tokens.css follows the OS). */
 export function applyTheme(pref: ThemePref): void {
   if (pref === 'system') delete document.documentElement.dataset['theme'];
-  else document.documentElement.dataset['theme'] = pref;
+  else document.documentElement.dataset['theme'] = pref === 'sim' ? (simDay ? 'light' : 'dark') : pref;
 }
+
+/** Simulated daylight; light until the first clock arrives. */
+let simDay = true;
 
 function media(): MediaQueryList | null {
   return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null;
@@ -40,6 +44,15 @@ export function setTheme(next: ThemePref): void {
   for (const fn of [...listeners]) fn();
 }
 
+/** The simulation clock crossed sunrise or sunset (only `sim` follows it). */
+export function setSimDay(day: boolean): void {
+  if (day === simDay) return;
+  simDay = day;
+  if (pref !== 'sim') return;
+  applyTheme(pref);
+  for (const fn of [...listeners]) fn();
+}
+
 function subscribe(fn: () => void): () => void {
   listeners.add(fn);
   const mq = media();
@@ -51,6 +64,7 @@ function subscribe(fn: () => void): () => void {
 }
 
 function resolve(): ResolvedTheme {
+  if (pref === 'sim') return simDay ? 'light' : 'dark';
   return pref === 'dark' || (pref === 'system' && media()?.matches === true) ? 'dark' : 'light';
 }
 
