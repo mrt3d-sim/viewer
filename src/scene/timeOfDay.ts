@@ -20,6 +20,8 @@ export interface Sky {
   hemiSky: Color;
   hemiGround: Color;
   hemiIntensity: number;
+  /** Scene environment (IBL) strength outdoors; it would otherwise light the street as by day. */
+  env: number;
   zenith: Color;
   horizon: Color;
   /** Between sunrise and sunset: the "follow simulated day/night" theme is light. */
@@ -37,6 +39,7 @@ interface Key {
   hemiSky: string;
   hemiGround: string;
   hemiI: number;
+  env: number;
 }
 
 const NIGHT: Omit<Key, 'min'> = {
@@ -46,7 +49,8 @@ const NIGHT: Omit<Key, 'min'> = {
   sunI: 0.25,
   hemiSky: '#33445F',
   hemiGround: '#1C1E22',
-  hemiI: 0.45,
+  hemiI: 0.3,
+  env: 0.18,
 };
 const DAY: Omit<Key, 'min'> = {
   zenith: '#2F6DC0',
@@ -56,6 +60,7 @@ const DAY: Omit<Key, 'min'> = {
   hemiSky: '#C9DCEE',
   hemiGround: '#6F675C',
   hemiI: 0.55,
+  env: 1,
 };
 const LOW_SUN: Omit<Key, 'min'> = {
   zenith: '#4C6FA3',
@@ -65,17 +70,18 @@ const LOW_SUN: Omit<Key, 'min'> = {
   hemiSky: '#C9C2C0',
   hemiGround: '#6E6258',
   hemiI: 0.5,
+  env: 0.7,
 };
 
 const KEYS: Key[] = [
   { min: 0, ...NIGHT },
   { min: 310, ...NIGHT },
-  { min: SUNRISE_MIN, zenith: '#34507F', horizon: '#E59A6A', sun: '#FF9C5C', sunI: 0.7, hemiSky: '#7F8BA6', hemiGround: '#4A4440', hemiI: 0.5 },
+  { min: SUNRISE_MIN, zenith: '#34507F', horizon: '#E59A6A', sun: '#FF9C5C', sunI: 0.7, hemiSky: '#7F8BA6', hemiGround: '#4A4440', hemiI: 0.5, env: 0.45 },
   { min: 7 * 60, ...DAY },
   { min: 16 * 60, ...DAY },
   { min: 17 * 60, ...LOW_SUN },
-  { min: SUNSET_MIN, zenith: '#3A5584', horizon: '#EE9058', sun: '#FF8E4E', sunI: 0.6, hemiSky: '#8A88A0', hemiGround: '#4E4642', hemiI: 0.5 },
-  { min: 18 * 60 + 20, zenith: '#1A2742', horizon: '#56506E', sun: '#9AA6C8', sunI: 0.3, hemiSky: '#3E4A66', hemiGround: '#222428', hemiI: 0.45 },
+  { min: SUNSET_MIN, zenith: '#3A5584', horizon: '#EE9058', sun: '#FF8E4E', sunI: 0.6, hemiSky: '#8A88A0', hemiGround: '#4E4642', hemiI: 0.5, env: 0.45 },
+  { min: 18 * 60 + 20, zenith: '#1A2742', horizon: '#56506E', sun: '#9AA6C8', sunI: 0.3, hemiSky: '#3E4A66', hemiGround: '#222428', hemiI: 0.45, env: 0.25 },
   { min: 19 * 60, ...NIGHT },
   { min: 24 * 60, ...NIGHT },
 ];
@@ -114,6 +120,7 @@ export function skyAt(minuteOfDay: number): Sky {
     hemiSky: mix(k0.hemiSky, k1.hemiSky, t),
     hemiGround: mix(k0.hemiGround, k1.hemiGround, t),
     hemiIntensity: k0.hemiI + (k1.hemiI - k0.hemiI) * t,
+    env: k0.env + (k1.env - k0.env) * t,
     zenith: mix(k0.zenith, k1.zenith, t),
     horizon: mix(k0.horizon, k1.horizon, t),
     day: min >= SUNRISE_MIN && min < SUNSET_MIN,

@@ -27,6 +27,7 @@ const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3 };
 const ENTRANCE_CENTRES = { a: [-222, 18, 22], b: [48, 18, 40] } as const;
 const SUN_DISTANCE = 120;
 const SKY_RADIUS = 1500;
+const ENV_INTENSITY = 1.2;
 
 const skyVertex = /* glsl */ `
 varying vec3 vDir;
@@ -104,7 +105,7 @@ export function Lighting() {
     pmrem.dispose();
     const { scene } = get();
     scene.environment = env;
-    scene.environmentIntensity = 1.2;
+    scene.environmentIntensity = ENV_INTENSITY;
     return () => {
       scene.environment = null;
       env.dispose();
@@ -141,6 +142,7 @@ export function Lighting() {
       h.color.copy(s.hemiSky);
       h.groundColor.copy(s.hemiGround);
       h.intensity = s.hemiIntensity;
+      scene.environmentIntensity = s.env * ENV_INTENSITY;
       sky.material.uniforms['zenith']!.value.copy(s.zenith);
       sky.material.uniforms['horizon']!.value.copy(s.horizon);
     } else {
@@ -152,6 +154,7 @@ export function Lighting() {
       h.color.set(TOKENS.light.bg);
       h.groundColor.set(MATERIAL_TOKENS.floorConcourse.color);
       h.intensity = INDOOR.hemi;
+      scene.environmentIntensity = ENV_INTENSITY;
     }
     light.target.updateMatrixWorld();
     light.shadow.camera.updateProjectionMatrix();
