@@ -113,7 +113,7 @@
   "keys.panel": "Ciutkan / buka panel stasiun",
   "keys.close": "Tutup menu atau popup",
   "keys.all": "Semua pintasan",
-  "keys.mouse": "Mouse: seret untuk memutar, klik kanan atau Shift + seret untuk menggeser, gulir untuk zoom. Layar sentuh: satu jari memutar, dua jari menggeser dan zoom.",
+  "keys.mouse": "Mouse: seret untuk menggeser, klik kanan + seret untuk memutar, gulir untuk zoom ke kursor. Layar sentuh: satu jari memutar, dua jari menggeser dan zoom.",
   "panel.label": "Panel stasiun",
   "panel.tab": "Stasiun",
   "panel.expand": "Buka panel stasiun",
@@ -211,5 +211,7 @@
   "control.rejected": "Permintaan ditolak simulator",
   "closed.title": "Stasiun tutup",
   "closed.hint": "Di luar jam operasi. Kereta berikutnya muncul di sini setelah stasiun buka.",
-  "strip.empty": "Belum ada kereta dalam rentang waktu ini. Blok muncul saat kereta tiba di peron."
+  "strip.empty": "Belum ada kereta dalam rentang waktu ini. Blok muncul saat kereta tiba di peron.",
+  "station.menu": "Stasiun: {name}",
+  "station.not_simulated": "belum disimulasikan"
 }

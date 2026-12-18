@@ -1,18 +1,53 @@
 import { Check, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
+interface Layer {
+  close: RefObject<() => void>;
+  root: RefObject<HTMLElement | null>;
+  trigger: RefObject<HTMLElement | null>;
+}
+
+/** Every open popover, menu and sheet of the HUD (DESIGN "HUD popovers": one open at a time). */
+const openLayers = new Set<Layer>();
+
+/** True when `inner` opened from inside `outer` (a language menu in the phone header menu). */
+function nested(inner: Layer, outer: Layer): boolean {
+  const box = outer.root.current;
+  return !!box && [inner.root, inner.trigger].some((r) => !!r.current && box.contains(r.current));
+}
+
 /**
- * Closes on Escape (focus back to the trigger), on a pointer press outside `root` and `trigger` and when focus leaves them. Escape is
- * consumed, so only the innermost open layer closes and the 3D popups (SelectionProvider) keep theirs for the next press.
+ * Closes on Escape (focus back to `returnTo`, else the trigger), on a pointer press outside `root` and `trigger` and when focus
+ * leaves them. Escape is consumed, so only the innermost open layer closes and the 3D popups (SelectionProvider) keep theirs
+ * for the next press. Opening closes every other open layer except those it opened from, also when opened by a key.
  */
-export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, trigger: RefObject<HTMLElement | null>): void {
+export function useDismiss(
+  open: boolean,
+  close: () => void,
+  root: RefObject<HTMLElement | null>,
+  trigger: RefObject<HTMLElement | null>,
+  returnTo: RefObject<HTMLElement | null> = trigger,
+): void {
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  useEffect(() => {
+    if (!open) return;
+    const layer: Layer = { close: closeRef, root, trigger };
+    for (const other of [...openLayers]) if (!nested(layer, other)) other.close.current();
+    openLayers.add(layer);
+    return () => {
+      openLayers.delete(layer);
+    };
+  }, [open, root, trigger]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
       close();
-      trigger.current?.focus();
+      returnTo.current?.focus();
     };
     const outside = (e: Event) => {
       if (![root, trigger].some((r) => r.current?.contains(e.target as Node))) close();
@@ -25,7 +60,7 @@ export function useDismiss(open: boolean, close: () => void, root: RefObject<HTM
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);
     };
-  }, [open, close, root, trigger]);
+  }, [open, close, root, trigger, returnTo]);
 }
 
 export interface MenuItem<T extends string> {
@@ -33,6 +68,9 @@ export interface MenuItem<T extends string> {
   label: string;
   icon?: ReactNode;
   lang?: string;
+  /** Shown, reachable with the arrows, but not selectable; `hint` says why. */
+  disabled?: boolean;
+  hint?: string;
 }
 
 interface MenuProps<T extends string> {
@@ -46,10 +84,12 @@ interface MenuProps<T extends string> {
   onSelect(id: T): void;
   /** Rendered under the items, inside the menu (hints, disabled options). */
   footer?: ReactNode;
+  /** Extra class on the root, e.g. to open the menu from the left edge. */
+  className?: string;
 }
 
 /** Menu button with `menuitemradio` items (WAI-ARIA menu button): Enter/Space/↓ open, arrows move, Enter selects, Esc closes. */
-export function Menu<T extends string>({ label, trigger, triggerClass, items, value, onSelect, footer }: MenuProps<T>) {
+export function Menu<T extends string>({ label, trigger, triggerClass, items, value, onSelect, footer, className }: MenuProps<T>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -69,6 +109,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
   }, [open]);
 
   const choose = (next: T) => {
+    if (items.find((it) => it.id === next)?.disabled) return;
     onSelect(next);
     setOpen(false);
     button.current?.focus();
@@ -86,7 +127,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
   };
 
   return (
-    <div className="menu-root" ref={root}>
+    <div className={className ? `menu-root ${className}` : 'menu-root'} ref={root}>
       <button
         ref={button}
         type="button"
@@ -117,6 +158,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
               }}
               role="menuitemradio"
               aria-checked={it.id === value}
+              aria-disabled={it.disabled || undefined}
               tabIndex={-1}
               lang={it.lang}
               className="menu-item"
@@ -130,6 +172,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
             >
               {it.icon}
               <span>{it.label}</span>
+              {it.hint ? <span className="menu-item-hint">{it.hint}</span> : null}
               {it.id === value ? <Check className="menu-check" size={16} aria-hidden="true" /> : null}
             </div>
           ))}

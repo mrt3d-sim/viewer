@@ -347,8 +347,27 @@ describe('Hud', () => {
 
   it('mark links home, an icon link goes to the dashboard', () => {
     mount();
-    expect(screen.getByRole('link', { name: /^MRT3D Sim/ }).getAttribute('href')).toBe('http://web');
+    const brand = screen.getByRole('link', { name: /^MRT3D Sim/ });
+    expect(brand.getAttribute('href')).toBe('http://web');
+    // Decision 132: the mark only, no product label beside it.
+    expect(brand.textContent).toBe('');
     expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).toBe('http://dash');
+  });
+
+  it('station menu: the line in order, only Bundaran HI can be chosen (decision 134)', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Stasiun: BHI Bundaran HI Bank Jakarta' }));
+    const items = screen.getAllByRole('menuitemradio');
+    expect(items).toHaveLength(13);
+    expect(items[0]).toHaveTextContent('Lebak Bulusbelum disimulasikan');
+    expect(items[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(items[11]).toHaveTextContent('Dukuh Atasbelum disimulasikan');
+    expect(items[12]).toHaveAttribute('aria-checked', 'true');
+    expect(items[12]).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(items[3]!);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.click(items[12]!);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('camera toolbar: grouped tools named with their key, roving tabindex, orbit pressed state', () => {
@@ -453,6 +472,28 @@ describe('Hud', () => {
       fireEvent.keyDown(window, { key: 'v' });
     });
     expect(screen.getByRole('menu', { name: id['camera.views'] })).toBeTruthy();
+  });
+
+  it('opening one popover closes the other: sheet then views by key, views then language, language then sheet', () => {
+    mount();
+    const sheetName = { name: id['keys.title'] };
+    act(() => {
+      fireEvent.keyDown(window, { key: '?' });
+    });
+    expect(screen.getByRole('dialog', sheetName)).toBeTruthy();
+    act(() => {
+      fireEvent.keyDown(document.body, { key: 'v' });
+    });
+    expect(screen.getByRole('menu', { name: id['camera.views'] })).toBeTruthy();
+    expect(screen.queryByRole('dialog', sheetName)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
+    expect(screen.queryByRole('menu', { name: id['camera.views'] })).toBeNull();
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    act(() => {
+      fireEvent.keyDown(document.body, { key: '?' });
+    });
+    expect(screen.getByRole('dialog', sheetName)).toBeTruthy();
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('the shortcut sheet switches single-key shortcuts off and, from its toolbar button, on again', () => {

@@ -93,11 +93,12 @@ export function CameraToolbar({
   const viewsRoot = useRef<HTMLDivElement>(null);
   const viewsButton = useRef<HTMLButtonElement>(null);
   const sheetRoot = useRef<HTMLDivElement>(null);
+  const sheetButton = useRef<HTMLButtonElement>(null);
   const sheetReturn = useRef<HTMLElement | null>(null);
   const closeViews = useCallback(() => setViews(false), []);
   const closeSheet = useCallback(() => setSheet(false), []);
   useDismiss(views, closeViews, viewsRoot, viewsButton);
-  useDismiss(sheet, closeSheet, sheetRoot, sheetReturn);
+  useDismiss(sheet, closeSheet, sheetRoot, sheetButton, sheetReturn);
   const reduced = prefersReducedMotion();
   /** `I` with no incident to show: said for a moment beside the toolbar instead of doing nothing. */
   const [noIncident, setNoIncident] = useState(false);
@@ -173,7 +174,7 @@ export function CameraToolbar({
   };
 
   return (
-    <div className="camera-toolbar-wrap" ref={sheetRoot}>
+    <div className="camera-toolbar-wrap">
       <div className="camera-toolbar" role="toolbar" aria-label={t('camera.group')} aria-orientation="vertical" ref={bar} onKeyDown={onBarKey}>
         <div className="cam-group cam-fine">
           <Tool icon={Plus} label={t('camera.zoom_in')} shortcut="+" onClick={() => command({ type: 'zoom', dir: 1 })} />
@@ -210,6 +211,7 @@ export function CameraToolbar({
             icon={Keyboard}
             label={t('keys.title')}
             shortcut="?"
+            buttonRef={sheetButton}
             menu={{ open: sheet, controls: sheetId, kind: 'dialog' }}
             onClick={() => {
               sheetReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -222,7 +224,7 @@ export function CameraToolbar({
         {noIncident ? t('camera.to_incident.none') : null}
       </p>
       {sheet ? (
-        <div className="menu shortcut-sheet" role="dialog" id={sheetId} aria-labelledby={`${sheetId}-title`}>
+        <div className="menu shortcut-sheet" role="dialog" id={sheetId} ref={sheetRoot} aria-labelledby={`${sheetId}-title`}>
           <div className="shortcut-head">
             <h2 id={`${sheetId}-title`} className="mode-explainer-title">
               {t('keys.title')}

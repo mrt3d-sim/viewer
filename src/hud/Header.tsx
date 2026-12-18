@@ -13,9 +13,10 @@ import { Clock } from './Clock';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
 import { ModeChip } from './ModeChip';
+import { StationMenu } from './StationMenu';
 import { ThemeMenu } from './ThemeMenu';
 
-/** Header (DESIGN, direction B): mark, station, clock, mode chip, bell, language, theme, dashboard link. */
+/** Header (DESIGN, direction B): mark (decision 132), station menu (decision 134), clock, mode chip, bell, language, theme, dashboard link. */
 export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: (target: SelectionTarget) => void; onRetry?: (() => void) | undefined }) {
   const { t } = useI18n();
   const { resolved } = useTheme();
@@ -35,14 +36,8 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
         <span className="brand-logo">
           <img src={resolved === 'dark' ? logoDark : logoLight} alt={t('brand.logo_alt')} height={22} />
         </span>
-        <span className="brand-title">{t('app.title')}</span>
       </a>
-      <div className="station-chip">
-        <span className="station-code" aria-hidden="true">
-          {t('station.bhi.code')}
-        </span>
-        <span className="station-name">{t('station.bhi')}</span>
-      </div>
+      <StationMenu />
       <span className="header-spacer" />
       <Clock config={config} onRetry={onRetry} />
       <div className="header-tools-wrap" ref={tools}>

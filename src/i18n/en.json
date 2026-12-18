@@ -113,7 +113,7 @@
   "keys.panel": "Collapse / expand the station panel",
   "keys.close": "Close menu or popup",
   "keys.all": "All shortcuts",
-  "keys.mouse": "Mouse: drag to orbit, right-drag or Shift + drag to pan, scroll to zoom. Touch: one finger orbits, two fingers pan and zoom.",
+  "keys.mouse": "Mouse: drag to pan, right-drag to rotate, scroll to zoom toward the cursor. Touch: one finger orbits, two fingers pan and zoom.",
   "panel.label": "Station panel",
   "panel.tab": "Station",
   "panel.expand": "Open the station panel",
@@ -211,5 +211,7 @@
   "control.rejected": "The simulator refused the request",
   "closed.title": "Station closed",
   "closed.hint": "Outside operating hours. The next trains appear here once the station opens.",
-  "strip.empty": "No trains in this time window yet. Blocks appear as trains reach the platform."
+  "strip.empty": "No trains in this time window yet. Blocks appear as trains reach the platform.",
+  "station.menu": "Station: {name}",
+  "station.not_simulated": "not simulated yet"
 }
