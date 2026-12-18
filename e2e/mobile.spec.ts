@@ -1,4 +1,4 @@
-import { DISCLAIMER_EN, expect, gotoViewer, serveFixture, snapshotAt, test, waitScene } from './helpers';
+import { expect, expectOneLineDisclaimer, gotoViewer, serveFixture, snapshotAt, test, waitScene } from './helpers';
 
 async function onScreen(page: import('@playwright/test').Page, selector: string): Promise<void> {
   const b = (await page.locator(selector).first().boundingBox())!;
@@ -20,7 +20,7 @@ test.describe('390x844: bottom sheet and compact strip (DESIGN "Mobile bottom sh
     await expect(sheet.locator('.sheet-kpis .kpi')).toHaveCount(3);
     await expect(sheet.locator('.occupancy-strip[data-compact="true"] svg')).toBeVisible();
     await expect(page.locator('.occupancy-strip[data-compact="false"]')).toHaveCount(0);
-    await expect(page.locator('.disclaimer-bar')).toContainText(DISCLAIMER_EN);
+    await expectOneLineDisclaimer(page.locator('.disclaimer-bar'), 'id');
     await onScreen(page, '.disclaimer-bar');
 
     const handle = sheet.locator('.sheet-handle');
