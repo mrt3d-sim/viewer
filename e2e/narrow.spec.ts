@@ -112,7 +112,8 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
         expect(problems).toEqual([]);
 
         const reached = new Set<string>();
-        for (let i = 0; i < 8; i++) {
+        // Brand, station menu, clock, chip, bell, language, theme, dashboard link, then the toolbar.
+        for (let i = 0; i < 10; i++) {
           await page.keyboard.press('Tab');
           reached.add(await page.evaluate(() => document.activeElement?.className ?? ''));
         }

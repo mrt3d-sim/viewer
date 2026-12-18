@@ -126,6 +126,16 @@ test('mouse (decision 130): left-drag pans, right-drag rotates', async ({ page }
   await expect(page.locator(SELECTED)).toHaveCount(0);
 });
 
+test('one popover at a time: V closes the open shortcut sheet', async ({ page }) => {
+  await openViewer(page);
+  await page.keyboard.press('?');
+  const sheet = page.getByRole('dialog', { name: 'Pintasan keyboard' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('v');
+  await expect(page.getByRole('menu', { name: 'Tampilan' })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+});
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
