@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, gotoViewer, openViewer, test, waitHooks } from './helpers';
+import { expect, goPreset, gotoViewer, openViewer, pixels, serveFixture, snapshotAt, test, waitHooks } from './helpers';
 
 const bg = { light: 'rgb(242, 244, 243)', dark: 'rgb(16, 21, 20)' } as const;
 
@@ -109,3 +109,18 @@ test.describe('reduced motion', () => {
     expect(await page.evaluate(() => (window as Window & { __vt?: number }).__vt)).toBe(0);
   });
 });
+
+// Decision 138: the cutaway overview shows the sky at the simulated time, in place of the plain theme void.
+for (const [time, sky] of [['12:00:00', 'blue'], ['17:58:00', 'warm']] as const) {
+  test(`the overview shows the ${sky} sky at ${time}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await serveFixture(page, [{ ...snapshotAt('07:01:30'), sim_time: time }]);
+    await openViewer(page);
+    await goPreset(page, 'overview');
+    // Right of the station, below the header and above the strip: only sky there.
+    const [[r, , b]] = (await pixels(page, [{ x: 1150, y: 450 }], { x: 1100, y: 400, width: 100, height: 100 })) as [number, number, number][];
+    if (sky === 'blue') expect(b! - r!, `rgb ${r}, ${b}`).toBeGreaterThan(30);
+    else expect(r! - b!, `rgb ${r}, ${b}`).toBeGreaterThan(30);
+  });
+}

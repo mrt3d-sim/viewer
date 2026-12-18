@@ -16,7 +16,8 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useStationStore } from '../state/StoreProvider';
 import { TOKENS } from '../styles/tokens';
-import { outdoorsActive } from './cutaway';
+import { cutawayActive, outdoorsActive } from './cutaway';
+import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
 import { minuteOf, skyAt, type Sky } from './timeOfDay';
 
@@ -28,6 +29,11 @@ const ENTRANCE_CENTRES = { a: [-222, 18, 22], b: [48, 18, 40] } as const;
 const SUN_DISTANCE = 120;
 const SKY_RADIUS = 1500;
 const ENV_INTENSITY = 1.2;
+/**
+ * In the cutaway the sky is the backdrop of the UI (decision 138), so in the dark theme it leans toward the page
+ * colour (decision 144 "sky tint"); on the street it stays the real sky. Amount `assumption`, by eye.
+ */
+const DARK_SKY_TINT = 0.6;
 
 const skyVertex = /* glsl */ `
 varying vec3 vDir;
@@ -38,10 +44,14 @@ void main() {
 const skyFragment = /* glsl */ `
 uniform vec3 zenith;
 uniform vec3 horizon;
+uniform vec3 tint;
+uniform float tintAmount;
+uniform float lift;
 varying vec3 vDir;
 void main() {
-  float h = clamp(vDir.y, 0.0, 1.0);
-  gl_FragColor = vec4(mix(horizon, zenith, pow(h, 0.4)), 1.0);
+  // lift 1 (cutaway): the overview looks down, so the gradient spans the lower half too instead of a flat horizon.
+  float h = clamp(mix(vDir.y, 0.5 + 0.5 * vDir.y, lift), 0.0, 1.0);
+  gl_FragColor = vec4(mix(mix(horizon, zenith, pow(h, 0.4)), tint, tintAmount), 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -66,6 +76,7 @@ function dimInterior(root: Object3D, factor: number): void {
  * DESIGN "3D look" Lighting: hemisphere, one shadow-casting directional, procedural PMREM env. Indoors and in the
  * cutaway it is the station light as before. On the street (D1) the directional is the sun and the hemisphere and a
  * gradient sky dome follow the one simulation clock (decision 111), updated once per simulated minute, not per frame.
+ * The cutaway shows the same sky dome around the station (decision 138), tinted toward the dark theme's page colour.
  */
 export function Lighting() {
   const gl = useThree((s) => s.gl);
@@ -79,7 +90,13 @@ export function Lighting() {
     () => ({
       geometry: new SphereGeometry(SKY_RADIUS, 32, 16),
       material: new ShaderMaterial({
-        uniforms: { zenith: { value: new Color() }, horizon: { value: new Color() } },
+        uniforms: {
+          zenith: { value: new Color() },
+          horizon: { value: new Color() },
+          tint: { value: new Color(TOKENS.dark.bg) },
+          tintAmount: { value: 0 },
+          lift: { value: 0 },
+        },
         vertexShader: skyVertex,
         fragmentShader: skyFragment,
         side: BackSide,
@@ -118,10 +135,15 @@ export function Lighting() {
     const d = dome.current;
     if (!light || !h || !d) return;
     const outdoors = outdoorsActive();
+    const cutaway = cutawayActive();
     const minute = minuteOf(store.getState().station?.snapshot.sim_time);
     const entrance = camera.position.x < -80 ? 'a' : 'b';
-    d.visible = outdoors;
-    if (outdoors) d.position.copy(camera.position);
+    // Decision 138: the overview shows the sky and time of day too; the station inside keeps its own light.
+    d.visible = (outdoors || cutaway) && minute !== null;
+    if (d.visible) d.position.copy(camera.position);
+    // Per frame, but only a uniform: it moves during the 200 ms theme fade and otherwise rests.
+    sky.material.uniforms['tintAmount']!.value = cutaway ? themeMix() * DARK_SKY_TINT : 0;
+    sky.material.uniforms['lift']!.value = cutaway ? 1 : 0;
     const key = `${outdoors ? entrance : 'in'}:${minute ?? ''}`;
     if (key === applied.current.key) return;
     applied.current.key = key;
@@ -143,8 +165,6 @@ export function Lighting() {
       h.groundColor.copy(s.hemiGround);
       h.intensity = s.hemiIntensity;
       scene.environmentIntensity = s.env * ENV_INTENSITY;
-      sky.material.uniforms['zenith']!.value.copy(s.zenith);
-      sky.material.uniforms['horizon']!.value.copy(s.horizon);
     } else {
       light.target.position.set(0, 0, 0);
       light.position.set(...INDOOR.position);
@@ -155,6 +175,10 @@ export function Lighting() {
       h.groundColor.set(MATERIAL_TOKENS.floorConcourse.color);
       h.intensity = INDOOR.hemi;
       scene.environmentIntensity = ENV_INTENSITY;
+    }
+    if (s) {
+      sky.material.uniforms['zenith']!.value.copy(s.zenith);
+      sky.material.uniforms['horizon']!.value.copy(s.horizon);
     }
     light.target.updateMatrixWorld();
     light.shadow.camera.updateProjectionMatrix();
