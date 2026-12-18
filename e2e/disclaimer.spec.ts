@@ -3,9 +3,8 @@ import {
   SELECTED,
   clickPeronEscalator,
   clickTrain,
-  DISCLAIMER_EN,
-  DISCLAIMER_ID,
   drawFrames,
+  expectOneLineDisclaimer,
   expect,
   facilityOutage,
   gotoViewer,
@@ -15,6 +14,7 @@ import {
   MOBILE_VIEWPORT,
   NARROW_VIEWPORTS,
   serveFixture,
+  SMALLEST_VIEWPORT,
   setLang,
   snapshotAt,
   stopDrawing,
@@ -27,15 +27,7 @@ import {
 type Lang = 'id' | 'en';
 
 async function expectDisclaimer(page: Page, root: Locator, lang: Lang): Promise<void> {
-  const en = root.getByText(DISCLAIMER_EN, { exact: true });
-  await expect(en).toBeInViewport({ ratio: 1 });
-  if (lang === 'id') {
-    const id = root.getByText(DISCLAIMER_ID, { exact: true });
-    await expect(id).toBeInViewport({ ratio: 1 });
-    expect((await id.boundingBox())!.y, 'ID line is above EN').toBeLessThan((await en.boundingBox())!.y);
-  } else {
-    await expect(page.getByText(DISCLAIMER_ID)).toHaveCount(0);
-  }
+  await expectOneLineDisclaimer(root, lang);
   const scroll = await page.evaluate(() => {
     const el = document.scrollingElement!;
     return { x: el.scrollWidth - window.innerWidth, y: el.scrollHeight - window.innerHeight };
@@ -63,7 +55,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 }
 
-for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
+for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT, SMALLEST_VIEWPORT]) {
   for (const lang of ['id', 'en'] as const) {
     test.describe(`${viewport.width}x${viewport.height} ${lang}`, () => {
       test.use({ viewport });

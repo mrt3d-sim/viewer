@@ -43,6 +43,34 @@ declare global {
 export const DISCLAIMER_EN = 'Concept/demo — not an official MRT Jakarta product; data simulated.';
 export const DISCLAIMER_ID = 'Konsep/demo — bukan produk resmi MRT Jakarta; data disimulasikan.';
 
+/**
+ * NFR-10, decision 142: the active language's line only, whole and on one line in a 32 px bar; the other
+ * language's line is absent.
+ */
+export async function expectOneLineDisclaimer(bar: Locator, lang: 'id' | 'en'): Promise<void> {
+  const [line, other] = lang === 'id' ? [DISCLAIMER_ID, DISCLAIMER_EN] : [DISCLAIMER_EN, DISCLAIMER_ID];
+  const text = bar.getByText(line, { exact: true });
+  await expect(text).toBeInViewport({ ratio: 1 });
+  await expect(text).toHaveAttribute('lang', lang);
+  await expect(bar.page().getByText(other)).toHaveCount(0);
+  const box = (await bar.boundingBox())!;
+  expect(box.height, 'bar height').toBeCloseTo(32, 0);
+  const fit = await text.evaluate((el) => ({
+    lines: el.getClientRects().length,
+    height: el.getBoundingClientRect().height,
+    lineHeight: parseFloat(getComputedStyle(el).lineHeight),
+    overflow: el.scrollWidth - el.clientWidth,
+    right: el.getBoundingClientRect().right,
+    barRight: el.parentElement!.getBoundingClientRect().right,
+  }));
+  expect(fit.height, 'one line box').toBeLessThanOrEqual(fit.lineHeight + 0.5);
+  expect(fit.overflow, 'text not cut').toBeLessThanOrEqual(0);
+  expect(fit.right, 'text inside the bar').toBeLessThanOrEqual(fit.barRight);
+}
+
+/** Decision 142: the narrowest width the one-line disclaimer must fit. */
+export const SMALLEST_VIEWPORT = { width: 360, height: 740 };
+
 export const VIEWPORTS = [
   { width: 1280, height: 800 },
   { width: 1440, height: 900 },

@@ -7,6 +7,7 @@ import { trainCentreX } from '../src/trains/trackMath';
 import {
   clickTrain,
   DISCLAIMER_EN,
+  DISCLAIMER_ID,
   expect,
   goHookView,
   goPreset,
@@ -133,7 +134,7 @@ async function preflight(browser: Browser, request: APIRequestContext): Promise<
         await expect(page.getByRole('combobox', { name: 'Pilih fasilitas', exact: true })).toBeEnabled();
       }
       await expect(page.locator(only).first()).toBeVisible();
-      await expect(page.getByText(DISCLAIMER_EN, { exact: true }).first()).toBeVisible();
+      await expect(page.getByText(DISCLAIMER_EN, { exact: true }).or(page.getByText(DISCLAIMER_ID, { exact: true })).first()).toBeVisible();
       await expectLive(page);
       expect(sockets, `${url} streams from the api under test`).toContain(API_STREAM);
     } finally {

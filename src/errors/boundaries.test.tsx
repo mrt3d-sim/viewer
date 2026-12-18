@@ -69,7 +69,7 @@ describe('SceneBoundary', () => {
     expect(screen.getByRole('button', { name: id['error.reload'] })).toBeTruthy();
     const bar = document.querySelector('.disclaimer-bar') as HTMLElement;
     expect(bar).toHaveTextContent(id['disclaimer.id']);
-    expect(bar).toHaveTextContent(en['disclaimer.en']);
+    expect(bar).not.toHaveTextContent(en['disclaimer.en']);
     expect(document.querySelector('.header')).not.toBeNull();
     expect(onFail).toHaveBeenCalledTimes(1);
     expect(tagged(errorSpy)).toBe(1);
@@ -100,7 +100,7 @@ describe('SceneBoundary', () => {
     });
     expect(screen.getByRole('alert')).toHaveTextContent(id['error.scene.title']);
     expect(screen.queryByTestId('gl')).toBeNull();
-    expect(document.querySelector('.disclaimer-bar')).toHaveTextContent(en['disclaimer.en']);
+    expect(document.querySelector('.disclaimer-bar')).toHaveTextContent(id['disclaimer.id']);
     expect(onFail).toHaveBeenCalledTimes(1);
     expect(tagged(errorSpy)).toBe(1);
   });
@@ -117,7 +117,7 @@ describe('AppBoundary', () => {
     expect(screen.getByRole('button', { name: id['error.reload'] })).toBeTruthy();
     const bar = document.querySelector('.disclaimer-bar') as HTMLElement;
     expect(bar).toHaveTextContent(id['disclaimer.id']);
-    expect(bar).toHaveTextContent(en['disclaimer.en']);
+    expect(bar).not.toHaveTextContent(en['disclaimer.en']);
     expect(tagged(errorSpy)).toBe(1);
   });
 });

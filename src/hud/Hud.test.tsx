@@ -319,18 +319,19 @@ describe('Hud', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('disclaimer bar: ID shows both lines, EN only EN, language switch without remount', () => {
+  it('disclaimer bar: one line in the active language, language switch without remount (decision 142)', () => {
     mount();
     const bar = document.querySelector('.disclaimer-bar') as HTMLElement;
     const hud = document.querySelector('.hud') as HTMLElement;
     expect(hud.contains(bar)).toBe(false);
-    expect(bar.textContent).toContain(id['disclaimer.id']);
-    expect(bar.textContent).toContain(en['disclaimer.en']);
+    expect(bar.textContent).toBe(id['disclaimer.id']);
+    expect(bar.querySelectorAll('p')).toHaveLength(1);
+    expect(bar.querySelector('p')!.lang).toBe('id');
     fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: en['lang.en'] }));
     expect(document.querySelector('.disclaimer-bar')).toBe(bar);
-    expect(bar.textContent).toContain(en['disclaimer.en']);
-    expect(bar.textContent).not.toContain(id['disclaimer.id']);
+    expect(bar.textContent).toBe(en['disclaimer.en']);
+    expect(bar.querySelector('p')!.lang).toBe('en');
     expect(screen.getByRole('button', { name: /^Clock 07:00 WIB/ })).toBeTruthy();
   });
 

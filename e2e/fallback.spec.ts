@@ -1,7 +1,6 @@
 import {
   catalog,
-  DISCLAIMER_EN,
-  DISCLAIMER_ID,
+  expectOneLineDisclaimer,
   expect,
   gotoViewer,
   NARROW_VIEWPORTS,
@@ -44,8 +43,7 @@ for (const viewport of VIEWPORTS_ALL) {
       await expect(page.locator('.header')).toBeVisible();
 
       const chip = page.locator('.disclaimer-bar');
-      await expect(chip.getByText(DISCLAIMER_EN, { exact: true })).toBeInViewport({ ratio: 1 });
-      if (lang === 'id') await expect(chip.getByText(DISCLAIMER_ID, { exact: true })).toBeInViewport({ ratio: 1 });
+      await expectOneLineDisclaimer(chip, lang);
 
       const a = (await alert.boundingBox())!;
       const c = (await chip.boundingBox())!;

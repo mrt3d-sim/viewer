@@ -89,7 +89,7 @@ describe('LoadingScreen', () => {
     const region = screen.getByLabelText(id['splash.loading']);
     expect(region.getAttribute('aria-busy')).toBe('true');
     expect(screen.getByText(id['disclaimer.id'])).toBeTruthy();
-    expect(screen.getByText(id['disclaimer.en'])).toBeTruthy();
+    expect(screen.queryByText(id['disclaimer.en'])).toBeNull();
     expect(screen.getByTestId('lottie').closest('[aria-hidden="true"]')).not.toBeNull();
     expect(document.querySelector('.splash-disclaimer')).not.toBeNull();
   });
