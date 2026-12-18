@@ -30,6 +30,7 @@ declare global {
       stopFrameLog(): number[];
       simTime(): string | null;
       doorLeaves(id: string): { name: string; slide: number; x: number; z: number }[];
+      screenGlass(id: string): { transparent: boolean; depthWrite: boolean; opacity: number; castShadow: boolean }[];
       psdSlides(track: 1 | 2): number[];
       stepPhase(id: string): number | null;
       viewOffset(): Point;

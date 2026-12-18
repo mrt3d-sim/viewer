@@ -69,6 +69,14 @@ for (const viewport of [...VIEWPORTS, NARROW_VIEWPORTS[0]!]) {
       });
     }
 
+    // Assets handoff batch 4: the end screens stay see-through and cast no shadow (one per car: 6 of them).
+    const glass = await page.evaluate((id) => window.__viewer!.screenGlass(id), A!.id);
+    expect(glass).toHaveLength(6);
+    for (const g of glass) {
+      expect(g).toMatchObject({ transparent: true, depthWrite: false, castShadow: false });
+      expect(g.opacity).toBeCloseTo(0.35, 2);
+    }
+
     await goPreset(page, 'platform');
     await page.screenshot({ path: info.outputPath(`doors-${viewport.width}x${viewport.height}.png`) });
   });

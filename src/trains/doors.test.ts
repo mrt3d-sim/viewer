@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Train } from '../contracts/types';
 import { createStationStore } from '../state/store';
-import { Group, Object3D } from 'three';
+import { Group, Object3D, Vector3 } from 'three';
+import { TRACK_Z } from '../scene/layout';
+import { CAR_OFFSETS } from './trackMath';
 import { DOOR_SLIDE_MS, doorsOpen, platformLeaves, platformSide, stepDoor } from './doors';
 import { readFixture } from './fixture';
 
@@ -60,6 +62,36 @@ describe('platformSide', () => {
     for (const track of [1, 2] as const) {
       expect(platformSide(track, 0)).toBe('right');
       expect(platformSide(track, Math.PI)).toBe('left');
+    }
+  });
+});
+
+describe('platformSide against the assets sideNormal extras (handoff batch 4)', () => {
+  it('picks, for every car of both consists, the door group whose world normal faces the island (z toward 0)', () => {
+    for (const track of [1, 2] as const) {
+      const consist = new Group();
+      consist.position.z = TRACK_Z[track];
+      consist.rotation.y = track === 2 ? Math.PI : 0;
+      const cars = CAR_OFFSETS.map((x, i) => {
+        const car = new Group();
+        car.position.x = x;
+        if (i === CAR_OFFSETS.length - 1) car.rotation.y = Math.PI;
+        for (const [side, nz] of [['right', 1], ['left', -1]] as const) {
+          const doors = new Group();
+          doors.name = `car-doors-${side}`;
+          doors.userData = { side, sideNormal: [0, 0, nz] };
+          car.add(doors);
+        }
+        consist.add(car);
+        return car;
+      });
+      consist.updateMatrixWorld(true);
+      for (const car of cars) {
+        const side = platformSide(track, car.rotation.y);
+        const group = car.getObjectByName(`car-doors-${side}`)!;
+        const n = new Vector3(...(group.userData['sideNormal'] as [number, number, number])).transformDirection(group.matrixWorld);
+        expect(Math.sign(n.z), `track ${track}, car at ${car.position.x}: ${side}`).toBe(-Math.sign(TRACK_Z[track]));
+      }
     }
   });
 });

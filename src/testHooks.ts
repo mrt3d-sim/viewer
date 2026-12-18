@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Vector3, type PerspectiveCamera } from 'three';
+import { Vector3, type Mesh, type PerspectiveCamera } from 'three';
 import type { StationFacilityId } from './assets/facilityIds';
 import type { CameraPose, PresetId } from './camera/presets';
 import { escalatorSteps } from './scene/Escalators';
@@ -28,6 +28,8 @@ export interface ViewerTestHooks {
   simTime(): string | null;
   /** The train's moved door leaves: name, local slide and the world x/z of the leaf panel. */
   doorLeaves(id: string): { name: string; slide: number; x: number; z: number }[];
+  /** The consist's `interior.screen_glass` materials (assets handoff batch 4: kept see-through) and whether their meshes cast shadows. */
+  screenGlass(id: string): { transparent: boolean; depthWrite: boolean; opacity: number; castShadow: boolean }[];
   /** Local slide of each PSD leaf of a track. */
   psdSlides(track: Track): number[];
   /** Step phase (m) of the escalator's instanced steps, null if it has none in the scene. */
@@ -111,6 +113,17 @@ export function TestHooks(props: Props) {
           if (!/-door-(left|right)-\d[ab]$/.test(o.name) || o.position.x === 0 || !panel) return;
           const p = panel.getWorldPosition(new Vector3());
           out.push({ name: o.name, slide: o.position.x, x: p.x, z: p.z });
+        });
+        return out;
+      },
+      screenGlass(id: string) {
+        const out: { transparent: boolean; depthWrite: boolean; opacity: number; castShadow: boolean }[] = [];
+        pickRegistry.get(`${TRAIN_KEY}${id}`)?.traverse((o) => {
+          const mesh = o as Mesh;
+          if (!mesh.isMesh) return;
+          for (const m of [mesh.material].flat()) {
+            if (m.name === 'interior.screen_glass') out.push({ transparent: m.transparent, depthWrite: m.depthWrite, opacity: m.opacity, castShadow: mesh.castShadow });
+          }
         });
         return out;
       },
