@@ -4,6 +4,7 @@ import { DoubleSide, FrontSide, Mesh as ThreeMesh } from 'three';
 import { RAIL_Y, TRACK_Z, type Track } from '../scene/layout';
 import { Pickable } from '../scene/Pickable';
 import { registerOutline } from '../scene/picking';
+import { createDoorDisplay, type DisplayText } from './doorDisplay';
 import { platformLeaves, platformSide, type DoorLeaf } from './doors';
 import { CAR_OFFSETS, insideBox } from './trackMath';
 
@@ -21,17 +22,50 @@ function drawnSide(car: Object3D): Side {
   return materials.some((m) => m.side === DoubleSide) ? DoubleSide : FrontSide;
 }
 
+/** Car interior (decision 135): `<car>-interior` shows, its `hideWhileShown` vestibules hide; off by default. */
+export interface Interior {
+  shows: Object3D[];
+  hides: Object3D[];
+  on: boolean;
+}
+
+export function setInterior(interior: Interior, on: boolean): void {
+  if (interior.on === on) return;
+  interior.on = on;
+  for (const o of interior.shows) o.visible = on;
+  for (const o of interior.hides) o.visible = !on;
+}
+
+function interiorOf(cars: readonly Object3D[]): Interior {
+  const interior: Interior = { shows: [], hides: [], on: true };
+  for (const car of cars) {
+    car.traverse((o) => {
+      const hide: unknown = o.userData['hideWhileShown'];
+      if (typeof o.userData['showWhen'] !== 'string') return;
+      interior.shows.push(o);
+      // Inside the body: its shadow is the body's, so no shadow draws for it.
+      o.traverse((c) => (c.castShadow = false));
+      const vestibules = typeof hide === 'string' ? car.getObjectByName(hide) : undefined;
+      if (vestibules) interior.hides.push(vestibules);
+    });
+  }
+  setInterior(interior, false);
+  return interior;
+}
+
 interface ConsistProps {
   id: string;
   track: Track;
   /** Clipped prototypes from Trains (clones share their geometry and materials). */
   head: Object3D;
   middle: Object3D;
-  register(id: string, group: Group | null, doors?: DoorLeaf[]): void;
+  register(id: string, group: Group | null, doors?: DoorLeaf[], interior?: Interior): void;
+  /** Door indicator text; redrawn only when it changes. */
+  display?: DisplayText | undefined;
 }
 
 /** Six-car Ratangga: head (nose +X) + 4 middle + head turned π; track 2 consist yawed π. */
-export const Consist = memo(function Consist({ id, track, head, middle, register }: ConsistProps) {
+export const Consist = memo(function Consist({ id, track, head, middle, register, display }: ConsistProps) {
   const ref = useRef<Group>(null);
 
   const cars = useMemo(
@@ -50,6 +84,12 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
     [head, middle],
   );
   const doors = useMemo(() => cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), [cars, track]);
+  const interior = useMemo(() => interiorOf(cars), [cars]);
+  const screens = useMemo(() => createDoorDisplay(cars), [cars]);
+  useEffect(() => () => screens?.dispose(), [screens]);
+  useEffect(() => {
+    if (display) screens?.show(display);
+  }, [screens, display]);
 
   const hitSide = useMemo(() => drawnSide(middle), [middle]);
   const hitRaycast = useMemo(
@@ -70,9 +110,9 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
     g.visible = false;
     g.position.set(0, RAIL_Y, TRACK_Z[track]);
     g.rotation.y = track === 2 ? Math.PI : 0;
-    register(id, g, doors);
+    register(id, g, doors, interior);
     return () => register(id, null);
-  }, [id, track, register, doors]);
+  }, [id, track, register, doors, interior]);
 
   useEffect(() => registerOutline(`train:${id}`, cars), [id, cars]);
 

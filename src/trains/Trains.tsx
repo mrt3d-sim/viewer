@@ -4,11 +4,15 @@ import { Plane, Vector3, type Group, type Material, type Mesh, type Object3D } f
 import type { Track } from '../scene/layout';
 import { useStation, useStationStore } from '../state/StoreProvider';
 import type { StoreState } from '../state/store';
-import { Consist } from './Consist';
+import { useI18n } from '../i18n/I18nProvider';
+import { Consist, setInterior, type Interior } from './Consist';
+import { displayText } from './doorDisplay';
 import { placeLeaves, stepDoor, trainDoorsOpen, type DoorLeaf } from './doors';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator, type TrainSample } from './interpolator';
 import { asTrack, CLIP_X, isConsistVisible } from './trackMath';
+import { TRACK_Z } from '../scene/layout';
+import type { Train } from '../contracts/types';
 
 /** "id:track" list of renderable trains; a string so the selector result is stable between deltas. */
 function trainKey(s: StoreState): string {
@@ -18,6 +22,14 @@ function trainKey(s: StoreState): string {
     .map((t) => `${t.id}:${t.track}`)
     .join(',');
 }
+
+/** "id:state" list, so a consist re-renders (and its displays redraw) only when a train changes state. */
+function stateKey(s: StoreState): string {
+  return (s.station?.snapshot.trains ?? []).map((t) => `${t.id}:${t.state}`).join(',');
+}
+
+/** Camera on the platform level beside the consist (decision 135 "camera near"): the interior shows without open doors. */
+const NEAR = { below: 5, across: 12, along: 70 };
 
 interface Prototypes {
   head: Object3D;
@@ -55,6 +67,8 @@ interface Placed {
   group: Group;
   /** Platform-side door leaves (Consist). */
   doors: DoorLeaf[];
+  interior: Interior | undefined;
+  track: Track;
 }
 
 function place(group: Group, s: TrainSample | undefined): void {
@@ -66,6 +80,8 @@ function place(group: Group, s: TrainSample | undefined): void {
 export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
   const store = useStationStore();
   const key = useStation(trainKey);
+  const states = useStation(stateKey);
+  const { t } = useI18n();
   const [interpolator] = useState(() => new TrainInterpolator());
   const groups = useRef(new Map<string, Placed>());
   const open = useRef(new Set<string>());
@@ -85,18 +101,27 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
     [key],
   );
 
+  const displays = useMemo(() => {
+    const byId = new Map<string, Train['state']>(
+      states === '' ? [] : states.split(',').map((e) => [e.slice(0, e.lastIndexOf(':')), e.slice(e.lastIndexOf(':') + 1) as Train['state']]),
+    );
+    return new Map(trains.map((tr) => [tr.id, displayText(byId.get(tr.id) ?? 'approaching', tr.track, t)]));
+  }, [states, trains, t]);
+
   const protos = useMemo(() => clippedPrototypes(head, middle), [head, middle]);
   useEffect(() => () => {
     for (const m of protos.materials) m.dispose();
   }, [protos]);
 
-  const register = useCallback((id: string, group: Group | null, doors: DoorLeaf[] = []) => {
+  const register = useCallback((id: string, group: Group | null, doors: DoorLeaf[] = [], interior?: Interior) => {
     fractions.current.delete(id);
-    if (group) groups.current.set(id, { group, doors });
+    // Consist placed its group on its track before registering.
+    const track: Track = (group?.position.z ?? 0) > 0 ? 2 : 1;
+    if (group) groups.current.set(id, { group, doors, interior, track });
     else groups.current.delete(id);
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const now = performance.now();
     const v = store.getVersion();
     if (v !== version.current) {
@@ -112,6 +137,12 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
       // Same step and easing as the PSD leaves (Psd.tsx), so both slide together.
       const prev = fractions.current.get(id) ?? 0;
       const next = stepDoor(prev, open.current.has(id), delta * 1000, reduced.current);
+      if (p.interior) {
+        const { x, y, z } = camera.position;
+        const near =
+          p.group.visible && y < NEAR.below && Math.abs(z - TRACK_Z[p.track]) < NEAR.across && Math.abs(x - p.group.position.x) < NEAR.along;
+        setInterior(p.interior, p.group.visible && (next > 0 || near));
+      }
       if (next === prev) continue;
       fractions.current.set(id, next);
       placeLeaves(p.doors, next);
@@ -120,14 +151,15 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
 
   return (
     <group name="trains">
-      {trains.map((t) => (
+      {trains.map((tr) => (
         <Consist
-          key={`${t.id}:${t.track}`}
-          id={t.id}
-          track={t.track}
+          key={`${tr.id}:${tr.track}`}
+          id={tr.id}
+          track={tr.track}
           head={protos.head}
           middle={protos.middle}
           register={register}
+          display={displays.get(tr.id)}
         />
       ))}
     </group>

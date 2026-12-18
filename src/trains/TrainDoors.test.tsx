@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
 import { TRACK_Z } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
+import { I18nProvider } from '../i18n/I18nProvider';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore, type StationStore } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
@@ -58,6 +59,12 @@ function fakeCar(prefix: string): Object3D {
     }
     car.add(doors);
   }
+  const vestibules = new Object3D();
+  vestibules.name = `${prefix}-vestibules`;
+  const interior = new Object3D();
+  interior.name = `${prefix}-interior`;
+  interior.userData = { showWhen: 'doorsOpen or cameraNear', hideWhileShown: vestibules.name };
+  car.add(vestibules, interior);
   return car;
 }
 
@@ -77,9 +84,11 @@ async function mount(trains: Train[]): Promise<Mounted> {
   const store = createStationStore();
   store.receive(makeSnapshot(1, { trains }));
   const root = await mountScene(
-    <StoreProvider store={store}>
-      <Trains head={fakeCar('ratangga-head-body')} middle={fakeCar('ratangga-middle')} />
-    </StoreProvider>,
+    <I18nProvider initialLang="id">
+      <StoreProvider store={store}>
+        <Trains head={fakeCar('ratangga-head-body')} middle={fakeCar('ratangga-middle')} />
+      </StoreProvider>
+    </I18nProvider>,
     [0, 10, 60],
     [0, 0, 0],
   );
@@ -142,5 +151,30 @@ describe('train doors', () => {
     m.store.receive(makeDelta(2, { trains: [train('TS-01', 2, 'departing')] }));
     m.frame(1);
     expect(m.opened('TS-01')).toHaveLength(0);
+  });
+
+  it('shows the interior while the doors are open or the camera is near, the vestibules otherwise (decision 135)', async () => {
+    const m = await mount([train('TS-01', 1, 'approaching')]);
+    const shown = () => {
+      const out: boolean[] = [];
+      m.root.state.scene.getObjectByName('consist-TS-01')!.traverse((o) => {
+        if (o.name.endsWith('-interior')) out.push(o.visible);
+        if (o.name.endsWith('-vestibules')) out.push(!o.visible);
+      });
+      return out;
+    };
+    m.frame(16);
+    expect(shown()).toHaveLength(12);
+    expect(shown().every((v) => !v)).toBe(true);
+    m.store.receive(makeDelta(2, { trains: [train('TS-01', 1, 'doors_open')] }));
+    m.frame(16);
+    expect(shown().every(Boolean)).toBe(true);
+    m.store.receive(makeDelta(3, { trains: [train('TS-01', 1, 'departing')] }));
+    m.frame(1000);
+    expect(shown().every((v) => !v)).toBe(true);
+    // On the platform beside the train: shown with the doors shut.
+    m.root.state.camera.position.set(-10, 1.7, -3);
+    m.frame(16);
+    expect(shown().every(Boolean)).toBe(true);
   });
 });
