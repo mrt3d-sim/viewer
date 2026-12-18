@@ -21,3 +21,4 @@ dist-dev/
 .vitest/
 .playwright-mcp/
 work/
+docs/superpowers/plans/
