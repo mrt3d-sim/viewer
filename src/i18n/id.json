@@ -83,7 +83,6 @@
   "theme.dark": "Gelap",
   "theme.system": "Ikuti sistem",
   "theme.follow_sim": "Ikuti siang/malam simulasi",
-  "theme.follow_sim_hint": "Belum tersedia",
   "station.bhi.code": "BHI",
   "alerts.center": "Pusat peringatan",
   "camera.views": "Tampilan",
@@ -213,5 +212,13 @@
   "closed.hint": "Di luar jam operasi. Kereta berikutnya muncul di sini setelah stasiun buka.",
   "strip.empty": "Belum ada kereta dalam rentang waktu ini. Blok muncul saat kereta tiba di peron.",
   "station.menu": "Stasiun: {name}",
-  "station.not_simulated": "belum disimulasikan"
+  "station.not_simulated": "belum disimulasikan",
+  "display.arriving": "Segera tiba di",
+  "display.this": "Stasiun ini",
+  "display.next": "Stasiun berikutnya",
+  "display.doors.right": "Pintu kanan dibuka",
+  "display.doors.left": "Pintu kiri dibuka",
+  "display.to": "Tujuan {name}",
+  "camera.street_a": "Pintu masuk A, jalan",
+  "camera.street_b": "Pintu masuk B, jalan"
 }

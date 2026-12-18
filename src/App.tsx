@@ -111,7 +111,12 @@ function Shell() {
               <PopupTracker />
               <SelectionOutline />
               {config.testHooks ? (
-                <TestHooks ready={ready} assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')} onPreset={onPreset} />
+                <TestHooks
+                  ready={ready}
+                  assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')}
+                  onPreset={onPreset}
+                  onLook={(pose) => setShot({ id: null, pose, durationMs })}
+                />
               ) : null}
             </StationCanvas>
           ) : null}

@@ -65,6 +65,21 @@ export function roomOf({ x, y, z }: Vector3): Room | null {
   return zone === 'platform' && y > RAIL_Y && inBox ? 'platform' : null;
 }
 
+/**
+ * Pavement round entrances A and B (assets handoff batch 3: A x −248…−195, z 10…32; B x 22…76, z 10…52, a margin
+ * added) from the street datum to eye heights a pedestrian or a low drone would have.
+ */
+const STREET_AREAS: readonly Rect[] = [
+  { x: [-262, -185], z: [2, 45] },
+  { x: [12, 90], z: [2, 65] },
+];
+const STREET_EYE_Y: [number, number] = [STREET_Y - 0.6, STREET_Y + 12];
+
+/** The eye is on the pavement by entrance A or B: the solid shell, the street and the sky are what to look at. */
+export function onStreet({ x, y, z }: Vector3): boolean {
+  return y >= STREET_EYE_Y[0] && y <= STREET_EYE_Y[1] && STREET_AREAS.some((r) => inRect(r, x, z));
+}
+
 /** True in the station's clear rooms, where the solid shell is what to look at; false outside and within slabs and walls. */
 export function inStation(eye: Vector3): boolean {
   return roomOf(eye) !== null;

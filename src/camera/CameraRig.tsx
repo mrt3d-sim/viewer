@@ -4,7 +4,8 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, t
 import { MOUSE, TOUCH } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
-import { setCutawayActive } from '../scene/cutaway';
+import { setCutawayActive, setOutdoors } from '../scene/cutaway';
+import { roomOf } from './flight';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
 import { fovFor } from './fov';
@@ -209,6 +210,8 @@ export function CameraRig({
     d.step(now);
     // Here, not where a cut happens: the crossfade copies the old pose in the old mode.
     setCutawayActive(d.cutaway);
+    const room = d.cutaway ? null : roomOf(camera.position);
+    setOutdoors(!d.cutaway && room !== 'platform' && room !== 'concourse');
   }, CAMERA_PRIORITY);
 
   useFrame(() => {

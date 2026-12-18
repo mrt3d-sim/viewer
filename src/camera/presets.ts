@@ -14,7 +14,9 @@ export type PresetId =
   | 'scissors'
   | 'incident'
   | 'benches'
-  | 'lift';
+  | 'lift'
+  | 'street-a'
+  | 'street-b';
 
 export interface CameraPose {
   eye: Vec3;
@@ -49,6 +51,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Owner review v2 shots 12 and 13; the bench eye stands clear of STR-P2's head (x 5.37).
   benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
+  // Assets handoff batch 3 "Camera ideas": entrance A (canopy) from the pavement, entrance B's west arm (portal).
+  'street-a': { eye: [-246, 20.5, 16], target: [-232, 18.6, 22.4] },
+  'street-b': { eye: [36, 19.3, 51], target: [33.6, 19.0, 40] },
 };
 
 /** Facilities whose alert toast flies to a view of them: the demo incident (decision 91). */

@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { glowOn } from '../alerts/OutageMarkers';
 import { PRESETS } from '../camera/presets';
 import type { SelectionTarget } from '../selection/selection';
-import { createCutaway, setCutawayActive, useShellCutaway, withoutGhosts } from './cutaway';
+import { createCutaway, setCutawayActive, setOutdoors, useShellCutaway, withoutGhosts } from './cutaway';
 import { FACILITY_BOXES, PLATFORM_HALVES, RAIL_Y, TRACK_Z, type HitBox, type Vec3 } from './layout';
 import { PlaceholderShell } from './Placeholders';
 import { blockerHits, blockerRoots, choosePick, registerPick } from './picking';
@@ -35,6 +35,7 @@ const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()?.();
   setCutawayActive(false);
+  setOutdoors(false);
 });
 
 const HIDDEN = [
@@ -323,8 +324,24 @@ describe('useShellCutaway', () => {
     expect(ghost().opacity).toBe(0.12);
   });
 
+  it('shows the street only outdoors, never in the cutaway (exterior culled indoors)', () => {
+    const { shell } = mount();
+    const street = () => shown(shell.meshes.get('SHELL-street')!);
+    loop.frame();
+    setOutdoors(false);
+    loop.frame();
+    expect(street()).toBe(false);
+    setOutdoors(true);
+    loop.frame();
+    expect(street()).toBe(true);
+    setCutawayActive(true);
+    loop.frame();
+    expect(street()).toBe(false);
+  });
+
   it('follows the mode after a StrictMode remount and restores on unmount', () => {
     const { shell, hook, ghost } = mount();
+    setOutdoors(true);
     loop.frame();
     for (let i = 0; i < 2; i++) {
       setCutawayActive(true);

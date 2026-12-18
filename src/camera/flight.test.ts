@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../scene/layout';
-import { easeInOutCubic, flightPath, FLY_IN_MS, inStation, PRESET_MS, roomOf } from './flight';
+import { easeInOutCubic, flightPath, FLY_IN_MS, inStation,
+  onStreet, PRESET_MS, roomOf } from './flight';
 import { FLY_IN_START, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
 const { overview, concourse, platform } = PRESETS;
@@ -53,6 +54,8 @@ describe('presets', () => {
       incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
       benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
       lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
+      'street-a': { eye: [-246, 20.5, 16], target: [-232, 18.6, 22.4] },
+      'street-b': { eye: [36, 19.3, 51], target: [33.6, 19.0, 40] },
     });
     expect(FLY_IN_START).toEqual({ eye: [-300, 80, 0], target: [-56.8, 18, 0] });
     expect(SAFE_Y).toBe(22);
@@ -79,6 +82,19 @@ describe('easeInOutCubic', () => {
     for (let i = 1; i <= 100; i++) {
       expect(easeInOutCubic(i / 100)).toBeGreaterThanOrEqual(easeInOutCubic((i - 1) / 100));
     }
+  });
+});
+
+describe('onStreet', () => {
+  it.each([
+    ['entrance A street view', PRESETS['street-a'].eye, true],
+    ['entrance B street view', PRESETS['street-b'].eye, true],
+    ['overview', overview.eye, false],
+    ['fly-in start', FLY_IN_START.eye, false],
+    ['above the box mid-way', [-100, 20, 0], false],
+    ['entrance A passage below the street', [-221, 9.6, 21], false],
+  ] as [string, Vec3, boolean][])('%s', (_, eye, street) => {
+    expect(onStreet(new Vector3(...eye))).toBe(street);
   });
 });
 

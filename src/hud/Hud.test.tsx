@@ -345,6 +345,21 @@ describe('Hud', () => {
     expect(document.documentElement.dataset['theme']).toBeUndefined();
   });
 
+  it('"Ikuti siang/malam simulasi" follows simulated sunrise and sunset (decision 109)', () => {
+    const { store } = mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Tema: Ikuti sistem' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: id['theme.follow_sim'] }));
+    expect(localStorage.getItem('theme')).toBe('sim');
+    act(() => store.receive(makeDelta(101, { sim_time: '18:30:00' })));
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    act(() => store.receive(makeDelta(102, { sim_time: '06:00:00' })));
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    fireEvent.click(screen.getByRole('button', { name: `Tema: ${id['theme.follow_sim']}` }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: id['theme.system'] }));
+    act(() => store.receive(makeDelta(103, { sim_time: '19:00:00' })));
+    expect(document.documentElement.dataset['theme']).toBeUndefined();
+  });
+
   it('mark links home, an icon link goes to the dashboard', () => {
     mount();
     const brand = screen.getByRole('link', { name: /^MRT3D Sim/ });
@@ -424,6 +439,8 @@ describe('Hud', () => {
       id['camera.lift'],
       id['camera.benches'],
       id['camera.scissors'],
+      id['camera.street_a'],
+      id['camera.street_b'],
     ]);
     const b = screen.getByRole('menuitemradio', { name: 'B' });
     expect(b.getAttribute('aria-checked')).toBe('true');

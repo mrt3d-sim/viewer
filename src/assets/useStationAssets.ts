@@ -105,6 +105,9 @@ export function useStationAssets(
         const crowd = Object.fromEntries(crowdEntries) as unknown as Record<CrowdId, Object3D[]>;
         applyLightmaps(shell, scene.environment);
         setShadows(shell, false, true);
+        // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
+        const street = shell.getObjectByName('SHELL-street');
+        if (street) setShadows(street, true, true);
         setShadows(signage, false, false);
         for (const p of Object.values(props)) setShadows(p, true, true);
         const assets: StationAssets = { mode: 'manifest', shell, signage, props, crowd, anchors: readAnchors(shell) };

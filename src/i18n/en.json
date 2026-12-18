@@ -83,7 +83,6 @@
   "theme.dark": "Dark",
   "theme.system": "Match system",
   "theme.follow_sim": "Follow simulated day/night",
-  "theme.follow_sim_hint": "Not available yet",
   "station.bhi.code": "BHI",
   "alerts.center": "Alerts",
   "camera.views": "Views",
@@ -213,5 +212,13 @@
   "closed.hint": "Outside operating hours. The next trains appear here once the station opens.",
   "strip.empty": "No trains in this time window yet. Blocks appear as trains reach the platform.",
   "station.menu": "Station: {name}",
-  "station.not_simulated": "not simulated yet"
+  "station.not_simulated": "not simulated yet",
+  "display.arriving": "Arriving at",
+  "display.this": "This station",
+  "display.next": "Next station",
+  "display.doors.right": "Doors open on the right",
+  "display.doors.left": "Doors open on the left",
+  "display.to": "To {name}",
+  "camera.street_a": "Entrance A, street",
+  "camera.street_b": "Entrance B, street"
 }

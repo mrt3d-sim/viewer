@@ -14,6 +14,8 @@ export const DETAIL_VIEWS: { id: PresetId; label: MessageKey }[] = [
   { id: 'lift', label: 'camera.lift' },
   { id: 'benches', label: 'camera.benches' },
   { id: 'scissors', label: 'camera.scissors' },
+  { id: 'street-a', label: 'camera.street_a' },
+  { id: 'street-b', label: 'camera.street_b' },
 ];
 
 /** The view of the first active incident whose facility has one; null disables "Ke insiden aktif". */

@@ -25,10 +25,24 @@ const GHOSTED = new Set([
   'SHELL-tactile',
 ]);
 const GHOST_OPACITY = 0.12;
+const STREET = 'SHELL-street';
 /** Their stair handrails and balustrades stay with the solid stairs; the railings round the floor openings go. */
 const RAILED = new Set(['SHELL-steel', 'SHELL-glass']);
 
 let active = false;
+let outdoors = false;
+
+/**
+ * The street and the sky are drawn (D1, E1): the eye is on the pavement or in an entrance passage, not in the cutaway
+ * and not on the concourse or the platform, where the street lies above the ceiling (exterior culled indoors).
+ */
+export function setOutdoors(next: boolean): void {
+  outdoors = next;
+}
+
+export function outdoorsActive(): boolean {
+  return outdoors;
+}
 
 /** The mode the camera rig wants for the frame about to be rendered. */
 export function setCutawayActive(next: boolean): void {
@@ -57,6 +71,8 @@ export function withoutGhosts(render: () => void): void {
 
 export interface Cutaway {
   set(open: boolean): void;
+  /** SHELL-street (entrances, pavement, road) outside the cutaway; the cutaway hides it anyway. */
+  street(on: boolean): void;
   dispose(): void;
 }
 
@@ -98,11 +114,13 @@ export function createCutaway(shell: Object3D): Cutaway {
     return clone;
   };
   const roofs: { object: Object3D; visible: boolean }[] = [];
+  const streets: Object3D[] = [];
   const ghosts: { mesh: Mesh; solid: Material | Material[]; faint: Material | Material[] }[] = [];
   const railed: { geometry: BufferGeometry; count: number }[] = [];
   shell.updateWorldMatrix(true, true);
   shell.traverse((object) => {
     if (HIDDEN.has(object.name)) roofs.push({ object, visible: object.visible });
+    if (object.name === STREET) streets.push(object);
     if (RAILED.has(object.name)) {
       object.traverse((child) => {
         const mesh = child as Mesh;
@@ -119,10 +137,11 @@ export function createCutaway(shell: Object3D): Cutaway {
   });
 
   let open = false;
+  let streetOn = true;
   const set = (next: boolean): void => {
     if (next === open) return;
     open = next;
-    for (const { object, visible } of roofs) object.visible = !next && visible;
+    for (const { object, visible } of roofs) object.visible = !next && visible && (object.name !== STREET || streetOn);
     for (const { geometry, count } of railed) geometry.setDrawRange(0, next ? count : Infinity);
     for (const { mesh, solid, faint } of ghosts) {
       mesh.material = next ? faint : solid;
@@ -131,10 +150,18 @@ export function createCutaway(shell: Object3D): Cutaway {
     }
   };
 
+  const street = (on: boolean): void => {
+    if (on === streetOn) return;
+    streetOn = on;
+    for (const object of streets) object.visible = on && !open;
+  };
+
   return {
     set,
+    street,
     dispose() {
       set(false);
+      street(true);
       for (const clone of clones.values()) clone.dispose();
     },
   };
@@ -162,7 +189,9 @@ export function useShellCutaway(root: RefObject<Object3D | null>, shell: Object3
   useFrame(() => {
     const s = state.current;
     if (!s) return;
-    if (s.drawnSolid) s.cutaway.set(active);
-    else s.drawnSolid = true;
+    if (s.drawnSolid) {
+      s.cutaway.set(active);
+      s.cutaway.street(outdoors);
+    } else s.drawnSolid = true;
   });
 }

@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { StationFacilityId } from './assets/facilityIds';
-import type { PresetId } from './camera/presets';
+import type { CameraPose, PresetId } from './camera/presets';
 import { escalatorSteps } from './scene/Escalators';
 import type { AssetsMode } from './scene/StationCanvas';
 import type { Track } from './scene/layout';
@@ -38,6 +38,8 @@ export interface ViewerTestHooks {
   camera(): { eye: [number, number, number]; dir: [number, number, number] };
   /** Flies to a preset, including those no menu offers (a facility's view before its incident). */
   preset(id: PresetId): void;
+  /** Flies to any pose: framing checks and screenshots of views no menu offers. */
+  look(pose: CameraPose): void;
 }
 
 declare global {
@@ -58,6 +60,7 @@ interface Props {
   ready: boolean;
   assetsMode: AssetsMode;
   onPreset: (id: PresetId) => void;
+  onLook: (pose: CameraPose) => void;
 }
 
 /** In-canvas, for the camera and the frame loop. App mounts it only when `config.testHooks`. */
@@ -119,6 +122,7 @@ export function TestHooks(props: Props) {
       },
       camera: () => ({ eye: camera.position.toArray(), dir: camera.getWorldDirection(new Vector3()).toArray() }),
       preset: (id: PresetId) => latest.current.onPreset(id),
+      look: (pose: CameraPose) => latest.current.onLook(pose),
     });
     Object.defineProperty(window, '__viewer', { value: hooks, configurable: true });
     return () => {

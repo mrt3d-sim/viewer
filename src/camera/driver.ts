@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import { flightPath, inStation } from './flight';
+import { flightPath, inStation, onStreet } from './flight';
 import type { Vec3 } from '../scene/layout';
 import type { CameraPose } from './presets';
 
@@ -21,7 +21,7 @@ export interface RigControls {
 
 export interface CameraDriver {
   readonly flying: boolean;
-  /** Open on every flight and wherever the eye is not inside one of the station's rooms. */
+  /** Open on every flight and wherever the eye is neither in one of the station's rooms nor on the street by A or B. */
   readonly cutaway: boolean;
   flyTo(to: CameraPose, durationMs: number): void;
   /** A short straight eased move (toolbar, keys, orbit) that leaves the cutaway to the room the eye is in. */
@@ -93,7 +93,7 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
       return flight !== null;
     },
     get cutaway() {
-      return (flight !== null && !flight.glide) || !inStation(camera.position);
+      return (flight !== null && !flight.glide) || (!inStation(camera.position) && !onStreet(camera.position));
     },
     flyTo(to, durationMs) {
       // Choosing the preset the camera is on is no flight, so the cutaway does not open for it.
