@@ -50,8 +50,8 @@ auto-reconnects, resyncing from the snapshot (VIEW-14).
 ## Rules
 
 - No credentials in any file, prompt, commit or log. No internal systems or non-public data.
-- Data only from public https://www.jakartamrt.co.id or cited public sources; every seed value has a
-  source URL or is labeled `assumption`. Never use Bundaran HI "Tentang Stasiun"/Metromini content.
+- Data only from public https://www.jakartamrt.co.id, https://bisnis.jakartamrt.co.id (decision 127)
+  or cited public sources; every seed value has a source URL or is labeled `assumption`. Never use Bundaran HI "Tentang Stasiun"/Metromini content.
 - The disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated." shows
   verbatim on the splash and HUD, visible without scrolling at 1280×800 and 1440×900 (NFR-10).
 - UI copy Bahasa Indonesia first, English toggle, no hard-coded UI text (NFR-09).
