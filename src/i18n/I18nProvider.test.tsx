@@ -63,6 +63,11 @@ describe('I18nProvider', () => {
     setup();
     const button = screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' });
     expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    // Decision 143: flag only; the name is the accessible name and the tooltip, the menu keeps flag + endonym.
+    expect(button.querySelector('svg.flag')).not.toBeNull();
+    expect(button.querySelector('.tip')).toHaveTextContent('Bahasa: Bahasa Indonesia');
+    expect(button.querySelector('.tool-label')).toHaveAttribute('aria-hidden', 'true');
+    expect(button).not.toHaveAttribute('title');
     button.focus();
     await userEvent.keyboard('{ArrowDown}');
     expect(button).toHaveAttribute('aria-expanded', 'true');
@@ -70,6 +75,7 @@ describe('I18nProvider', () => {
     expect(idItem).toHaveFocus();
     expect(idItem).toHaveAttribute('aria-checked', 'true');
     expect(idItem).toHaveAttribute('lang', 'id');
+    expect(idItem.querySelector('svg.flag')).not.toBeNull();
     expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('lang', 'en');
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitemradio', { name: 'English' })).toHaveFocus();
@@ -78,6 +84,7 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('lang')).toHaveTextContent('en');
     const enButton = screen.getByRole('button', { name: 'Language: English' });
     expect(enButton).toHaveFocus();
+    expect(enButton.querySelector('.tip')).toHaveTextContent('Language: English');
   });
 
   it('language menu: Escape closes without a change and returns focus', async () => {

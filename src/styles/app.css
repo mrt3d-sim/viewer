@@ -326,8 +326,48 @@ input {
   transform: rotate(180deg);
 }
 
-.theme-button .menu-chevron {
+.theme-button .menu-chevron,
+.lang-button .menu-chevron {
   display: none;
+}
+
+/* Decision 143: the flag-only language button names its language in a tooltip, on hover and on keyboard focus. Out of layout until shown. */
+.tip {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  display: none;
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: var(--z-menu);
+}
+
+.header-control:hover > .tip,
+.header-control:focus-visible > .tip {
+  display: block;
+  animation: header-tip-in var(--dur-fast) var(--ease-enter) 300ms both;
+}
+
+.header-control:focus-visible > .tip {
+  animation-delay: 0ms;
+}
+
+.header-control[aria-expanded='true'] > .tip {
+  display: none;
+}
+
+@keyframes header-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .tool-label {
@@ -2437,10 +2477,6 @@ kbd {
   .station-name {
     display: none;
   }
-
-  .lang-button > span {
-    display: none;
-  }
 }
 
 @media (width < 900px) {
@@ -2523,9 +2559,12 @@ kbd {
     min-height: 44px;
   }
 
-  .header-tools .lang-button > span,
   .header-tools .tool-label {
     display: inline;
+  }
+
+  .header-tools .header-control > .tip {
+    display: none;
   }
 
   .header-tools > *,

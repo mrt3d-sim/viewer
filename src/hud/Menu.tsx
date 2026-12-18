@@ -76,6 +76,8 @@ export interface MenuItem<T extends string> {
 interface MenuProps<T extends string> {
   /** Accessible name of the trigger, e.g. "Bahasa: Bahasa Indonesia". */
   label: string;
+  /** Shows `label` as a tooltip on hover and keyboard focus, in place of the browser's `title` (which never shows on focus). */
+  tip?: boolean;
   /** Visible trigger content. */
   trigger: ReactNode;
   triggerClass: string;
@@ -89,7 +91,7 @@ interface MenuProps<T extends string> {
 }
 
 /** Menu button with `menuitemradio` items (WAI-ARIA menu button): Enter/Space/↓ open, arrows move, Enter selects, Esc closes. */
-export function Menu<T extends string>({ label, trigger, triggerClass, items, value, onSelect, footer, className }: MenuProps<T>) {
+export function Menu<T extends string>({ label, tip = false, trigger, triggerClass, items, value, onSelect, footer, className }: MenuProps<T>) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -133,7 +135,7 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
         type="button"
         className={triggerClass}
         aria-label={label}
-        title={label}
+        title={tip ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
@@ -147,6 +149,11 @@ export function Menu<T extends string>({ label, trigger, triggerClass, items, va
       >
         {trigger}
         <ChevronDown className="menu-chevron" size={16} aria-hidden="true" />
+        {tip ? (
+          <span className="tip" aria-hidden="true">
+            {label}
+          </span>
+        ) : null}
       </button>
       {open ? (
         <div className="menu" role="menu" id={id} aria-label={label} onKeyDown={onMenuKey}>
