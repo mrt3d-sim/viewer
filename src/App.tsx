@@ -109,7 +109,7 @@ function Shell() {
                 offsetY={config.capture ? 0 : shift.y}
               />
               <PopupTracker />
-              <SelectionOutline />
+              <SelectionOutline capture={config.capture} />
               {config.testHooks ? (
                 <TestHooks
                   ready={ready}

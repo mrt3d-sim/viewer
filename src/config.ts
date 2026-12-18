@@ -11,6 +11,8 @@ export interface AppConfig {
   testHooks: boolean;
   /** `?capture=1`: HUD hidden but the disclaimer, dpr 2, one deterministic orbit (decision 75). */
   capture: boolean;
+  /** `?fixture=pm`: mock mode plays the 16:29–16:41 recording instead of the AM peak (decision 150, capture). */
+  pmFixture: boolean;
   /** `?focus=<facility id | train id>`: the object to fly to after loading. Only id-shaped; not yet known to exist. */
   focus: string | null;
 }
@@ -52,6 +54,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     mockRate: parseMockRate(search),
     testHooks: new URLSearchParams(search).get('testHooks') === '1',
     capture,
+    pmFixture: new URLSearchParams(search).get('fixture') === 'pm',
     // The capture orbit always starts from the overview (decision 75).
     focus: capture ? null : parseFocus(search),
   };

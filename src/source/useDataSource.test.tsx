@@ -15,6 +15,7 @@ const base: AppConfig = {
   mockRate: 1,
   testHooks: false,
   capture: false,
+  pmFixture: false,
   focus: null,
 };
 
@@ -62,6 +63,8 @@ describe('useDataSource', () => {
     render(<Probe config={{ ...base, mockMode: true }} store={store} />);
     expect(store.getState().connection).toBe('mock');
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('mock/bhi-weekday-am-peak.ndjson'));
+    render(<Probe config={{ ...base, mockMode: true, pmFixture: true }} store={createStationStore()} />);
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringContaining('mock/bhi-weekday-pm-1630.ndjson'));
   });
 
   it('mock mode warns when the fixture request is not ok', async () => {

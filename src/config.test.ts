@@ -13,6 +13,7 @@ describe('readConfig', () => {
       mockRate: 1,
       testHooks: false,
       capture: false,
+      pmFixture: false,
       focus: null,
     });
   });
@@ -59,6 +60,12 @@ describe('readConfig', () => {
       expect(readConfig({}, search).focus).toBeNull();
     },
   );
+
+  it('plays the 16:30 fixture only for fixture=pm', () => {
+    expect(readConfig({}, '?capture=1&fixture=pm').pmFixture).toBe(true);
+    expect(readConfig({}, '?fixture=am').pmFixture).toBe(false);
+    expect(readConfig({}, '').pmFixture).toBe(false);
+  });
 
   it('capture mode ignores focus', () => {
     expect(readConfig({}, '?capture=1&focus=ESC-P2').focus).toBeNull();

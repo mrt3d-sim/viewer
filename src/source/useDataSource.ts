@@ -6,6 +6,8 @@ import { createFixtureSource } from './fixtureSource';
 import { createWsSource } from './wsSource';
 
 const FIXTURE_FILE = 'mock/bhi-weekday-am-peak.ndjson';
+/** Recorded with `../simulator`: `--seed 42 --day-type weekday --start 16:29:00 --until 16:41:00 --fast` (decision 150). */
+const PM_FIXTURE_FILE = 'mock/bhi-weekday-pm-1630.ndjson';
 
 async function loadFixture(url: string): Promise<string> {
   const r = await fetch(url);
@@ -15,12 +17,12 @@ async function loadFixture(url: string): Promise<string> {
 
 /** Starts the configured source; returns its retry action ("Coba lagi"). */
 export function useDataSource(config: AppConfig, store: StationStore): () => void {
-  const { mockMode, mockRate, wsUrl } = config;
+  const { mockMode, mockRate, wsUrl, pmFixture } = config;
   const current = useRef<DataSource | null>(null);
   useEffect(() => {
     const source = mockMode
       ? createFixtureSource({
-          load: () => loadFixture(`${import.meta.env.BASE_URL}${FIXTURE_FILE}`),
+          load: () => loadFixture(`${import.meta.env.BASE_URL}${pmFixture ? PM_FIXTURE_FILE : FIXTURE_FILE}`),
           store,
           rate: mockRate,
         })
@@ -31,6 +33,6 @@ export function useDataSource(config: AppConfig, store: StationStore): () => voi
       source.stop();
       current.current = null;
     };
-  }, [mockMode, mockRate, wsUrl, store]);
+  }, [mockMode, mockRate, wsUrl, pmFixture, store]);
   return useCallback(() => current.current?.retry(), []);
 }

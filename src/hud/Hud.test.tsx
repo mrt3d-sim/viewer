@@ -25,6 +25,7 @@ const config: AppConfig = {
   mockRate: 1,
   testHooks: false,
   capture: false,
+  pmFixture: false,
   focus: null,
 };
 

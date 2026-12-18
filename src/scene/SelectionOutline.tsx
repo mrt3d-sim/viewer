@@ -9,6 +9,7 @@ import { insideBox } from '../trains/trackMath';
 import { cutawayActive, withoutGhosts } from './cutaway';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 import { TOKENS } from '../styles/tokens';
+import { useTheme } from '../theme/theme';
 
 /** DESIGN "Selection": light `--accent`, 3.34:1 on the platform floor. */
 export const OUTLINE_COLOR = TOKENS.light.accent;
@@ -62,9 +63,12 @@ function seeThroughGhosts(fx: OutlineEffect): () => void {
  * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
  * get the dim OUTLINE_HIDDEN_COLOR. The selection is synced per frame (moving cars enter/leave the box). The composer
  * renders to a target, which skips the renderer's tone mapping, so ACES is applied here as the last effect.
+ * Light capture (decision 150) uses Khronos PBR Neutral instead: ACES lifts the white ghost shell toward the pale sky,
+ * Neutral keeps it white against a deeper sky. Chosen by eye; the app and the dark capture keep ACES.
  */
-export function SelectionOutline() {
+export function SelectionOutline({ capture = false }: { capture?: boolean }) {
   const selection = useSelectionStore();
+  const { resolved } = useTheme();
   const effect = useRef<OutlineEffect>(null);
   const cache = useRef({ keys: '', pickV: -1, outlineV: -1, roots: [] as OutlineRoot[] });
   const cutaway = useRef(false);
@@ -118,7 +122,7 @@ export function SelectionOutline() {
         edgeStrength={2}
         xRay
       />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <ToneMapping mode={capture && resolved === 'light' ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   );
 }

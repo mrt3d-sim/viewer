@@ -106,12 +106,18 @@ closes any other that is open (`useDismiss`, one shared registry), also when it 
 
 ## Capture (`?capture=1`)
 
-`node scripts/capture.ts <viewerUrl> [outDir]` against a mock build records the fly-in and one 24 s orbit at
-dpr 2 into a 1280×720 webm in the light colour scheme; a dark capture records `?capture=1&theme=dark` the same way. The HUD is hidden
-but the disclaimer, which is the bottom 32 px of every frame (64 px in a dpr-2 still): `crop=1280:688:0:0`
-removes it. For a clean 1280×720 clip without scaling, record a 1280×752 viewport and crop the top 1280×720
-(`crop=1280:720:0:0`), which leaves the 32 px bar out. Tone mapping is the app's (ACES via the effect composer,
-exposure 1); the overview stands in the sky of the recording's `sim_time`.
+`node scripts/capture.ts <viewerUrl> [outDir]` against a mock build (`VITE_MOCK_MODE=true`, ffmpeg on `PATH`) records
+light and dark in one run, at dpr 2 in a 1280×752 viewport: the fly-in and one 24 s orbit. The HUD is hidden but the
+disclaimer, the bottom 32 px of every frame. Per theme it writes the raw webm, the hero clips (mp4 and webm, the last
+28 s cropped to the top 1280×720, without the bar), three dpr-2 stills (2560×1440, also without the bar) and the
+README screenshots (1280×800 with the HUD); plus `demo-light.gif` (8 s of the light orbit, 800×470, bar included).
+Default folder `work/capture` (gitignored); the GIF and the four screenshots go to `docs/media/` by hand.
+
+Time: `?fixture=pm` plays `public/mock/bhi-weekday-pm-1630.ndjson` instead of the AM peak recording, so clock, sky and
+trains agree at about 16:30. It is recorded with the simulator (`go run ./cmd/simulator --record <file> --seed 42
+--day-type weekday --start 16:29:00 --until 16:41:00 --multiplier 1 --fast` in `../simulator`) and lives only here;
+`pnpm sync:upstream` does not touch it. Tone mapping is the app's ACES via the effect composer (exposure 1), except
+the light capture, which uses Khronos PBR Neutral so the white ghost shell keeps its contrast against the sky.
 
 ## Station assets and placeholder mode
 
