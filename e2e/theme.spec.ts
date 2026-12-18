@@ -1,5 +1,17 @@
 import type { Page } from '@playwright/test';
-import { expect, goPreset, gotoViewer, openViewer, pixels, serveFixture, snapshotAt, test, waitHooks } from './helpers';
+import {
+  expect,
+  goPreset,
+  gotoViewer,
+  installDrawSwitch,
+  openViewer,
+  pixels,
+  serveFixture,
+  snapshotAt,
+  stopDrawing,
+  test,
+  waitHooks,
+} from './helpers';
 
 const bg = { light: 'rgb(242, 244, 243)', dark: 'rgb(16, 21, 20)' } as const;
 
@@ -55,7 +67,10 @@ const sampleMix = (page: Page, to: number) =>
 
 test('a theme change cross-fades the page and the 3D colours over 200 ms; the first paint does not', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
+  // CI's software renderer takes longer than the fade per frame: skip WebGL draws so frames sample the 200 ms.
+  await installDrawSwitch(page);
   await openViewer(page);
+  await stopDrawing(page);
   // First paint: already dark, no fade.
   expect(await page.evaluate(() => window.__viewer!.themeMix())).toBe(1);
   await page.evaluate(() => {
