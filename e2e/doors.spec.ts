@@ -1,10 +1,12 @@
 import type { Train } from '../src/contracts/types';
+import { PRESETS } from '../src/camera/presets';
 import { PSD_BAYS, psdBayCentres, TRACK_Z } from '../src/scene/layout';
 import {
   expect,
   goPreset,
   NARROW_VIEWPORTS,
   openViewer,
+  pickView,
   serveFixture,
   snapshotAt,
   test,
@@ -81,3 +83,30 @@ for (const viewport of [...VIEWPORTS, NARROW_VIEWPORTS[0]!]) {
     await page.screenshot({ path: info.outputPath(`doors-${viewport.width}x${viewport.height}.png`) });
   });
 }
+
+test('"Dalam kereta" stands in a docked car with its platform-side doors open (decision 138)', async ({ page }, info) => {
+  await page.setViewportSize(VIEWPORTS[0]!);
+  await serveFixture(page, [STOPPED]);
+  await openViewer(page);
+  await expect.poll(() => page.evaluate((id) => window.__viewer!.doorLeaves(id).length, A!.id)).toBeGreaterThan(0);
+  await pickView(page, 'train-1');
+  const eye = PRESETS['train-1'].eye;
+  await expect
+    .poll(async () => {
+      const at = (await page.evaluate(() => window.__viewer!.camera())).eye;
+      return Math.hypot(at[0]! - eye[0], at[1]! - eye[1], at[2]! - eye[2]);
+    }, { message: 'camera in the saloon of track 1', timeout: 30_000 })
+    .toBeLessThan(0.05);
+  // Inside the car body (3.0 m wide around the track centre, below its roof).
+  expect(Math.abs(eye[2] - TRACK_Z[1])).toBeLessThan(1.2);
+  await page.screenshot({ path: info.outputPath('inside-train.png') });
+});
+
+test('"Dalam kereta" is disabled with its reason while no train stands at the platform', async ({ page }) => {
+  await serveFixture(page, [{ ...BASE, trains: BASE.trains.map((t) => ({ ...t, state: 'arriving' }) as Train) }]);
+  await openViewer(page);
+  await page.locator('.cam-tool[aria-keyshortcuts="V"]').click();
+  const item = page.locator('.views-menu [data-view="train-1"]');
+  await expect(item).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.views-menu')).toContainText('Tidak ada kereta yang berhenti dengan pintu terbuka di peron.');
+});

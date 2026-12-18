@@ -441,7 +441,14 @@ describe('Hud', () => {
       id['camera.scissors'],
       id['camera.street_a'],
       id['camera.street_b'],
+      id['camera.train'],
     ]);
+    // No snapshot: no train stands at the platform, so "Dalam kereta" is disabled and says why.
+    const train = screen.getByRole('menuitemradio', { name: id['camera.train'] });
+    expect(train.getAttribute('aria-disabled')).toBe('true');
+    expect(menu).toHaveTextContent(id['camera.train.none']);
+    fireEvent.click(train);
+    expect(picked).toEqual([]);
     const b = screen.getByRole('menuitemradio', { name: 'B' });
     expect(b.getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(b);

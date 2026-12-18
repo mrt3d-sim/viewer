@@ -90,6 +90,8 @@
   "camera.group.entrances": "Pintu masuk",
   "camera.group.detail": "Detail",
   "camera.to_incident": "Ke insiden aktif",
+  "camera.train": "Dalam kereta",
+  "camera.train.none": "Tidak ada kereta yang berhenti dengan pintu terbuka di peron.",
   "camera.to_incident.none": "Tidak ada insiden aktif dengan tampilan kamera.",
   "camera.zoom_in": "Perbesar",
   "camera.zoom_out": "Perkecil",

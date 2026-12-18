@@ -16,7 +16,9 @@ export type PresetId =
   | 'benches'
   | 'lift'
   | 'street-a'
-  | 'street-b';
+  | 'street-b'
+  | 'train-1'
+  | 'train-2';
 
 export interface CameraPose {
   eye: Vec3;
@@ -54,6 +56,10 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Assets handoff batch 3 "Camera ideas": entrance A (canopy) from the pavement, entrance B's west arm (portal).
   'street-a': { eye: [-246, 20.5, 16], target: [-232, 18.6, 22.4] },
   'street-b': { eye: [36, 19.3, 51], target: [33.6, 19.0, 40] },
+  // Decision 138, "Dalam kereta": in the saloon of the middle car at world x 0…20 (a docked consist is centred on x 0,
+  // trackMath STOP_POSITION_M), standing by the far wall and looking along the car at the open platform-side doors.
+  'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
+  'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
 };
 
 /** Facilities whose alert toast flies to a view of them: the demo incident (decision 91). */

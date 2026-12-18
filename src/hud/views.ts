@@ -1,5 +1,6 @@
 import { FACILITY_PRESET, type PresetId } from '../camera/presets';
 import type { Snapshot } from '../contracts/types';
+import { trainDoorsOpen } from '../trains/doors';
 import type { MessageKey } from '../i18n/I18nProvider';
 
 /** Views menu groups (DESIGN "Views menu"); Utama carries keys 1–4. */
@@ -23,6 +24,14 @@ export function activeIncidentView(s: Snapshot | null): PresetId | null {
   for (const i of s?.incidents ?? []) {
     const view = i.cleared_at || !i.facility_id ? undefined : FACILITY_PRESET[i.facility_id];
     if (view) return view;
+  }
+  return null;
+}
+
+/** "Dalam kereta" (decision 138): the view inside the train stopped with its doors open, track 1 first; null disables it. */
+export function dockedTrainView(s: Snapshot | null): PresetId | null {
+  for (const track of [1, 2] as const) {
+    if (s?.trains.some((t) => t.track === track && trainDoorsOpen(t.state))) return `train-${track}`;
   }
   return null;
 }

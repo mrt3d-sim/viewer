@@ -8,18 +8,21 @@ import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS } from './views';
 const INCIDENT_KEY = 'I';
 
 /**
- * Grouped views menu (DESIGN "Views menu"): Utama 1–4, Pintu masuk A–F, Detail, "Ke insiden aktif". All items are one
+ * Grouped views menu (DESIGN "Views menu"): Utama 1–4, Pintu masuk A–F, Detail with "Dalam kereta", "Ke insiden aktif". All items are one
  * arrow-key ring in reading order; the current view is checked and choosing it again flies back to it.
  */
 export function ViewsMenu({
   id,
   current,
   incident,
+  train,
   onPick,
 }: {
   id: string;
   current: PresetId | null;
   incident: PresetId | null;
+  /** "Dalam kereta" for the docked train's track; null when no train stands with its doors open. */
+  train: PresetId | null;
   onPick(view: PresetId): void;
 }) {
   const { t } = useI18n();
@@ -92,7 +95,9 @@ export function ViewsMenu({
       </h3>
       <div role="group" aria-label={t('camera.group.detail')} className="views-grid">
         {DETAIL_VIEWS.map((v) => item(v.id, t(v.label)))}
+        {item(train ?? 'train-1', t('camera.train'), undefined, undefined, train === null)}
       </div>
+      {train === null ? <p className="menu-hint views-hint">{t('camera.train.none')}</p> : null}
       <hr />
       <div
         role="menuitem"

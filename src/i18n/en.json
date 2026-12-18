@@ -90,6 +90,8 @@
   "camera.group.entrances": "Entrances",
   "camera.group.detail": "Detail",
   "camera.to_incident": "Go to active incident",
+  "camera.train": "Inside the train",
+  "camera.train.none": "No train is stopped at the platform with its doors open.",
   "camera.to_incident.none": "No active incident with a camera view.",
   "camera.zoom_in": "Zoom in",
   "camera.zoom_out": "Zoom out",

@@ -8,7 +8,7 @@ import { keyAction } from './keys';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
 import { setShortcuts, useShortcutsOn } from './shortcuts';
-import { activeIncidentView, MAIN_VIEWS } from './views';
+import { activeIncidentView, dockedTrainView, MAIN_VIEWS } from './views';
 import { ViewsMenu } from './ViewsMenu';
 
 function prefersReducedMotion(): boolean {
@@ -86,6 +86,7 @@ export function CameraToolbar({
   const { t } = useI18n();
   const keysOn = useShortcutsOn();
   const incident = useStation((s) => activeIncidentView(s.station?.snapshot ?? null));
+  const train = useStation((s) => dockedTrainView(s.station?.snapshot ?? null));
   const [views, setViews] = useState(false);
   const [sheet, setSheet] = useState(false);
   const viewsId = useId();
@@ -203,7 +204,7 @@ export function CameraToolbar({
               menu={{ open: views, controls: viewsId }}
               onClick={() => setViews((o) => !o)}
             />
-            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} onPick={pick} /> : null}
+            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} train={train} onPick={pick} /> : null}
           </div>
         </div>
         <div className="cam-group">
