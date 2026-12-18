@@ -338,7 +338,11 @@ describe('Hud', () => {
 
   it('theme menu persists the choice and sets data-theme', () => {
     mount();
-    fireEvent.click(screen.getByRole('button', { name: 'Tema: Ikuti sistem' }));
+    const button = screen.getByRole('button', { name: 'Tema: Ikuti sistem' });
+    // Decision 156: the app-drawn tooltip, not the native title.
+    expect(button.querySelector('.tip')).toHaveTextContent('Tema: Ikuti sistem');
+    expect(button).not.toHaveAttribute('title');
+    fireEvent.click(button);
     fireEvent.click(screen.getByRole('menuitemradio', { name: id['theme.dark'] }));
     expect(document.documentElement.dataset['theme']).toBe('dark');
     expect(localStorage.getItem('theme')).toBe('dark');

@@ -34,6 +34,7 @@ export function ThemeMenu() {
   return (
     <Menu
       label={t('theme.menu', { name: t(current.label) })}
+      tip
       triggerClass="header-control theme-button"
       trigger={
         <>
