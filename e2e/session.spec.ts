@@ -27,10 +27,11 @@ async function signIn(page: Page, login: Login, state: 'valid' | 'expired' | 'go
   ]);
 }
 
-/** Opens the viewer on a stream that stands still; `sent` holds every request to auth and the api, `errors` every line of the console. */
+/** Opens the viewer on a stream that stands still; `sent` holds every request to auth and the api, `errors` the errors in the console. */
 async function open(page: Page, { lang = 'id', query = {} }: { lang?: 'id' | 'en'; query?: Record<string, string | number> } = {}) {
   const seen = { sent: [] as string[], sockets: [] as WebSocketRoute[], errors: [] as string[] };
-  page.on('console', (m) => m.type() === 'error' && seen.errors.push(m.text()));
+  // Without the assets repo (CI) the manifest is a 404: the placeholder scene, not a matter of the session.
+  page.on('console', (m) => m.type() === 'error' && !m.location().url.endsWith('/assets/manifest.json') && seen.errors.push(m.text()));
   page.on('request', (r) => {
     const { pathname } = new URL(r.url());
     if (pathname.startsWith('/v1/') || pathname.startsWith('/api/')) seen.sent.push(`${r.method()} ${pathname}`);
