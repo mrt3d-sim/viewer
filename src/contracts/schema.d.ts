@@ -368,7 +368,7 @@ export interface components {
          * @description Stable error / reject reason key (API-07, API-08, API-11, SIM-22). Keys may be added in any version; clients show a generic rejection for a key they do not know.
          * @enum {string}
          */
-        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure" | "delay_past_service_end";
+        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "auth_unavailable" | "unauthenticated" | "token_stale" | "permission_denied" | "origin" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure" | "delay_past_service_end";
         /** @enum {string} */
         CommandName: "set_speed" | "pause" | "resume" | "jump" | "set_day_type" | "inject_incident" | "clear_incident" | "reset" | "return_to_realtime";
         /**
@@ -704,6 +704,24 @@ export interface components {
         };
     };
     responses: {
+        /** @description No access token, or one that no longer counts; refresh the session or sign in (API-16) */
+        Unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description The account may not control the simulation, or the call comes from a foreign origin (API-16) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
         /** @description Invalid input (API-08) */
         BadRequest: {
             headers: {
@@ -771,18 +789,12 @@ export interface components {
                 "application/json": components["schemas"]["ErrorBody"];
             };
         };
-        /** @description Message broker unavailable; command not sent */
+        /** @description Message broker unavailable, or no public keys of `auth` to check the token with; command not sent */
         Unavailable: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
-                /**
-                 * @example {
-                 *       "reason": "broker_unavailable",
-                 *       "message": "rabbitmq connection is down"
-                 *     }
-                 */
                 "application/json": components["schemas"]["ErrorBody"];
             };
         };
@@ -1221,6 +1233,8 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];
@@ -1252,6 +1266,8 @@ export interface operations {
                     "application/json": components["schemas"]["ControlResult"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];
@@ -1283,6 +1299,8 @@ export interface operations {
                     "application/json": components["schemas"]["ControlResult"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];
@@ -1324,6 +1342,8 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];
@@ -1355,6 +1375,8 @@ export interface operations {
                     "application/json": components["schemas"]["ControlResult"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];
@@ -1396,6 +1418,8 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];
@@ -1433,6 +1457,8 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];
@@ -1471,6 +1497,8 @@ export interface operations {
                     "application/json": components["schemas"]["ControlResult"];
                 };
             };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
@@ -1516,6 +1544,8 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
             503: components["responses"]["Unavailable"];

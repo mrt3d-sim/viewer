@@ -15,7 +15,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "sync:upstream": "node scripts/sync-upstream.ts",
-    "gen:types": "openapi-typescript ../platform/contracts/openapi.yaml -o src/contracts/schema.d.ts"
+    "gen:types": "openapi-typescript ../platform/contracts/openapi.yaml -o src/contracts/schema.d.ts && openapi-typescript ../platform/contracts/auth/openapi.yaml -o src/contracts/auth-schema.d.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",
