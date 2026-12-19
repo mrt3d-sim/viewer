@@ -70,7 +70,7 @@ export interface paths {
         };
         /**
          * The sign-in page
-         * @description Where every app sends a person to sign in. Someone who is signed in already goes straight back.
+         * @description Where the dashboard and the admin send a person to sign in. Someone who is signed in already goes straight back.
          */
         get: operations["openSignIn"];
         put?: never;
@@ -90,7 +90,7 @@ export interface paths {
         };
         /**
          * Who is signed in
-         * @description Answers 200 for everyone, so that a visitor is not an error. `expired` means the access token has run out, or was made before a change of rights, and a refresh will probably succeed: call `refreshSession`, then ask again. Roles and permissions are read from the database, not from the token.
+         * @description Answers 200 for everyone, so that a visitor is not an error. `expired` means the access token has run out, or was made before a change of rights or credentials, and a refresh will probably succeed: call `refreshSession`, then ask again. Roles and permissions are read from the database, not from the token.
          */
         get: operations["getSession"];
         put?: never;
@@ -152,7 +152,7 @@ export interface paths {
         put?: never;
         /**
          * End the session
-         * @description For a form in the header of every app. Ends the session, clears the cookies and shows the signed-out page with a link back to `return_to`. Signing out twice is not an error.
+         * @description For a form in the account menu. Ends the session, clears the cookies and shows the signed-out page with a link back to `return_to`. Signing out twice is not an error.
          */
         post: operations["signOut"];
         delete?: never;
