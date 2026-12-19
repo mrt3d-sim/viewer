@@ -2,8 +2,7 @@
 
 The 3D view of MRT3D Sim: a simulated Bundaran HI MRT station in the browser, with trains, crowds and incidents.
 
-> **Concept/demo — not an official MRT Jakarta product; data simulated.**
-> Konsep/demo — bukan produk resmi MRT Jakarta; data disimulasikan.
+> **Concept/demo — not an official MRT Jakarta product. All operational data is simulated.**
 
 ![MRT3D Sim — simulated Bundaran HI station, 3D view](docs/media/demo-light.gif)
 

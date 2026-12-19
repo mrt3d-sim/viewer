@@ -1,6 +1,6 @@
 # Notes: viewer
 
-> Concept/demo — not an official MRT Jakarta product; data simulated.
+> Concept/demo — not an official MRT Jakarta product. All operational data is simulated.
 
 Reference detail behind the [README](../README.md). Numbers such as VIEW-04 or NFR-10, and the names PRD, DESIGN and ADR,
 point to documents in the private companion repo `platform` (members only).

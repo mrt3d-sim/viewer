@@ -4,8 +4,8 @@
 
 Browser 3D simulation of the Bundaran HI MRT station: trains on both platforms, crowd
 density, clickable trains/platforms/facilities with live stats, in-scene alerts and a HUD. Reads the
-same WebSocket stream as the dashboard. Concept/demo — not an official MRT Jakarta product; data
-simulated.
+same WebSocket stream as the dashboard. Concept/demo — not an official MRT Jakarta product. All
+operational data is simulated.
 
 ## Stack
 
