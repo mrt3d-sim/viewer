@@ -4,6 +4,7 @@ import {
   goPreset,
   gotoViewer,
   installDrawSwitch,
+  nextFrames,
   openViewer,
   pixels,
   serveFixture,
@@ -139,3 +140,26 @@ for (const [time, sky] of [['12:00:00', 'blue'], ['17:58:00', 'warm']] as const)
     else expect(r! - b!, `rgb ${r}, ${b}`).toBeGreaterThan(30);
   });
 }
+
+test.describe('tone mapping follows the theme (decision 161)', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+
+  test('switching to light at runtime shows the same sky as a light start', async ({ page }) => {
+    const sky = async () => (await pixels(page, [{ x: 1150, y: 450 }], { x: 1100, y: 400, width: 100, height: 100 }))[0]!;
+    const pick = async (from: RegExp, name: string) => {
+      await page.getByRole('button', { name: from }).click();
+      await page.getByRole('menuitemradio', { name }).click();
+      await nextFrames(page, 3);
+    };
+    await page.emulateMedia({ colorScheme: 'light' });
+    await serveFixture(page, [{ ...snapshotAt('07:01:30'), sim_time: '12:00:00' }]);
+    await openViewer(page);
+    await goPreset(page, 'overview');
+    const start = await sky();
+    await pick(/^Tema/, 'Gelap');
+    expect(await sky()).not.toEqual(start);
+    await pick(/^Tema/, 'Terang');
+    const back = await sky();
+    back.forEach((v, i) => expect(Math.abs(v - start[i]!), `rgb ${start.join(',')} -> ${back.join(',')}`).toBeLessThanOrEqual(2));
+  });
+});

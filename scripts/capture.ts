@@ -69,7 +69,6 @@ async function readme(browser: Browser, theme: Theme): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: theme });
   // The README shows the scene with the station panel folded and the theme chosen, not "system".
   await page.addInitScript(() => localStorage.setItem('panel', 'collapsed'));
-  // `fixture=pm` gives the capture look here too (16:30, Neutral in light); the HUD stays.
   await page.goto(`${base}/?testHooks=1&fixture=pm&theme=${theme}`);
   await page.waitForFunction(() => (window as unknown as { __viewer?: { ready: boolean } }).__viewer?.ready === true, undefined, { timeout: 120_000 });
   await page.waitForTimeout(4000);

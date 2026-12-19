@@ -9,7 +9,7 @@ import { insideBox } from '../trains/trackMath';
 import { cutawayActive, withoutGhosts } from './cutaway';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 import { TOKENS } from '../styles/tokens';
-import { useTheme } from '../theme/theme';
+import { useTheme, type ResolvedTheme } from '../theme/theme';
 
 /** DESIGN "Selection": light `--accent`, 3.34:1 on the platform floor. */
 export const OUTLINE_COLOR = TOKENS.light.accent;
@@ -27,6 +27,13 @@ export function outlinedKeys(s: SelectionState): string {
   if (s.hovered) keys.push(targetKey(s.hovered));
   return [...new Set(keys)].join('|');
 }
+
+/**
+ * Decision 161: Khronos PBR Neutral in light (ACES lifts the white ghost shell toward the pale sky, Neutral keeps it
+ * white against a deeper one), ACES in dark.
+ */
+export const toneMappingFor = (theme: ResolvedTheme): ToneMappingMode =>
+  theme === 'light' ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC;
 
 interface OutlineRoot {
   root: Object3D;
@@ -62,12 +69,9 @@ function seeThroughGhosts(fx: OutlineEffect): () => void {
 /**
  * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
  * get the dim OUTLINE_HIDDEN_COLOR. The selection is synced per frame (moving cars enter/leave the box). The composer
- * renders to a target, which skips the renderer's tone mapping, so ACES is applied here as the last effect.
- * The light capture look (decision 150: `?capture=1` or `?fixture=pm`, also the README stills) uses Khronos PBR Neutral
- * instead: ACES lifts the white ghost shell toward the pale sky, Neutral keeps it white against a deeper sky. Chosen by
- * eye; the app and the dark capture keep ACES.
+ * renders to a target, which skips the renderer's tone mapping, so it is applied here as the last effect.
  */
-export function SelectionOutline({ captureLook = false }: { captureLook?: boolean }) {
+export function SelectionOutline() {
   const selection = useSelectionStore();
   const { resolved } = useTheme();
   const effect = useRef<OutlineEffect>(null);
@@ -123,7 +127,7 @@ export function SelectionOutline({ captureLook = false }: { captureLook?: boolea
         edgeStrength={2}
         xRay
       />
-      <ToneMapping mode={captureLook && resolved === 'light' ? ToneMappingMode.NEUTRAL : ToneMappingMode.ACES_FILMIC} />
+      <ToneMapping mode={toneMappingFor(resolved)} />
     </EffectComposer>
   );
 }

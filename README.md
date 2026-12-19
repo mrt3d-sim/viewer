@@ -96,6 +96,7 @@ closes any other that is open (`useDismiss`, one shared registry), also when it 
 - `?theme=<light|dark|system>&lang=<id|en>` from another app is stored before first paint and removed from the
   address bar (`history.replaceState`); `focus`, `capture`, `mockRate` and the rest stay; invalid values are
   ignored. The links to the dashboard and the landing page carry the current values (`sim` sends what shows).
+- Tone mapping follows the theme: Khronos PBR Neutral in light, ACES in dark.
 - A theme change cross-fades the page over 200 ms (View Transitions) and lerps the 3D void and the sky tint over
   the same 200 ms with `--ease-standard`; none on first paint or under reduced motion. An OS theme flip while on
   `system` switches the page at once (the 3D colours still fade).
@@ -114,12 +115,19 @@ the orbit (2560×1440, without the bar; still 1 is the clips' first frame) and t
 README screenshots (1280×800 with the HUD, `?fixture=pm`); plus `demo-light.gif` (8 s of the light orbit, 800×470, bar included).
 Default folder `work/capture` (gitignored); the GIF and the four screenshots go to `docs/media/` by hand.
 
-Time: `?fixture=pm` plays `public/mock/bhi-weekday-pm-1630.ndjson` instead of the AM peak recording, so clock, sky and
-trains agree at about 16:30. It is recorded with the simulator (`go run ./cmd/simulator --record <file> --seed 42
---day-type weekday --start 16:29:00 --until 16:41:00 --multiplier 1 --fast` in `../simulator`) and lives only here;
-`pnpm sync:upstream` does not touch it. Tone mapping is the app's ACES via the effect composer (exposure 1), except
-the light capture look (`?capture=1` or `?fixture=pm`, so the README light screenshots too), which uses Khronos PBR
-Neutral so the white ghost shell keeps its contrast against the sky.
+Time: `?fixture=pm` plays `public/mock/bhi-weekday-pm-1630.ndjson` instead of the AM peak recording: a weekday from
+16:28 to 17:08 with ESC-P2 out of service from 16:30 to 16:40, so clock, sky and trains agree at about 16:30. It lives
+only here (`pnpm sync:upstream` does not touch it) and is recorded with the simulator, in `../simulator`:
+
+```bash
+go run ./cmd/simulator --record ../viewer/public/mock/bhi-weekday-pm-1630.ndjson --seed 42 --day-type weekday \
+  --start 16:28:00 --until 17:08:00 --multiplier 1 --fast --script ../viewer/docs/pm-recording-script.json
+go run ./cmd/validate ../viewer/public/mock/bhi-weekday-pm-1630.ndjson
+```
+
+The same command gives the same file except `emitted_at`, which starts at the time of recording:
+`sed -E 's/"emitted_at":"[^"]*"//' <file> | shasum -a 256` is
+`d24cb82a8b553b50a17867b4ed8cdb89e0fc65b3db3cb4a3f9e277c61824cfe0`.
 
 ## Station assets and placeholder mode
 
