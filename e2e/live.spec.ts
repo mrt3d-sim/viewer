@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
+import type { components } from '../src/contracts/auth-schema';
 import type { Schemas, Snapshot } from '../src/contracts/types';
 import { trainCentreX } from '../src/trains/trackMath';
 import {
@@ -21,13 +22,18 @@ import {
   watchMarker,
 } from './helpers';
 
-// Opt-in (LIVE_API=1) against the compose stack. Paths and bodies: ../platform/contracts/openapi.yaml.
-// Dashboard selectors: ../dashboard/src/{controls,panels,components}.
-const API_HOST = 'http://localhost:8080';
+// Opt-in (LIVE_API=1) against a throwaway stack (SETUP.md): it resets the simulation and restarts the api. Addresses have
+// no slash at the end. Paths and bodies: ../platform/contracts/openapi.yaml. Dashboard selectors: ../dashboard/src/{controls,panels,components}.
+const API_HOST = process.env['API_BASE_URL'] ?? 'http://localhost:8080';
 const API = `${API_HOST}/api/v1`;
-const API_STREAM = 'ws://localhost:8080/api/v1/stream';
-const VIEWER = 'http://localhost:5174';
-const DASHBOARD = 'http://localhost:5173';
+const API_STREAM = `${API.replace(/^http/, 'ws')}/stream`;
+const VIEWER = process.env['VIEWER_URL'] ?? 'http://localhost:5174';
+const DASHBOARD = process.env['DASHBOARD_URL'] ?? 'http://localhost:5173';
+const AUTH = process.env['AUTH_URL'] ?? 'http://localhost:8083';
+/** An access token of an account that may control the simulation, as `make demo-reset` in platform takes it. */
+const bearer = process.env['DEMO_BEARER'] ?? '';
+const AUTHORIZED = { Authorization: `Bearer ${bearer}` };
+type AuthSession = components['schemas']['Session'];
 const PLATFORM_DIR = fileURLToPath(new URL('../../platform/', import.meta.url));
 const NFR07_MS = 2000;
 /** PRD NFR-07: five trials, at any speed. */
@@ -35,12 +41,13 @@ const NFR07_TRIALS = 5;
 const NFR07_SPEEDS = [1, 60];
 const RECONNECT_MS = 10_000;
 const ESC_P2 = 'Eskalator 2, peron';
+const ESC_P2_ROW = 'facilities/ESC-P2';
 /** Every id the contract allows (TrainId: TS-01 to TS-16), to see a train only the viewer has. */
 const TRAIN_IDS = Array.from({ length: 16 }, (_, i) => `TS-${String(i + 1).padStart(2, '0')}`);
 /** The body of `make demo-reset`. */
 const DEMO: Schemas['ResetRequest'] = { seed: 42, day_type: 'weekday', time: '06:55:00', multiplier: 1 };
 
-test.use({ viewport: { width: 1280, height: 800 } });
+test.use({ viewport: { width: 1280, height: 800 }, baseURL: VIEWER });
 test.describe.configure({ mode: 'serial', retries: 0, timeout: 120_000 });
 
 /** Set once this worker's preflight has passed. Nothing is reset before that, afterAll included. */
@@ -49,7 +56,7 @@ let verified = false;
 let restarting: Promise<Error | null> | null = null;
 
 async function control(request: APIRequestContext, path: string, data?: object): Promise<Schemas['ControlResult']> {
-  const res = await request.post(`${API}/control/${path}`, data ? { data } : {});
+  const res = await request.post(`${API}/control/${path}`, { headers: AUTHORIZED, ...(data ? { data } : {}) });
   expect(res.ok(), `POST ${path}: ${res.status()}`).toBe(true);
   return (await res.json()) as Schemas['ControlResult'];
 }
@@ -79,17 +86,18 @@ function connection(page: Page) {
   return page.locator('.mode-label');
 }
 
-/** The viewer's sim clock, or the dashboard's (its own header until dashboard step 3.1). */
-function clockOf(p: Page): string {
-  return new URL(p.url()).port === '5173' ? '.sign-clock' : '.clock-sim';
+async function expectLive(page: Page): Promise<void> {
+  // A demo run reads "Simulasi N×" (decision 111).
+  await expect(connection(page)).toHaveText(/^(Simulasi \d+×|Dijeda)$/, { timeout: 15_000 });
 }
 
-async function expectLive(page: Page): Promise<void> {
-  // The viewer's demo runs read "Simulasi N×" (decision 111); the dashboard keeps "Langsung" until its step 3.1.
-  await expect(connection(page)).toHaveText(new URL(page.url()).port === '5173' ? 'Langsung' : /^(Simulasi \d+×|Dijeda)$/, { timeout: 15_000 });
+/** The session that another app has opened in this browser. */
+async function shareSession(page: Page): Promise<void> {
+  await page.context().addCookies([{ name: 'mrt3d_access', value: bearer, domain: new URL(AUTH).hostname, path: '/', httpOnly: true, sameSite: 'Lax' }]);
 }
 
 async function prepareDashboard(page: Page): Promise<void> {
+  await shareSession(page);
   await page.addInitScript(() => {
     sessionStorage.setItem('splashSeen', '1');
     localStorage.setItem('lang', 'id');
@@ -99,18 +107,20 @@ async function prepareDashboard(page: Page): Promise<void> {
 async function openDashboard(viewer: Page): Promise<Page> {
   const page = await viewer.context().newPage();
   await prepareDashboard(page);
-  await page.goto(DASHBOARD);
+  await page.goto(`${DASHBOARD}/#controls`);
   await expectLive(page);
   return page;
 }
 
 /**
- * Read-only. Refuses to go on unless the api is ready and both ports serve this project's built apps, in live
- * mode, streaming from the api that the tests will reset.
+ * Read-only. Refuses to go on unless the api is ready, the token may control the simulation, and both addresses serve
+ * this project's built apps, in live mode, streaming from the api that the tests will reset.
  */
 async function preflight(browser: Browser, request: APIRequestContext): Promise<void> {
   expect(await apiReady(request), `${API_HOST}/readyz is not ready`).toBe(true);
   expect((await state(request)).station_id, 'api station').toBe('BHI');
+  const session = await request.get(`${AUTH}/v1/session`, { headers: { Cookie: `mrt3d_access=${bearer}` } });
+  expect(((await session.json()) as AuthSession).user?.permissions, 'DEMO_BEARER may control the simulation').toContain('sim.control');
 
   const builds = [
     { url: VIEWER, script: 'src="/app/index-', only: '.scene-slot canvas' },
@@ -130,12 +140,13 @@ async function preflight(browser: Browser, request: APIRequestContext): Promise<
         await openViewer(page); // also needs this viewer's test hooks
       } else {
         await prepareDashboard(page);
-        await page.goto(url);
-        await expect(page.getByRole('combobox', { name: 'Pilih fasilitas', exact: true })).toBeEnabled();
+        await page.goto(`${url}/#controls`);
+        await expect(page.getByRole('button', { name: 'Matikan fasilitas', exact: true })).toBeEnabled();
       }
       await expect(page.locator(only).first()).toBeVisible();
       await expect(page.getByText(DISCLAIMER_EN, { exact: true }).or(page.getByText(DISCLAIMER_ID, { exact: true })).first()).toBeVisible();
-      await expectLive(page);
+      await expect(page.locator('.clock-sim'), 'a clock from the stream').toHaveText(/^\d\d[:.]\d\d/);
+      await expect(connection(page).filter({ hasText: /Terputus|Menghubungkan|Rekaman/ })).toHaveCount(0);
       expect(sockets, `${url} streams from the api under test`).toContain(API_STREAM);
     } finally {
       await page.close();
@@ -167,12 +178,12 @@ test('HUD clock equals the advancing dashboard clock within one tick (VIEW-12, D
   const pages = [page, dashboard];
   for (const p of pages) {
     await expectLive(p);
-    await expect(p.locator(clockOf(p))).toHaveText(/^\d\d[:.]\d\d[:.]\d\d( WIB)?$/);
+    await expect(p.locator('.clock-sim')).toHaveText(/^\d\d[:.]\d\d[:.]\d\d( WIB)?$/);
   }
 
   const samples: number[][] = [];
   for (let i = 0; i < 5; i++) {
-    const texts = await Promise.all(pages.map((p) => p.locator(clockOf(p)).textContent()));
+    const texts = await Promise.all(pages.map((p) => p.locator('.clock-sim').textContent()));
     const [viewer, other] = texts.map((t) => toSeconds(t!.replace(' WIB', '').replaceAll('.', ':')));
     expect(Math.abs(viewer! - other!), 'clocks within one tick').toBeLessThanOrEqual(1);
     samples.push([viewer!, other!]);
@@ -191,20 +202,17 @@ interface DashboardTimes {
 
 /** Records, on the dashboard, when a button was clicked and when ESC-P2's facility row changed on screen. */
 async function watchDashboard(dashboard: Page): Promise<void> {
-  await dashboard.evaluate((name) => {
+  await dashboard.evaluate((row) => {
     const log = { click: 0, rows: [] as { out: boolean; at: number }[] };
     Object.assign(window, { __nfr07: log });
     const isOut = (): boolean | null => {
-      for (const row of Array.from(document.querySelectorAll('[data-area=facilities] .facility-row'))) {
-        if (row.querySelector('span')?.textContent !== name) continue;
-        return row.querySelector('.status-badge')?.textContent === 'Tidak beroperasi';
-      }
-      return null;
+      const badge = document.querySelector(`[id="${row}"] .status-badge`);
+      return badge ? badge.textContent === 'Tidak beroperasi' : null;
     };
     document.addEventListener(
       'click',
       (e) => {
-        if ((e.target as Element).closest('[data-area=controls] button')) log.click = Date.now();
+        if ((e.target as Element).closest('[data-area=controls] button, [data-area=alerts] button')) log.click = Date.now();
       },
       true,
     );
@@ -216,7 +224,7 @@ async function watchDashboard(dashboard: Page): Promise<void> {
       // Painted by the second frame after the change.
       requestAnimationFrame(() => requestAnimationFrame(() => log.rows.push({ out, at: Date.now() })));
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  }, ESC_P2);
+  }, ESC_P2_ROW);
 }
 
 /** Clicks the dashboard's own button; ms from that click until each UI shows the change. */
@@ -262,20 +270,18 @@ for (const speed of NFR07_SPEEDS) {
     const controls = dashboard.locator('[data-area=controls]');
     await controls.getByRole('radio', { name: `${speed}×`, exact: true }).click();
     await expect(page.locator('.mode-label')).toHaveText(`Simulasi ${speed}×`);
-    await expect(dashboard.locator('.sign-status .sign-num')).toHaveText(`${speed}×`);
+    await expect(connection(dashboard)).toHaveText(`Simulasi ${speed}×`);
 
     await goHookView(page, 'incident', 'ESC-P2');
     await watchMarker(page);
     const before = Date.now();
     await expect.poll(() => markerSettledAt(page, false, before), { message: 'no marker before' }).not.toBeNull();
-    const row = dashboard
-      .locator('[data-area=facilities] .facility-row')
-      .filter({ has: dashboard.getByText(ESC_P2, { exact: true }) });
+    const row = dashboard.locator(`[id="${ESC_P2_ROW}"]`);
     await expect(row.locator('.status-badge')).toHaveText('Beroperasi');
 
-    await controls.getByRole('combobox', { name: 'Pilih fasilitas', exact: true }).selectOption('ESC-P2');
+    // The dashboard offers ESC-P2 first.
     const inject = controls.getByRole('button', { name: 'Matikan fasilitas', exact: true });
-    const clear = controls.getByRole('button', { name: `Hapus insiden: ${ESC_P2}`, exact: true });
+    const clear = dashboard.locator('[data-area=alerts]').getByRole('button', { name: `Hapus insiden: ${ESC_P2} tidak beroperasi`, exact: true });
     await watchDashboard(dashboard);
 
     for (let trial = 1; trial <= NFR07_TRIALS; trial++) {
@@ -303,19 +309,39 @@ test('paused train popup equals the dashboard row (VIEW-05)', async ({ page, req
   const train = paused.trains.find((t) => trainCentreX(t.position_m) === 0);
   expect(train, 'a train stands at the platform').toBeDefined();
   await expect.poll(() => simTime(page)).toBe(paused.sim_time);
-  await expect(dashboard.locator('.sign-clock')).toHaveText(paused.sim_time);
+  await expect(dashboard.locator('.clock-sim')).toHaveText(`${paused.sim_time.replaceAll(':', '.')} WIB`);
   await expect.poll(() => page.evaluate((id) => window.__viewer?.trainX(id) ?? null, train!.id)).toBe(0);
   await clickTrain(page, train!.id, train!.track);
 
   const box = popup(page, `train:${train!.id}`);
   await expect(box).toBeVisible();
-  const cells = dashboard
-    .getByRole('row')
-    .filter({ has: dashboard.getByRole('rowheader', { name: train!.id, exact: true }) })
-    .locator('td');
-  await expect(cells).toHaveCount(4);
-  const [status, track, load, delay] = await cells.allTextContents();
-  await expect(box.locator('dd')).toHaveText([load!, status!, track!, delay!]);
+  await dashboard.goto(`${DASHBOARD}/#trains`);
+  const cells = dashboard.locator(`[id="trains/${train!.id}"] td`);
+  await expect(cells).toHaveCount(5);
+  // The same values; the dashboard writes "Jalur 2" and "+1′05″" where the popup has "2" and "1:05".
+  const [track, status, load, , delay] = await cells.allTextContents();
+  await expect(box.locator('dd')).toHaveText([
+    load!,
+    status!,
+    track!.replace('Jalur ', ''),
+    delay!.replace(/^\+(\d+)′(\d+)″$/, '$1:$2'),
+  ]);
+});
+
+test('the live control follows a session from elsewhere (VIEW-18)', async ({ page, request }) => {
+  await openViewer(page);
+  await expectLive(page);
+  const visitor = page.waitForResponse(`${AUTH}/v1/session`);
+  await page.locator('.mode-chip:visible').click();
+  expect(((await (await visitor).json()) as AuthSession).state).toBe('signed_out');
+  const action = page.getByRole('button', { name: 'Kembali ke waktu nyata' });
+  await expect(action).toHaveCount(0);
+  await shareSession(page);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await action.click();
+  await expect(page.locator('.mode-explainer').getByRole('status')).toHaveText('Kembali ke waktu nyata diterima');
+  expect((await state(request)).clock.mode).toBe('realtime');
+  await expect(connection(page)).toHaveCount(0);
 });
 
 /** Keeps every connection word the badge shows; a short drop falls between polls. */
@@ -353,7 +379,7 @@ async function resyncProblem(page: Page, request: APIRequestContext, beforeResta
     const s = await state(request);
     if (!s.clock.paused) {
       // Positions can only be compared exactly on a still clock.
-      await request.post(`${API}/control/pause`, { timeout: 2000 });
+      await request.post(`${API}/control/pause`, { headers: AUTHORIZED, timeout: 2000 });
       return 'pausing';
     }
     if (view.time !== s.sim_time) return `clock ${view.time}, api ${s.sim_time}`;

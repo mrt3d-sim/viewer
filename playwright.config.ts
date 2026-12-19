@@ -30,11 +30,11 @@ const live: Project = {
   use: { ...devices['Desktop Chrome'], ...gpu, baseURL: `http://localhost:${LIVE_PORT}` },
 };
 
-/** LIVE_API=1: against the compose viewer (5174) and dashboard (5173), both already running. */
+/** LIVE_API=1: against apps and services that already run; their addresses are in live.spec.ts. */
 const liveApi: Project = {
   name: 'live-api',
   testMatch: /live\.spec\.ts/,
-  use: { ...devices['Desktop Chrome'], ...gpu, baseURL },
+  use: { ...devices['Desktop Chrome'], ...gpu },
 };
 
 /** PERF=1: opens a Chrome window. */
