@@ -199,7 +199,7 @@
   "mode.recording.body": "Data diputar ulang dari rekaman pada {speed}, tanpa simulator. Jam menunjukkan waktu di dalam rekaman, dan kontrol simulasi nonaktif.",
   "mode.golive": "Untuk simulasi langsung, jalankan simulator dan api, lalu buka viewer tanpa mode rekaman (pnpm dev).",
   "mode.paused": "Dijeda",
-  "mode.paused.body": "Simulasi sedang dijeda, jadi jam berhenti. Lanjutkan dari dasbor, atau kembali ke waktu nyata di sini.",
+  "mode.paused.body": "Simulasi sedang dijeda, jadi jam berhenti.",
   "mode.simulated": "Simulasi {n}×",
   "mode.simulated.body": "Mode demo: jam menunjukkan waktu simulasi yang berjalan pada {speed}, bukan waktu sekarang. Kecepatan, jeda, dan lompatan waktu diatur dari dasbor.",
   "mode.realtime": "Waktu nyata",
@@ -223,5 +223,13 @@
   "display.doors.left": "Pintu kiri dibuka",
   "display.to": "Tujuan {name}",
   "camera.street_a": "Pintu masuk A, jalan",
-  "camera.street_b": "Pintu masuk B, jalan"
+  "camera.street_b": "Pintu masuk B, jalan",
+  "control.forbidden": "Tidak diizinkan mengendalikan simulasi",
+  "account.sign_in": "Masuk",
+  "account.sign_out": "Keluar",
+  "account.admin": "Admin",
+  "account.name": "Akun: {name}",
+  "gate.visitor": "Untuk kembali ke waktu nyata, masuk dengan akun yang boleh mengendalikan simulasi.",
+  "gate.no_permission": "Akun ini tidak punya izin mengendalikan simulasi.",
+  "gate.ended": "Sesi berakhir. Masuk lagi untuk kembali ke waktu nyata."
 }

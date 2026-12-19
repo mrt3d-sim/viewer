@@ -12,6 +12,8 @@ import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
 import { PlaceholderChip } from './hud/PlaceholderChip';
 import { I18nProvider } from './i18n/I18nProvider';
+import { createSessionClient } from './session/session';
+import { SessionProvider } from './session/SessionProvider';
 import { useDataSource } from './source/useDataSource';
 import { LoadingScreen } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
@@ -26,6 +28,7 @@ import { TestHooks } from './testHooks';
 const config = readConfig(import.meta.env as Record<string, string | undefined>, window.location.search);
 const store = createStationStore();
 const selection = createSelectionStore();
+const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
 
 function reducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -159,7 +162,9 @@ export function App() {
       <I18nProvider>
         <StoreProvider store={store}>
           <SelectionProvider store={selection}>
-            <Shell />
+            <SessionProvider client={auth}>
+              <Shell />
+            </SessionProvider>
           </SelectionProvider>
         </StoreProvider>
       </I18nProvider>

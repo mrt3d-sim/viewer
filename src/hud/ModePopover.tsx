@@ -3,7 +3,9 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import type { AppConfig } from '../config';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { returnToRealtime, type ControlOutcome } from '../source/control';
+import { useSessionContext } from '../session/SessionProvider';
 import { useStation } from '../state/StoreProvider';
+import { SignInLink } from './Account';
 import { useMode } from './mode';
 
 /** DESIGN "Controls panel": an API result shows inline for 4 s. */
@@ -14,6 +16,7 @@ const RESULT: Record<ControlOutcome, { key: MessageKey; tone: string }> = {
   unreachable: { key: 'control.unreachable', tone: 'crit' },
   replay_mode: { key: 'control.replay_mode', tone: 'crit' },
   rejected: { key: 'control.rejected', tone: 'crit' },
+  forbidden: { key: 'control.forbidden', tone: 'crit' },
 };
 
 interface ModePopoverState {
@@ -68,17 +71,21 @@ export function RetryButton({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n();
   const { keepFocus } = useModePopover();
   return (
-    <button ref={keepFocus} type="button" className="btn-small retry-btn" aria-label={t('conn.retry.label')} onClick={onRetry}>
+    <button ref={keepFocus} type="button" className="btn-small retry-btn" aria-label={t('conn.retry.label')} title={t('conn.retry.label')} onClick={onRetry}>
       <RotateCw size={14} aria-hidden="true" />
-      {t('conn.retry')}
+      <span className="retry-label">{t('conn.retry')}</span>
     </button>
   );
 }
 
-/** "Kembali ke waktu nyata" with its result; once the clock follows real time only the result is left. */
+/**
+ * "Kembali ke waktu nyata" with its result; once the clock follows real time only the result is left. Without the
+ * permission `sim.control` one sentence says why it is not there, and a visitor gets the way in (decision 221).
+ */
 function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
   const { t } = useI18n();
   const { keepFocus } = useModePopover();
+  const { user, ended, refresh, reload, end } = useSessionContext();
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<ControlOutcome | null>(null);
   useEffect(() => {
@@ -90,23 +97,35 @@ function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
     if (pending) return;
     setPending(true);
     setOutcome(null);
-    setOutcome(await returnToRealtime(config.apiBaseUrl));
+    const next = await returnToRealtime(config.apiBaseUrl, refresh);
     setPending(false);
+    if (next === 'unauthorized') {
+      end();
+      return;
+    }
+    if (next === 'forbidden') reload();
+    setOutcome(next);
   };
+  if (!config.authUrl || user === undefined) return null;
+  const allowed = user?.permissions.includes('sim.control') ?? false;
+  const gate: MessageKey | null = done || allowed ? null : user ? 'gate.no_permission' : ended ? 'gate.ended' : 'gate.visitor';
   return (
     <div className="mode-return">
-      {done ? null : (
+      {done || gate ? null : (
         <button ref={keepFocus} type="button" className="btn-small" aria-disabled={pending} onClick={() => void run()}>
           {t('mode.return')}
         </button>
       )}
       <span role="status">
-        {outcome ? (
+        {gate ? (
+          <span className="mode-gate">{t(gate)}</span>
+        ) : outcome ? (
           <span className="mode-result" data-tone={RESULT[outcome].tone}>
             {t(RESULT[outcome].key)}
           </span>
         ) : null}
       </span>
+      {gate && !user ? <SignInLink config={config} className="btn-small" /> : null}
     </div>
   );
 }

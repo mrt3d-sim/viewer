@@ -199,7 +199,7 @@
   "mode.recording.body": "Data is replayed from a recording at {speed}, without the simulator. The clock shows the time inside the recording, and simulation controls are off.",
   "mode.golive": "For live simulation, start the simulator and the api, then open the viewer without recording mode (pnpm dev).",
   "mode.paused": "Paused",
-  "mode.paused.body": "The simulation is paused, so the clock stands still. Resume it from the dashboard, or return to real time here.",
+  "mode.paused.body": "The simulation is paused, so the clock stands still.",
   "mode.simulated": "Simulation {n}×",
   "mode.simulated.body": "Demo mode: the clock shows simulated time running at {speed}, not the time now. Speed, pause and time jumps are set from the dashboard.",
   "mode.realtime": "Real time",
@@ -223,5 +223,13 @@
   "display.doors.left": "Doors open on the left",
   "display.to": "To {name}",
   "camera.street_a": "Entrance A, street",
-  "camera.street_b": "Entrance B, street"
+  "camera.street_b": "Entrance B, street",
+  "control.forbidden": "Not allowed to control the simulation",
+  "account.sign_in": "Sign in",
+  "account.sign_out": "Sign out",
+  "account.admin": "Admin",
+  "account.name": "Account: {name}",
+  "gate.visitor": "To return to real time, sign in with an account that may control the simulation.",
+  "gate.no_permission": "This account has no permission to control the simulation.",
+  "gate.ended": "The session has ended. Sign in again to return to real time."
 }

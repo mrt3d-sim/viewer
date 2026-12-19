@@ -11,6 +11,7 @@ const base: AppConfig = {
   assetsBaseUrl: '/assets',
   webUrl: 'http://w',
   dashboardUrl: 'http://d',
+  authUrl: '',
   mockMode: false,
   mockRate: 1,
   testHooks: false,

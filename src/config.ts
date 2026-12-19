@@ -6,6 +6,8 @@ export interface AppConfig {
   assetsBaseUrl: string;
   webUrl: string;
   dashboardUrl: string;
+  /** The auth service; empty: nobody can sign in. Always empty in mock and capture mode, which call no service. */
+  authUrl: string;
   mockMode: boolean;
   mockRate: number;
   testHooks: boolean;
@@ -44,13 +46,15 @@ function parseFocus(search: string): string | null {
 export function readConfig(env: Record<string, string | undefined>, search: string): AppConfig {
   const apiBaseUrl = nonEmpty(env['VITE_API_BASE_URL'], DEFAULT_API);
   const capture = new URLSearchParams(search).get('capture') === '1';
+  const mockMode = env['VITE_MOCK_MODE'] === 'true';
   return {
     apiBaseUrl,
     wsUrl: nonEmpty(env['VITE_WS_URL'], deriveWsUrl(apiBaseUrl)),
     assetsBaseUrl: nonEmpty(env['VITE_ASSETS_BASE_URL'], '/assets').replace(/\/+$/, ''),
     webUrl: nonEmpty(env['VITE_WEB_URL'], 'http://localhost:4321'),
     dashboardUrl: nonEmpty(env['VITE_DASHBOARD_URL'], 'http://localhost:5173'),
-    mockMode: env['VITE_MOCK_MODE'] === 'true',
+    authUrl: mockMode || capture ? '' : (env['VITE_AUTH_URL'] ?? '').trim().replace(/\/+$/, ''),
+    mockMode,
     mockRate: parseMockRate(search),
     testHooks: new URLSearchParams(search).get('testHooks') === '1',
     capture,
@@ -60,7 +64,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
   };
 }
 
-/** A link to another app (web, dashboard). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. */
+/** A link to another app (web, dashboard, auth, admin). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. */
 export function appUrl(base: string, theme: 'light' | 'dark' | 'system', lang: Lang): string {
   const url = new URL(base, location.href);
   url.searchParams.set('theme', theme);

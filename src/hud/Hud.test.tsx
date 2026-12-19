@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -13,6 +13,8 @@ import { setTheme } from '../theme/theme';
 import { ModePopoverProvider } from './ModePopover';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
+import type { SessionClient, SessionUser } from '../session/session';
+import { SessionProvider } from '../session/SessionProvider';
 import type { ComponentProps } from 'react';
 
 const config: AppConfig = {
@@ -21,6 +23,7 @@ const config: AppConfig = {
   assetsBaseUrl: '/assets',
   webUrl: 'http://web',
   dashboardUrl: 'http://dash',
+  authUrl: '',
   mockMode: false,
   mockRate: 1,
   testHooks: false,
@@ -33,7 +36,9 @@ function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<Componen
   return { current: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, ...over };
 }
 
-function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus) {
+const OPERATOR = { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null } as unknown as SessionUser;
+
+function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus, client: SessionClient | null = null) {
   const store = createStationStore();
   store.receive(makeSnapshot(100, { clock: { day_type: 'weekday', multiplier: 60, paused: false, seed: 42 } }));
   if (status) store.setConnection(status);
@@ -42,7 +47,9 @@ function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus) {
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <SelectionProvider store={createSelectionStore()}>
-          <Hud config={{ ...config, ...over }} {...hudProps({ onPreset })} />
+          <SessionProvider client={client}>
+            <Hud config={{ ...config, ...over }} {...hudProps({ onPreset })} />
+          </SessionProvider>
         </SelectionProvider>
       </StoreProvider>
     </I18nProvider>,
@@ -181,23 +188,87 @@ describe('Hud', () => {
       vi.unstubAllGlobals();
     });
 
-    const openReturn = () => {
-      const view = mount({}, 'connected');
+    const action = () => screen.queryByRole('button', { name: 'Kembali ke waktu nyata' });
+    /** Whoever `users` says is signed in, answer after answer (the last one stays), with the popover open. */
+    const openAs = async (...users: (SessionUser | null)[]) => {
+      const load = vi.fn<SessionClient['load']>(async () => (users.length > 1 ? users.shift()! : users[0]!));
+      const refresh = vi.fn(() => Promise.resolve(false));
+      const view = mount({ authUrl: 'http://auth.test' }, 'connected', { load, refresh });
       fireEvent.click(screen.getByRole('button', { name: 'Simulasi 60×' }));
-      return { ...view, action: screen.getByRole('button', { name: 'Kembali ke waktu nyata' }) };
+      expect(action()).toBeNull();
+      await act(async () => {});
+      return { ...view, refresh, dialog: screen.getByRole('dialog') };
     };
+    const openReturn = async () => {
+      const view = await openAs(OPERATOR);
+      return { ...view, action: action()! };
+    };
+    const refused = (status: number, reason: string) => Promise.resolve(Response.json({ reason }, { status }));
+    const signIn = /^http:\/\/auth\.test\/sign-in\?return_to=http%3A%2F%2Flocalhost.*&theme=system&lang=id$/;
+
+    it('a visitor reads one sentence with the way to sign in; in real time neither', async () => {
+      const { store, dialog } = await openAs(null);
+      expect(action()).toBeNull();
+      expect(dialog).toHaveTextContent(id['gate.visitor']);
+      expect(within(dialog).getByRole('link', { name: 'Masuk' }).getAttribute('href')).toMatch(signIn);
+      act(() => void store.receive(makeSnapshot(101, REALTIME)));
+      expect(dialog).not.toHaveTextContent(id['gate.visitor']);
+      expect(within(dialog).queryByRole('link')).toBeNull();
+    });
+
+    it('a person without the permission reads so, without a link', async () => {
+      const { dialog } = await openAs({ ...OPERATOR, permissions: [] });
+      expect(action()).toBeNull();
+      expect(dialog).toHaveTextContent(id['gate.no_permission']);
+      expect(within(dialog).queryByRole('link')).toBeNull();
+    });
+
+    it('401: refreshes once and repeats once', async () => {
+      const fetched = vi.fn().mockImplementationOnce(() => refused(401, 'unauthenticated')).mockResolvedValue(new Response('{}'));
+      vi.stubGlobal('fetch', fetched);
+      const view = await openReturn();
+      view.refresh.mockResolvedValue(true);
+      await act(async () => void fireEvent.click(view.action));
+      expect(view.refresh).toHaveBeenCalledTimes(1);
+      expect(fetched).toHaveBeenCalledTimes(2);
+      expect(view.dialog).toHaveTextContent(id['mode.return.ack']);
+    });
+
+    it('a session that has ended says so; the focus goes to the clock and the popover stays', async () => {
+      const fetched = vi.fn(() => refused(401, 'unauthenticated'));
+      vi.stubGlobal('fetch', fetched);
+      const view = await openReturn();
+      act(() => view.action.focus());
+      await act(async () => void fireEvent.click(view.action));
+      expect(fetched).toHaveBeenCalledTimes(1);
+      expect(view.dialog).toHaveTextContent(id['gate.ended']);
+      expect(within(view.dialog).getByRole('link', { name: 'Masuk' })).toBeInTheDocument();
+      expect(clockButton()).toHaveFocus();
+    });
+
+    it('403: says so, and asks auth again who this is', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => refused(403, 'permission_denied')));
+      const still = await openReturn();
+      await act(async () => void fireEvent.click(still.action));
+      expect(still.dialog).toHaveTextContent(id['control.forbidden']);
+      still.unmount();
+      const { dialog } = await openAs(OPERATOR, { ...OPERATOR, permissions: [] });
+      await act(async () => void fireEvent.click(action()!));
+      expect(dialog).toHaveTextContent(id['gate.no_permission']);
+      expect(action()).toBeNull();
+    });
 
     it('posts once; the chip and the action go, focus moves to the clock, the result stays readable for 4 s', async () => {
       vi.useFakeTimers();
       let answer: (r: Response) => void = () => undefined;
       const fetched = vi.fn(() => new Promise<Response>((r) => (answer = r)));
       vi.stubGlobal('fetch', fetched);
-      const { store, action } = openReturn();
+      const { store, action } = await openReturn();
       act(() => action.focus());
       fireEvent.click(action);
       fireEvent.click(action);
       expect(fetched).toHaveBeenCalledTimes(1);
-      expect(fetched).toHaveBeenCalledWith('http://api/api/v1/control/realtime', expect.objectContaining({ method: 'POST' }));
+      expect(fetched).toHaveBeenCalledWith('http://api/api/v1/control/realtime', expect.objectContaining({ method: 'POST', credentials: 'include' }));
       act(() => void store.receive(makeSnapshot(101, REALTIME)));
       expect(document.querySelector('.mode-chip')).toBeNull();
       expect(action).not.toBeInTheDocument();
@@ -220,7 +291,7 @@ describe('Hud', () => {
       ['api down', () => Promise.reject(new TypeError('failed')), 'control.unreachable', 'crit'],
     ] as const)('says so inline: %s', async (_name, reply, key, tone) => {
       vi.stubGlobal('fetch', vi.fn(reply));
-      const { action } = openReturn();
+      const { action } = await openReturn();
       await act(async () => void fireEvent.click(action));
       const result = document.querySelector('.mode-result')!;
       expect(result.textContent).toBe(id[key]);
@@ -385,6 +456,42 @@ describe('Hud', () => {
     // "Follow simulated day/night" is the viewer's own: the link sends what shows (light until the first clock).
     expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=light&lang=en');
     act(() => setTheme('system'));
+  });
+
+  describe('account in the header (decision 225)', () => {
+    const header = () => within(document.querySelector<HTMLElement>('.header')!);
+    const signedIn = async (user: SessionUser | null) => {
+      const view = mount({ authUrl: 'http://auth.test' }, 'connected', { load: () => Promise.resolve(user), refresh: () => Promise.resolve(false) });
+      expect(document.querySelector('.account-tool')).toBeNull();
+      await act(async () => {});
+      return view;
+    };
+
+    it('a visitor: the sign-in page, which comes back here', async () => {
+      await signedIn(null);
+      expect(header().getByRole('link', { name: 'Masuk' }).getAttribute('href')).toBe(
+        `http://auth.test/sign-in?return_to=${encodeURIComponent(location.href)}&theme=system&lang=id`,
+      );
+      expect(header().queryByRole('button', { name: 'Keluar' })).toBeNull();
+    });
+
+    it('signed in: the name, the way out, and the admin only for those with an address of it', async () => {
+      const { unmount } = await signedIn(OPERATOR);
+      expect(header().getByRole('link', { name: 'Akun: Operator One' })).toHaveAttribute('href', 'http://auth.test/account?theme=system&lang=id');
+      expect(header().queryByRole('link', { name: 'Admin' })).toBeNull();
+      const form = header().getByRole('button', { name: 'Keluar' }).closest('form')!;
+      expect([form.method, form.action, new FormData(form).get('return_to')]).toEqual(['post', 'http://auth.test/v1/session/sign-out', location.href]);
+      unmount();
+      await signedIn({ ...OPERATOR, admin_url: 'http://cms.test/admin' });
+      expect(header().getByRole('link', { name: 'Admin' })).toHaveAttribute('href', 'http://cms.test/admin?theme=system&lang=id');
+    });
+
+    it('nothing without an auth service, in the header or the popover', () => {
+      mount({}, 'connected');
+      expect(document.querySelector('.account-tool')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Simulasi 60×' }));
+      expect(screen.getByRole('dialog').querySelector('a, button, .mode-return')).toBeNull();
+    });
   });
 
   it('station menu: the line in order, only Bundaran HI can be chosen (decision 134)', () => {

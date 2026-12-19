@@ -9,6 +9,7 @@ describe('readConfig', () => {
       assetsBaseUrl: '/assets',
       webUrl: 'http://localhost:4321',
       dashboardUrl: 'http://localhost:5173',
+      authUrl: '',
       mockMode: false,
       mockRate: 1,
       testHooks: false,
@@ -36,6 +37,13 @@ describe('readConfig', () => {
     expect(readConfig({ VITE_MOCK_MODE: 'true' }, '').mockMode).toBe(true);
     expect(readConfig({ VITE_MOCK_MODE: 'false' }, '').mockMode).toBe(false);
     expect(readConfig({ VITE_MOCK_MODE: '' }, '').mockMode).toBe(false);
+  });
+
+  it('reads the auth url; a recording and the capture orbit have none', () => {
+    const env = { VITE_AUTH_URL: 'http://a/' };
+    expect(readConfig(env, '').authUrl).toBe('http://a');
+    expect(readConfig({ ...env, VITE_MOCK_MODE: 'true' }, '').authUrl).toBe('');
+    expect(readConfig(env, '?capture=1').authUrl).toBe('');
   });
 
   it('parses mockRate from query, falling back to 1', () => {
