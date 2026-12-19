@@ -13,7 +13,7 @@ import { Hud } from './hud/Hud';
 import { PlaceholderChip } from './hud/PlaceholderChip';
 import { I18nProvider } from './i18n/I18nProvider';
 import { createSessionClient } from './session/session';
-import { SessionProvider } from './session/SessionProvider';
+import { SessionContext } from './session/useSession';
 import { useDataSource } from './source/useDataSource';
 import { LoadingScreen } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
@@ -162,9 +162,9 @@ export function App() {
       <I18nProvider>
         <StoreProvider store={store}>
           <SelectionProvider store={selection}>
-            <SessionProvider client={auth}>
+            <SessionContext value={auth}>
               <Shell />
-            </SessionProvider>
+            </SessionContext>
           </SelectionProvider>
         </StoreProvider>
       </I18nProvider>

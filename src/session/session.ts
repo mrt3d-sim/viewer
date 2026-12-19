@@ -43,15 +43,3 @@ export function createSessionClient(authUrl: string, fetchImpl: typeof fetch = (
     },
   };
 }
-
-/** Where a person signs in; `auth` sends them back to `returnTo`. */
-export function signInUrl(authUrl: string, returnTo: string): string {
-  return `${authUrl}/sign-in?${new URLSearchParams({ return_to: returnTo })}`;
-}
-
-/** This page without the theme and language that a link between the apps carries. */
-export function returnUrl(href: string): string {
-  const url = new URL(href);
-  for (const key of ['theme', 'lang']) url.searchParams.delete(key);
-  return url.href;
-}

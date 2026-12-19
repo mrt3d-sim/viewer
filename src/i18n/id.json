@@ -224,12 +224,5 @@
   "display.to": "Tujuan {name}",
   "camera.street_a": "Pintu masuk A, jalan",
   "camera.street_b": "Pintu masuk B, jalan",
-  "control.forbidden": "Tidak diizinkan mengendalikan simulasi",
-  "account.sign_in": "Masuk",
-  "account.sign_out": "Keluar",
-  "account.admin": "Admin",
-  "account.name": "Akun: {name}",
-  "gate.visitor": "Untuk kembali ke waktu nyata, masuk dengan akun yang boleh mengendalikan simulasi.",
-  "gate.no_permission": "Akun ini tidak punya izin mengendalikan simulasi.",
-  "gate.ended": "Sesi berakhir. Masuk lagi untuk kembali ke waktu nyata."
+  "control.forbidden": "Tidak diizinkan mengendalikan simulasi"
 }

@@ -6,7 +6,7 @@ export interface AppConfig {
   assetsBaseUrl: string;
   webUrl: string;
   dashboardUrl: string;
-  /** The auth service; empty: nobody can sign in. Always empty in mock and capture mode, which call no service. */
+  /** The auth service, asked whether the shared session may control the simulation; empty: nobody may. Always empty in mock and capture mode, which call no service. */
   authUrl: string;
   mockMode: boolean;
   mockRate: number;
@@ -64,7 +64,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
   };
 }
 
-/** A link to another app (web, dashboard, auth, admin). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. */
+/** A link to another app (web, dashboard). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. */
 export function appUrl(base: string, theme: 'light' | 'dark' | 'system', lang: Lang): string {
   const url = new URL(base, location.href);
   url.searchParams.set('theme', theme);

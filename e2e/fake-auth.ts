@@ -8,10 +8,9 @@ const PORT = Number(process.argv[2]);
 const ORIGIN = process.argv[3]!;
 const ISSUER = `http://localhost:${PORT}`;
 
-const PEOPLE: Record<string, { display_name: string; permissions: string[]; admin_url: string | null }> = {
-  operator: { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null },
-  owner: { display_name: 'Raden Ajeng Kartini Djojo Adhiningrat Sosroningrat', permissions: ['content.view', 'sim.control'], admin_url: `${ISSUER}/admin` },
-  viewer: { display_name: 'Viewer One', permissions: ['content.view'], admin_url: `${ISSUER}/admin` },
+const PEOPLE: Record<string, { display_name: string; roles: string[]; permissions: string[]; admin_url: string | null }> = {
+  operator: { display_name: 'Operator One', roles: ['operator'], permissions: ['sim.control'], admin_url: null },
+  viewer: { display_name: 'Viewer One', roles: ['viewer'], permissions: ['content.view'], admin_url: `${ISSUER}/admin` },
 };
 
 const cookie = (req: IncomingMessage, name: string) => new RegExp(`(?:^|; )mrt3d_${name}=([^;]+)`).exec(req.headers.cookie ?? '')?.[1];
@@ -26,8 +25,8 @@ function json(res: ServerResponse, status: number, body?: object): void {
 }
 const refuse = (res: ServerResponse, status: number, reason: string) => json(res, status, { reason, message: reason });
 
-createServer(async (req, res) => {
-  const { pathname, searchParams } = new URL(req.url!, ISSUER);
+createServer((req, res) => {
+  const { pathname } = new URL(req.url!, ISSUER);
   const at = `${req.method} ${pathname}`;
   if (req.headers.origin === ORIGIN) {
     res.setHeader('access-control-allow-origin', ORIGIN);
@@ -47,23 +46,11 @@ createServer(async (req, res) => {
     }
     return json(res, 200, { state: cookie(req, 'refresh') ? 'expired' : 'signed_out', user: null });
   }
-  if (at === 'GET /sign-in') {
-    res.writeHead(303, { location: searchParams.get('return_to')!, 'set-cookie': set('operator', 'operator') }).end();
-    return;
-  }
   if (req.method !== 'GET' && req.headers.origin !== ORIGIN) return refuse(res, 403, 'origin');
   if (at === 'POST /v1/session/refresh') {
     const login = cookie(req, 'refresh') ?? '';
     res.setHeader('set-cookie', PEOPLE[login] ? set(login, login) : set('', ''));
     return PEOPLE[login] ? json(res, 204) : refuse(res, 401, 'session_ended');
-  }
-  if (at === 'POST /v1/session/sign-out') {
-    let form = '';
-    for await (const chunk of req) form += String(chunk);
-    const back = new URL(new URLSearchParams(form).get('return_to')!);
-    if (back.origin !== ORIGIN) return refuse(res, 403, 'origin');
-    res.writeHead(200, { 'content-type': 'text/html', 'set-cookie': set('', '') }).end(`<a href="${back.href}">back</a>`);
-    return;
   }
   if (pathname.startsWith('/api/v1/control/')) {
     const who = person(req);

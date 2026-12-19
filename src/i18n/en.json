@@ -224,12 +224,5 @@
   "display.to": "To {name}",
   "camera.street_a": "Entrance A, street",
   "camera.street_b": "Entrance B, street",
-  "control.forbidden": "Not allowed to control the simulation",
-  "account.sign_in": "Sign in",
-  "account.sign_out": "Sign out",
-  "account.admin": "Admin",
-  "account.name": "Account: {name}",
-  "gate.visitor": "To return to real time, sign in with an account that may control the simulation.",
-  "gate.no_permission": "This account has no permission to control the simulation.",
-  "gate.ended": "The session has ended. Sign in again to return to real time."
+  "control.forbidden": "Not allowed to control the simulation"
 }

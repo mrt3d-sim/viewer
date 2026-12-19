@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSessionClient, returnUrl, signInUrl } from './session';
+import { createSessionClient } from './session';
 
-const USER = { id: 'u', login: 'operator.one', display_name: 'Operator One', permissions: ['sim.control'], admin_url: null, expires_at: '2026-12-19T09:10:00Z' };
+const USER = { id: 'u', login: 'operator.one', display_name: 'Operator One', roles: ['operator'], permissions: ['sim.control'], admin_url: null, expires_at: '2026-12-19T09:10:00Z' };
 const state = (s: string, user: object | null = null) => new Response(JSON.stringify({ state: s, user }));
 const ended = () => new Response('{"reason":"session_ended","message":"m"}', { status: 401 });
 
@@ -54,12 +54,5 @@ describe('session client', () => {
     expect(await Promise.all([client.refresh(), client.refresh()])).toEqual([true, true]);
     expect(sent()).toHaveLength(1);
     expect(await client.refresh()).toBe(false);
-  });
-});
-
-describe('addresses', () => {
-  it('comes back to the same view, without the theme and language of a link between the apps', () => {
-    expect(returnUrl('http://h/?mockRate=10&theme=dark&lang=en#facilities/ESC-P2')).toBe('http://h/?mockRate=10#facilities/ESC-P2');
-    expect(signInUrl('http://auth.test', 'http://h/?a=1&b=2#x')).toBe('http://auth.test/sign-in?return_to=http%3A%2F%2Fh%2F%3Fa%3D1%26b%3D2%23x');
   });
 });

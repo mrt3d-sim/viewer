@@ -14,7 +14,7 @@ import { ModePopoverProvider } from './ModePopover';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
 import type { SessionClient, SessionUser } from '../session/session';
-import { SessionProvider } from '../session/SessionProvider';
+import { SessionContext } from '../session/useSession';
 import type { ComponentProps } from 'react';
 
 const config: AppConfig = {
@@ -47,9 +47,9 @@ function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus, client:
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <SelectionProvider store={createSelectionStore()}>
-          <SessionProvider client={client}>
+          <SessionContext value={client}>
             <Hud config={{ ...config, ...over }} {...hudProps({ onPreset })} />
-          </SessionProvider>
+          </SessionContext>
         </SelectionProvider>
       </StoreProvider>
     </I18nProvider>,
@@ -194,33 +194,45 @@ describe('Hud', () => {
       const load = vi.fn<SessionClient['load']>(async () => (users.length > 1 ? users.shift()! : users[0]!));
       const refresh = vi.fn(() => Promise.resolve(false));
       const view = mount({ authUrl: 'http://auth.test' }, 'connected', { load, refresh });
+      expect(load, 'auth is asked only where the answer matters').not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Simulasi 60×' }));
       expect(action()).toBeNull();
       await act(async () => {});
-      return { ...view, refresh, dialog: screen.getByRole('dialog') };
+      return { ...view, load, refresh, dialog: screen.getByRole('dialog') };
     };
     const openReturn = async () => {
       const view = await openAs(OPERATOR);
       return { ...view, action: action()! };
     };
     const refused = (status: number, reason: string) => Promise.resolve(Response.json({ reason }, { status }));
-    const signIn = /^http:\/\/auth\.test\/sign-in\?return_to=http%3A%2F%2Flocalhost.*&theme=system&lang=id$/;
 
-    it('a visitor reads one sentence with the way to sign in; in real time neither', async () => {
-      const { store, dialog } = await openAs(null);
-      expect(action()).toBeNull();
-      expect(dialog).toHaveTextContent(id['gate.visitor']);
-      expect(within(dialog).getByRole('link', { name: 'Masuk' }).getAttribute('href')).toMatch(signIn);
-      act(() => void store.receive(makeSnapshot(101, REALTIME)));
-      expect(dialog).not.toHaveTextContent(id['gate.visitor']);
-      expect(within(dialog).queryByRole('link')).toBeNull();
+    it.each([
+      ['a visitor', null],
+      ['a person without the permission', { ...OPERATOR, permissions: [] }],
+    ])('%s sees no action and no word about it, here or in the header', async (_name, user) => {
+      const { dialog } = await openAs(user);
+      expect(within(dialog).queryAllByRole('button')).toEqual([]);
+      expect(within(dialog).queryAllByRole('link')).toEqual([]);
+      expect(within(dialog).getByRole('status')).toBeEmptyDOMElement();
+      expect(screen.getAllByRole('link').map((a) => new URL(a.getAttribute('href')!).host)).toEqual(['web', 'dash']);
+      expect(document.body).not.toHaveTextContent(/masuk dengan|izin|akun|keluar/i);
     });
 
-    it('a person without the permission reads so, without a link', async () => {
-      const { dialog } = await openAs({ ...OPERATOR, permissions: [] });
+    it('in real time auth is not asked', async () => {
+      const load = vi.fn<SessionClient['load']>().mockResolvedValue(OPERATOR);
+      const { store } = mount({}, 'connected', { load, refresh: () => Promise.resolve(false) });
+      act(() => void store.receive(makeSnapshot(101, REALTIME)));
+      await act(async () => void fireEvent.click(clockButton()));
+      expect(load).not.toHaveBeenCalled();
+      await act(async () => void store.receive(makeSnapshot(102)));
+      expect(action()).toBeInTheDocument();
+    });
+
+    it('a session that ends elsewhere takes the action away', async () => {
+      await openAs(OPERATOR, null);
+      expect(action()).toBeInTheDocument();
+      await act(async () => void window.dispatchEvent(new Event('focus')));
       expect(action()).toBeNull();
-      expect(dialog).toHaveTextContent(id['gate.no_permission']);
-      expect(within(dialog).queryByRole('link')).toBeNull();
     });
 
     it('401: refreshes once and repeats once', async () => {
@@ -234,27 +246,24 @@ describe('Hud', () => {
       expect(view.dialog).toHaveTextContent(id['mode.return.ack']);
     });
 
-    it('a session that has ended says so; the focus goes to the clock and the popover stays', async () => {
+    it('401 without a way to refresh: the action goes without a word; the focus goes to the clock and the popover stays', async () => {
       const fetched = vi.fn(() => refused(401, 'unauthenticated'));
       vi.stubGlobal('fetch', fetched);
       const view = await openReturn();
       act(() => view.action.focus());
       await act(async () => void fireEvent.click(view.action));
       expect(fetched).toHaveBeenCalledTimes(1);
-      expect(view.dialog).toHaveTextContent(id['gate.ended']);
-      expect(within(view.dialog).getByRole('link', { name: 'Masuk' })).toBeInTheDocument();
+      expect(action()).toBeNull();
+      expect(view.dialog).toBeInTheDocument();
+      expect(within(view.dialog).getByRole('status')).toBeEmptyDOMElement();
       expect(clockButton()).toHaveFocus();
     });
 
     it('403: says so, and asks auth again who this is', async () => {
       vi.stubGlobal('fetch', vi.fn(() => refused(403, 'permission_denied')));
-      const still = await openReturn();
-      await act(async () => void fireEvent.click(still.action));
-      expect(still.dialog).toHaveTextContent(id['control.forbidden']);
-      still.unmount();
       const { dialog } = await openAs(OPERATOR, { ...OPERATOR, permissions: [] });
       await act(async () => void fireEvent.click(action()!));
-      expect(dialog).toHaveTextContent(id['gate.no_permission']);
+      expect(dialog).toHaveTextContent(id['control.forbidden']);
       expect(action()).toBeNull();
     });
 
@@ -456,42 +465,6 @@ describe('Hud', () => {
     // "Follow simulated day/night" is the viewer's own: the link sends what shows (light until the first clock).
     expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=light&lang=en');
     act(() => setTheme('system'));
-  });
-
-  describe('account in the header (decision 225)', () => {
-    const header = () => within(document.querySelector<HTMLElement>('.header')!);
-    const signedIn = async (user: SessionUser | null) => {
-      const view = mount({ authUrl: 'http://auth.test' }, 'connected', { load: () => Promise.resolve(user), refresh: () => Promise.resolve(false) });
-      expect(document.querySelector('.account-tool')).toBeNull();
-      await act(async () => {});
-      return view;
-    };
-
-    it('a visitor: the sign-in page, which comes back here', async () => {
-      await signedIn(null);
-      expect(header().getByRole('link', { name: 'Masuk' }).getAttribute('href')).toBe(
-        `http://auth.test/sign-in?return_to=${encodeURIComponent(location.href)}&theme=system&lang=id`,
-      );
-      expect(header().queryByRole('button', { name: 'Keluar' })).toBeNull();
-    });
-
-    it('signed in: the name, the way out, and the admin only for those with an address of it', async () => {
-      const { unmount } = await signedIn(OPERATOR);
-      expect(header().getByRole('link', { name: 'Akun: Operator One' })).toHaveAttribute('href', 'http://auth.test/account?theme=system&lang=id');
-      expect(header().queryByRole('link', { name: 'Admin' })).toBeNull();
-      const form = header().getByRole('button', { name: 'Keluar' }).closest('form')!;
-      expect([form.method, form.action, new FormData(form).get('return_to')]).toEqual(['post', 'http://auth.test/v1/session/sign-out', location.href]);
-      unmount();
-      await signedIn({ ...OPERATOR, admin_url: 'http://cms.test/admin' });
-      expect(header().getByRole('link', { name: 'Admin' })).toHaveAttribute('href', 'http://cms.test/admin?theme=system&lang=id');
-    });
-
-    it('nothing without an auth service, in the header or the popover', () => {
-      mount({}, 'connected');
-      expect(document.querySelector('.account-tool')).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Simulasi 60×' }));
-      expect(screen.getByRole('dialog').querySelector('a, button, .mode-return')).toBeNull();
-    });
   });
 
   it('station menu: the line in order, only Bundaran HI can be chosen (decision 134)', () => {

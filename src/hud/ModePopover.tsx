@@ -3,9 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import type { AppConfig } from '../config';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { returnToRealtime, type ControlOutcome } from '../source/control';
-import { useSessionContext } from '../session/SessionProvider';
+import { SessionContext, useSession } from '../session/useSession';
 import { useStation } from '../state/StoreProvider';
-import { SignInLink } from './Account';
 import { useMode } from './mode';
 
 /** DESIGN "Controls panel": an API result shows inline for 4 s. */
@@ -79,13 +78,15 @@ export function RetryButton({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * "Kembali ke waktu nyata" with its result; once the clock follows real time only the result is left. Without the
- * permission `sim.control` one sentence says why it is not there, and a visitor gets the way in (decision 221).
+ * "Kembali ke waktu nyata" with its result; once the clock follows real time only the result is left. It is there only
+ * when the session shared with the other apps holds `sim.control`, and auth is asked only here, where that matters:
+ * a visitor sees no trace of a sign-in (decision 251, VIEW-18).
  */
 function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
   const { t } = useI18n();
   const { keepFocus } = useModePopover();
-  const { user, ended, refresh, reload, end } = useSessionContext();
+  const client = useContext(SessionContext);
+  const { user, reload, end } = useSession(done ? null : client);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<ControlOutcome | null>(null);
   useEffect(() => {
@@ -97,7 +98,7 @@ function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
     if (pending) return;
     setPending(true);
     setOutcome(null);
-    const next = await returnToRealtime(config.apiBaseUrl, refresh);
+    const next = await returnToRealtime(config.apiBaseUrl, () => client?.refresh() ?? Promise.resolve(false));
     setPending(false);
     if (next === 'unauthorized') {
       end();
@@ -106,26 +107,20 @@ function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
     if (next === 'forbidden') reload();
     setOutcome(next);
   };
-  if (!config.authUrl || user === undefined) return null;
-  const allowed = user?.permissions.includes('sim.control') ?? false;
-  const gate: MessageKey | null = done || allowed ? null : user ? 'gate.no_permission' : ended ? 'gate.ended' : 'gate.visitor';
   return (
     <div className="mode-return">
-      {done || gate ? null : (
+      {!done && user?.permissions.includes('sim.control') ? (
         <button ref={keepFocus} type="button" className="btn-small" aria-disabled={pending} onClick={() => void run()}>
           {t('mode.return')}
         </button>
-      )}
+      ) : null}
       <span role="status">
-        {gate ? (
-          <span className="mode-gate">{t(gate)}</span>
-        ) : outcome ? (
+        {outcome ? (
           <span className="mode-result" data-tone={RESULT[outcome].tone}>
             {t(RESULT[outcome].key)}
           </span>
         ) : null}
       </span>
-      {gate && !user ? <SignInLink config={config} className="btn-small" /> : null}
     </div>
   );
 }

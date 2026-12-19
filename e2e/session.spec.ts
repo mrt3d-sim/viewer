@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, WebSocketRoute } from '@playwright/test';
 import type { Schemas } from '../src/contracts/types';
-import { expect, gotoViewer, installDrawSwitch, setLang, snapshotAt, test, waitScene } from './helpers';
+import { expect, gotoViewer, installDrawSwitch, nextFrames, setLang, snapshotAt, test, waitScene } from './helpers';
 
-// Live build against e2e/fake-auth.ts (VIEW-18, decisions 221, 225): who is signed in, and who may return to real time.
+// Live build against e2e/fake-auth.ts (VIEW-18, decision 251): no sign-in on the page; the live control is there only
+// when the session shared with the other apps holds `sim.control`.
 
 const BASE = snapshotAt('07:16:30');
 const at = (clock: Partial<Schemas['Clock']>) => JSON.stringify({ ...BASE, clock: { ...BASE.clock, ...clock } });
@@ -12,9 +13,11 @@ const REALTIME = at({ mode: 'realtime' });
 const ORIGIN = `http://localhost:${process.env['PW_LIVE_PORT'] ?? 4174}`;
 const RETURN = 'Kembali ke waktu nyata';
 
-type Login = 'operator' | 'owner' | 'viewer';
+type Login = 'operator' | 'viewer';
+/** Every word and address of a sign-in, in both languages. */
+const SIGN_IN = /sign.?(in|out|up)\b|account|\bmasuk\b(?! [A-F]\b)|keluar|akun|\badmin\b/i;
 
-/** Cookies as auth sets them (e2e/fake-auth.ts); `expired`: the access token has run out, `gone`: the refresh has too. */
+/** A sign-in in another app: cookies as auth sets them (e2e/fake-auth.ts); `expired`: the access token has run out, `gone`: the refresh has too. */
 async function signIn(page: Page, login: Login, state: 'valid' | 'expired' | 'gone' = 'valid'): Promise<void> {
   const cookie = { domain: 'localhost', httpOnly: true, sameSite: 'Lax' } as const;
   await page.context().clearCookies();
@@ -24,9 +27,10 @@ async function signIn(page: Page, login: Login, state: 'valid' | 'expired' | 'go
   ]);
 }
 
-/** Opens the viewer on a stream that stands still; `sent` holds every request to auth and the api. */
+/** Opens the viewer on a stream that stands still; `sent` holds every request to auth and the api, `errors` every line of the console. */
 async function open(page: Page, { lang = 'id', query = {} }: { lang?: 'id' | 'en'; query?: Record<string, string | number> } = {}) {
-  const seen = { sent: [] as string[], sockets: [] as WebSocketRoute[] };
+  const seen = { sent: [] as string[], sockets: [] as WebSocketRoute[], errors: [] as string[] };
+  page.on('console', (m) => m.type() === 'error' && seen.errors.push(m.text()));
   page.on('request', (r) => {
     const { pathname } = new URL(r.url());
     if (pathname.startsWith('/v1/') || pathname.startsWith('/api/')) seen.sent.push(`${r.method()} ${pathname}`);
@@ -42,41 +46,12 @@ async function open(page: Page, { lang = 'id', query = {} }: { lang?: 'id' | 'en
   return seen;
 }
 
-const isPhone = (page: Page) => page.viewportSize()!.width < 600;
-/** The header's tools stand behind the menu button on a phone. */
-async function tools(page: Page) {
-  if (isPhone(page)) await page.getByRole('button', { name: /^Menu/ }).click();
-  return page.locator('.header-tools');
-}
 async function popover(page: Page) {
   await page.locator('.mode-chip:visible').first().click();
   const dialog = page.locator('.mode-explainer');
   await expect(dialog).toBeVisible();
   await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   return dialog;
-}
-
-/** What of the header is cut, squeezed or overlaps its neighbour. */
-async function headerProblems(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const band = document.querySelector('.header')!;
-    const found: string[] = band.scrollWidth > band.clientWidth ? ['the band overflows'] : [];
-    if (document.documentElement.scrollWidth > innerWidth) found.push('the page scrolls sideways');
-    const parts = Array.from(band.querySelectorAll<HTMLElement>('.brand, .station-chip, .clock, .mode-chip, .retry-btn, .header-tools .header-control, .header-toggle'))
-      .filter((el) => el.checkVisibility())
-      .map((el) => ({ name: el.className, r: el.getBoundingClientRect(), el }));
-    for (const { name, r, el } of parts) {
-      if (r.left < 0 || r.right > innerWidth) found.push(`${name} is off screen`);
-      if (!el.matches('.brand') && r.width < 30) found.push(`${name} is squeezed`);
-      if (el.matches('.brand, .station-chip, .mode-chip, .retry-btn') && el.scrollWidth > el.clientWidth) found.push(`${name} is cut`);
-    }
-    parts.forEach((a, i) => {
-      for (const b of parts.slice(i + 1)) {
-        if (a.r.right > b.r.left + 0.5 && b.r.right > a.r.left + 0.5 && a.r.bottom > b.r.top + 0.5 && b.r.bottom > a.r.top + 0.5) found.push(`${a.name} overlaps ${b.name}`);
-      }
-    });
-    return found;
-  });
 }
 
 async function clean(page: Page, scope: string): Promise<void> {
@@ -86,6 +61,12 @@ async function clean(page: Page, scope: string): Promise<void> {
   expect(violations.filter((v) => !(v.id === 'label-content-name-mismatch' && v.nodes.every((n) => known.test(n.html))))).toEqual([]);
 }
 
+/** Links and buttons of `scope`, hidden ones too, by name and address. */
+const controls = (page: Page, scope: string) =>
+  page.locator(`${scope} :is(a, button, input, form)`).evaluateAll((els) => els.map((el) => `${el.getAttribute('aria-label') ?? el.textContent} ${el.getAttribute('href') ?? el.getAttribute('action') ?? ''}`));
+
+const focusTab = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
 for (const viewport of [
   { width: 1280, height: 800 },
   { width: 390, height: 844 },
@@ -93,19 +74,32 @@ for (const viewport of [
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
-    test('a visitor reads why, signs in, is back on the same view, and returns to real time', async ({ page }) => {
-      const seen = await open(page, { query: { focus: 'ESC-P2' } });
-      const dialog = await popover(page);
-      await expect(dialog).toContainText('Untuk kembali ke waktu nyata, masuk dengan akun yang boleh mengendalikan simulasi.');
-      await expect(dialog.getByRole('button')).toHaveCount(0);
-      const link = dialog.getByRole('link', { name: 'Masuk' });
-      if (isPhone(page)) expect((await link.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
-      const before = page.url();
-      await link.click();
-      await waitScene(page);
-      expect(page.url()).toBe(before);
+    for (const login of [null, 'viewer'] as const) {
+      test(`${login ?? 'a visitor'}: no sign-in, no account and no live control, without a word about it or an error`, async ({ page }) => {
+        if (login) await signIn(page, login);
+        const seen = await open(page);
+        expect((await controls(page, 'body')).filter((c) => SIGN_IN.test(c))).toEqual([]);
+        expect(seen.sent, 'auth is asked only when the popover opens').toEqual([]);
+        const asked = page.waitForResponse('**/v1/session');
+        const dialog = await popover(page);
+        await asked;
+        await nextFrames(page, 2);
+        await expect(dialog.locator('a, button')).toHaveCount(0);
+        await expect(dialog.getByRole('status')).toBeEmpty();
+        expect(await dialog.innerText()).not.toMatch(SIGN_IN);
+        expect(seen.sent).toEqual(['GET /v1/session']);
+        expect(seen.errors).toEqual([]);
+      });
+    }
 
-      const action = (await popover(page)).getByRole('button', { name: RETURN });
+    test('a session from elsewhere with sim.control returns to real time; the header stays the same', async ({ page }) => {
+      const seen = await open(page);
+      const header = await controls(page, '.header');
+      await signIn(page, 'operator');
+      await focusTab(page);
+      const dialog = await popover(page);
+      const action = dialog.getByRole('button', { name: RETURN });
+      await expect(action).toBeVisible();
       // Seen without scrolling, not cut by the sheet or the disclaimer.
       expect(await action.evaluate((el) => {
         const r = el.getBoundingClientRect();
@@ -113,29 +107,13 @@ for (const viewport of [
       }), 'action visible').toBe(true);
       const box = (await dialog.boundingBox())!;
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, 'popover on screen').toBe(true);
-      if (isPhone(page)) expect((await action.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
+      if (viewport.width < 600) expect((await action.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
       await action.click();
       await expect(dialog.getByRole('status')).toHaveText('Kembali ke waktu nyata diterima');
       expect(seen.sent.filter((r) => r.includes('control'))).toEqual(['POST /api/v1/control/realtime']);
-    });
-
-    test('the header: "Masuk" for a visitor, then the name, "Admin" and "Keluar", a form post to auth that leads back', async ({ page }) => {
-      const seen = await open(page);
-      const visitor = await tools(page);
-      await expect(visitor.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', /\/sign-in\?return_to=http%3A%2F%2Flocalhost%3A\d+%2F%3FtestHooks%3D1&theme=system&lang=id$/);
-      await expect(visitor.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-      await signIn(page, 'owner');
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-      const header = page.locator('.header-tools');
-      await expect(header.getByRole('link', { name: 'Akun: Raden Ajeng Kartini Djojo Adhiningrat Sosroningrat' })).toHaveAttribute('href', /\/account\?theme=system&lang=id$/);
-      await expect(header.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', /\/admin\?theme=system&lang=id$/);
-      const before = page.url();
-      await header.getByRole('button', { name: 'Keluar' }).click();
-      await page.getByRole('link', { name: 'back' }).click();
-      await waitScene(page);
-      expect(page.url()).toBe(before);
-      await expect((await tools(page)).getByRole('link', { name: 'Masuk' })).toBeVisible();
-      expect(seen.sent).toContain('POST /v1/session/sign-out');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      expect(await controls(page, '.header')).toEqual(header);
     });
 
     test('keyboard only: back to real time ends on the clock, with the result still readable', async ({ page }) => {
@@ -147,14 +125,18 @@ for (const viewport of [
       await page.keyboard.press('Enter');
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeFocused();
+      const action = dialog.getByRole('button', { name: RETURN });
+      await expect(action).toBeVisible();
       await page.keyboard.press('Tab');
-      await expect(dialog.getByRole('button', { name: RETURN })).toBeFocused();
+      await expect(action).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(dialog.getByRole('status')).toHaveText('Kembali ke waktu nyata diterima');
       await page.keyboard.press('Escape');
       await expect(chip).toBeFocused();
       await page.keyboard.press('Enter');
+      await expect(action).toBeVisible();
       await page.keyboard.press('Tab');
+      await expect(action).toBeFocused();
       sockets.at(-1)!.send(REALTIME);
       await expect(page.locator('.mode-chip')).toHaveCount(0);
       await expect(page.locator('.clock')).toBeFocused();
@@ -164,60 +146,25 @@ for (const viewport of [
       await expect(page.locator('.clock')).toBeFocused();
     });
 
-    for (const lang of ['id', 'en'] as const) {
-      test(`axe, and everything fits, in both themes (${lang})`, async ({ page }) => {
-        for (const login of [null, 'owner'] as const) {
-          if (login) await signIn(page, login);
-          await open(page, { lang });
-          for (const colorScheme of ['light', 'dark'] as const) {
-            await page.emulateMedia({ colorScheme });
-            await popover(page);
-            await clean(page, '.mode-explainer');
-            await page.keyboard.press('Escape');
-            await tools(page);
-            await expect(page.locator('.account-tool').first()).toBeVisible();
-            expect(await headerProblems(page)).toEqual([]);
-            await clean(page, '.header');
-            await page.keyboard.press('Escape');
-          }
+    test('axe on the popover and the header, in both themes', async ({ page }) => {
+      for (const login of [null, 'operator'] as const) {
+        if (login) await signIn(page, login);
+        await open(page, { lang: login ? 'en' : 'id' });
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme });
+          const dialog = await popover(page);
+          await expect(dialog.getByRole('button')).toHaveCount(login ? 1 : 0);
+          await clean(page, '.mode-explainer');
+          await page.keyboard.press('Escape');
+          await clean(page, '.header');
         }
-      });
-    }
+      }
+    });
   });
 }
 
-test('from 600 px up: the header is whole for a visitor and a signed-in person, also without a connection from 720 px', async ({ page }) => {
-  for (const login of [null, 'owner'] as const) {
-    if (login) await signIn(page, login);
-    for (const lang of ['id', 'en'] as const) {
-      const { sockets } = await open(page, { lang });
-      await expect(page.locator('.account-tool').first()).toBeAttached();
-      for (const state of ['simulated', 'disconnected'] as const) {
-        if (state === 'disconnected') {
-          await page.routeWebSocket(/\/api\/v1\/stream$/, (ws) => ws.close());
-          await sockets.at(-1)!.close();
-          await expect(page.locator('.header .mode-chip')).toHaveAttribute('data-mode', 'disconnected');
-        }
-        for (const width of [...(state === 'simulated' ? [600, 719] : []), 720, 899, 900, 1024, 1199, 1200, 1280, 1440]) {
-          await page.setViewportSize({ width, height: 800 });
-          expect.soft(await headerProblems(page), `${login ?? 'visitor'} ${lang} ${state} ${width}`).toEqual([]);
-        }
-      }
-      await page.unrouteAll();
-    }
-  }
-});
-
 test.describe('1280x800', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-
-  test('a person without the permission is told so, without a way to sign in', async ({ page }) => {
-    await signIn(page, 'viewer');
-    await open(page);
-    const dialog = await popover(page);
-    await expect(dialog).toContainText('Akun ini tidak punya izin mengendalikan simulasi.');
-    await expect(dialog.locator('a, button')).toHaveCount(0);
-  });
 
   test('an access token that ran out is refreshed on the way, at the start and under the command', async ({ page }) => {
     await signIn(page, 'operator', 'expired');
@@ -231,27 +178,40 @@ test.describe('1280x800', () => {
     expect(seen.sent.filter((r) => !r.startsWith('GET'))).toEqual(['POST /api/v1/control/realtime', 'POST /v1/session/refresh', 'POST /api/v1/control/realtime']);
   });
 
-  test('a session that has ended says so, with the way back in; the header follows', async ({ page }) => {
+  test('a session that has ended: the control goes without a word and the focus moves to the clock', async ({ page }) => {
     await signIn(page, 'operator');
     const seen = await open(page);
     const dialog = await popover(page);
+    const action = dialog.getByRole('button', { name: RETURN });
+    await expect(action).toBeVisible();
     await signIn(page, 'operator', 'gone');
-    await dialog.getByRole('button', { name: RETURN }).press('Enter');
-    await expect(dialog.getByRole('status')).toHaveText('Sesi berakhir. Masuk lagi untuk kembali ke waktu nyata.');
-    await expect(dialog.getByRole('link', { name: 'Masuk' })).toBeVisible();
+    await action.press('Enter');
+    await expect(action).toHaveCount(0);
+    await expect(dialog.getByRole('status')).toBeEmpty();
+    await expect(dialog.locator('a, button')).toHaveCount(0);
     await expect(page.locator('.clock')).toBeFocused();
-    await expect(page.locator('.header-tools').getByRole('link', { name: 'Masuk' })).toBeVisible();
     expect(seen.sent.filter((r) => r.includes('control'))).toHaveLength(1);
   });
 
-  test('a permission taken away meanwhile: refused, and the button goes', async ({ page }) => {
+  test('signed out elsewhere: the control goes when the tab gets the focus, without an error', async ({ page }) => {
+    await signIn(page, 'operator');
+    const seen = await open(page);
+    const action = (await popover(page)).getByRole('button', { name: RETURN });
+    await expect(action).toBeVisible();
+    await page.context().clearCookies();
+    await focusTab(page);
+    await expect(action).toHaveCount(0);
+    expect(seen.errors).toEqual([]);
+  });
+
+  test('a permission taken away meanwhile: refused, and the control goes', async ({ page }) => {
     await signIn(page, 'operator');
     await open(page);
     const dialog = await popover(page);
     await expect(dialog.getByRole('button', { name: RETURN })).toBeVisible();
     await signIn(page, 'viewer');
     await dialog.getByRole('button', { name: RETURN }).click();
-    await expect(dialog).toContainText('Akun ini tidak punya izin mengendalikan simulasi.');
+    await expect(dialog.getByRole('status')).toHaveText('Tidak diizinkan mengendalikan simulasi');
     await expect(dialog.getByRole('button')).toHaveCount(0);
   });
 
@@ -269,22 +229,29 @@ test.describe('1280x800', () => {
     await expect(dialog.getByRole('status')).toHaveText('Kembali ke waktu nyata diterima');
   });
 
-  test('auth out of reach: a visitor, asked again when the tab gets the focus', async ({ page }) => {
+  test('auth out of reach: the same page without the control and no error; asked again when the tab gets the focus', async ({ page }) => {
     await signIn(page, 'operator');
     await page.route('**/v1/session', (r) => r.abort());
-    await open(page);
-    const header = page.locator('.header-tools');
-    await expect(header.getByRole('link', { name: 'Masuk' })).toBeVisible();
+    const seen = await open(page);
+    expect(seen.errors).toEqual([]);
+    const failed = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/v1/session'));
+    const dialog = await popover(page);
+    await failed;
+    await nextFrames(page, 2);
+    await expect(dialog.locator('a, button')).toHaveCount(0);
+    await expect(dialog.getByRole('status')).toBeEmpty();
+    // The browser itself reports a request that failed; no page can keep that line away. Nothing else may be there.
+    expect(seen.errors.filter((e) => !e.startsWith('Failed to load resource: net::'))).toEqual([]);
     await page.unroute('**/v1/session');
-    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect(header.getByRole('link', { name: 'Akun: Operator One' })).toBeVisible();
+    await focusTab(page);
+    await expect(dialog.getByRole('button', { name: RETURN })).toBeVisible();
   });
 
-  test('the capture orbit shows no account and asks auth nothing', async ({ page }) => {
+  test('the capture orbit asks auth nothing', async ({ page }) => {
     await signIn(page, 'operator');
     const seen = await open(page, { query: { capture: 1 } });
     await expect(page.locator('.disclaimer-bar')).toBeVisible();
-    await expect(page.locator('.header, .account-tool')).toHaveCount(0);
+    await expect(page.locator('.header')).toHaveCount(0);
     expect(seen.sent).toEqual([]);
   });
 });

@@ -374,35 +374,6 @@ input {
   display: none;
 }
 
-/* Who is signed in: words, no avatar (decision 107); a long name ends in an ellipsis. Icons stand in for the words where they do not fit. */
-.account-tool {
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.account-tool > svg {
-  display: none;
-}
-
-.account-name {
-  max-width: 11em;
-}
-
-.account-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-@media (600px <= width < 1200px) {
-  .account-tool:has(> .account-label) > svg {
-    display: block;
-  }
-
-  .account-label {
-    display: none;
-  }
-}
-
 .flag {
   display: block;
   flex: none;
@@ -667,7 +638,7 @@ input {
   margin-bottom: var(--space-3);
 }
 
-.mode-return:not(:has(button, .mode-result, .mode-gate)) {
+.mode-return:not(:has(button, .mode-result)) {
   margin: 0;
 }
 
@@ -1713,13 +1684,6 @@ kbd {
   cursor: pointer;
 }
 
-a.btn-small {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  text-decoration: none;
-}
-
 .btn-small:hover {
   background: var(--surface-2);
 }
@@ -2517,52 +2481,9 @@ a.btn-small {
  * Header tiers. The side-by-side demo window (~720 px, owner decision 2026-11-22, 2A) keeps one row: the station
  * name goes first, the language name and the wordmark (the mark stays).
  */
-@media (width < 1400px) {
-  .header:has(.retry-btn):has(.account-name) .station-name {
-    display: none;
-  }
-}
-
-@media (width < 1280px) {
-  .header:has(.retry-btn):has(.account-name) .station-chip {
-    display: none;
-  }
-}
-
 @media (width < 1200px) {
-  .station-name,
-  .header .mode-root .retry-label {
+  .station-name {
     display: none;
-  }
-}
-
-/* A signed-in person adds up to three tools. */
-@media (600px <= width < 1024px) {
-  .header:has(.account-tool) {
-    gap: var(--space-2);
-    padding: 0 var(--space-2);
-  }
-
-  .header:has(.account-tool) .header-tools {
-    gap: var(--space-1);
-  }
-
-  .header:has(.account-tool) .mode-chip {
-    padding: 0 var(--space-2);
-  }
-
-  .header:has(.account-tool) .mode-chip > svg {
-    display: none;
-  }
-}
-
-@media (600px <= width < 720px) {
-  .header:has(.account-tool) .station-chip {
-    display: none;
-  }
-
-  .header:has(.account-tool) .header-tools {
-    gap: 0;
   }
 }
 
@@ -2648,17 +2569,6 @@ a.btn-small {
 
   .header-tools .tool-label {
     display: inline;
-  }
-
-  .header-tools .account-tool {
-    max-width: none;
-    font-size: inherit;
-    font-weight: inherit;
-  }
-
-  .header-tools .account-tool > svg {
-    display: block;
-    flex: none;
   }
 
   .header-tools .header-control > .tip {
