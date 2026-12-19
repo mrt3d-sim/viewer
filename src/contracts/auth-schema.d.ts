@@ -90,7 +90,7 @@ export interface paths {
         };
         /**
          * Who is signed in
-         * @description Answers 200 for everyone, so that a visitor is not an error. `expired` means the access token has run out and a refresh will probably succeed: call `refreshSession`, then ask again. Roles and permissions are read from the database, not from the token.
+         * @description Answers 200 for everyone, so that a visitor is not an error. `expired` means the access token has run out, or was made before a change of rights, and a refresh will probably succeed: call `refreshSession`, then ask again. Roles and permissions are read from the database, not from the token.
          */
         get: operations["getSession"];
         put?: never;
@@ -195,6 +195,8 @@ export interface components {
             id: string;
             login: string;
             display_name: string;
+            /** @description Role codes, sorted; for display only. What a person may do stands in `permissions` */
+            roles: string[];
             /** @description Sorted */
             permissions: components["schemas"]["Permission"][];
             /**
@@ -229,7 +231,7 @@ export interface components {
             /** Format: uuid */
             event_id: string;
             /** @enum {string} */
-            type: "user.disabled" | "user.roles_changed" | "user.deleted";
+            type: "user.disabled" | "user.roles_changed" | "user.deleted" | "user.credentials_changed";
             /** Format: date-time */
             occurred_at: string;
             /** Format: uuid */
@@ -301,7 +303,7 @@ export interface components {
     };
     parameters: {
         /**
-         * @description Absolute URL to come back to. Its origin must be in the allowlist of app origins; anything else is replaced by the default page.
+         * @description Absolute URL to come back to. Its origin must be in the allowlist of app origins, or it is the page `/account` of `auth`; anything else is replaced by the default page: the admin for a person who may open it, else the dashboard.
          * @example http://localhost:5173/
          */
         ReturnTo: components["schemas"]["ReturnUrl"];
@@ -313,7 +315,7 @@ export interface components {
     };
     requestBodies: never;
     headers: {
-        /** @description `mrt3d_access` (path `/`, the access token) and `mrt3d_refresh` (path `/v1/session`). Both `HttpOnly` and `SameSite=Lax`; `Secure` when the service is served over https. */
+        /** @description `mrt3d_access` (path `/`, the access token) and the refresh cookie: over http `mrt3d_refresh` (path `/v1/session`), over https `__Host-mrt3d_refresh` (path `/`, no domain). Both `HttpOnly` and `SameSite=Lax`; `Secure` when the service is served over https. */
         SessionCookies: string;
     };
     pathItems: never;
@@ -431,7 +433,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Absolute URL to come back to. Its origin must be in the allowlist of app origins; anything else is replaced by the default page.
+                 * @description Absolute URL to come back to. Its origin must be in the allowlist of app origins, or it is the page `/account` of `auth`; anything else is replaced by the default page: the admin for a person who may open it, else the dashboard.
                  * @example http://localhost:5173/
                  */
                 return_to?: components["parameters"]["ReturnTo"];
@@ -522,7 +524,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Absolute URL to come back to. Its origin must be in the allowlist of app origins; anything else is replaced by the default page.
+                 * @description Absolute URL to come back to. Its origin must be in the allowlist of app origins, or it is the page `/account` of `auth`; anything else is replaced by the default page: the admin for a person who may open it, else the dashboard.
                  * @example http://localhost:5173/
                  */
                 return_to?: components["parameters"]["ReturnTo"];
@@ -549,7 +551,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 /**
                  * @example {
