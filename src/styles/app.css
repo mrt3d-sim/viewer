@@ -2600,6 +2600,32 @@ kbd {
   }
 }
 
+/* Placeholder scene notice: above the strip beside the toolbar; on phones under the header, away from the toasts. */
+.placeholder-chip {
+  position: absolute;
+  left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  bottom: calc(var(--disclaimer-h, 32px) + var(--strip-h, 0px) + var(--space-6));
+  z-index: calc(var(--z-hud) - 1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: var(--hairline) dashed var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.placeholder-chip > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
 /*
  * Toast stack (DESIGN "Alerts center"): top centre of the scene, between the camera toolbar and the panel (both
  * measured: --toolbar-w, --dock-w), bounded above the strip and the disclaimer; toasts that do not fit are clipped.
@@ -2735,6 +2761,12 @@ kbd {
     right: var(--space-3);
     bottom: calc(var(--disclaimer-h, 32px) + var(--sheet-h, 0px) + var(--space-2));
     justify-content: flex-end;
+  }
+
+  .placeholder-chip {
+    top: calc(var(--hud-top-h, 52px) + var(--space-3));
+    right: var(--space-3);
+    bottom: auto;
   }
 
   .toast-close {

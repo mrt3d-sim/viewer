@@ -10,6 +10,7 @@ import { AppBoundary } from './errors/AppBoundary';
 import { SceneBoundary } from './errors/SceneBoundary';
 import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
+import { PlaceholderChip } from './hud/PlaceholderChip';
 import { I18nProvider } from './i18n/I18nProvider';
 import { useDataSource } from './source/useDataSource';
 import { LoadingScreen } from './splash/LoadingScreen';
@@ -134,6 +135,7 @@ function Shell() {
         onDock={onDock}
         onRetry={retry}
       />
+      {assetsMode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {config.capture ? null : <Toasts onFly={onFly} />}
       {loading && !sceneFailed ? (
         <LoadingScreen

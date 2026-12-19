@@ -1,4 +1,4 @@
-import { expect, expectOneLineDisclaimer, gotoViewer, serveFixture, snapshotAt, test, waitScene } from './helpers';
+import { expect, expectOneLineDisclaimer, gotoViewer, serveFixture, setLang, snapshotAt, test, waitScene } from './helpers';
 
 async function onScreen(page: import('@playwright/test').Page, selector: string): Promise<void> {
   const b = (await page.locator(selector).first().boundingBox())!;
@@ -66,3 +66,30 @@ test.describe('1280x800: track-occupancy strip', () => {
     await expect(page.locator('.occupancy-strip').getByRole('button', { name: 'Buka grafik okupansi' })).toHaveAttribute('aria-expanded', 'false');
   });
 });
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  for (const [lang, text] of [
+    ['id', 'Adegan pengganti: model stasiun tidak ditemukan'],
+    ['en', 'Placeholder scene: station models not found'],
+  ] as const) {
+    test(`${viewport.width}x${viewport.height} ${lang}: the placeholder scene says so, clear of the controls`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await setLang(page, lang);
+      await page.route('**/assets/manifest.json', (r) => r.fulfill({ status: 404 }));
+      await serveFixture(page, [snapshotAt('07:16:30')]);
+      await gotoViewer(page);
+      await waitScene(page);
+      const chip = page.locator('.placeholder-chip');
+      await expect(chip).toHaveText(text);
+      await onScreen(page, '.placeholder-chip');
+      const a = (await chip.boundingBox())!;
+      for (const other of await page.locator('.header, .camera-toolbar, .occupancy-strip, .station-panel, .panel-tab, .disclaimer-bar').all()) {
+        const b = await other.boundingBox();
+        if (!b) continue;
+        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+        expect(apart, `chip ${JSON.stringify(a)} clear of ${await other.getAttribute('class')} ${JSON.stringify(b)}`).toBe(true);
+      }
+      await page.screenshot({ path: testInfo.outputPath('placeholder.png') });
+    });
+  }
+}

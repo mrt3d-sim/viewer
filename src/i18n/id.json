@@ -60,6 +60,7 @@
   "nav.web": "Beranda",
   "nav.dashboard": "Dasbor",
   "scene.label": "Tampilan 3D stasiun",
+  "scene.placeholder": "Adegan pengganti: model stasiun tidak ditemukan",
   "error.scene.title": "Tampilan 3D tidak dapat ditampilkan",
   "error.scene.body": "Terjadi masalah saat menggambar stasiun. Muat ulang halaman untuk mencoba lagi.",
   "error.app.title": "Simulasi tidak dapat ditampilkan",
