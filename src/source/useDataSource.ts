@@ -6,7 +6,7 @@ import { createFixtureSource } from './fixtureSource';
 import { createWsSource } from './wsSource';
 
 const FIXTURE_FILE = 'mock/bhi-weekday-am-peak.ndjson';
-/** Recorded with `../simulator`: `--seed 42 --day-type weekday --start 16:29:00 --until 16:41:00 --fast` (decision 150). */
+/** Weekday 16:28–17:08 with the ESC-P2 outage, recorded with `../simulator`; command in README "Capture" (decisions 150, 159). */
 const PM_FIXTURE_FILE = 'mock/bhi-weekday-pm-1630.ndjson';
 
 async function loadFixture(url: string): Promise<string> {

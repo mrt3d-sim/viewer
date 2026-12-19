@@ -1,0 +1,18 @@
+[
+  {
+    "at": "16:30:00",
+    "command": {
+      "command": "inject_incident",
+      "correlation_id": "3f1c7a52-6b0e-4d94-9a37-c15e8d2b4f60",
+      "incident": {"type": "facility_out_of_service", "facility_id": "ESC-P2"}
+    }
+  },
+  {
+    "at": "16:40:00",
+    "command": {
+      "command": "clear_incident",
+      "correlation_id": "8e24d6b1-0c7f-4a3b-b5d8-72f9e1a6c043",
+      "incident_id": "inc-0001"
+    }
+  }
+]
