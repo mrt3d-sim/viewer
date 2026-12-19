@@ -14,7 +14,7 @@ export interface PlaceInput {
   anchor: Point;
   size: { width: number; height: number };
   viewport: { width: number; height: number };
-  /** Bottom of the sign band + queue rule (+ mock banner). */
+  /** Bottom of the header + queue rule (+ mock banner). */
   topInset: number;
   /** Rects the popup must never cover (the disclaimer bar, the popups placed before it). */
   avoid: Rect[];
@@ -53,7 +53,7 @@ const covered = (r: Rect, others: Rect[]): number =>
 
 export interface PlaceContext {
   viewport: { width: number; height: number };
-  /** Bottom of the sign band + queue rule (+ mock banner). */
+  /** Bottom of the header + queue rule (+ mock banner). */
   topInset: number;
   /** Rects a popup must never cover (the disclaimer bar). */
   avoid: Rect[];

@@ -15,7 +15,7 @@ describe('placePopup', () => {
     expect(r.bottom).toBe(476);
   });
 
-  it('never goes under the sign band', () => {
+  it('never goes under the header', () => {
     const r = placePopup({ anchor: { x: 300, y: 60 }, size, viewport, topInset: 51, avoid: [chip] });
     expect(r.top).toBeGreaterThanOrEqual(51);
   });

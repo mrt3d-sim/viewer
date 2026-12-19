@@ -32,7 +32,7 @@ import {
 // Owner decision 2026-11-22 (2A): the viewer beside the dashboard, each about 720 px wide.
 
 const STOPPED = snapshotAt('06:58:30');
-/** The longest words the sign band can hold. */
+/** The longest words the header can hold. */
 const LONGEST: Snapshot = {
   ...STOPPED,
   clock: { ...STOPPED.clock, mode: 'simulated', day_type: 'weekend_holiday', multiplier: 60, paused: true },
