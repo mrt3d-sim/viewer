@@ -3,6 +3,9 @@ import { defineConfig, devices, type Project } from '@playwright/test';
 import { resolveE2eDir } from './vite-plugins/e2eDirs.ts';
 
 const MOCK_PORT = Number(process.env['PW_MOCK_PORT'] ?? 5174);
+const LIVE_PORT = Number(process.env['PW_LIVE_PORT'] ?? 4174);
+/** Plays auth and the api's control endpoint for the live build (e2e/fake-auth.ts). */
+const AUTH_PORT = Number(process.env['PW_AUTH_PORT'] ?? 4184);
 const LIVE_API = process.env['LIVE_API'] === '1';
 const PERF = process.env['PERF'] === '1';
 const baseURL = `http://localhost:${MOCK_PORT}`;
@@ -16,8 +19,15 @@ const gpu = process.platform === 'darwin' ? { launchOptions: { args: ['--use-ang
 
 const mock: Project = {
   name: 'mock',
-  testIgnore: /(live|perf)\.spec\.ts/,
+  testIgnore: /(live|perf|session)\.spec\.ts/,
   use: { ...devices['Desktop Chrome'], ...gpu, baseURL },
+};
+
+/** A build without mock mode, against e2e/fake-auth.ts; each test plays the stream itself. */
+const live: Project = {
+  name: 'live',
+  testMatch: /session\.spec\.ts/,
+  use: { ...devices['Desktop Chrome'], ...gpu, baseURL: `http://localhost:${LIVE_PORT}` },
 };
 
 /** LIVE_API=1: against the compose viewer (5174) and dashboard (5173), both already running. */
@@ -51,14 +61,31 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
   reporter: [['list']],
-  projects: LIVE_API ? [liveApi] : PERF ? [perf] : [mock],
+  projects: LIVE_API ? [liveApi] : PERF ? [perf] : [mock, live],
   webServer: LIVE_API
     ? []
-    : {
-        command: `VITE_MOCK_MODE=true pnpm exec vite build --outDir "${BUILD_DIR}" && pnpm exec vite preview --outDir "${BUILD_DIR}" --strictPort --port ${MOCK_PORT}`,
-        url: baseURL,
-        // Never test against a server this run did not start.
-        reuseExistingServer: false,
-        timeout: 180_000,
-      },
+    : [
+        {
+          command: `VITE_MOCK_MODE=true pnpm exec vite build --outDir "${BUILD_DIR}" && pnpm exec vite preview --outDir "${BUILD_DIR}" --strictPort --port ${MOCK_PORT}`,
+          url: baseURL,
+          // Never test against a server this run did not start.
+          reuseExistingServer: false,
+          timeout: 180_000,
+        },
+        ...(PERF
+          ? []
+          : [
+              {
+                command: `node e2e/fake-auth.ts ${AUTH_PORT} http://localhost:${LIVE_PORT}`,
+                url: `http://localhost:${AUTH_PORT}/healthz`,
+                reuseExistingServer: false,
+              },
+              {
+                command: `VITE_MOCK_MODE=false VITE_API_BASE_URL=http://localhost:${AUTH_PORT} VITE_AUTH_URL=http://localhost:${AUTH_PORT} pnpm exec vite build --outDir "${BUILD_DIR}-live" && pnpm exec vite preview --outDir "${BUILD_DIR}-live" --strictPort --port ${LIVE_PORT}`,
+                url: `http://localhost:${LIVE_PORT}`,
+                reuseExistingServer: false,
+                timeout: 180_000,
+              },
+            ]),
+      ],
 });
