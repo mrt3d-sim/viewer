@@ -64,6 +64,8 @@ export function LoadingScreen({ progress, ready, reducedMotion, onDone }: Loadin
       phase.current = 'outro';
       player.setLoop(false);
       player.setSegment(OUTRO[0], OUTRO[1]);
+      // Straight from the intro the player would first run 72-120 unseen, 1.6 s of a still picture.
+      player.setFrame(OUTRO[0]);
       player.play();
     };
     const playLoop = () => {

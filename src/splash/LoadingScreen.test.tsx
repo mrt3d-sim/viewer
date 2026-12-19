@@ -131,6 +131,7 @@ describe('LoadingScreen', () => {
     expect(onDone).not.toHaveBeenCalled();
     act(() => fake().emit('complete'));
     expect(lastSegment()).toBe('120,135');
+    expect(fake().setFrame).toHaveBeenLastCalledWith(120);
     act(() => fake().emit('complete'));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
