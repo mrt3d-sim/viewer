@@ -46,8 +46,8 @@ bash ../platform/scripts/check-secrets.sh .   # run before every commit
 
 `VIEW-13`: with the mock flag the viewer plays the recorded fixture without the API (trains move,
 popups work). Must run alone from a fresh clone (NFR-17). Real mode connects to the api on :8080 and
-auto-reconnects, resyncing from the snapshot (VIEW-14). `VITE_AUTH_URL` names the auth service for
-sign-in and for "back to real time", which needs `sim.control` (decision 221); empty: nobody can sign in.
+auto-reconnects, resyncing from the snapshot (VIEW-14). `VITE_AUTH_URL` names the auth service,
+asked only whether the shared session holds `sim.control` for "back to real time"; empty: that control is never there.
 
 ## Rules
 
@@ -83,6 +83,8 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-14 auto-reconnect and snapshot resync
 - VIEW-15 Ratangga livery and station signage
 - VIEW-16 (Phase 2) station switcher; VIEW-17 (Phase 3) line overview with drill-down
+- VIEW-18 no sign-in on the page (decision 251); "Back to real time" is there only when the shared session holds
+  `sim.control`
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,

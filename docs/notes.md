@@ -47,15 +47,18 @@ Mouse: left-drag pans, right-drag rotates around the target, scroll zooms toward
 cursor; touch is unchanged (one finger orbits, two fingers pan and zoom). Opening one HUD popover, menu or sheet
 closes any other that is open (`useDismiss`, one shared registry), also when it is opened by a key.
 
-## Sign-in and the live control
+## The live control
 
-- `src/session/` asks auth who is signed in, at the start and when the tab gets the focus (`GET /v1/session`, with
-  cookies). An access token that has run out is refreshed once. When auth does not answer, everybody is a visitor.
-  `session.ts` and `useSession.ts` are the dashboard's files, unchanged.
-- The header shows "Masuk" / "Sign in", or the name, "Admin" for people with rights there, and "Keluar" / "Sign out";
-  from 600 to 1199 px icons stand in for the words. Never with `?capture=1` or in mock mode.
-- "Kembali ke waktu nyata" in the clock's popover shows only with the permission `sim.control`; others read why. On a 401
-  the viewer refreshes and repeats once, then says that the session has ended.
+- The viewer has no sign-in, no name and no way out (decision 251): a visitor can change nothing here, so nothing asks for
+  an account. "Kembali ke waktu nyata" in the clock's popover is there only when the session shared with the other apps
+  holds `sim.control`; otherwise it is absent, without a hint.
+- `src/session/` asks auth (`GET /v1/session`, with cookies) when that popover opens in a demo run, and again when the tab
+  gets the focus while it is open. Nothing is asked at page load, in real time, in a recording or with `?capture=1`, so a
+  page whose auth is down or not set loads without an error in the console. When auth is down and the popover is opened, the
+  browser itself logs the failed request; no page can prevent that line.
+- An access token that has run out is refreshed once; on a 401 from the api the viewer refreshes and repeats once. When the
+  session has ended, the control disappears without a message.
+- The client in `session.ts` is the same as the one of the dashboard, without its sign-in addresses.
 
 ## Theme, language and the disclaimer
 

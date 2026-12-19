@@ -46,9 +46,9 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
 - Deep link: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`.
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
-- Sign-in: "Masuk" in the header opens a page of the `auth` repo and comes back. Only a signed-in person with the
-  permission `sim.control` can return the simulation to real time; everybody sees the live station. `VITE_AUTH_URL` names
-  the service; without it, and in mock mode, nobody can sign in.
+- No sign-in here: everybody sees the whole live station, and there is nothing on the page that needs an account. The one
+  control, "Kembali ke waktu nyata" / "Back to real time", appears in the clock's popover only for a person who has signed in
+  in another app, such as the dashboard, and may control the simulation.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`.
 
 ## Licence
@@ -60,9 +60,9 @@ and the npm dependencies in `package.json`; the 3D station files come from the `
 ## How it fits
 
 `simulator` -> RabbitMQ -> `api` -> WebSocket -> `viewer` (and `dashboard`). 3D files come from
-`assets`, who is signed in from `auth`. Runs alone in mock mode (plays a recorded fixture, no API). Message
+`assets`; `auth` says whether the session shared with the other apps may control the simulation. Runs alone in mock mode (plays a recorded fixture, no API). Message
 types are generated from the contracts in the private companion repo `platform` (members only) and the fixture is
-copied from there; the copies committed here are enough to run, test and build. Requirements VIEW-01 … VIEW-17 are listed
+copied from there; the copies committed here are enough to run, test and build. Requirements VIEW-01 … VIEW-18 are listed
 in `CLAUDE.md`.
 
 ## Capture
