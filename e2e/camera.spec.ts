@@ -48,10 +48,16 @@ async function recordLandmark(page: Page, preset: PillPreset): Promise<() => Pro
 
 test('fly-in waits for the splash, flies and lands on the overview preset', async ({ page }) => {
   await gotoViewer(page);
-  await waitHooks(page);
+  // Read on the frame that turns ready: the splash may end before waitHooks polls again.
+  const held = await page.waitForFunction(
+    (id) => window.__viewer?.ready && { splash: document.querySelectorAll('.splash').length, at: window.__viewer.project({ kind: 'facility', id }) },
+    LANDMARK.overview,
+    { timeout: 30_000 },
+  );
+  const { splash, at } = (await held.jsonValue()) as { splash: number; at: Point | null };
   const start = landmarkAt(page, 'overview', FLY_IN_START);
-  expect(await page.locator('.splash').count(), 'still on the loading screen').toBe(1);
-  expect(distance(await project(page, { kind: 'facility', id: LANDMARK.overview }), start)).toBeLessThanOrEqual(LANDED_PX);
+  expect(splash, 'still on the loading screen').toBe(1);
+  expect(distance(at, start)).toBeLessThanOrEqual(LANDED_PX);
   const stop = await recordLandmark(page, 'overview');
   await waitScene(page);
   await waitLanded(page, 'overview');
