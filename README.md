@@ -47,7 +47,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - Deep link: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`.
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
 - No sign-in here: everybody sees the whole live station, and there is nothing on the page that needs an account. The one
-  control, "Kembali ke waktu nyata" / "Back to real time", appears in the clock's popover only for a person who has signed in
+  control, "Kembali ke waktu nyata" / "Return to real time", appears in the clock's popover only for a person who has signed in
   in another app, such as the dashboard, and may control the simulation.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`.
 
