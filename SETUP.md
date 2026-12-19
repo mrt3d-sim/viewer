@@ -29,7 +29,8 @@ Recommended `~/code/mrt3d-sim/`; any sibling folder works.
    placeholder scene, with a chip on screen that says so.
 7. Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
    `pnpm exec playwright install chromium`). Local and CI differences, ports and output folders: `docs/notes.md` "Checks".
-8. Against the api: `pnpm dev` with the stack up (`make up` in `../platform`). In compose, from
+8. Against the api: `pnpm dev` with the stack up (`make up` in `../platform`). For sign-in set
+   `VITE_AUTH_URL=http://localhost:8083` in `.env`; empty, nobody can sign in. In compose, from
    `../platform`: `docker compose --profile viewer build viewer`, then
    `docker compose --profile viewer up -d --no-deps --wait viewer`.
 9. Before every commit: `bash ../platform/scripts/check-secrets.sh .`

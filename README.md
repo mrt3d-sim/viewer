@@ -46,6 +46,9 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
 - Deep link: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`.
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
+- Sign-in: "Masuk" in the header opens a page of the `auth` repo and comes back. Only a signed-in person with the
+  permission `sim.control` can return the simulation to real time; everybody sees the live station. `VITE_AUTH_URL` names
+  the service; without it, and in mock mode, nobody can sign in.
 - Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`.
 
 ## Licence
@@ -57,9 +60,9 @@ and the npm dependencies in `package.json`; the 3D station files come from the `
 ## How it fits
 
 `simulator` -> RabbitMQ -> `api` -> WebSocket -> `viewer` (and `dashboard`). 3D files come from
-`assets`. Runs alone in mock mode (plays a recorded fixture, no API). Message types are generated
-from the contracts in the private companion repo `platform` (members only) and the fixture is copied from
-there; the copies committed here are enough to run, test and build. Requirements VIEW-01 … VIEW-17 are listed
+`assets`, who is signed in from `auth`. Runs alone in mock mode (plays a recorded fixture, no API). Message
+types are generated from the contracts in the private companion repo `platform` (members only) and the fixture is
+copied from there; the copies committed here are enough to run, test and build. Requirements VIEW-01 … VIEW-17 are listed
 in `CLAUDE.md`.
 
 ## Capture

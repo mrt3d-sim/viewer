@@ -10,7 +10,8 @@ operational data is simulated.
 ## Stack
 
 - **React + Vite + React Three Fiber** (one main framework; ADR 0007). TypeScript strict.
-- Never Go in this repo. Assets come from the `assets` repo output (static glTF/dotLottie files).
+- Go in `simulator` and `api`; Rust in `cms` and `auth`; neither in this repo. Assets come
+  from the `assets` repo output (static glTF/dotLottie files).
 - Dev port 5174 (`proposed`, port map in ARCHITECTURE).
 - Public repo; no deploy, no hosting. `../platform` is the private companion repo `platform`
   (members only); paths below point into a sibling clone of it.
@@ -45,7 +46,8 @@ bash ../platform/scripts/check-secrets.sh .   # run before every commit
 
 `VIEW-13`: with the mock flag the viewer plays the recorded fixture without the API (trains move,
 popups work). Must run alone from a fresh clone (NFR-17). Real mode connects to the api on :8080 and
-auto-reconnects, resyncing from the snapshot (VIEW-14).
+auto-reconnects, resyncing from the snapshot (VIEW-14). `VITE_AUTH_URL` names the auth service for
+sign-in and for "back to real time", which needs `sim.control` (decision 221); empty: nobody can sign in.
 
 ## Rules
 
@@ -56,7 +58,7 @@ auto-reconnects, resyncing from the snapshot (VIEW-14).
   verbatim on the splash and HUD, visible without scrolling at 1280×800 and 1440×900 (NFR-10).
 - UI copy Bahasa Indonesia first, English toggle, no hard-coded UI text (NFR-09).
 - Severity and status never by color alone (NFR-22). Visual tokens from `../platform/docs/DESIGN.md`.
-- Go never in frontend; one framework only.
+- Go and Rust never in frontend; one framework only.
 - Conventional Commits, no `Co-Authored-By`, push to `main`.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
 - No manual Blender work; assets are rebuilt by script in `assets`.

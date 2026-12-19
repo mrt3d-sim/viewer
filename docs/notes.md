@@ -13,13 +13,16 @@ point to documents in the private companion repo `platform` (members only).
   including `false` and `0`, means log-only. The local acceptance run is `env -u CI pnpm e2e`; its log line reads
   `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends `log only (CI)`, so the
   recorded number shows which mode produced it.
-- `PW_MOCK_PORT` (default 5174) moves the mock preview to a free port when 5174 is taken locally.
-- `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the e2e web server and `E2E_OUTPUT_DIR` (default
-  `./test-results/e2e`) is Playwright's output directory. Playwright empties its output directory at the start of a run;
-  Vite does not empty a build directory outside the repo, so give both a fresh, empty path. Allowed: `dist` or
-  `dist-<name>` (build) and `test-results/e2e` or `test-results/e2e-<name>` (output) inside the repo, or a path at least
-  two levels below `/tmp` (`/private/tmp` on macOS) outside it, such as `/tmp/run1/build`. Empty values mean the default;
-  everything else, and shell metacharacters, is refused before anything runs.
+- `PW_MOCK_PORT` (default 5174) moves the mock preview to a free port when 5174 is taken locally. `session.spec.ts` runs
+  against a second build without mock mode on `PW_LIVE_PORT` (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in
+  place of auth and the api's control endpoint.
+- `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the e2e web server (the second build gets the
+  same path with `-live` after it) and `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's output
+  directory. Playwright empties its output directory at the start of a run; Vite does not empty a build directory
+  outside the repo, so give both a fresh, empty path. Allowed: `dist` or `dist-<name>` (build) and `test-results/e2e`
+  or `test-results/e2e-<name>` (output) inside the repo, or a path at least two levels below `/tmp` (`/private/tmp` on
+  macOS) outside it, such as `/tmp/run1/build`. Empty values mean the default; everything else, and shell
+  metacharacters, is refused before anything runs.
 
 ## Deep link: `?focus=<facility id | train id>`
 
@@ -43,6 +46,16 @@ keep working. Stored in `localStorage` as `shortcuts` = `on` | `off` (default `o
 Mouse: left-drag pans, right-drag rotates around the target, scroll zooms toward the
 cursor; touch is unchanged (one finger orbits, two fingers pan and zoom). Opening one HUD popover, menu or sheet
 closes any other that is open (`useDismiss`, one shared registry), also when it is opened by a key.
+
+## Sign-in and the live control
+
+- `src/session/` asks auth who is signed in, at the start and when the tab gets the focus (`GET /v1/session`, with
+  cookies). An access token that has run out is refreshed once. When auth does not answer, everybody is a visitor.
+  `session.ts` and `useSession.ts` are the dashboard's files, unchanged.
+- The header shows "Masuk" / "Sign in", or the name, "Admin" for people with rights there, and "Keluar" / "Sign out";
+  from 600 to 1199 px icons stand in for the words. Never with `?capture=1` or in mock mode.
+- "Kembali ke waktu nyata" in the clock's popover shows only with the permission `sim.control`; others read why. On a 401
+  the viewer refreshes and repeats once, then says that the session has ended.
 
 ## Theme, language and the disclaimer
 
