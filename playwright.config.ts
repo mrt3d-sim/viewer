@@ -1,13 +1,16 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices, type Project } from '@playwright/test';
+import { liveEnv } from './e2e/live-env.ts';
 import { resolveE2eDir } from './vite-plugins/e2eDirs.ts';
 
-const MOCK_PORT = Number(process.env['PW_MOCK_PORT'] ?? 5174);
+// Not 5174: that is the viewer somebody works with.
+const MOCK_PORT = Number(process.env['PW_MOCK_PORT'] ?? 4175);
 const LIVE_PORT = Number(process.env['PW_LIVE_PORT'] ?? 4174);
 /** Plays auth and the api's control endpoint for the live build (e2e/fake-auth.ts). */
 const AUTH_PORT = Number(process.env['PW_AUTH_PORT'] ?? 4184);
 const LIVE_API = process.env['LIVE_API'] === '1';
 const PERF = process.env['PERF'] === '1';
+if (LIVE_API) liveEnv(process.env);
 const baseURL = `http://localhost:${MOCK_PORT}`;
 // Build and preview directory of the web server, and Playwright's output directory: an agent points both at fresh paths.
 const REPO = fileURLToPath(new URL('.', import.meta.url));
@@ -30,7 +33,7 @@ const live: Project = {
   use: { ...devices['Desktop Chrome'], ...gpu, baseURL: `http://localhost:${LIVE_PORT}` },
 };
 
-/** LIVE_API=1: against apps and services that already run; their addresses are in live.spec.ts. */
+/** LIVE_API=1: against apps and services that already run, named in the environment (e2e/live-env.ts). */
 const liveApi: Project = {
   name: 'live-api',
   testMatch: /live\.spec\.ts/,
@@ -81,7 +84,7 @@ export default defineConfig({
                 reuseExistingServer: false,
               },
               {
-                command: `VITE_MOCK_MODE=false VITE_API_BASE_URL=http://localhost:${AUTH_PORT} VITE_AUTH_URL=http://localhost:${AUTH_PORT} pnpm exec vite build --outDir "${BUILD_DIR}-live" && pnpm exec vite preview --outDir "${BUILD_DIR}-live" --strictPort --port ${LIVE_PORT}`,
+                command: `VITE_MOCK_MODE=false VITE_WS_URL= VITE_API_BASE_URL=http://localhost:${AUTH_PORT} VITE_AUTH_URL=http://localhost:${AUTH_PORT} pnpm exec vite build --outDir "${BUILD_DIR}-live" && pnpm exec vite preview --outDir "${BUILD_DIR}-live" --strictPort --port ${LIVE_PORT}`,
                 url: `http://localhost:${LIVE_PORT}`,
                 reuseExistingServer: false,
                 timeout: 180_000,

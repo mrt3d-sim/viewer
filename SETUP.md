@@ -36,24 +36,27 @@ Recommended `~/code/mrt3d-sim/`; any sibling folder works.
    `../platform`: `docker compose --profile viewer build viewer`, then
    `docker compose --profile viewer up -d --no-deps --wait viewer`.
 9. Live acceptance, `e2e/live.spec.ts` (optional). **Only against a throwaway stack**: it resets the simulation and restarts
-   the api. It needs rabbitmq, postgres, simulator, api and auth, and a build of the viewer and of the dashboard that use them:
+   the api. Nothing has a default: without one of the required variables below it stops and names what is missing. It needs
+   rabbitmq, postgres, simulator, api and auth, and a build of the viewer and of the dashboard that use them:
 
    ```bash
-   LIVE_API=1 DEMO_BEARER=<access token> pnpm exec playwright test --project live-api
+   LIVE_API=1 VIEWER_URL=<viewer> DASHBOARD_URL=<dashboard> API_BASE_URL=<api> AUTH_URL=<auth> \
+     COMPOSE_PROJECT_NAME=<name> DEMO_BEARER=<access token> pnpm exec playwright test --project live-api
    ```
 
-   | Variable | Default | Meaning |
-   |---|---|---|
-   | `DEMO_BEARER` | none, required | Access token of an account with `sim.control`, valid for 10 minutes: `docker compose exec -T auth /auth token mint --login <username>` in `../platform` |
-   | `API_BASE_URL` | `http://localhost:8080` | The api; its stream address follows from it |
-   | `AUTH_URL` | `http://localhost:8083` | The auth service |
-   | `VIEWER_URL` | `http://localhost:5174` | The viewer, a build and not the dev server |
-   | `DASHBOARD_URL` | `http://localhost:5173` | The dashboard, a build and not the dev server |
-   | `COMPOSE_PROJECT_NAME`, `COMPOSE_FILE` | those of `../platform` | Read by docker compose: the stack whose api is restarted |
+   | Variable | Meaning |
+   |---|---|
+   | `DEMO_BEARER` | Access token of an account with `sim.control`, valid for 10 minutes: `docker compose -p <name> exec -T auth /auth token mint --login <username>` in `../platform` |
+   | `API_BASE_URL` | The api; its stream address follows from it |
+   | `AUTH_URL` | The auth service |
+   | `VIEWER_URL` | The viewer, a build and not the dev server |
+   | `DASHBOARD_URL` | The dashboard, a build and not the dev server |
+   | `COMPOSE_PROJECT_NAME` | Read by docker compose: the stack whose api is restarted |
+   | `COMPOSE_FILE` | Optional, also read by docker compose; needed when the stack has a second compose file |
 
    Addresses have no slash at the end. For a stack beside the usual one, start the five services by name under their own
    project name (`docker compose -p <name>`), with a second compose file that gives them other ports (`ports: !override [...]`, because
    compose merges lists) and the matching `CORS_ALLOWED_ORIGINS` and `AUTH_ISSUER` (api), `AUTH_PUBLIC_ORIGIN`,
-   `AUTH_ALLOWED_ORIGINS`, `AUTH_ADMIN_URL` and `AUTH_HOME_URL` (auth). Set the two compose variables to it for the test too,
-   or the api of the usual stack is restarted. Afterwards: `docker compose -p <name> down -v`.
+   `AUTH_ALLOWED_ORIGINS`, `AUTH_ADMIN_URL` and `AUTH_HOME_URL` (auth). `COMPOSE_PROJECT_NAME` is that name, and
+   `COMPOSE_FILE` names both files. Afterwards: `docker compose -p <name> down -v`.
 10. Before every commit: `bash ../platform/scripts/check-secrets.sh .`

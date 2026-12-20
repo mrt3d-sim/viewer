@@ -21,17 +21,13 @@ import {
   toSeconds,
   watchMarker,
 } from './helpers';
+import { liveEnv } from './live-env';
 
 // Opt-in (LIVE_API=1) against a throwaway stack (SETUP.md): it resets the simulation and restarts the api. Addresses have
 // no slash at the end. Paths and bodies: ../platform/contracts/openapi.yaml. Dashboard selectors: ../dashboard/src/{controls,panels,components}.
-const API_HOST = process.env['API_BASE_URL'] ?? 'http://localhost:8080';
+const { viewer: VIEWER, dashboard: DASHBOARD, api: API_HOST, auth: AUTH, bearer } = liveEnv(process.env);
 const API = `${API_HOST}/api/v1`;
 const API_STREAM = `${API.replace(/^http/, 'ws')}/stream`;
-const VIEWER = process.env['VIEWER_URL'] ?? 'http://localhost:5174';
-const DASHBOARD = process.env['DASHBOARD_URL'] ?? 'http://localhost:5173';
-const AUTH = process.env['AUTH_URL'] ?? 'http://localhost:8083';
-/** An access token of an account that may control the simulation, as `make demo-reset` in platform takes it. */
-const bearer = process.env['DEMO_BEARER'] ?? '';
 const AUTHORIZED = { Authorization: `Bearer ${bearer}` };
 type AuthSession = components['schemas']['Session'];
 const PLATFORM_DIR = fileURLToPath(new URL('../../platform/', import.meta.url));

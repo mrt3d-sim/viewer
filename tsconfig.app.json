@@ -19,5 +19,5 @@
     "verbatimModuleSyntax": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"]
   },
-  "include": ["src", "src/**/*.json", "test"]
+  "include": ["src", "src/**/*.json", "test", "e2e/live-env.ts"]
 }

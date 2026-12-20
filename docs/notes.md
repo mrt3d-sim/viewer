@@ -13,9 +13,9 @@ point to documents in the private companion repo `platform` (members only).
   including `false` and `0`, means log-only. The local acceptance run is `env -u CI pnpm e2e`; its log line reads
   `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends `log only (CI)`, so the
   recorded number shows which mode produced it.
-- `PW_MOCK_PORT` (default 5174) moves the mock preview to a free port when 5174 is taken locally. `session.spec.ts` runs
-  against a second build without mock mode on `PW_LIVE_PORT` (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in
-  place of auth and the api's control endpoint.
+- `PW_MOCK_PORT` (default 4175, not the 5174 of a running viewer) moves the mock preview to a free port. No run reuses a
+  server that it did not start. `session.spec.ts` runs against a second build without mock mode on `PW_LIVE_PORT`
+  (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in place of auth and the api's control endpoint.
 - `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the e2e web server (the second build gets the
   same path with `-live` after it) and `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's output
   directory. Playwright empties its output directory at the start of a run; Vite does not empty a build directory
