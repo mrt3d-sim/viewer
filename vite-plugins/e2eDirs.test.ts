@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveE2eDir } from './e2eDirs.ts';
 
 const ROOT = '/work/viewer';
-const SCRATCH = '/private/tmp/claude-502/scratch/t13';
+const SCRATCH = '/private/tmp/agent/scratch/t13';
 // Fake file system: every path exists, /tmp is a link to /private/tmp, and `links` adds more links.
 function fakeRealpath(links: Record<string, string> = {}) {
   const all: Record<string, string> = { '/tmp': '/private/tmp', ...links };
@@ -55,8 +55,8 @@ describe('resolveE2eDir', () => {
     '../assets/dist',
     '../dashboard',
     '../platform/docs',
-    '/Users/dida/Desktop',
-    '/Users/dida',
+    '/Users/someone/Desktop',
+    '/Users/someone',
     '/',
     'SRC',
     'src',
@@ -100,7 +100,7 @@ describe('resolveE2eDir', () => {
     '/tmp/a',
     '/private/tmp/../x/y',
     '/private/tmpx/a/b',
-    '/Users/dida/tmp/a/b',
+    '/Users/someone/tmp/a/b',
   ])('rejects %s for both variables', (value) => {
     expect(() => build(value)).toThrow(/E2E_BUILD_DIR/);
     expect(() => output(value)).toThrow(/E2E_OUTPUT_DIR/);
@@ -116,13 +116,13 @@ describe('resolveE2eDir', () => {
   it('rejects a repo-local link that points somewhere else', () => {
     expect(() => build('dist-link', { [`${ROOT}/dist-link`]: '/work/assets/dist' })).toThrow(/E2E_BUILD_DIR/);
     expect(() => build('dist-link', { [`${ROOT}/dist-link`]: `${ROOT}/src` })).toThrow(/E2E_BUILD_DIR/);
-    expect(() => output('test-results/e2e-link', { [`${ROOT}/test-results/e2e-link`]: '/Users/dida/Desktop' })).toThrow(/E2E_OUTPUT_DIR/);
+    expect(() => output('test-results/e2e-link', { [`${ROOT}/test-results/e2e-link`]: '/Users/someone/Desktop' })).toThrow(/E2E_OUTPUT_DIR/);
   });
 
   it('rejects a scratchpad link that points into the repo or elsewhere', () => {
     expect(() => build(`${SCRATCH}/link`, { [`${SCRATCH}/link`]: `${ROOT}/src` })).toThrow(/E2E_BUILD_DIR/);
     expect(() => build(`${SCRATCH}/link/x`, { [`${SCRATCH}/link`]: '/work' })).toThrow(/E2E_BUILD_DIR/);
-    expect(() => build(`${SCRATCH}/link/a/b`, { [`${SCRATCH}/link`]: '/Users/dida' })).toThrow(/E2E_BUILD_DIR/);
+    expect(() => build(`${SCRATCH}/link/a/b`, { [`${SCRATCH}/link`]: '/Users/someone' })).toThrow(/E2E_BUILD_DIR/);
   });
 
   it('rejects the repo, its ancestor or its insides when the repo is itself under /tmp', () => {
