@@ -1,6 +1,6 @@
 import type { ErrorBody } from '../contracts/types';
 
-export type ControlOutcome = 'ack' | 'timeout' | 'unreachable' | 'replay_mode' | 'rejected' | 'forbidden';
+export type ControlOutcome = 'ack' | 'timeout' | 'unreachable' | 'replay_mode' | 'rejected' | 'rate_limited' | 'forbidden';
 
 /** Longer than the api's own 2 s wait for the simulator. */
 const TIMEOUT_MS = 5000;
@@ -12,6 +12,7 @@ async function send(apiBaseUrl: string): Promise<ControlOutcome | 'unauthorized'
     if (res.ok) return 'ack';
     if (res.status === 401) return 'unauthorized';
     if (res.status === 403) return 'forbidden';
+    if (res.status === 429) return 'rate_limited';
     if (res.status === 504) return 'timeout';
     const body = (await res.json().catch(() => null)) as Partial<ErrorBody> | null;
     return body?.reason === 'replay_mode' ? 'replay_mode' : 'rejected';

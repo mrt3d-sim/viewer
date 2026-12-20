@@ -15,6 +15,7 @@ const RESULT: Record<ControlOutcome, { key: MessageKey; tone: string }> = {
   unreachable: { key: 'control.unreachable', tone: 'crit' },
   replay_mode: { key: 'control.replay_mode', tone: 'crit' },
   rejected: { key: 'control.rejected', tone: 'crit' },
+  rate_limited: { key: 'control.rate_limited', tone: 'warn' },
   forbidden: { key: 'control.forbidden', tone: 'crit' },
 };
 

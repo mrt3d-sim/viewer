@@ -296,6 +296,7 @@ describe('Hud', () => {
     it.each([
       ['replay mode', () => Promise.resolve(Response.json({ reason: 'replay_mode' }, { status: 409 })), 'control.replay_mode', 'crit'],
       ['another refusal', () => Promise.resolve(new Response('', { status: 422 })), 'control.rejected', 'crit'],
+      ['too many requests', () => Promise.resolve(Response.json({ reason: 'rate_limited' }, { status: 429 })), 'control.rate_limited', 'warn'],
       ['no answer from the simulator', () => Promise.resolve(Response.json({ reason: 'simulator_timeout' }, { status: 504 })), 'control.timeout', 'warn'],
       ['api down', () => Promise.reject(new TypeError('failed')), 'control.unreachable', 'crit'],
     ] as const)('says so inline: %s', async (_name, reply, key, tone) => {

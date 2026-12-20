@@ -211,6 +211,7 @@
   "control.unreachable": "API unreachable",
   "control.replay_mode": "Controls are off in recording mode",
   "control.rejected": "The simulator refused the request",
+  "control.rate_limited": "Too many requests, try again shortly",
   "closed.title": "Station closed",
   "closed.hint": "Outside operating hours. The next trains appear here once the station opens.",
   "strip.empty": "No trains in this time window yet. Blocks appear as trains reach the platform.",
