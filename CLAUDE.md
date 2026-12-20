@@ -13,7 +13,7 @@ operational data is simulated.
 - Go in `simulator` and `api`; Rust in `cms` and `auth`; neither in this repo. Assets come
   from the `assets` repo output (static glTF/dotLottie files).
 - Dev port 5174 (port map in ARCHITECTURE).
-- Public repo; no deploy, no hosting. `../platform` is the private companion repo `platform`
+- Public repo. CI publishes the image of green `main` to GHCR; the hosted stack is in `platform/deploy` (ADR 0015). `../platform` is the private companion repo `platform`
   (members only); paths below point into a sibling clone of it.
 - Types generated from `../platform/contracts` by openapi-typescript, committed (ADR 0010).
 - i18n from the start: Bahasa Indonesia default, English toggle, message catalogs (ADR 0009).
@@ -88,7 +88,7 @@ Owned (PRD `../platform/docs/PRD.md`):
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,
-NFR-13 no credentials, NFR-14 public, no hosting, NFR-15 contract-first, NFR-16 one framework,
+NFR-13 no credentials, NFR-14 public, hosted, NFR-15 contract-first, NFR-16 one framework,
 NFR-17 standalone, NFR-18 quality gates, NFR-20 desktop Chrome, NFR-22 readable status, NFR-23 no
 official impression.
 
