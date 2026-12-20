@@ -12,7 +12,7 @@ operational data is simulated.
 - **React + Vite + React Three Fiber** (one main framework; ADR 0007). TypeScript strict.
 - Go in `simulator` and `api`; Rust in `cms` and `auth`; neither in this repo. Assets come
   from the `assets` repo output (static glTF/dotLottie files).
-- Dev port 5174 (`proposed`, port map in ARCHITECTURE).
+- Dev port 5174 (port map in ARCHITECTURE).
 - Public repo; no deploy, no hosting. `../platform` is the private companion repo `platform`
   (members only); paths below point into a sibling clone of it.
 - Types generated from `../platform/contracts` by openapi-typescript, committed (ADR 0010).
