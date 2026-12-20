@@ -4,7 +4,7 @@
 
 No access to `platform`? The README's Run it steps are enough.
 
-Runs this repo alone. Public repo; no deploy, no hosting. Whole-system setup:
+Runs this repo alone. The viewer can be hosted, see [Image for hosting](#image-for-hosting). Whole-system setup:
 `../platform/docs/SETUP-MACBOOK.md` in the private companion repo `platform` (members only).
 
 Mock mode needs only this repo. Members clone `platform` and `viewer` as siblings in one folder
@@ -61,3 +61,29 @@ Recommended `~/code/mrt3d-sim/`; any sibling folder works.
    `AUTH_ALLOWED_ORIGINS`, `AUTH_ADMIN_URL` and `AUTH_HOME_URL` (auth). `COMPOSE_PROJECT_NAME` is that name, and
    `COMPOSE_FILE` names both files. Afterwards: `docker compose -p <name> down -v`.
 10. Before every commit: `bash ../platform/scripts/check-secrets.sh .`
+
+## Image for hosting
+
+After a green run on `main`, CI publishes `ghcr.io/mrt3d-sim/viewer` (tags: `main` and the commit; linux/amd64). It holds the
+station from `dist` of the `assets` repo; the label `io.github.mrt3d-sim.assets.revision` names the commit it came from. The
+addresses in `.env.example` are fixed when an image is built, so this one is built for the stand-in domain
+`base-domain.invalid`, and `start.sh` puts `BASE_DOMAIN` in its place when the container starts:
+
+`docker run -e BASE_DOMAIN=sim.example.org -p 5174:5174 ghcr.io/mrt3d-sim/viewer:main`
+
+| App | Address with `BASE_DOMAIN=sim.example.org` |
+|---|---|
+| Landing page (`VITE_WEB_URL`) | `https://sim.example.org` |
+| Dashboard (`VITE_DASHBOARD_URL`) | `https://dash.sim.example.org` |
+| This viewer | `https://3d.sim.example.org` |
+| `api` (`VITE_API_BASE_URL`, `VITE_WS_URL`) | `https://api.sim.example.org`, stream `wss://api.sim.example.org/api/v1/stream` |
+| `auth` (`VITE_AUTH_URL`) | `https://auth.sim.example.org` |
+
+- Without `BASE_DOMAIN`, or with anything but a domain in lower case, the container stops and says so. An image built with
+  other addresses, such as the one of the compose stack, has no stand-in and needs no `BASE_DOMAIN`.
+- The container speaks plain HTTP; HTTPS comes from a proxy in front of it.
+- A Content-Security-Policy for the viewer needs `'unsafe-eval'` in `script-src` and `blob:` in `worker-src`: the texture
+  decoder (Basis Universal, from three.js) builds functions from strings inside its workers. Without them the loading screen
+  never ends.
+- Only the files in `/app/` have a content hash in their names and may be cached for good. `/assets/` (the 3D station),
+  `/basis/`, `/dotlottie/`, `/mock/` and the files in the root keep their names when they change.
