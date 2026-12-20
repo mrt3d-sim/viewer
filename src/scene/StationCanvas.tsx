@@ -6,7 +6,7 @@ import type { StationManifest } from '../assets/manifest';
 import { disposeObject, useStationAssets, type StationAssets } from '../assets/useStationAssets';
 import { FLY_IN_START } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
-import { dprFor, START_FACTOR } from './adaptiveDpr';
+import { dprFor, settlingFactor, START_FACTOR } from './adaptiveDpr';
 import { Lighting } from './Lighting';
 import { cutawayActive } from './cutaway';
 import { fadeTheme, themeMix } from './themeFade';
@@ -84,7 +84,9 @@ function Backdrop() {
 
 export function StationCanvas({ manifest, onProgress, onReady, fixedDpr, children }: StationCanvasProps) {
   const { t } = useI18n();
-  const [dpr, setDpr] = useState(() => dprFor(START_FACTOR));
+  const [factor, setFactor] = useState(START_FACTOR);
+  const [settle] = useState(() => settlingFactor(3));
+  const dpr = useMemo(() => dprFor(factor), [factor]);
   return (
     <Canvas
       shadows="percentage"
@@ -102,9 +104,8 @@ export function StationCanvas({ manifest, onProgress, onReady, fixedDpr, childre
       <PerformanceMonitor
         factor={START_FACTOR}
         bounds={DPR_BOUNDS}
-        flipflops={3}
-        onChange={({ factor }) => setDpr(dprFor(factor))}
-        onFallback={() => setDpr(dprFor(0))}
+        onIncline={(api) => setFactor(settle(1, api.factor))}
+        onDecline={(api) => setFactor(settle(-1, api.factor))}
       />
       <Backdrop />
       <Lighting />
