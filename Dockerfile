@@ -9,19 +9,24 @@ ARG VITE_API_BASE_URL
 ARG VITE_WS_URL
 ARG VITE_ASSETS_BASE_URL
 ARG VITE_AUTH_URL
+ARG VITE_DASHBOARD_URL
+ARG VITE_WEB_URL
 ENV VITE_MOCK_MODE=$VITE_MOCK_MODE \
     VITE_API_BASE_URL=$VITE_API_BASE_URL \
     VITE_WS_URL=$VITE_WS_URL \
     VITE_ASSETS_BASE_URL=$VITE_ASSETS_BASE_URL \
-    VITE_AUTH_URL=$VITE_AUTH_URL
+    VITE_AUTH_URL=$VITE_AUTH_URL \
+    VITE_DASHBOARD_URL=$VITE_DASHBOARD_URL \
+    VITE_WEB_URL=$VITE_WEB_URL
 RUN pnpm build
 
 FROM alpine:3.23.3
 RUN apk add --no-cache busybox-extras && adduser -D -H -u 10001 web
-COPY --from=build /app/dist /www
+COPY --from=build --chown=web /app/dist /www
 COPY --from=assets dist /www/assets
 COPY httpd.conf /etc/httpd.conf
+COPY start.sh /start.sh
 RUN find /www -name .DS_Store -delete
 USER web
 EXPOSE 5174
-CMD ["busybox-extras","httpd","-f","-p","5174","-h","/www","-c","/etc/httpd.conf"]
+CMD ["/start.sh"]
