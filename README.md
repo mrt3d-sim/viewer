@@ -17,9 +17,9 @@ train, a platform or a facility to see its live numbers. Everything comes from a
 connected to a real operator. In the system it is one of two live front ends (with the dashboard), fed by
 the simulator through the api; see the organisation page https://github.com/mrt3d-sim.
 
-| Light | Dark |
+| The whole station, afternoon (light theme) | Street entrance at dusk (dark theme) |
 |---|---|
-| ![Cutaway overview of the whole station in the light theme with the afternoon sky](docs/media/overview-light.png) | ![The same overview in the dark theme, the sky tinted toward the dark page](docs/media/overview-dark.png) |
+| ![Cutaway overview of the whole station in the light theme with the afternoon sky](docs/media/overview-light.png) | ![Street level at 17:55 in the dark theme: the glass entrance A with its steps and canopy lights under an orange dusk sky](docs/media/entrance-dusk.png) |
 
 | Platform | Incident (16:30) |
 |---|---|
@@ -42,6 +42,8 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
   GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mrt3d-sim/assets && cd assets && git lfs pull -I "dist/**"
   ```
 
+- The project mark and the icon at the right end of the header lead to the landing page (port 4321) and the dashboard
+  (port 5173). These links work only while those apps run too.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the recording at 10x; the "Rekaman" popover shows the rate.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
 - Deep link: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`.
@@ -60,16 +62,16 @@ and the npm dependencies in `package.json`; the 3D station files come from the `
 ## How it fits
 
 `simulator` -> RabbitMQ -> `api` -> WebSocket -> `viewer` (and `dashboard`). 3D files come from
-`assets`; `auth` says whether the session shared with the other apps may control the simulation. Runs alone in mock mode (plays a recorded fixture, no API). Message
-types are generated from the contracts in the private companion repo `platform` (members only) and the fixture is
-copied from there; the copies committed here are enough to run, test and build. Requirements VIEW-01 … VIEW-18 are listed
-in `CLAUDE.md`.
+`assets`; `auth` says whether the session shared with the other apps may control the simulation. The viewer also runs
+alone in mock mode: it plays a recorded fixture and needs no API. Message types are generated from the contracts in the
+private companion repo `platform` (members only), and the fixture is copied from there. The copies committed here are
+enough to run, test and build. Requirements VIEW-01 … VIEW-18 are listed in `CLAUDE.md`.
 
 ## Capture
 
-`scripts/capture.ts` makes the pictures from mock builds and the afternoon recording, in two modes: `hero` records the
-HUD-free orbit for the landing page (clips and stills, light and dark), `readme` makes the GIF and the screenshots above,
-with the HUD and one shot of the dashboard. Usage and the command that recorded the afternoon:
+`scripts/capture.ts` makes the pictures from recordings, in three modes. `hero` films the clips of the landing page
+without the HUD: a train arrives and opens its doors, light and dark. `readme` makes the GIF and the screenshots above,
+with the HUD and one shot of the dashboard. `dusk` takes the entrance at dusk. Usage and the recording commands:
 [docs/notes.md](docs/notes.md#capture).
 
 ## Links
