@@ -368,7 +368,7 @@ export interface components {
          * @description Stable error / reject reason key (API-07, API-08, API-11, SIM-22). Keys may be added in any version; clients show a generic rejection for a key they do not know.
          * @enum {string}
          */
-        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "auth_unavailable" | "unauthenticated" | "token_stale" | "permission_denied" | "origin" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure" | "delay_past_service_end";
+        ReasonKey: "invalid_request" | "not_found" | "state_unavailable" | "replay_mode" | "simulator_timeout" | "broker_unavailable" | "auth_unavailable" | "unauthenticated" | "token_stale" | "permission_denied" | "origin" | "rate_limited" | "internal_error" | "speed_out_of_range" | "time_out_of_range" | "unknown_facility" | "unknown_train" | "unknown_incident" | "incident_already_active" | "no_upcoming_departure" | "delay_past_service_end";
         /** @enum {string} */
         CommandName: "set_speed" | "pause" | "resume" | "jump" | "set_day_type" | "inject_incident" | "clear_incident" | "reset" | "return_to_realtime";
         /**
@@ -784,6 +784,21 @@ export interface components {
                  *       "reason": "incident_already_active",
                  *       "message": "facility ESC-P2 already has active incident inc-0001",
                  *       "correlation_id": "4c5d6e7f-8091-4a2b-8c3d-4e5f60718293"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorBody"];
+            };
+        };
+        /** @description One account sent too many controls in a short time; the command was not sent, try again in a moment (API-17) */
+        RateLimited: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "rate_limited",
+                 *       "message": "too many controls from this account"
                  *     }
                  */
                 "application/json": components["schemas"]["ErrorBody"];
@@ -1237,6 +1252,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1270,6 +1286,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1303,6 +1320,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1346,6 +1364,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1379,6 +1398,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1422,6 +1442,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1461,6 +1482,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1502,6 +1524,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };
@@ -1548,6 +1571,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["ReplayMode"];
             422: components["responses"]["Rejected"];
+            429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
             504: components["responses"]["Timeout"];
         };

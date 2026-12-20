@@ -231,7 +231,7 @@ export interface components {
             /** Format: uuid */
             event_id: string;
             /** @enum {string} */
-            type: "user.disabled" | "user.roles_changed" | "user.deleted" | "user.credentials_changed";
+            type: "user.disabled" | "user.roles_changed" | "user.deleted" | "user.credentials_changed" | "user.sessions_ended";
             /** Format: date-time */
             occurred_at: string;
             /** Format: uuid */
