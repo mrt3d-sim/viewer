@@ -79,18 +79,22 @@ closes any other that is open (`useDismiss`, one shared registry), also when it 
 
 ## Capture
 
-`scripts/capture.ts` has two modes. Both need mock builds (`VITE_MOCK_MODE=true`) and ffmpeg on `PATH`, play the afternoon
-recording below, and write to `work/capture` (gitignored) unless an output folder is given. The clips and the GIF are
-taken frame by frame on a stopped clock, so the motion is even however busy the machine is.
+`scripts/capture.ts` has three modes. All need a mock build of the viewer (`VITE_MOCK_MODE=true`) and ffmpeg on `PATH`,
+and write to `work/capture` (gitignored) unless an output folder is given. The clips and the GIF are taken frame by frame
+on a stopped clock, so the motion is even however busy the machine is. The files are copied to their places by hand.
 
-- `node scripts/capture.ts hero <viewerUrl> [outDir]`: the orbit for the landing page (`?capture=1`: HUD hidden but the
-  disclaimer, dpr 2, 1280×752). Per theme the hero clips (mp4 and webm: one full 24 s turn that loops at 25 fps,
-  cropped to the top 1280×720 without the bar, because the page shows its own) and three dpr-2 stills at 0, 8 and 16 s of the orbit (2560×1440; still 1
-  is the clips' first frame); plus `view-light.png`, the platform cut open, without HUD and bar (3200×1892).
+- `node scripts/capture.ts hero <viewerUrl> [outDir]`: the landing page, light and dark, without the HUD and the disclaimer
+  bar, because the page has its own. `hero-<theme>-1600.mp4` (1600×900) and `hero-<theme>-1080.mp4` (1080×810, for phones)
+  are 9 s at 25 fps that loop: beside the rails a train pulls in, then its doors open on the platform at double speed.
+  `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
 - `node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]`: the files in `docs/media`, HUD on:
   `demo-light.gif` (800×500: a train arrives and opens its doors, the ESC-P2 alert, the fly-in, the dashboard alert and
-  "Lihat di 3D") and the stills. The GIF plays the recording at 6x; cuts skip simulated time, never reorder it. The dashboard is a mock build of `../dashboard` that is served this recording in
-  place of its own, without a change to its code. The files are copied to `docs/media/` by hand.
+  "Lihat di 3D") and the light stills. The GIF plays the recording at 6x; cuts skip simulated time, never reorder it. The
+  dashboard is a live build of `../dashboard`, so that the header shows "Masuk". Its services do not exist: the script answers for `auth`,
+  presses "Putar rekaman" and gives it this recording. Build it with
+  `VITE_AUTH_URL=http://auth.invalid VITE_API_BASE_URL=http://api.invalid pnpm exec vite build`.
+- `node scripts/capture.ts dusk <viewerUrl> <recording.ndjson> [outDir]`: `entrance-dusk.png`, entrance A at 17:55. The
+  recording is the command below with `--start 17:50:00 --until 17:56:00`, another output file and no `--script`.
 
 `?fixture=pm` plays `public/mock/bhi-weekday-pm-1630.ndjson` instead of the AM peak recording: a weekday from
 16:28 to 17:08 with ESC-P2 out of service from 16:30 to 16:40, so clock, sky and trains agree at about 16:30. It lives

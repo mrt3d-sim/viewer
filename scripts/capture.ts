@@ -1,26 +1,28 @@
-// Capture (decisions 75, 150, 159, 165), two modes, everything from the afternoon recording (`?fixture=pm`):
+// Capture, three modes, everything from mock builds:
 //
 //   node scripts/capture.ts hero <viewerUrl> [outDir]
-//     The web landing page, light and dark, HUD hidden, the disclaimer bar cropped off (the page has its own):
-//     hero-<theme>.mp4/.webm (1280×720, the 24 s orbit, one full turn that loops), still-<theme>-1..3.png (2560×1440, at
-//     0, 8 and 16 s of the orbit: still 1 is the clips' first frame) and view-light.png (3200×1892, the platform with a
-//     train, no HUD and no bar).
+//     The web landing page, light and dark, without HUD and disclaimer bar (the page has its own): hero-<theme>-1600.mp4
+//     (1600×900) and -1080.mp4 (1080×810, for phones), 9 s that loop: a train pulls in, its doors open. hero-<theme>.png
+//     (1920×1080) is the clips' first frame. view-light.png (3200×1892): the platform with a train, cut open.
 //   node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]
-//     docs/media, HUD on: demo-light.gif (800×500, the story in DEMO below) and the stills overview-<theme>.png,
+//     docs/media, HUD on: demo-light.gif (800×500, the story in DEMO below) and the stills overview-light.png,
 //     platform-light.png, incident-light.png (1280×800) and phone-light.png (390×844 at dpr 2).
+//   node scripts/capture.ts dusk <viewerUrl> <recording.ndjson> [outDir]
+//     docs/media/entrance-dusk.png (1280×800), from a recording of 17:55 (docs/notes.md has the command).
 //
-// Both apps are mock builds (`VITE_MOCK_MODE=true`); the dashboard gets the same recording in place of its morning one.
+// All but `dusk` play the afternoon recording (`?fixture=pm`). The dashboard of `readme` is a live build whose services do
+// not exist: the script answers for auth, and the recording comes from "Putar rekaman", as for any visitor.
 // ffmpeg on PATH. Default outDir work/capture (gitignored); the files for docs/media are copied there by hand.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Browser, type Page } from '@playwright/test';
 
 const ROOT = join(import.meta.dirname, '..');
 const [mode, viewerUrl, ...rest] = process.argv.slice(2);
-const dashboardUrl = mode === 'readme' ? rest.shift() : undefined;
-if (!viewerUrl || (mode !== 'hero' && mode !== 'readme') || (mode === 'readme' && !dashboardUrl)) {
-  console.error('usage: capture.ts hero <viewerUrl> [outDir] | capture.ts readme <viewerUrl> <dashboardUrl> [outDir]');
+const second = mode === 'readme' || mode === 'dusk' ? rest.shift() : undefined;
+if (!viewerUrl || !['hero', 'readme', 'dusk'].includes(mode ?? '') || (mode !== 'hero' && !second)) {
+  console.error('usage: capture.ts hero <viewerUrl> [outDir] | readme <viewerUrl> <dashboardUrl> [outDir] | dusk <viewerUrl> <recording.ndjson> [outDir]');
   process.exit(2);
 }
 const outDir = rest[0] ?? join(ROOT, 'work', 'capture');
@@ -39,7 +41,8 @@ type HookWindow = Window & { __viewer?: Hooks };
 
 const out = (name: string) => join(outDir, name);
 const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'inherit' });
-const RECORDING = readFileSync(join(ROOT, 'public/mock/bhi-weekday-pm-1630.ndjson'), 'utf8').trim().split('\n');
+const readRecording = (path: string) => readFileSync(path, 'utf8').trim().split('\n');
+let RECORDING = readRecording(join(ROOT, 'public/mock/bhi-weekday-pm-1630.ndjson'));
 
 /** Serves the recording from the snapshot at `from` on, in either app, once the returned function is called. */
 async function serveFrom(page: Page, from: string): Promise<() => void> {
@@ -76,37 +79,55 @@ async function passLoading(page: Page): Promise<void> {
 
 // ---------- hero ----------
 
-/** The app keeps its disclaimer bar (32 px) at the bottom; CLIP is the picture above it. */
-const VIEW = { width: 1280, height: 752 };
-const CLIP = { x: 0, y: 0, width: 1280, height: 720 };
-const ORBIT_S = 24; // CAPTURE_MS in src/camera/CameraRig.tsx
-const STILLS_AT_S = [0, 8, 16];
-const CAPTURE_URL = `${viewerUrl}/?capture=1&testHooks=1&fixture=pm`;
+const VIEW = { width: 1280, height: 720 };
 const HERO_FPS = 25;
+/** Beside the rails under the platform edge: the train comes head-on and stops in front of the camera. */
+const TRACKSIDE: Pose = { eye: [53, 1.9, -9.4], target: [40, 1.75, -0.8] };
+/** On the platform along track 1: the doors open on the left, ESC-P2 stands at the far end on the right. */
+const DOORS: Pose = { eye: [-27, 1.9, -1.6], target: [-18, 1.4, -5.6] };
+/** The two shots, in simulated time. The doors play at double speed. */
+const HERO_SHOTS = [
+  { pose: TRACKSIDE, at: '16:28:25', seconds: 5, rate: 1 },
+  { pose: DOORS, at: '16:28:30', seconds: 4, rate: 2 },
+];
+/** The clip starts here in the first shot, where the train is large: the still shows this frame, and the loop has no gap. */
+const HERO_STARTS_S = 3;
 
-/** The orbit, frame by frame on the fake clock, with the train of 16:28:30 arriving. */
 async function hero(browser: Browser, theme: Theme): Promise<void> {
-  const frames = out('hero-frames');
+  const frames = out(`hero-frames-${theme}`);
   rmSync(frames, { recursive: true, force: true });
   mkdirSync(frames, { recursive: true });
-  const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 2, colorScheme: theme });
-  await stopClock(page);
-  const start = await serveFrom(page, '16:28:15');
-  await page.goto(CAPTURE_URL);
-  await passLoading(page);
-  start();
-  await page.waitForTimeout(500);
-  while (!(await page.evaluate(() => document.documentElement.dataset['capture'] === 'orbit'))) await page.clock.runFor(16);
-  for (let i = 0; i < ORBIT_S * HERO_FPS; i++) {
-    if (i > 0) await page.clock.runFor(1000 / HERO_FPS);
-    await page.screenshot({ path: join(frames, `${String(i).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 95, clip: CLIP });
-    const still = STILLS_AT_S.indexOf(i / HERO_FPS);
-    if (still >= 0) await page.screenshot({ path: out(`still-${theme}-${still + 1}.png`), clip: CLIP });
+  const total = HERO_SHOTS.reduce((n, shot) => n + shot.seconds * HERO_FPS, 0);
+  const name = (i: number) => join(frames, `${String((i + total - HERO_STARTS_S * HERO_FPS) % total).padStart(3, '0')}.png`);
+  let n = 0;
+  for (const { pose, at, seconds, rate } of HERO_SHOTS) {
+    const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1.5, colorScheme: theme });
+    await stopClock(page);
+    const start = await serveFrom(page, '16:28:15');
+    await page.goto(`${viewerUrl}/?testHooks=1&theme=${theme}&mockRate=${rate}`);
+    await passLoading(page);
+    await page.addStyleTag({ content: 'body * { visibility: hidden !important } canvas { visibility: visible !important }' });
+    await look(page, pose);
+    await page.clock.runFor(3000);
+    start();
+    await page.waitForTimeout(500);
+    while ((await simTime(page)) < at) await page.clock.runFor(1000 / HERO_FPS);
+    for (let i = 0; i < seconds * HERO_FPS; i++) {
+      if (i > 0) await page.clock.runFor(1000 / HERO_FPS);
+      await page.screenshot({ path: name(n++) });
+    }
+    await page.close();
   }
-  await page.close();
-  const input = ['-framerate', String(HERO_FPS), '-i', join(frames, '%03d.jpg'), '-vf', `scale=${CLIP.width}:${CLIP.height}:flags=lanczos`, '-pix_fmt', 'yuv420p'];
-  ffmpeg(...input, '-c:v', 'libx264', '-crf', '26', '-preset', 'slow', '-movflags', '+faststart', out(`hero-${theme}.mp4`));
-  ffmpeg(...input, '-c:v', 'libvpx-vp9', '-crf', '38', '-b:v', '0', '-row-mt', '1', out(`hero-${theme}.webm`));
+  for (const [width, filter] of [
+    [1600, 'scale=1600:900:flags=lanczos'],
+    [1080, 'crop=ih*4/3:ih,scale=1080:810:flags=lanczos'],
+  ] as const) {
+    ffmpeg(
+      '-framerate', String(HERO_FPS), '-i', join(frames, '%03d.png'), '-vf', `${filter},format=yuv420p`,
+      '-c:v', 'libx264', '-crf', '21', '-preset', 'slow', '-movflags', '+faststart', out(`hero-${theme}-${width}.mp4`),
+    );
+  }
+  renameSync(join(frames, '000.png'), out(`hero-${theme}.png`));
   rmSync(frames, { recursive: true });
 }
 
@@ -116,7 +137,7 @@ const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye:
 async function viewPicture(browser: Browser): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 1600, height: 978 }, deviceScaleFactor: 2, colorScheme: 'light' });
   (await serveFrom(page, VIEW_SHOT.from))();
-  await page.goto(CAPTURE_URL);
+  await page.goto(`${viewerUrl}/?capture=1&testHooks=1&fixture=pm`);
   while (!(await loaded(page))) await page.waitForTimeout(200);
   await page.waitForTimeout(3000);
   await look(page, VIEW_SHOT.pose);
@@ -150,11 +171,6 @@ const DEMO = { viewer: { width: 1000, height: 625 }, dashboard: { width: 1200, h
 /** Every frame is this wide, whatever the viewport: ffmpeg starts the GIF again at a size change. */
 const FRAME_W = 2000;
 const FRAMES = out('demo-frames');
-/** Beside track 1 with the station cut open: the train comes toward the camera and fills the frame as it stops. */
-const ARRIVAL: Pose = { eye: [56, 5, -15], target: [15, 1, -2] };
-/** On the platform along track 1: the doors open on the left, ESC-P2 stands at the far end on the right. */
-const DOORS: Pose = { eye: [-27, 1.9, -1.6], target: [-18, 1.4, -5.6] };
-
 /**
  * The demo GIF, frame by frame on the fake clock. The recording plays at DEMO.rate; cuts skip simulated time, never reorder it.
  */
@@ -220,31 +236,36 @@ async function demo(browser: Browser): Promise<void> {
     return page;
   };
 
-  // 1. A train arrives on track 1.
-  const arrival = await viewerAt(ARRIVAL, '16:28:00');
-  await runTo(arrival, '16:28:20');
-  await shoot(arrival, 1.6);
-  await arrival.close();
-  // 2. Its doors open (16:28:30). 3. The alert (16:30:00), and the pointer on its way to "Lihat".
-  const viewer = await viewerAt(DOORS, '16:28:20');
-  await runTo(viewer, '16:28:29');
-  await shoot(viewer, 1.5);
+  // 1. A train arrives on track 1 and its doors open (16:28:30). 2. The alert (16:30:00), and the pointer on its way to "Lihat".
+  const viewer = await viewerAt(DOORS, '16:28:15');
+  await runTo(viewer, '16:28:21');
+  await shoot(viewer, 2.7);
   await runTo(viewer, '16:29:58');
   await shoot(viewer, 1.4);
   const show = await centre(viewer, '.toast .btn-small');
   await shoot(viewer, 0.7, glide(viewer, { x: 640, y: 380 }, show));
   await viewer.mouse.move(show.x, show.y);
   await shoot(viewer, 0.2, () => pointer(viewer, show.x, show.y, true));
-  // 4. The fly-in to the red escalator.
+  // 3. The fly-in to the red escalator.
   await viewer.mouse.click(show.x, show.y);
   await pointer(viewer, -50, -50);
   await shoot(viewer, 2.1);
   await viewer.close();
 
-  // 5. The dashboard: the same alert, and the click on "Lihat di 3D".
+  // 4. The dashboard: the same alert, and the click on "Lihat di 3D".
   const dashboard = await newPage(DEMO.dashboard);
   (await serveFrom(dashboard, '16:30:25'))();
-  await dashboard.goto(`${dashboardUrl}/?theme=light&lang=id&mockRate=${DEMO.rate}`);
+  await dashboard.route('**/v1/session', (r) =>
+    r.fulfill({ json: { state: 'signed_out', user: null }, headers: { 'access-control-allow-origin': new URL(second!).origin, 'access-control-allow-credentials': 'true' } }),
+  );
+  await dashboard.goto(`${second}/?theme=light&lang=id&mockRate=${DEMO.rate}#controls`);
+  const play = dashboard.getByRole('button', { name: 'Putar rekaman' });
+  while ((await play.count()) === 0) {
+    await dashboard.clock.runFor(50);
+    await dashboard.waitForTimeout(10);
+  }
+  await play.click();
+  await dashboard.evaluate(() => (location.hash = '#station'));
   const link = '.alert-row .alert-actions a.btn';
   while ((await dashboard.locator(link).count()) === 0) {
     await dashboard.clock.runFor(50);
@@ -261,7 +282,7 @@ async function demo(browser: Browser): Promise<void> {
   const href = (await dashboard.locator(link).first().getAttribute('href'))!;
   await dashboard.close();
 
-  // 6. What that link opens: the viewer on the escalator (the tail of its fly-in).
+  // 5. What that link opens: the viewer on the escalator (the tail of its fly-in).
   const opened = await newPage(DEMO.viewer);
   (await serveFrom(opened, '16:30:40'))();
   await opened.goto(`${viewerUrl}/${new URL(href).search}&testHooks=1&mockRate=${DEMO.rate}`);
@@ -282,8 +303,11 @@ const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gp
 if (mode === 'hero') {
   for (const theme of THEMES) await hero(browser, theme);
   await viewPicture(browser);
+} else if (mode === 'dusk') {
+  RECORDING = readRecording(second!);
+  await still(browser, { name: 'entrance-dusk', theme: 'dark', view: 'street-a', from: '17:55:00' });
 } else {
-  for (const theme of THEMES) await still(browser, { name: `overview-${theme}`, theme, view: 'overview', from: '16:28:20' });
+  await still(browser, { name: 'overview-light', theme: 'light', view: 'overview', from: '16:28:20' });
   await still(browser, { name: 'platform-light', theme: 'light', view: 'platform', from: '16:28:20' });
   await still(browser, { name: 'incident-light', theme: 'light', view: 'incident', from: '16:29:55' });
   await still(browser, { name: 'phone-light', theme: 'light', view: 'incident', from: '16:29:55', width: 390, height: 844, dpr: 2 });
