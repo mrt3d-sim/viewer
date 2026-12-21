@@ -21,7 +21,7 @@ export interface MirrorCapture {
 }
 
 /**
- * Points every material under `mirrors` at `target`; the cube is filled on capture. The capture hides `walls` (the
+ * The capture fills `target` and points every material under `mirrors` at it. It hides `walls` (the
  * double-sided partition's node) and the mirrors, so the camera inside the partition sees out of it; beyond the
  * track the interior clear colour stands in for the hidden box walls. Hiding compiles nothing, unlike a side change.
  */
@@ -32,10 +32,6 @@ export function mirrorCapture(mirrors: Object3D, target: WebGLCubeRenderTarget, 
     for (const mat of [m ?? []].flat()) if ((mat as MeshStandardMaterial).isMeshStandardMaterial) materials.add(mat as MeshStandardMaterial);
   });
   const before = new Map([...materials].map((m) => [m, m.envMap]));
-  for (const m of materials) {
-    m.envMap = target.texture;
-    m.needsUpdate = true;
-  }
   return {
     capture(scene, render) {
       const named = DYNAMIC.flatMap((name) => scene.getObjectsByProperty('name', name));
@@ -47,6 +43,10 @@ export function mirrorCapture(mirrors: Object3D, target: WebGLCubeRenderTarget, 
         for (const o of hidden) o.visible = true;
       }
       target.texture.needsPMREMUpdate = true;
+      for (const m of materials) {
+        m.envMap = target.texture;
+        m.needsUpdate = true;
+      }
     },
     dispose() {
       for (const [m, env] of before) {
@@ -59,10 +59,10 @@ export function mirrorCapture(mirrors: Object3D, target: WebGLCubeRenderTarget, 
 
 /**
  * SHELL-mirrors reflect the platform (assets handoff 2026-12-16): one cube capture on the first frame drawn solid
- * (the cutaway would capture ghosts; the frame under the splash comes before lighting and textures), never again
- * (NFR-01).
+ * (the cutaway would capture ghosts) with the `whole` station there, never again (NFR-01). Until then they show the
+ * scene's environment.
  */
-export function Mirrors({ shell }: { shell: Object3D }) {
+export function Mirrors({ shell, whole }: { shell: Object3D; whole: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const parts = useRef<{ camera: CubeCamera; capture: MirrorCapture; done: boolean } | null>(null);
@@ -85,7 +85,7 @@ export function Mirrors({ shell }: { shell: Object3D }) {
 
   useFrame(() => {
     const p = parts.current;
-    if (!p || p.done || cutawayActive()) return;
+    if (!p || p.done || !whole || cutawayActive()) return;
     p.capture.capture(scene, () => {
       // The composer turns autoClear off; uncleared, the cube's fresh depth buffer (0) would reject every fragment.
       const autoClear = gl.autoClear;

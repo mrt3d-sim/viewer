@@ -1,4 +1,4 @@
-import { NoColorSpace, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { DataTexture, NoColorSpace, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 
 /** The bake is exposure-scaled, not physical: 4 puts the lit floors at their DESIGN base colours (V3). */
 export const LIGHTMAP_INTENSITY = 4;
@@ -8,17 +8,30 @@ function isMesh(o: Object3D): o is Mesh {
 }
 
 /**
- * The shell stores its baked irradiance as glTF occlusionTexture on TEXCOORD_1 (material extras
- * `lightMap`); GLTFLoader turns it into aoMap. Move it to lightMap, as
- * ../assets/tools/preview/station.html applyLightmap does. `env` is the scene environment (Lighting).
+ * Stands in for a lightmap that is still on its way: an even, middling light (`assumption`, by eye). A texture and not
+ * no texture, so that the real one takes its place without a new shader.
  */
-export function applyLightmaps(root: Object3D, env: Texture | null = null): number {
-  const done = new Set<Material>();
+function evenLight(): Texture {
+  const texture = new DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+  texture.channel = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * The shell names its baked irradiance in the material extras `lightMap`. In the file of `assets` it is the glTF
+ * occlusionTexture on TEXCOORD_1, which GLTFLoader turns into aoMap: moved to lightMap, as
+ * ../assets/tools/preview/station.html applyLightmap does. packStation takes it out, and `setLightmaps` brings it later.
+ * `env` is the scene environment (Lighting). Returns the materials concerned.
+ */
+export function applyLightmaps(root: Object3D, env: Texture | null = null): MeshStandardMaterial[] {
+  const done = new Set<MeshStandardMaterial>();
+  let even: Texture | null = null;
   root.traverse((o) => {
     if (!isMesh(o)) return;
     for (const m of [o.material].flat() as MeshStandardMaterial[]) {
-      if (done.has(m) || !m.userData?.['lightMap'] || !m.aoMap) continue;
-      m.lightMap = m.aoMap;
+      if (done.has(m) || !m.userData?.['lightMap']) continue;
+      m.lightMap = m.aoMap ?? (even ??= evenLight());
       m.lightMap.channel = 1;
       m.lightMap.colorSpace = NoColorSpace;
       m.aoMap = null;
@@ -33,5 +46,10 @@ export function applyLightmaps(root: Object3D, env: Texture | null = null): numb
       done.add(m);
     }
   });
-  return done.size;
+  return [...done];
+}
+
+/** Puts the lightmaps that came in files of their own where `applyLightmaps` left even light. */
+export function setLightmaps(materials: readonly MeshStandardMaterial[], lightmaps: Record<string, Texture>): void {
+  for (const m of materials) m.lightMap = lightmaps[m.userData['lightMap'] as string] ?? m.lightMap;
 }

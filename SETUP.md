@@ -85,5 +85,6 @@ addresses in `.env.example` are fixed when an image is built, so this one is bui
 - A Content-Security-Policy for the viewer needs `'unsafe-eval'` in `script-src` and `blob:` in `worker-src`: the texture
   decoder (Basis Universal, from three.js) builds functions from strings inside its workers. Without them the loading screen
   never ends.
-- Only the files in `/app/` have a content hash in their names and may be cached for good. `/assets/` (the 3D station),
-  `/basis/`, `/dotlottie/`, `/mock/` and the files in the root keep their names when they change.
+- The files in `/app/` and `/assets/h/` (the 3D station) have a content hash in their names and may be cached for good.
+  `/assets/manifest.json`, which lists the station files, the rest of `/assets/`, `/mock/` and the files in the root keep
+  their names when they change.

@@ -12,6 +12,7 @@ import {
   openViewer,
   popup,
   project,
+  recordFromOpening,
   recordingBetween,
   screenPoint,
   SELECTED,
@@ -19,11 +20,11 @@ import {
   settleViewOffset,
   snapshotAt,
   test,
-  waitHooks,
   waitLanded,
   waitLandedOn,
   waitScene,
   waitSimTime,
+  waitStartView,
   withOutages,
   type Target,
 } from './helpers';
@@ -103,7 +104,7 @@ test.describe('1440x900', () => {
     test(`${what} id is ignored: normal start`, async ({ page }) => {
       await serveFixture(page, [snapshotAt(AT)]);
       await openViewer(page, { focus: id });
-      await waitLanded(page, 'overview');
+      await waitStartView(page);
       await expect(page.locator(SELECTED)).toHaveCount(0);
     });
   }
@@ -115,7 +116,7 @@ test.describe('1440x900', () => {
     const id = late.trains!.find((t) => !first.has(t.id))!.id;
     await serveFixture(page, messages);
     await openViewer(page, { focus: id });
-    await waitLanded(page, 'overview');
+    await waitStartView(page);
     expect((await page.evaluate(() => window.__viewer!.simTime()))! < late.sim_time, 'the train has not arrived yet').toBe(true);
     await expect(page.locator(SELECTED)).toHaveCount(0);
   });
@@ -123,7 +124,7 @@ test.describe('1440x900', () => {
   test('data that arrives after the loading screen still gets the focus', async ({ page }) => {
     const release = await serveFixture(page, [snapshotAt(AT)], true);
     await openViewer(page, { focus: TRAIN });
-    await waitLanded(page, 'overview');
+    await waitStartView(page);
     await expect(page.locator(SELECTED)).toHaveCount(0);
     release();
     await waitSimTime(page, AT);
@@ -135,24 +136,14 @@ test.describe('1440x900', () => {
 test.describe('reduced motion', () => {
   test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 
-  test('one cut from the start pose to the focus, never through the overview', async ({ page }) => {
+  test('one cut from the start pose to the focus, never through the entrance', async ({ page }) => {
     await serveFixture(page, [snapshotAt(AT)]);
+    const stop = await recordFromOpening(page, 'ESC-P2');
     await gotoViewer(page, { focus: 'ESC-P2' });
-    await waitHooks(page);
-    await page.evaluate(() => {
-      const points: { x: number; y: number }[] = [];
-      Object.assign(window, { __focusPoints: points });
-      const step = () => {
-        const p = window.__viewer?.project({ kind: 'facility', id: 'ESC-P2' });
-        if (p) points.push(p);
-        requestAnimationFrame(step);
-      };
-      step();
-    });
     await waitScene(page);
     await waitLandedOn(page, 'incident', 'ESC-P2');
     await expect(popup(page, 'facility:ESC-P2')).toBeVisible();
-    const points = await page.evaluate(() => (window as unknown as { __focusPoints: { x: number; y: number }[] }).__focusPoints);
+    const points = await stop();
     const centre = FACILITY_BOXES['ESC-P2'].centre;
     const ends = [screenPoint(page, FLY_IN_START, centre), screenPoint(page, PRESETS.incident, centre)];
     for (const p of points) expect(Math.min(...ends.map((e) => distance(p, e))), 'no frame in between').toBeLessThanOrEqual(LANDED_PX);

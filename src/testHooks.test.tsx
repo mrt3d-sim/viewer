@@ -2,6 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { Group, Mesh, MeshBasicMaterial, BoxGeometry, PerspectiveCamera } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
+import type { SceneState } from './scene/StationCanvas';
 
 const r3f = vi.hoisted(() => ({
   frames: new Map<() => void, number>(),
@@ -24,8 +25,8 @@ vi.mock('@react-three/fiber', async () => {
 vi.mock('./scene/StationCanvas', async () => {
   const { useEffect } = await import('react');
   return {
-    StationCanvas: ({ children, onReady }: { children: ReactNode; onReady(mode: string): void }) => {
-      useEffect(() => onReady('placeholder'), [onReady]);
+    StationCanvas: ({ children, onReady }: { children: ReactNode; onReady(scene: SceneState): void }) => {
+      useEffect(() => onReady({ mode: 'placeholder', whole: true, lateFailed: false }), [onReady]);
       return <>{children}</>;
     },
   };
@@ -35,7 +36,7 @@ vi.mock('./selection/Popups', () => ({ PopupLayer: () => null, PopupTracker: () 
 vi.mock('./scene/SelectionOutline', () => ({ SelectionOutline: () => null }));
 vi.mock('./splash/LoadingScreen', () => ({ LoadingScreen: () => null }));
 vi.mock('./source/useDataSource', () => ({ useDataSource: () => {} }));
-vi.mock('./assets/manifest', () => ({ loadManifest: () => Promise.resolve(null) }));
+vi.mock('./assets/stationFiles', () => ({ createStationFiles: () => ({}) }));
 
 /** The whole app at `search`, so that the flag gate itself is under test. */
 async function renderApp(search: string) {

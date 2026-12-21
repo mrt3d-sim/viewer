@@ -35,13 +35,14 @@ function PropInstances({ id, root }: { id: AmbientPropId; root: Object3D }) {
   );
 }
 
-/** Static, non-pickable ambient props (no facility IDs): one instanced draw per prop. */
-export function AmbientProps({ props }: { props: Record<AmbientPropId, Object3D> }) {
+/** Static, non-pickable ambient props (no facility IDs), as far as they are here: one instanced draw per prop. */
+export function AmbientProps({ props }: { props: Partial<Record<AmbientPropId, Object3D>> }) {
   return (
     <group name="ambient-props">
-      {IDS.map((id) => (
-        <PropInstances key={id} id={id} root={props[id]} />
-      ))}
+      {IDS.map((id) => {
+        const root = props[id];
+        return root ? <PropInstances key={id} id={id} root={root} /> : null;
+      })}
     </group>
   );
 }

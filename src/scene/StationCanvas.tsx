@@ -1,10 +1,10 @@
 import { PerformanceMonitor } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACESFilmicToneMapping, Color, SRGBColorSpace } from 'three';
-import type { StationManifest } from '../assets/manifest';
-import { disposeObject, useStationAssets, type StationAssets } from '../assets/useStationAssets';
-import { FLY_IN_START } from '../camera/presets';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ACESFilmicToneMapping, Color, SRGBColorSpace, type Group } from 'three';
+import type { StationFiles } from '../assets/stationFiles';
+import { disposeObject, useStationAssets, type StationAssets, type StationLoading } from '../assets/useStationAssets';
+import { PRESETS, type CameraPose, type PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { dprFor, settlingFactor, START_FACTOR } from './adaptiveDpr';
 import { Lighting } from './Lighting';
@@ -15,31 +15,93 @@ import { createPlaceholderAssets } from './Placeholders';
 import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
 import { useTheme } from '../theme/theme';
+import { nextFrame, programsReady, startPrograms } from './warmUp';
 
 /** fps band of the dpr monitor: drei's default upper bound (60) is never exceeded on a 60 Hz screen, so dpr could only fall. */
 const DPR_BOUNDS = (): [number, number] => [50, 58];
 
 export type AssetsMode = StationAssets['mode'];
 
-interface StationCanvasProps {
+/** What is on screen once the loading screen may go. */
+export interface SceneState {
+  mode: AssetsMode;
+  /** Nothing more is on its way. */
+  whole: boolean;
+  /** Part of what was still on its way did not come. */
+  lateFailed: boolean;
+}
+
+interface StationProps extends StationLoading {
+  files: StationFiles;
+  /** Where the camera waits. */
+  start: CameraPose;
+  /** Puts the camera somewhere at once. */
+  look(pose: CameraPose): void;
+  onFail(): void;
+  onReady(scene: SceneState): void;
+}
+
+interface StationCanvasProps extends StationProps {
   /** Capture mode pins dpr 2 (decision 75). */
   fixedDpr?: number;
-  manifest: StationManifest | null;
-  onProgress(progress: number): void;
-  onReady(mode: AssetsMode): void;
+  /** The loading screen is gone. */
+  open: boolean;
   children?: ReactNode;
 }
 
-function Station({ manifest, onProgress, onReady }: Omit<StationCanvasProps, 'children' | 'fixedDpr'>) {
-  const loaded = useStationAssets(manifest, onProgress);
-  const usePlaceholder = manifest === null || loaded.status === 'failed';
-  const placeholder = useMemo(() => (usePlaceholder ? createPlaceholderAssets() : null), [usePlaceholder]);
+/** Views that between them use every program and texture of the first part, solid and cut away. */
+const TOUR: readonly PresetId[] = ['concourse', 'platform', 'overview'];
+
+/** Two, so that at least one frame of the scene has been drawn between them. */
+const drawn = async (): Promise<void> => {
+  await nextFrame();
+  await nextFrame();
+};
+
+function Station({ files, start, look, onFail, onReady, ...loading }: StationProps) {
+  const { until, onStep, retry } = loading;
+  const loaded = useStationAssets(files, { until, onStep, retry });
+  const get = useThree((s) => s.get);
+  const missing = loaded.status === 'missing';
+  const placeholder = useMemo(() => (missing ? createPlaceholderAssets() : null), [missing]);
   const assets = loaded.assets ?? placeholder;
-  const readyRef = useRef(onReady);
+  const mode = assets?.mode ?? null;
+  const failed = loaded.status === 'failed';
+  const lateFailed = loaded.status === 'ready' && loaded.lateFailed;
+  const [warmedUp, setWarmedUp] = useState(false);
+  // The placeholder scene has a handful of flat materials.
+  const warm = warmedUp || mode === 'placeholder';
+  const group = useRef<Group>(null);
+
+  const warmUp = useEffectEvent(async (live: () => boolean): Promise<boolean> => {
+    const { gl, scene, camera } = get();
+    // Programs first, with the station hidden: a frame that needs one would hold the page until it is compiled.
+    for (const pose of [start, PRESETS.overview]) {
+      look(pose);
+      await drawn();
+      if (!live()) return false;
+      startPrograms(gl, scene, camera, scene);
+    }
+    await programsReady(gl, (done) => onStep({ step: 'warm', done }));
+    if (!live() || !group.current) return false;
+    group.current.visible = true;
+    // The driver finishes a program and takes in a texture when something is first drawn with it: here, not in the first flight.
+    for (const pose of [...TOUR.map((id) => PRESETS[id]), start]) {
+      look(pose);
+      await drawn();
+      if (!live()) return false;
+    }
+    return true;
+  });
 
   useEffect(() => {
-    readyRef.current = onReady;
-  }, [onReady]);
+    if (mode !== 'manifest') return;
+    let live = true;
+    void warmUp(() => live).then((done) => done && setWarmedUp(true));
+    return () => {
+      live = false;
+    };
+  }, [mode]);
 
   useEffect(() => {
     if (!placeholder) return;
@@ -48,11 +110,18 @@ function Station({ manifest, onProgress, onReady }: Omit<StationCanvasProps, 'ch
     };
   }, [placeholder]);
 
+  const report = useEffectEvent((scene: SceneState | null) => (scene ? onReady(scene) : onFail()));
+  const whole = assets?.whole ?? false;
   useEffect(() => {
-    if (assets) readyRef.current(assets.mode);
-  }, [assets]);
+    if (failed) report(null);
+    else if (mode && warm) report({ mode, whole, lateFailed });
+  }, [failed, mode, warm, whole, lateFailed]);
 
-  return assets ? <StationModel assets={assets} /> : null;
+  return assets ? (
+    <group ref={group} visible={warm}>
+      <StationModel assets={warm ? assets : { ...assets, whole: false }} />
+    </group>
+  ) : null;
 }
 
 /** DESIGN `mat.wall-white`: inside the shell the clear colour reads as wall, not as a dark crack along seams. */
@@ -82,7 +151,7 @@ function Backdrop() {
   return <primitive object={color} attach="background" />;
 }
 
-export function StationCanvas({ manifest, onProgress, onReady, fixedDpr, children }: StationCanvasProps) {
+export function StationCanvas({ fixedDpr, open, children, ...station }: StationCanvasProps) {
   const { t } = useI18n();
   const [factor, setFactor] = useState(START_FACTOR);
   const [settle] = useState(() => settlingFactor(3));
@@ -92,24 +161,26 @@ export function StationCanvas({ manifest, onProgress, onReady, fixedDpr, childre
       shadows="percentage"
       dpr={fixedDpr ?? dpr}
       gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
-      camera={{ position: FLY_IN_START.eye, fov: 50, near: 0.1, far: 2000 }}
+      camera={{ position: station.start.eye, fov: 50, near: 0.1, far: 2000 }}
       onCreated={({ gl, camera }) => {
         gl.localClippingEnabled = true;
-        camera.lookAt(...FLY_IN_START.target);
+        camera.lookAt(...station.start.target);
       }}
       role="img"
       aria-label={t('scene.label')}
     >
-      {/* NFR-01 at Retina density (decision 78); after 3 up/down swings it settles at dpr 1. */}
-      <PerformanceMonitor
-        factor={START_FACTOR}
-        bounds={DPR_BOUNDS}
-        onIncline={(api) => setFactor(settle(1, api.factor))}
-        onDecline={(api) => setFactor(settle(-1, api.factor))}
-      />
+      {/* NFR-01 at Retina density (decision 78); after 3 up/down swings it settles at dpr 1. Loading would count as slow frames. */}
+      {open ? (
+        <PerformanceMonitor
+          factor={START_FACTOR}
+          bounds={DPR_BOUNDS}
+          onIncline={(api) => setFactor(settle(1, api.factor))}
+          onDecline={(api) => setFactor(settle(-1, api.factor))}
+        />
+      ) : null}
       <Backdrop />
       <Lighting />
-      <Station manifest={manifest} onProgress={onProgress} onReady={onReady} />
+      <Station {...station} />
       {children}
     </Canvas>
   );

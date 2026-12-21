@@ -2202,6 +2202,7 @@ kbd {
 .splash {
   position: fixed;
   inset: 0;
+  transition: opacity var(--dur-base) var(--ease-standard);
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -2229,17 +2230,26 @@ kbd {
 
 .splash-progress-text {
   margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  line-height: 16px;
+  color: var(--text);
+  font-size: var(--text-ui);
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
 
 .splash-progress {
-  width: 200px;
-  height: 2px;
+  width: min(280px, 70vw);
+  height: 4px;
+  border-radius: var(--radius-info);
   background: var(--grid);
   overflow: hidden;
+}
+
+.splash[data-leaving] {
+  opacity: 0;
+}
+
+.splash .error-panel {
+  margin: 0 var(--space-4);
 }
 
 .splash-progress-fill {
@@ -2600,8 +2610,9 @@ kbd {
   }
 }
 
-/* Placeholder scene notice: above the strip beside the toolbar; on phones under the header, away from the toasts. */
-.placeholder-chip {
+/* Scene notices (placeholder scene, parts still loading): above the strip beside the toolbar; on phones under the header, away from the toasts. */
+.placeholder-chip,
+.late-chip {
   position: absolute;
   left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
   bottom: calc(var(--disclaimer-h, 32px) + var(--strip-h, 0px) + var(--space-6));
@@ -2621,7 +2632,23 @@ kbd {
   pointer-events: none;
 }
 
-.placeholder-chip > svg {
+.late-chip {
+  border-style: solid;
+  border-color: var(--grid);
+}
+
+.late-chip .btn-small {
+  pointer-events: auto;
+}
+
+.late-chip-pct {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.placeholder-chip > svg,
+.late-chip > svg {
   flex: none;
   color: var(--text-muted);
 }
@@ -2763,7 +2790,8 @@ kbd {
     justify-content: flex-end;
   }
 
-  .placeholder-chip {
+  .placeholder-chip,
+  .late-chip {
     top: calc(var(--hud-top-h, 52px) + var(--space-3));
     right: var(--space-3);
     bottom: auto;

@@ -10,7 +10,4 @@ function range(name: string): Range {
 
 export const INTRO: Range = range('intro');
 export const LOOP: Range = range('loop');
-export const OUTRO: Range = range('outro');
 export const REDUCED_MOTION_FRAME: number = data.reducedMotionFrame;
-export const LOADING_HARD_CAP_MS = 20000;
-export const LOADING_REDUCED_MS = 200;

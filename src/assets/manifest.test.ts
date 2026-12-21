@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ASSET_IDS, CROWD_IDS, loadManifest, parseManifest } from './manifest';
+import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, loadManifest, parseManifest } from './manifest';
 
 const distManifest = resolve(process.cwd(), '../assets/dist/manifest.json');
 
@@ -53,17 +53,32 @@ describe('parseManifest', () => {
     expect(Object.keys(m?.crowdUrls ?? {})).toHaveLength(6);
     expect(m?.crowdUrls['crowd-woman-casual'][2]).toBe('/assets/props/crowd-woman-casual.lod2.glb');
     expect(m?.crowdUrls['crowd-office'][2]).toBe('/assets/props/crowd-office.lod2.glb');
-    expect(m?.payloadBytes).toBeGreaterThan(0);
+    expect(m?.bytes[m.urls.shell]).toBeGreaterThan(0);
   });
 
-  it('parses a trimmed copy with level-0 urls and their byte sum', () => {
+  it('parses a trimmed copy with level-0 urls and the size of each file', () => {
     const m = parseManifest(trimmed);
     expect(m?.urls.shell).toBe('/assets/shell.glb');
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
     expect(m?.urls['platform-bench']).toBe('/assets/props/platform-bench.lod0.glb');
     expect(m?.urls.tvm).toBe('/assets/props/tvm.lod0.glb');
     expect(m?.crowdUrls['crowd-hijab']).toEqual([0, 1, 2].map((l) => `/assets/props/crowd-hijab.lod${l}.glb`));
-    expect(m?.payloadBytes).toBe(100 + 10 + 1 + 2 + 3 + 4 + 5 + 6 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 + 17 + 6 * 303);
+    expect(m?.bytes['/assets/shell.glb']).toBe(100);
+    expect(Object.keys(m?.bytes ?? {})).toHaveLength(ASSET_IDS.length + 3 * CROWD_IDS.length);
+    expect(m?.lightmapUrls, 'none: they are still inside the shell').toEqual({});
+  });
+
+  it('lists the lightmaps that packStation put beside the shell', () => {
+    const withLightmaps = (lightmaps: object[]) => ({ ...trimmed, assets: trimmed.assets.map((a) => (a.id === 'shell' ? { ...a, lightmaps } : a)) });
+    const m = parseManifest(withLightmaps([{ name: 'lightmap-platform', path: 'h/l.ktx2', bytes: 9 }]));
+    expect(m?.lightmapUrls).toEqual({ 'lightmap-platform': '/assets/h/l.ktx2' });
+    expect(m?.bytes['/assets/h/l.ktx2']).toBe(9);
+    expect(parseManifest(withLightmaps([{ name: 'lightmap-platform' }]))).toBeNull();
+  });
+
+  it('splits the assets into those of the first frame and the late ones', () => {
+    expect([...FIRST_IDS, ...LATE_IDS].sort()).toEqual([...ASSET_IDS].sort());
+    expect(FIRST_IDS).toContain('ratangga-head');
   });
 
   it('rejects a manifest from before the Studio batch or without every crowd LOD', () => {
@@ -117,11 +132,18 @@ describe('loadManifest', () => {
     expect(m?.urls.shell).toBe('/assets/shell.glb');
   });
 
-  it('returns null with a warning on 404, network error and invalid json', async () => {
+  it('rejects when the server fails or cannot be reached', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
+    await expect(loadManifest('/assets')).rejects.toThrow('network');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502 }));
+    await expect(loadManifest('/assets')).rejects.toThrow('502');
+  });
+
+  it('returns null with a warning on 404 and on a manifest it cannot read', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json: () => Promise.resolve({}) }));
     expect(await loadManifest('/assets')).toBeNull();
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('html')) }));
     expect(await loadManifest('/assets')).toBeNull();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ schemaVersion: 1 }) }));
     expect(await loadManifest('/assets')).toBeNull();

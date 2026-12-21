@@ -67,7 +67,6 @@ jobs:
           node-version: 26.13.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/copy-decoders.ts
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 

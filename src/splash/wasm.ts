@@ -1,5 +1,4 @@
 import { setWasmUrl } from '@lottiefiles/dotlottie-react';
+import wasmUrl from '@lottiefiles/dotlottie-web/dotlottie-player.wasm?url';
 
-export const WASM_URL = `${import.meta.env.BASE_URL}dotlottie/dotlottie-player.wasm`;
-
-setWasmUrl(WASM_URL);
+setWasmUrl(wasmUrl);

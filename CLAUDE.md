@@ -24,7 +24,7 @@ operational data is simulated.
 pnpm install         # install dependencies
 pnpm dev             # Vite on :5174, real api on :8080
 pnpm dev:mock        # mock mode, plays the fixture, no API (?mockRate=10 for 10x)
-pnpm build           # decoders, tsc -b, vite build
+pnpm build           # tsc -b, vite build
 pnpm lint
 pnpm typecheck
 pnpm test            # Vitest

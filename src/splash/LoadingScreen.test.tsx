@@ -1,8 +1,9 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { LoadingScreen } from './LoadingScreen';
+import type { LoadStep } from '../assets/useStationAssets';
+import { FADE_MS, LoadingScreen, overall } from './LoadingScreen';
 
 type Listener = () => void;
 class FakeLottie {
@@ -53,13 +54,19 @@ interface Opts {
   progress?: number;
   ready?: boolean;
   reducedMotion?: boolean;
+  step?: LoadStep['step'];
+  failed?: boolean;
+  onRetry?: () => void;
 }
 
 function ui(onDone: () => void, o: Opts) {
   return (
     <I18nProvider initialLang="id">
       <LoadingScreen
+        step={o.step ?? 'download'}
         progress={o.progress ?? 0}
+        failed={o.failed ?? false}
+        onRetry={o.onRetry ?? (() => undefined)}
         ready={o.ready ?? false}
         reducedMotion={o.reducedMotion ?? false}
         onDone={onDone}
@@ -94,9 +101,13 @@ describe('LoadingScreen', () => {
     expect(document.querySelector('.splash-disclaimer')).not.toBeNull();
   });
 
-  it('shows progress text and is not skippable', () => {
-    mount({ progress: 0.64 });
-    expect(screen.getByText('Memuat stasiun… 64 %')).toBeTruthy();
+  it('names the step to screen readers, the figure through the bar, and is not skippable', () => {
+    const { rerenderWith } = mount({ progress: 0.64 });
+    expect(screen.getByRole('status').textContent).toBe(id['splash.download']);
+    expect(screen.getByText('64 %').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('64');
+    rerenderWith({ step: 'warm', progress: 0.9 });
+    expect(screen.getByRole('status').textContent).toBe(id['splash.warm']);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
@@ -111,54 +122,43 @@ describe('LoadingScreen', () => {
     expect(fake().play).toHaveBeenCalled();
   });
 
-  it('plays outro then onDone once ready', () => {
+  it('leaves as soon as the scene is ready, also in the middle of the intro or without the animation', () => {
     const { onDone, rerenderWith } = mount();
-    act(() => fake().emit('load'));
-    act(() => fake().emit('complete'));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(onDone, 'no time limit: an empty scene is never shown').not.toHaveBeenCalled();
     rerenderWith({ ready: true, progress: 1 });
-    act(() => fake().emit('loop'));
-    expect(lastSegment()).toBe('120,135');
-    expect(fake().setLoop).toHaveBeenLastCalledWith(false);
-    expect(onDone).not.toHaveBeenCalled();
-    act(() => fake().emit('complete'));
-    expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
-  it('ready during intro goes to outro after intro completes', () => {
-    const { onDone, rerenderWith } = mount();
-    act(() => fake().emit('load'));
-    rerenderWith({ ready: true, progress: 1 });
-    expect(onDone).not.toHaveBeenCalled();
-    act(() => fake().emit('complete'));
-    expect(lastSegment()).toBe('120,135');
-    expect(fake().setFrame).toHaveBeenLastCalledWith(120);
-    act(() => fake().emit('complete'));
-    expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
-  it('hard cap calls onDone 20 s after mount, once', () => {
-    const { onDone } = mount();
-    act(() => void vi.advanceTimersByTime(19999));
+    expect(document.querySelector('.splash')?.hasAttribute('data-leaving')).toBe(true);
+    act(() => void vi.advanceTimersByTime(FADE_MS - 1));
     expect(onDone).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(1));
     expect(onDone).toHaveBeenCalledTimes(1);
-    act(() => void vi.advanceTimersByTime(5000));
-    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('reduced motion: static frame 72, no loop, done 200 ms after ready', () => {
-    const { onDone, rerenderWith } = mount({ reducedMotion: true, progress: 0.3 });
+  it('a failure says so and tries again', () => {
+    const onRetry = vi.fn();
+    mount({ failed: true, onRetry });
+    expect(screen.getByRole('alert').textContent).toContain(id['error.load.title']);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: id['error.retry'] }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('reduced motion: static frame 72, no loop', () => {
+    mount({ reducedMotion: true });
     expect(lastProps().autoplay).toBe(false);
     act(() => fake().emit('load'));
     expect(fake().setFrame).toHaveBeenCalledWith(72);
+    act(() => fake().emit('complete'));
     expect(fake().play).not.toHaveBeenCalled();
-    expect(screen.getByText('Memuat stasiun… 30 %')).toBeTruthy();
-    act(() => void vi.advanceTimersByTime(1000));
-    expect(onDone).not.toHaveBeenCalled();
-    rerenderWith({ reducedMotion: true, ready: true, progress: 1 });
-    act(() => void vi.advanceTimersByTime(199));
-    expect(onDone).not.toHaveBeenCalled();
-    act(() => void vi.advanceTimersByTime(1));
-    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('overall', () => {
+  it('runs from 0 to 1 over the three steps without a jump back', () => {
+    const steps: LoadStep['step'][] = ['download', 'decode', 'warm'];
+    const values = steps.flatMap((step) => [0, 0.5, 1].map((done) => overall({ step, done })));
+    expect(values[0]).toBe(0);
+    expect(values.at(-1)).toBe(1);
+    expect(values).toEqual([...values].sort((a, b) => a - b));
   });
 });

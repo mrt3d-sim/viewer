@@ -10,8 +10,6 @@ playwright-report
 coverage
 .env*
 !.env.example
-public/basis
-public/dotlottie
 .DS_Store
 .claude
 .vite

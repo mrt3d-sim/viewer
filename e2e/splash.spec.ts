@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
-import { expect, gotoViewer, holdRequests, pixels, pixelsOf, test, waitScene, type Point } from './helpers';
+import { ASSETS_MANIFEST, expect, gotoViewer, holdRequests, pixels, pixelsOf, test, waitHooks, waitOpen, waitScene, type Point } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -31,6 +31,7 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   const size = page.viewportSize()!;
   const splash = page.locator('.splash');
   expect(await splash.isVisible(), 'splash is up 200 ms after navigation').toBe(true);
+  await page.locator('.splash-progress-text').waitFor();
   const boxes = await page.evaluate(() => {
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON() as DOMRect;
     const words = document.querySelector('.splash-progress-text')!.textContent;
@@ -38,7 +39,7 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   });
   // One screenshot, decoded once the scene is up: on a slow renderer decoding would outlast the splash.
   const shot = await page.screenshot({ path: testInfo.outputPath('splash-200ms.png'), scale: 'css' });
-  expect(boxes.words).toMatch(/^Memuat stasiun… \d+ %$/);
+  expect(boxes.words).toMatch(/^(Mengunduh|Menyusun|Menyiapkan) .+… \d+ %$/);
   await waitScene(page);
   const stage = [
     { x: 24, y: 120 },
@@ -126,7 +127,7 @@ test.describe('reduced motion', () => {
 
   test('no loop segment, progress bar visible', async ({ page }, testInfo) => {
     const release = await holdRequests(page, '**/assets/manifest.json');
-    const wasm = page.waitForResponse((r) => r.url().endsWith('/dotlottie/dotlottie-player.wasm'));
+    const wasm = page.waitForResponse((r) => /\/dotlottie-player-[\w-]+\.wasm$/.test(r.url()));
     await gotoViewer(page);
     expect((await wasm).status()).toBe(200);
     const canvas = page.locator('.splash-player canvas');
@@ -143,5 +144,47 @@ test.describe('reduced motion', () => {
     await page.screenshot({ path: testInfo.outputPath('splash-reduced.png') });
     release();
     await waitScene(page);
+  });
+});
+
+/** Needs the station of ../assets, which CI's checkout does not have. */
+test.describe('station files', () => {
+  test.skip(!existsSync(ASSETS_MANIFEST), 'no assets manifest: placeholder scene');
+  const HASHED = /\/assets\/h\//;
+
+  test('a reload takes the station from storage, not from the server', async ({ page }) => {
+    await gotoViewer(page);
+    await waitScene(page);
+    const asked: string[] = [];
+    page.on('request', (r) => void (HASHED.test(r.url()) && asked.push(r.url())));
+    await page.reload();
+    await waitScene(page);
+    expect(asked).toEqual([]);
+  });
+
+  test('a failed download says so on the loading screen, and "Coba lagi" opens the scene', async ({ page }, testInfo) => {
+    await page.route('**/assets/h/shell*', (r) => r.abort());
+    await gotoViewer(page);
+    const splash = page.locator('.splash');
+    await expect(splash.getByRole('alert')).toContainText('Stasiun 3D belum bisa dimuat');
+    await expect(splash.getByRole('progressbar')).toHaveCount(0);
+    await expect(splash.locator('.disclaimer-bar')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('load-failed.png') });
+    await page.unroute('**/assets/h/shell*');
+    await splash.getByRole('button', { name: 'Coba lagi' }).click();
+    await waitScene(page);
+  });
+
+  test('people that do not come leave the scene open, with a notice and a retry', async ({ page }, testInfo) => {
+    await page.route('**/assets/h/crowd-*', (r) => r.abort());
+    await gotoViewer(page);
+    await waitOpen(page);
+    const chip = page.locator('.late-chip');
+    await expect(chip).toContainText('Sebagian isi stasiun gagal dimuat.');
+    await page.screenshot({ path: testInfo.outputPath('late-failed.png') });
+    await page.unroute('**/assets/h/crowd-*');
+    await chip.getByRole('button', { name: 'Coba lagi' }).click();
+    await waitHooks(page);
+    await expect(chip).toHaveCount(0);
   });
 });

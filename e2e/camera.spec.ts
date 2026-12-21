@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
-import { FLY_IN_START, PRESETS } from '../src/camera/presets';
+import { approach, PRESETS, START_VIEW } from '../src/camera/presets';
 import { FACILITY_BOXES } from '../src/scene/layout';
 import {
   SELECTED,
   distance,
   expect,
+  flyToOverview,
   goPreset,
   gotoViewer,
   LANDED_PX,
@@ -14,11 +15,14 @@ import {
   openViewer,
   pickView,
   project,
+  recordFromOpening,
   screenPoint,
+  START_LANDMARK,
   test,
-  waitHooks,
   waitLanded,
+  waitOpen,
   waitScene,
+  waitStartView,
   type Point,
   type PillPreset,
 } from './helpers';
@@ -46,53 +50,57 @@ async function recordLandmark(page: Page, preset: PillPreset): Promise<() => Pro
     });
 }
 
-test('fly-in waits for the splash, flies and lands on the overview preset', async ({ page }) => {
+/** Where the start view's landmark is before the first flight, and after it. */
+const opening = (page: Page) => {
+  const centre = FACILITY_BOXES[START_LANDMARK].centre;
+  return { start: screenPoint(page, approach(PRESETS[START_VIEW]), centre), end: screenPoint(page, PRESETS[START_VIEW], centre) };
+};
+
+test('the page opens at Entrance A: the camera waits for the loading screen, then walks up to it', async ({ page }) => {
+  const stop = await recordFromOpening(page, START_LANDMARK);
   await gotoViewer(page);
-  // Read on the frame that turns ready: the splash may end before waitHooks polls again.
-  const held = await page.waitForFunction(
-    (id) => window.__viewer?.ready && { splash: document.querySelectorAll('.splash').length, at: window.__viewer.project({ kind: 'facility', id }) },
-    LANDMARK.overview,
-    { timeout: 30_000 },
-  );
-  const { splash, at } = (await held.jsonValue()) as { splash: number; at: Point | null };
-  const start = landmarkAt(page, 'overview', FLY_IN_START);
-  expect(splash, 'still on the loading screen').toBe(1);
-  expect(distance(at, start)).toBeLessThanOrEqual(LANDED_PX);
-  const stop = await recordLandmark(page, 'overview');
-  await waitScene(page);
-  await waitLanded(page, 'overview');
+  await waitOpen(page);
+  await waitStartView(page);
   const points = await stop();
-  const end = landmarkAt(page, 'overview');
+  const { start, end } = opening(page);
+  expect(distance(start, end), 'the walk is visible').toBeGreaterThan(20 * LANDED_PX);
+  expect(distance(points[0]!, start), 'still at its start when the loading screen goes').toBeLessThan(distance(start, end) / 4);
   const between = points.filter((p) => distance(p, start) > LANDED_PX && distance(p, end) > LANDED_PX);
   expect(between.length, 'frames between start and landing').toBeGreaterThan(0);
 });
 
-test('a press during the fly-in cancels it and orbit works', async ({ page }) => {
-  await openViewer(page);
-  const target = { kind: 'facility', id: LANDMARK.overview } as const;
+test('a press during the first flight cancels it and orbit works', async ({ page }) => {
+  // On a clock that only the test advances: the walk takes 2.4 s however slow the machine is.
+  const epoch = Date.parse('2026-01-01T00:00:00Z');
+  await page.clock.install({ time: epoch });
+  await page.clock.pauseAt(epoch + 1000);
+  await gotoViewer(page);
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(100);
+        return page.evaluate(() => window.__viewer !== undefined && !document.querySelector('.splash'));
+      },
+      { message: 'loading screen gone', intervals: [20], timeout: 45_000 },
+    )
+    .toBe(true);
+  const landmark = () => project(page, { kind: 'facility', id: START_LANDMARK });
   await page.mouse.move(640, 420);
-  // The splash leaves one render before the flight starts: press once the camera has moved.
-  const start = landmarkAt(page, 'overview', FLY_IN_START);
-  await page.waitForFunction(
-    ({ t, from }) => {
-      const p = window.__viewer?.project(t);
-      return p != null && Math.hypot(p.x - from.x, p.y - from.y) > 1;
-    },
-    { t: target, from: start },
-    { polling: 50 },
-  );
+  await page.clock.runFor(800);
   await page.mouse.down();
-  await nextFrames(page, 2);
-  const held = await project(page, target);
-  expect(held, 'landmark on screen mid-flight').not.toBeNull();
-  const end = landmarkAt(page, 'overview');
+  await page.clock.runFor(32);
+  const held = await landmark();
+  const { start, end } = opening(page);
+  expect(distance(held, start), 'it had started').toBeGreaterThan(LANDED_PX);
   expect(distance(held, end), 'cancelled before landing').toBeGreaterThan(LANDED_PX);
-  await page.waitForTimeout(3000);
-  expect(distance(await project(page, target), held), 'camera holds after the cancel').toBeLessThanOrEqual(LANDED_PX);
+  await page.clock.runFor(3000);
+  expect(distance(await landmark(), held), 'camera holds after the cancel').toBeLessThanOrEqual(LANDED_PX);
 
   await page.mouse.move(700, 420, { steps: 5 });
-  await expect.poll(async () => distance(await project(page, target), held)).toBeGreaterThan(LANDED_PX);
+  await page.clock.runFor(100);
+  expect(distance(await landmark(), held), 'the drag moves the view').toBeGreaterThan(LANDED_PX);
   await page.mouse.up();
+  await page.clock.runFor(100);
   await expect(page.locator(SELECTED)).toHaveCount(0);
 });
 
@@ -145,17 +153,17 @@ test('one popover at a time: V closes the open shortcut sheet', async ({ page })
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('fly-in and presets cut with a crossfade', async ({ page }) => {
+  test('the first flight and presets cut with a crossfade', async ({ page }) => {
+    const stopOpening = await recordFromOpening(page, START_LANDMARK);
     await gotoViewer(page);
-    await waitHooks(page);
-    const start = landmarkAt(page, 'overview', FLY_IN_START);
-    const stopFlyIn = await recordLandmark(page, 'overview');
     await waitScene(page);
-    await waitLanded(page, 'overview');
-    const overview = landmarkAt(page, 'overview');
-    for (const p of await stopFlyIn()) {
-      expect(Math.min(distance(p, start), distance(p, overview)), 'no frame between start and landing').toBeLessThanOrEqual(LANDED_PX);
+    await waitStartView(page);
+    const { start, end } = opening(page);
+    for (const p of await stopOpening()) {
+      expect(Math.min(distance(p, start), distance(p, end)), 'no frame between start and landing').toBeLessThanOrEqual(LANDED_PX);
     }
+    await flyToOverview(page);
+    await waitLanded(page, 'overview');
 
     await page.locator('.camera-crossfade').evaluate((el) => {
       new MutationObserver(() => {

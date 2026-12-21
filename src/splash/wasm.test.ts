@@ -8,7 +8,7 @@ describe('player wasm', () => {
     await import('./wasm');
     expect(setWasmUrl).toHaveBeenCalledTimes(1);
     const url = setWasmUrl.mock.calls[0]?.[0] as string;
-    expect(url).toMatch(/dotlottie\/dotlottie-player\.wasm$/);
+    expect(url).toMatch(/dotlottie-player\.wasm$/);
     expect(url).not.toMatch(/^(https?:)?\/\//);
   });
 });

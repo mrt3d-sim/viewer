@@ -1,29 +1,42 @@
 import { useThree } from '@react-three/fiber';
-import { useEffect, useRef, useState } from 'react';
-import { LoadingManager, type Material, type Mesh, type Object3D, type Texture } from 'three';
-import { applyLightmaps } from './lightmap';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { prepare } from '../scene/warmUp';
 import { readAnchors, type Anchors } from './anchors';
-import { createGltfLoader } from './loaders';
-import { ASSET_IDS, CROWD_IDS, type AssetId, type CrowdId, type StationManifest } from './manifest';
+import { applyLightmaps, setLightmaps } from './lightmap';
+import { createGltfLoader, parseLightmap } from './loaders';
+import { CROWD_IDS, FIRST_IDS, LATE_IDS, type CrowdId, type FirstId, type LateId, type StationManifest } from './manifest';
+import type { StationFiles } from './stationFiles';
 
-export type PropId = Exclude<AssetId, 'shell' | 'signage'>;
+type FirstPropId = Exclude<FirstId, 'shell' | 'signage'>;
+export type PropId = FirstPropId | LateId;
 
 export interface StationAssets {
   mode: 'manifest' | 'placeholder';
   /** null in placeholder mode (Placeholders.tsx draws the slabs). */
   shell: Object3D | null;
   signage: Object3D | null;
-  /** Prototypes in the prop placement convention; place clones (shared geometry/materials). */
-  props: Record<PropId, Object3D>;
-  /** Per crowd figure, its LOD 0, 1, 2 roots (one mesh each, in the prop convention). */
-  crowd: Record<CrowdId, Object3D[]>;
+  /** Prototypes in the prop placement convention; place clones (shared geometry/materials). The late ones come one by one. */
+  props: Record<FirstPropId, Object3D> & Partial<Record<LateId, Object3D>>;
+  /** Per crowd figure, its LOD 0, 1, 2 roots (one mesh each, in the prop convention); null until they are here. */
+  crowd: Record<CrowdId, Object3D[]> | null;
+  /** The shell shows its baked lightmaps, no longer the even light that stands in for them. */
+  lit: boolean;
+  /** Nothing more is on its way. */
+  whole: boolean;
   anchors: Anchors;
 }
 
 export type StationAssetsState =
-  | { status: 'loading'; assets: null }
-  | { status: 'ready'; assets: StationAssets }
-  | { status: 'failed'; assets: null };
+  /** `missing`: this server has no station, so the placeholder scene stands in. */
+  | { status: 'loading' | 'missing' | 'failed'; assets: null }
+  | { status: 'ready'; assets: StationAssets; lateFailed: boolean };
+
+export interface LoadStep {
+  step: 'download' | 'decode' | 'warm';
+  /** Of this step, 0..1. */
+  done: number;
+}
 
 function isTexture(v: unknown): v is Texture {
   return typeof v === 'object' && v !== null && (v as Texture).isTexture === true;
@@ -53,80 +66,179 @@ function setShadows(root: Object3D, cast: boolean, receive: boolean): void {
   });
 }
 
-/** Loads every glb the manifest parse lists (level 0, all crowd LODs) with one LoadingManager; progress by bytes, 0..1. */
+export interface StationLoading {
+  /** What the first frame waits for: the entrance and the trains, also the light of the rooms (a view inside), or everything (capture mode). */
+  until: 'first' | 'lit' | 'whole';
+  onStep(step: LoadStep): void;
+  /** Filled by the hook: after a failure, tries again what is missing. */
+  retry: RefObject<() => void>;
+}
+
+/** Order of the late files: the light of the rooms, people from afar, furniture, people from close by. */
+function lateSteps(m: StationManifest): string[][] {
+  return [
+    Object.values(m.lightmapUrls),
+    CROWD_IDS.flatMap((id) => m.crowdUrls[id].slice(1)),
+    LATE_IDS.map((id) => m.urls[id]),
+    CROWD_IDS.map((id) => m.crowdUrls[id][0]!),
+  ];
+}
+
+export function lateUrls(m: StationManifest): string[] {
+  return lateSteps(m).flat();
+}
+
+/**
+ * Loads the station in two parts. First what the entrance and the first flight show; then, in state updates of their own,
+ * the rest (`lateSteps`).
+ */
 export function useStationAssets(
-  manifest: StationManifest | null,
-  onProgress?: (progress: number) => void,
+  files: StationFiles,
+  { until, onStep, retry }: StationLoading,
 ): StationAssetsState {
   const gl = useThree((s) => s.gl);
-  const scene = useThree((s) => s.scene);
+  const get = useThree((s) => s.get);
   const [state, setState] = useState<StationAssetsState>({ status: 'loading', assets: null });
-  const progressRef = useRef(onProgress);
+  const stepRef = useRef(onStep);
 
   useEffect(() => {
-    progressRef.current = onProgress;
-  }, [onProgress]);
+    stepRef.current = onStep;
+  }, [onStep]);
 
   useEffect(() => {
-    if (!manifest) return;
     let cancelled = false;
-    const manager = new LoadingManager();
-    const loader = createGltfLoader(gl, manager);
-    const bytes = new Map<string, number>();
-    const loadedRoots: Object3D[] = [];
-    let reported = 0;
-    const report = (): void => {
-      let sum = 0;
-      for (const b of bytes.values()) sum += b;
-      const p = Math.min(0.99, sum / Math.max(1, manifest.payloadBytes));
-      if (p - reported >= 0.01) {
-        reported = p;
-        progressRef.current?.(p);
-      }
-    };
-    const load = async (url: string): Promise<Object3D> => {
-      const gltf = await loader.loadAsync(url, (e) => {
-        bytes.set(url, e.loaded);
-        report();
-      });
+    const loader = createGltfLoader(gl, new LoadingManager());
+    const roots: Object3D[] = [];
+    const lightmaps: Texture[] = [];
+    const parse = async (url: string): Promise<Object3D> => {
+      const gltf = await loader.parseAsync(await files.get(url), '');
+      files.release(url);
+      roots.push(gltf.scene);
       if (cancelled) disposeObject(gltf.scene);
-      else loadedRoots.push(gltf.scene);
       return gltf.scene;
     };
+    const warm = (objects: readonly Object3D[]) => prepare(gl, objects, get().camera, get().scene);
 
-    Promise.all([
-      Promise.all(ASSET_IDS.map(async (id) => [id, await load(manifest.urls[id])] as const)),
-      Promise.all(CROWD_IDS.map(async (id) => [id, await Promise.all(manifest.crowdUrls[id].map(load))] as const)),
-    ])
-      .then(([entries, crowdEntries]) => {
-        if (cancelled) return;
-        const scenes = Object.fromEntries(entries) as unknown as Record<AssetId, Object3D>;
-        const { shell, signage, ...props } = scenes;
-        const crowd = Object.fromEntries(crowdEntries) as unknown as Record<CrowdId, Object3D[]>;
-        applyLightmaps(shell, scene.environment);
+    const loadFirst = async (m: StationManifest): Promise<{ first: StationAssets; lit: MeshStandardMaterial[] }> => {
+      const urls: string[] = FIRST_IDS.map((id) => m.urls[id]);
+      if (until === 'lit') urls.push(...Object.values(m.lightmapUrls));
+      if (until === 'whole') urls.push(...lateUrls(m));
+      const total = urls.reduce((sum, url) => sum + m.bytes[url]!, 0);
+      const report = (): void => stepRef.current({ step: 'download', done: Math.min(1, files.received(urls) / Math.max(1, total)) });
+      const off = files.onReceive(report);
+      let decoded = 0;
+      try {
+        report();
+        const downloaded = Promise.all(urls.map((url) => files.get(url))).then(() => true, () => false);
+        const scenes = FIRST_IDS.map(async (id) => {
+          const root = await parse(m.urls[id]);
+          decoded++;
+          // Files that come early are decoded while others still download: the bar must not run back.
+          void downloaded.then((all) => all && stepRef.current({ step: 'decode', done: decoded / FIRST_IDS.length }));
+          return [id, root] as const;
+        });
+        const { shell, signage, ...props } = Object.fromEntries(await Promise.all(scenes)) as unknown as Record<FirstId, Object3D>;
+        const lit = applyLightmaps(shell, get().scene.environment);
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');
         if (street) setShadows(street, true, true);
         setShadows(signage, false, false);
         for (const p of Object.values(props)) setShadows(p, true, true);
-        const assets: StationAssets = { mode: 'manifest', shell, signage, props, crowd, anchors: readAnchors(shell) };
-        progressRef.current?.(1);
-        setState({ status: 'ready', assets });
-      })
-      .catch((err: unknown) => {
+        return { first: { mode: 'manifest', shell, signage, props, crowd: null, lit: false, whole: false, anchors: readAnchors(shell) }, lit };
+      } finally {
+        off();
+      }
+    };
+
+    /** Each part is shown once its textures and programs are on the GPU. */
+    const loadLate = async (
+      m: StationManifest,
+      first: StationAssets,
+      lit: readonly MeshStandardMaterial[],
+      show: (part: Partial<StationAssets>) => void,
+    ): Promise<void> => {
+      // One step after the other on the line, however long decoding takes.
+      void lateSteps(m).reduce((before, step) => before.then(() => Promise.all(step.map((url) => files.get(url)))), Promise.resolve([] as unknown[])).catch(() => undefined);
+
+      const names = Object.keys(m.lightmapUrls);
+      const maps = await Promise.all(names.map(async (name) => parseLightmap(loader, await files.get(m.lightmapUrls[name]!))));
+      names.forEach((name) => files.release(m.lightmapUrls[name]!));
+      lightmaps.push(...maps);
+      if (cancelled) return;
+      for (const map of maps) gl.initTexture(map);
+      setLightmaps(lit, Object.fromEntries(names.map((name, i) => [name, maps[i]!])));
+      show({ lit: true });
+
+      const far = await Promise.all(CROWD_IDS.map(async (id) => Promise.all(m.crowdUrls[id].slice(1).map(parse))));
+      await warm(far.flat());
+      if (cancelled) return;
+      const crowd = (near: (i: number) => Object3D) => Object.fromEntries(CROWD_IDS.map((id, i) => [id, [near(i), ...far[i]!]])) as unknown as Record<CrowdId, Object3D[]>;
+      show({ crowd: crowd((i) => far[i]![0]!) });
+
+      const props = { ...first.props };
+      for (const id of LATE_IDS) {
+        const root = await parse(m.urls[id]);
+        setShadows(root, true, true);
+        await warm([root]);
         if (cancelled) return;
-        console.warn(`[viewer] station assets failed to load (${String(err)}); using placeholder scene`);
-        setState({ status: 'failed', assets: null });
-      });
+        props[id] = root;
+        show({ props: { ...props } });
+      }
+
+      const near = await Promise.all(CROWD_IDS.map((id) => parse(m.crowdUrls[id][0]!)));
+      await warm(near);
+      if (cancelled) return;
+      show({ crowd: crowd((i) => near[i]!), whole: true });
+      await files.prune();
+    };
+
+    /** Runs `part` until it succeeds: after a failure it waits for `retry`. */
+    const persist = async <T,>(part: () => Promise<T>, onFail: () => void): Promise<T> => {
+      for (;;) {
+        try {
+          return await part();
+        } catch (err) {
+          if (cancelled) throw err;
+          console.warn(`[viewer] the station failed to load (${String(err)})`);
+          onFail();
+          await new Promise<void>((resolve) => (retry.current = resolve));
+        }
+      }
+    };
+
+    const run = async (): Promise<void> => {
+      const fail = (): void => setState({ status: 'failed', assets: null });
+      const start = async () => {
+        setState({ status: 'loading', assets: null });
+        const m = await files.manifest();
+        return m && { m, ...(await loadFirst(m)) };
+      };
+      const loaded = await persist(start, fail);
+      if (cancelled) return;
+      if (!loaded) return setState({ status: 'missing', assets: null });
+      let assets = loaded.first;
+      const ready = (lateFailed = false): void => setState({ status: 'ready', assets, lateFailed });
+      const enough = (): boolean => until === 'first' || assets.whole || (until === 'lit' && assets.lit);
+      const late = () => {
+        if (enough()) ready();
+        return loadLate(loaded.m, loaded.first, loaded.lit, (part) => {
+          assets = { ...assets, ...part };
+          if (enough()) ready();
+        });
+      };
+      await persist(late, () => (enough() ? ready(true) : fail()));
+    };
+    // Only a cancelled run rejects.
+    run().catch(() => undefined);
 
     return () => {
       cancelled = true;
       loader.ktx2Loader?.dispose();
-      for (const root of loadedRoots) disposeObject(root);
-      loadedRoots.length = 0;
+      for (const root of roots) disposeObject(root);
+      for (const map of lightmaps) map.dispose();
     };
-  }, [manifest, gl, scene]);
+  }, [files, until, retry, gl, get]);
 
   return state;
 }

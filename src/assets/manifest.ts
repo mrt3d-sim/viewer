@@ -21,6 +21,21 @@ export const ASSET_IDS = [
 
 export type AssetId = (typeof ASSET_IDS)[number];
 
+/** Furniture and seated passengers inside the station: loaded after the first frame, each shown as it arrives. */
+export const LATE_IDS = [
+  'platform-bench',
+  'tvm',
+  'service-booth',
+  'waste-bin',
+  'planter',
+  'extinguisher-cabinet',
+  'crowd-wheelchair',
+] as const satisfies readonly AssetId[];
+export type LateId = (typeof LATE_IDS)[number];
+/** What the first frame waits for: the shell, the signs, the trains and the small moving parts. */
+export type FirstId = Exclude<AssetId, LateId>;
+export const FIRST_IDS = ASSET_IDS.filter((id): id is FirstId => !(LATE_IDS as readonly string[]).includes(id));
+
 /** Crowd figures: loaded at every LOD, instanced by the viewer (assets README "Outputs"). */
 export const CROWD_IDS = [
   'crowd-office',
@@ -37,20 +52,22 @@ export interface StationManifest {
   urls: Record<AssetId, string>;
   /** LOD 0, 1, 2 urls per crowd figure. */
   crowdUrls: Record<CrowdId, string[]>;
-  /** Sum of the bytes of every file above: what the viewer downloads. */
-  payloadBytes: number;
+  /** The shell's baked light by name, in files of their own (vite-plugins/packStation.ts). */
+  lightmapUrls: Record<string, string>;
+  /** Size of each file above. */
+  bytes: Record<string, number>;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function lodAt(asset: Record<string, unknown>, level: number): { path: string; bytes: number } | null {
-  if (!Array.isArray(asset['lods'])) return null;
-  for (const lod of asset['lods'] as unknown[]) {
-    if (!isRecord(lod) || lod['level'] !== level) continue;
-    const path = lod['path'];
-    const bytes = lod['bytes'];
+function entry(list: unknown, key: string, value: unknown): { path: string; bytes: number } | null {
+  if (!Array.isArray(list)) return null;
+  for (const file of list as unknown[]) {
+    if (!isRecord(file) || file[key] !== value) continue;
+    const path = file['path'];
+    const bytes = file['bytes'];
     if (typeof path !== 'string' || path === '' || typeof bytes !== 'number' || !(bytes >= 0)) return null;
     return { path, bytes };
   }
@@ -64,14 +81,14 @@ export function parseManifest(raw: unknown, baseUrl = '/assets'): StationManifes
     if (isRecord(a) && typeof a['id'] === 'string') byId.set(a['id'], a);
   }
   const base = baseUrl.replace(/\/+$/, '');
-  let payloadBytes = 0;
-  const url = (id: string, level: number): string | null => {
-    const asset = byId.get(id);
-    const lod = asset ? lodAt(asset, level) : null;
-    if (!lod) return null;
-    payloadBytes += lod.bytes;
-    return `${base}/${lod.path.replace(/^\/+/, '')}`;
+  const bytes: Record<string, number> = {};
+  const add = (file: { path: string; bytes: number } | null): string | null => {
+    if (!file) return null;
+    const url = `${base}/${file.path.replace(/^\/+/, '')}`;
+    bytes[url] = file.bytes;
+    return url;
   };
+  const url = (id: string, level: number): string | null => add(entry(byId.get(id)?.['lods'], 'level', level));
   const urls = {} as Record<AssetId, string>;
   for (const id of ASSET_IDS) {
     const u = url(id, 0);
@@ -84,22 +101,23 @@ export function parseManifest(raw: unknown, baseUrl = '/assets'): StationManifes
     if (lods.some((u) => u === null)) return null;
     crowdUrls[id] = lods as string[];
   }
-  return { urls, crowdUrls, payloadBytes };
+  const lightmapUrls: Record<string, string> = {};
+  const lightmaps = byId.get('shell')?.['lightmaps'];
+  for (const l of Array.isArray(lightmaps) ? (lightmaps as unknown[]) : []) {
+    const name = isRecord(l) ? l['name'] : null;
+    const u = typeof name === 'string' ? add(entry(lightmaps, 'name', name)) : null;
+    if (!u) return null;
+    lightmapUrls[name as string] = u;
+  }
+  return { urls, crowdUrls, lightmapUrls, bytes };
 }
 
+/** null: this server has no station (or not one this viewer can read), so the placeholder scene stands in. Rejects when it cannot be reached. */
 export async function loadManifest(baseUrl: string): Promise<StationManifest | null> {
   const url = `${baseUrl.replace(/\/+$/, '')}/manifest.json`;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) {
-      console.warn(`[viewer] assets manifest ${url} returned ${res.status}; using placeholder scene`);
-      return null;
-    }
-    const manifest = parseManifest(await res.json(), baseUrl);
-    if (!manifest) console.warn(`[viewer] assets manifest ${url} is invalid; using placeholder scene`);
-    return manifest;
-  } catch (err) {
-    console.warn(`[viewer] assets manifest ${url} unavailable (${String(err)}); using placeholder scene`);
-    return null;
-  }
+  const res = await fetch(url);
+  if (!res.ok && res.status !== 404) throw new Error(`${url} returned ${res.status}`);
+  const manifest = res.ok ? parseManifest(await res.json().catch(() => null), baseUrl) : null;
+  if (!manifest) console.warn(`[viewer] assets manifest ${url} is ${res.ok ? 'invalid' : 'missing'}; using placeholder scene`);
+  return manifest;
 }

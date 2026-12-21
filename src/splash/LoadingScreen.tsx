@@ -1,17 +1,12 @@
 import { DotLottieReact, type DotLottie } from '@lottiefiles/dotlottie-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { LoadStep } from '../assets/useStationAssets';
+import { ErrorPanel } from '../errors/ErrorPanel';
 import { DisclaimerBar } from '../hud/DisclaimerBar';
 import { useI18n } from '../i18n/I18nProvider';
 import { useTheme } from '../theme/theme';
 import './wasm';
-import {
-  INTRO,
-  LOADING_HARD_CAP_MS,
-  LOADING_REDUCED_MS,
-  LOOP,
-  OUTRO,
-  REDUCED_MOTION_FRAME,
-} from './markers';
+import { INTRO, LOOP, REDUCED_MOTION_FRAME } from './markers';
 
 /** Light and dark variants from the assets manifest (`splash.path`, `splash.dark.path`), picked by resolved theme. */
 const SRC = {
@@ -19,103 +14,94 @@ const SRC = {
   dark: `${import.meta.env.BASE_URL}splash-dark.lottie`,
 } as const;
 const INTRO_SEGMENT: [number, number] = [INTRO[0], INTRO[1]];
+/** `--dur-base`: the screen fades out over the finished scene. */
+export const FADE_MS = 200;
+
+const STEP_TEXT = { download: 'splash.download', decode: 'splash.decode', warm: 'splash.warm' } as const;
+/** Where each step starts and ends on the bar: about the share of the wait it takes on a phone (`assumption`). */
+const SPAN = { download: [0, 0.7], decode: [0.7, 0.8], warm: [0.8, 1] } as const;
+
+export function overall({ step, done }: LoadStep): number {
+  const [from, to] = SPAN[step];
+  return from + (to - from) * Math.min(1, Math.max(0, done));
+}
 
 export interface LoadingScreenProps {
+  step: LoadStep['step'];
+  /** Of the whole wait, 0..1. */
   progress: number;
   ready: boolean;
+  failed: boolean;
   reducedMotion: boolean;
+  onRetry(): void;
   onDone(): void;
 }
 
-export function LoadingScreen({ progress, ready, reducedMotion, onDone }: LoadingScreenProps) {
+/** Stays until the scene is drawn, however long that takes; a failure shows what to do about it. */
+export function LoadingScreen({ step, progress, ready, failed, reducedMotion, onRetry, onDone }: LoadingScreenProps) {
   const { t } = useI18n();
   const { resolved } = useTheme();
   const [player, setPlayer] = useState<DotLottie | null>(null);
   const onDoneRef = useRef(onDone);
-  const readyRef = useRef(ready);
-  const finished = useRef(false);
-  const phase = useRef<'intro' | 'loop' | 'outro'>('intro');
 
   useEffect(() => {
     onDoneRef.current = onDone;
-    readyRef.current = ready;
   });
 
-  const finish = useCallback(() => {
-    if (finished.current) return;
-    finished.current = true;
-    onDoneRef.current();
-  }, []);
-
   useEffect(() => {
-    const id = setTimeout(finish, LOADING_HARD_CAP_MS);
+    if (!ready) return;
+    const id = setTimeout(() => onDoneRef.current(), FADE_MS);
     return () => clearTimeout(id);
-  }, [finish]);
-
-  useEffect(() => {
-    if (!reducedMotion || !ready) return;
-    const id = setTimeout(finish, LOADING_REDUCED_MS);
-    return () => clearTimeout(id);
-  }, [reducedMotion, ready, finish]);
+  }, [ready]);
 
   useEffect(() => {
     if (!player) return;
-    const playOutro = () => {
-      phase.current = 'outro';
-      player.setLoop(false);
-      player.setSegment(OUTRO[0], OUTRO[1]);
-      // Straight from the intro the player would first run 72-120 unseen, 1.6 s of a still picture.
-      player.setFrame(OUTRO[0]);
-      player.play();
-    };
-    const playLoop = () => {
-      phase.current = 'loop';
-      player.setLoop(true);
-      player.setSegment(LOOP[0], LOOP[1]);
-      player.play();
-    };
     const onLoad = () => {
       if (reducedMotion) player.setFrame(REDUCED_MOTION_FRAME);
     };
     const onComplete = () => {
       if (reducedMotion) return;
-      if (phase.current === 'intro') {
-        if (readyRef.current) playOutro();
-        else playLoop();
-      } else if (phase.current === 'outro') finish();
-    };
-    const onLoopComplete = () => {
-      if (!reducedMotion && phase.current === 'loop' && readyRef.current) playOutro();
+      player.setLoop(true);
+      player.setSegment(LOOP[0], LOOP[1]);
+      player.play();
     };
     player.addEventListener('load', onLoad);
     player.addEventListener('complete', onComplete);
-    player.addEventListener('loop', onLoopComplete);
     if (player.isLoaded) onLoad();
     return () => {
       player.removeEventListener('load', onLoad);
       player.removeEventListener('complete', onComplete);
-      player.removeEventListener('loop', onLoopComplete);
     };
-  }, [player, reducedMotion, finish]);
+  }, [player, reducedMotion]);
 
   const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
+  const text = t(STEP_TEXT[step]);
 
   return (
-    <div className="splash" role="region" aria-label={t('splash.loading')} aria-busy="true">
+    <div className="splash" role="region" aria-label={t('splash.loading')} aria-busy={!failed} data-leaving={ready || undefined}>
       <div className="splash-stage">
-        <div className="splash-player" aria-hidden="true">
-          <DotLottieReact
-            src={SRC[resolved]}
-            autoplay={!reducedMotion}
-            loop={false}
-            segment={reducedMotion ? undefined : INTRO_SEGMENT}
-            dotLottieRefCallback={setPlayer}
-          />
-        </div>
-        <p className="splash-progress-text">{t('splash.progress', { pct })}</p>
-        <div className="splash-progress" aria-hidden="true">
-          <div className="splash-progress-fill" style={{ width: `${pct}%` }} />
-        </div>
+        {failed ? (
+          <ErrorPanel titleKey="error.load.title" bodyKey="error.load.body" onRetry={onRetry} />
+        ) : (
+          <>
+            <div className="splash-player" aria-hidden="true">
+              <DotLottieReact
+                src={SRC[resolved]}
+                autoplay={!reducedMotion}
+                loop={false}
+                segment={reducedMotion ? undefined : INTRO_SEGMENT}
+                dotLottieRefCallback={setPlayer}
+              />
+            </div>
+            <p className="splash-progress-text">
+              {/* Announced when the step changes; the figure is read from the bar. */}
+              <span role="status">{text}</span> <span aria-hidden="true">{pct} %</span>
+            </p>
+            <div className="splash-progress" role="progressbar" aria-label={text} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <div className="splash-progress-fill" style={{ width: `${pct}%` }} />
+            </div>
+          </>
+        )}
       </div>
       <div className="splash-disclaimer">
         <DisclaimerBar />

@@ -1,13 +1,9 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Response } from '@playwright/test';
 import { ASSET_IDS, CROWD_IDS, CROWD_LODS } from '../src/assets/manifest';
-import { expect, gotoViewer, test, waitHooks } from './helpers';
+import { ASSETS_MANIFEST, expect, gotoViewer, test, waitHooks } from './helpers';
 
 const MAX_BYTES = 40_000_000;
-const REPO = fileURLToPath(new URL('../', import.meta.url));
-const MANIFEST_FILE = resolve(REPO, process.env['ASSETS_DIR'] ?? '../assets/dist', 'manifest.json');
 
 test('initial payload is at most 40 MB and same-host only (NFR-02)', async ({ page }) => {
   const responses: Response[] = [];
@@ -16,7 +12,7 @@ test('initial payload is at most 40 MB and same-host only (NFR-02)', async ({ pa
   await gotoViewer(page);
   const status = (await manifest).status();
   // The only skip: there is no manifest to serve. One that exists, or is served, must load in full.
-  test.skip(status === 404 && !existsSync(MANIFEST_FILE), 'no assets manifest: placeholder scene');
+  test.skip(status === 404 && !existsSync(ASSETS_MANIFEST), 'no assets manifest: placeholder scene');
   expect(status, 'assets manifest served').toBe(200);
   await waitHooks(page);
   expect(await page.evaluate(() => window.__viewer!.assetsMode), 'a served manifest loads every asset').toBe('manifest');

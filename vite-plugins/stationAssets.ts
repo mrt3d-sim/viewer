@@ -1,6 +1,7 @@
-import { cpSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
+import { packStation } from './packStation.ts';
 
 interface Options {
   dir: string;
@@ -30,8 +31,7 @@ interface Res {
 }
 type Next = () => void;
 
-function createMiddleware({ dir, base }: Options) {
-  const root = resolve(dir);
+function createMiddleware(root: string, base: string) {
   const prefix = `${base.replace(/\/+$/, '')}/`;
   return (req: Req, res: Res, next: Next): void => {
     const url = (req.url ?? '').split('?')[0] ?? '';
@@ -54,29 +54,36 @@ function createMiddleware({ dir, base }: Options) {
   };
 }
 
-export function stationAssets(options: Options): Plugin {
-  const middleware = createMiddleware(options);
-  let outDir: string | null = null;
+/** Serves the packed station (packStation) under `base` in development and preview, and writes it into a build. */
+export function stationAssets({ dir, base }: Options): Plugin {
+  const src = resolve(dir);
+  let cache = '';
+  let out = '';
+  let building = false;
   return {
     name: 'station-assets',
-    configureServer(server) {
-      server.middlewares.use(middleware);
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(middleware);
-    },
     configResolved(config) {
-      outDir = config.command === 'build' ? resolve(config.root, config.build.outDir) : null;
+      building = config.command === 'build';
+      cache = join(config.cacheDir, 'station');
+      out = join(resolve(config.root, config.build.outDir), 'assets');
+    },
+    configureServer(server) {
+      rmSync(cache, { recursive: true, force: true });
+      if (existsSync(src)) packStation(src, cache);
+      server.middlewares.use(createMiddleware(cache, base));
+    },
+    // Not the files Vite's own preview serves: for a station that is not there it would send the page.
+    configurePreviewServer(server) {
+      server.middlewares.use(createMiddleware(out, base));
     },
     // Also runs when a development server or Vitest closes; only `vite build` owns the output directory.
     closeBundle() {
-      if (outDir === null) return;
-      const src = resolve(options.dir);
+      if (!building) return;
       if (!existsSync(src)) {
         console.warn(`[station-assets] ${src} not found, skipping copy into the build`);
         return;
       }
-      cpSync(src, join(outDir, 'assets'), { recursive: true });
+      packStation(src, out);
     },
   };
 }

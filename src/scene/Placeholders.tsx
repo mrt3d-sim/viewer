@@ -193,7 +193,7 @@ export function createPlaceholderAssets(): StationAssets {
   };
   const lods = CROWD_LODS.map(figure);
   const crowd = Object.fromEntries(CROWD_IDS.map((id) => [id, lods])) as unknown as StationAssets['crowd'];
-  return { mode: 'placeholder', shell: null, signage: null, props, crowd, anchors: layoutAnchors() };
+  return { mode: 'placeholder', shell: null, signage: null, props, crowd, lit: true, whole: true, anchors: layoutAnchors() };
 }
 
 /** Shell slabs from layout.ts: platform, trackbeds and the public concourse floor (named as in the shell, for the cutaway). */

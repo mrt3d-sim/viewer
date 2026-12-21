@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { fovFor } from '../src/camera/fov';
-import { PRESETS, type CameraPose, type PresetId } from '../src/camera/presets';
+import { fovFor, isPortrait } from '../src/camera/fov';
+import { presetPose, PRESETS, START_VIEW, type CameraPose, type PresetId } from '../src/camera/presets';
 import type { StationFacilityId } from '../src/assets/facilityIds';
 import type { Alert, Snapshot, StreamMessage } from '../src/contracts/types';
 import { markerPosition } from '../src/alerts/outages';
@@ -35,7 +37,7 @@ declare global {
       stepPhase(id: string): number | null;
       viewOffset(): Point;
       themeMix(): number;
-  preset(id: PresetId): void;
+      preset(id: PresetId): void;
       camera(): { eye: number[]; dir: number[] };
     };
   }
@@ -85,6 +87,9 @@ export const NARROW_VIEWPORTS = [
 
 /** DESIGN Layout < 600 px: the mobile header (mark, clock, menu button); disclaimer specs run here too (NFR-10). */
 export const MOBILE_VIEWPORT = { width: 390, height: 844 };
+
+/** The station the preview build serves; without it (CI) the scene is the placeholder. */
+export const ASSETS_MANIFEST = resolve(fileURLToPath(new URL('../', import.meta.url)), process.env['ASSETS_DIR'] ?? '../assets/dist', 'manifest.json');
 
 const LOCAL = new Set(['localhost', '127.0.0.1']);
 
@@ -145,15 +150,26 @@ export async function waitHooks(page: Page): Promise<void> {
     .toBe(true);
 }
 
-/** Scene ready and loading screen gone, which is when the fly-in starts. */
+/** Loading screen gone, which is when the first flight starts; people and furniture may still be on their way. */
+export async function waitOpen(page: Page): Promise<void> {
+  await page.waitForFunction(() => window.__viewer && !document.querySelector('.splash'), undefined, { polling: 50, timeout: 45_000 });
+}
+
+/** The whole station is on screen. */
 export async function waitScene(page: Page): Promise<void> {
+  await waitOpen(page);
   await waitHooks(page);
-  await page.waitForFunction(() => !document.querySelector('.splash'), undefined, { polling: 50, timeout: 30_000 });
+}
+
+/** The page opens at the entrance; most specs look at the station from above. */
+export async function flyToOverview(page: Page): Promise<void> {
+  await page.evaluate(() => window.__viewer?.preset('overview'));
 }
 
 export async function openViewer(page: Page, query: Record<string, string | number> = {}): Promise<void> {
   await gotoViewer(page, query);
   await waitScene(page);
+  if (!('focus' in query) && !('capture' in query)) await flyToOverview(page);
 }
 
 export function simTime(page: Page): Promise<string> {
@@ -420,7 +436,13 @@ export function distance(a: Point | null, b: Point | null): number {
   return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : Infinity;
 }
 
-export function landmarkAt(page: Page, preset: PillPreset, pose: CameraPose = PRESETS[preset]): Point {
+/** The view's pose in this window: upright phones have their own. */
+function poseIn(page: Page, view: PresetId): CameraPose {
+  const { width, height } = viewportOf(page);
+  return presetPose(view, isPortrait(width, height));
+}
+
+export function landmarkAt(page: Page, preset: PillPreset, pose: CameraPose = poseIn(page, preset)): Point {
   return screenPoint(page, pose, FACILITY_BOXES[LANDMARK[preset]].centre);
 }
 
@@ -474,12 +496,43 @@ export async function waitLandedOn(page: Page, view: PresetId, landmark: Station
   await expect
     .poll(async () => {
       await syncViewOffset(page);
-      return distance(await project(page, { kind: 'facility', id: landmark }), screenPoint(page, PRESETS[view], FACILITY_BOXES[landmark].centre));
+      return distance(await project(page, { kind: 'facility', id: landmark }), screenPoint(page, poseIn(page, view), FACILITY_BOXES[landmark].centre));
     }, {
       message: `camera lands on the ${view} view`,
       timeout: 30_000,
     })
     .toBeLessThan(1e-6);
+}
+
+/** The street stair of the entrance where the page opens. */
+export const START_LANDMARK = 'STR-C1';
+
+export function waitStartView(page: Page): Promise<void> {
+  return waitLandedOn(page, START_VIEW, START_LANDMARK);
+}
+
+/**
+ * Records where the facility projects on every frame after the loading screen, under which the camera visits several
+ * views. Call before the page loads; the returned function stops it.
+ */
+export async function recordFromOpening(page: Page, facility: StationFacilityId): Promise<() => Promise<Point[]>> {
+  await page.addInitScript((id) => {
+    const track = { points: [] as Point[], on: true };
+    Object.assign(window, { __opening: track });
+    const step = () => {
+      if (!track.on) return;
+      const p = document.querySelector('.splash') ? null : window.__viewer?.project({ kind: 'facility', id });
+      if (p) track.points.push(p);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, facility);
+  return () =>
+    page.evaluate(() => {
+      const track = (window as unknown as { __opening: { points: Point[]; on: boolean } }).__opening;
+      track.on = false;
+      return track.points;
+    });
 }
 
 /** The escalator the Peron preset faces (group 1). ESC-P2, the demo incident, stands behind group 1 from there. */

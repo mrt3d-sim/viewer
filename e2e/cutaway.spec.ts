@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { FLY_IN_START, PRESETS } from '../src/camera/presets';
+import { PRESETS } from '../src/camera/presets';
 import type { Snapshot, Train } from '../src/contracts/types';
 import { CROWD_FULL, crowdSlots } from '../src/crowd/crowdMath';
 import { FACILITY_BOXES, gateCabinets, TRACK_Z, type Vec3 } from '../src/scene/layout';
@@ -461,7 +461,11 @@ for (const viewport of VIEWPORTS) {
         await page.clock.runFor(flightMs);
       };
 
-      await halfWay(landmarkAt(page, 'overview', FLY_IN_START), 'overview', 'fly-in', 2400);
+      // The first flight stays at the entrance.
+      await page.clock.runFor(2500);
+      await pickView(page, 'overview');
+      await page.clock.runFor(32);
+      await halfWay(landmarkAt(page, 'overview', PRESETS['street-a']), 'overview', 'entrance-to-overview', 1200);
       let from: PillPreset = 'overview';
       for (const to of ['concourse', 'platform', 'overview'] as const) {
         const start = screenPoint(page, PRESETS[from], FACILITY_BOXES[LANDMARK[to]].centre);

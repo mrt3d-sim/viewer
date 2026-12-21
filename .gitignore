@@ -12,8 +12,6 @@ coverage/
 *.tsbuildinfo
 .claude/settings.local.json
 .superpowers/
-public/basis/
-public/dotlottie/
 test-results/
 playwright-report/
 dist-live/

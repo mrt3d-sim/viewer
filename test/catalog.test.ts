@@ -40,7 +40,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 const REQUIRED = [
-  'app.title', 'hud.speed', 'hud.clock', 'splash.loading', 'splash.progress', 'camera.group',
+  'app.title', 'hud.speed', 'hud.clock', 'splash.loading', 'splash.download', 'splash.decode', 'splash.warm', 'error.load.title', 'error.load.body', 'error.retry', 'camera.group',
   'camera.overview', 'camera.concourse', 'camera.platform', 'popup.close', 'popup.train.title',
   'popup.field.state', 'popup.field.track', 'popup.field.load', 'popup.field.delay',
   'popup.field.type', 'popup.field.status', 'popup.field.incident', 'popup.incident.none',

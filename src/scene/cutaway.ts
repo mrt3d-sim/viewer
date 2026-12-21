@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { Vector3, type BufferGeometry, type Material, type Mesh, type Object3D } from 'three';
+import { Vector3, type BufferGeometry, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import { onOpeningRailing } from './layout';
 
 // Overview cutaway (owner decision 2026-11-22): what is taken away and what stays as a ghost.
@@ -73,6 +73,8 @@ export interface Cutaway {
   set(open: boolean): void;
   /** SHELL-street (entrances, pavement, road) outside the cutaway; the cutaway hides it anyway. */
   street(on: boolean): void;
+  /** Gives the ghosts the lightmaps their solid materials have by now. */
+  relight(): void;
   dispose(): void;
 }
 
@@ -159,6 +161,9 @@ export function createCutaway(shell: Object3D): Cutaway {
   return {
     set,
     street,
+    relight() {
+      for (const [solid, clone] of clones) (clone as MeshStandardMaterial).lightMap = (solid as MeshStandardMaterial).lightMap;
+    },
     dispose() {
       set(false);
       street(true);
@@ -172,7 +177,7 @@ export function createCutaway(shell: Object3D): Cutaway {
  * sets of shaders are compiled before a switch. A layout effect, so that unmounting restores the solid
  * materials before the assets that own them are disposed.
  */
-export function useShellCutaway(root: RefObject<Object3D | null>, shell: Object3D | null): void {
+export function useShellCutaway(root: RefObject<Object3D | null>, shell: Object3D | null, lit: boolean): void {
   const state = useRef<{ cutaway: Cutaway; drawnSolid: boolean }>(null);
 
   useLayoutEffect(() => {
@@ -184,6 +189,10 @@ export function useShellCutaway(root: RefObject<Object3D | null>, shell: Object3
       cutaway.dispose();
     };
   }, [root, shell]);
+
+  useLayoutEffect(() => {
+    if (lit) state.current?.cutaway.relight();
+  }, [lit]);
 
   // After the camera rig (-0.5), before the composer (1): pose and mode are rendered together.
   useFrame(() => {

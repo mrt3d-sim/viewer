@@ -1,32 +1,32 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { loadManifest, type StationManifest } from './assets/manifest';
+import type { LoadStep } from './assets/useStationAssets';
 import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
 import type { CameraCommand } from './camera/nudge';
 import { isPortrait } from './camera/fov';
-import { FLY_IN_START, presetPose, type CameraPose, type PresetId } from './camera/presets';
+import { approach, FLY_IN_START, presetPose, START_VIEW, type CameraPose, type PresetId } from './camera/presets';
 import { viewOf } from './panel/flyTo';
-import { readConfig } from './config';
 import { AppBoundary } from './errors/AppBoundary';
 import { SceneBoundary } from './errors/SceneBoundary';
 import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
+import { LateChip } from './hud/LateChip';
 import { PlaceholderChip } from './hud/PlaceholderChip';
 import { I18nProvider } from './i18n/I18nProvider';
 import { createSessionClient } from './session/session';
 import { SessionContext } from './session/useSession';
 import { useDataSource } from './source/useDataSource';
-import { LoadingScreen } from './splash/LoadingScreen';
+import { LoadingScreen, overall } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
-import { StationCanvas, type AssetsMode } from './scene/StationCanvas';
+import { StationCanvas, type SceneState } from './scene/StationCanvas';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, type SelectionTarget } from './selection/selection';
 import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
+import { config, files } from './station';
 import { TestHooks } from './testHooks';
 
-const config = readConfig(import.meta.env as Record<string, string | undefined>, window.location.search);
 const store = createStationStore();
 const selection = createSelectionStore();
 const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
@@ -37,38 +37,41 @@ function reducedMotion(): boolean {
 
 const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
 
+/** The capture orbit always goes round the overview (decision 75). */
+const FIRST_VIEW: PresetId = config.capture ? 'overview' : START_VIEW;
+/** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
+const FIRST_POSE = config.capture || config.focus ? FLY_IN_START : approach(poseOf(FIRST_VIEW));
+const NOTHING_YET: { step: LoadStep['step']; progress: number } = { step: 'download', progress: 0 };
+
 function Shell() {
   const retry = useDataSource(config, store);
-  const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: poseOf('overview'), durationMs: FLY_IN_MS });
+  const [shot, setShot] = useState<CameraRequest>(() => ({ id: FIRST_VIEW, pose: poseOf(FIRST_VIEW), durationMs: FLY_IN_MS }));
   const [orbiting, setOrbiting] = useState(false);
   const [shift, setShift] = useState({ x: 0, y: 0 });
   const onDock = useCallback((x: number, y: number) => setShift((s) => (s.x === x && s.y === y ? s : { x, y })), []);
   const commands = useRef<CameraHandle | null>(null);
   const crossfade = useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = useState(true);
-  const [manifest, setManifest] = useState<StationManifest | null | undefined>(undefined);
-  const [progress, setProgress] = useState(0);
-  const [assetsMode, setAssetsMode] = useState<AssetsMode | null>(null);
+  const [progress, setProgress] = useState(NOTHING_YET);
+  const [scene, setScene] = useState<SceneState | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const retryLoad = useRef<() => void>(() => undefined);
   const [sceneFailed, setSceneFailed] = useState(false);
-  const ready = assetsMode !== null;
+  const ready = scene !== null;
   const hasData = useStation((s) => s.station !== null);
   /** `?focus=` until it is used: once, or never when the user flies somewhere first. */
   const focus = useRef(config.focus);
 
-  useEffect(() => {
-    let live = true;
-    void loadManifest(config.assetsBaseUrl).then((m) => {
-      if (live) setManifest(m);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const onReady = useCallback((mode: AssetsMode) => {
-    setProgress(1);
-    setAssetsMode(mode);
-  }, []);
+  const onStep = useCallback(
+    (next: LoadStep) => setProgress((p) => (overall(next) < p.progress ? p : { step: next.step, progress: overall(next) })),
+    [],
+  );
+  const look = useCallback((pose: CameraPose) => commands.current?.cut(pose), []);
+  const onRetryLoad = () => {
+    setLoadFailed(false);
+    setProgress(NOTHING_YET);
+    retryLoad.current();
+  };
 
   const durationMs = loading ? FLY_IN_MS : PRESET_MS;
   const onPreset = (id: PresetId) => {
@@ -103,31 +106,40 @@ function Shell() {
     <div className="app">
       <main className="scene-slot">
         <SceneBoundary onFail={() => setSceneFailed(true)}>
-          {manifest !== undefined ? (
-            <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady} fixedDpr={config.capture ? 2 : undefined}>
-              <CameraRig
-                start={FLY_IN_START}
-                started={!loading}
-                request={shot}
-                overlay={crossfade}
-                commands={commands}
-                onOrbit={setOrbiting}
-                capture={config.capture}
-                offsetX={config.capture ? 0 : shift.x}
-                offsetY={config.capture ? 0 : shift.y}
+          <StationCanvas
+            files={files}
+            until={config.capture ? 'whole' : config.focus ? 'lit' : 'first'}
+            retry={retryLoad}
+            start={FIRST_POSE}
+            look={look}
+            open={!loading}
+            onStep={onStep}
+            onFail={() => setLoadFailed(true)}
+            onReady={setScene}
+            fixedDpr={config.capture ? 2 : undefined}
+          >
+            <CameraRig
+              start={FIRST_POSE}
+              started={!loading}
+              request={shot}
+              overlay={crossfade}
+              commands={commands}
+              onOrbit={setOrbiting}
+              capture={config.capture}
+              offsetX={config.capture ? 0 : shift.x}
+              offsetY={config.capture ? 0 : shift.y}
+            />
+            <PopupTracker />
+            <SelectionOutline />
+            {config.testHooks ? (
+              <TestHooks
+                ready={scene?.whole ?? false}
+                assetsMode={scene?.mode ?? 'manifest'}
+                onPreset={onPreset}
+                onLook={(pose) => setShot({ id: null, pose, durationMs })}
               />
-              <PopupTracker />
-              <SelectionOutline />
-              {config.testHooks ? (
-                <TestHooks
-                  ready={ready}
-                  assetsMode={assetsMode ?? (manifest ? 'manifest' : 'placeholder')}
-                  onPreset={onPreset}
-                  onLook={(pose) => setShot({ id: null, pose, durationMs })}
-                />
-              ) : null}
-            </StationCanvas>
-          ) : null}
+            ) : null}
+          </StationCanvas>
         </SceneBoundary>
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
       </main>
@@ -142,13 +154,17 @@ function Shell() {
         onDock={onDock}
         onRetry={retry}
       />
-      {assetsMode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
+      {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
+      {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
       {config.capture ? null : <Toasts onFly={onFly} />}
       {loading && !sceneFailed ? (
         <LoadingScreen
-          progress={ready ? 1 : progress}
+          step={progress.step}
+          progress={ready ? 1 : progress.progress}
           ready={ready}
+          failed={loadFailed}
           reducedMotion={reducedMotion()}
+          onRetry={onRetryLoad}
           onDone={() => {
             // In one commit with the end of loading, so the fly-in itself goes to the focused object.
             flyToFocus();

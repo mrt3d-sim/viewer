@@ -309,7 +309,7 @@ describe('useShellCutaway', () => {
   function mount() {
     const shell = makeShell();
     const ref = { current: shell.root };
-    const hook = renderHook(() => useShellCutaway(ref, null), { wrapper: StrictMode });
+    const hook = renderHook(() => useShellCutaway(ref, null, true), { wrapper: StrictMode });
     cleanups.push(hook.unmount);
     const ghost = () => shell.meshes.get('SHELL-concourse-floor')!.material as Material;
     return { shell, hook, ghost };

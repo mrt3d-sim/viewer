@@ -2,6 +2,7 @@ import {
   distance,
   expect,
   facilityOutage,
+  flyToOverview,
   MOBILE_VIEWPORT,
   openViewer,
   popup,
@@ -139,6 +140,7 @@ test.describe('camera keys and toolbar', () => {
 
       await page.reload();
       await waitScene(page);
+      await flyToOverview(page);
       await waitLanded(page, 'overview');
       const gate = () => project(page, { kind: 'facility', id: 'GATE-1' });
       const before = await gate();

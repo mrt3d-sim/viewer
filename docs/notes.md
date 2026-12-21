@@ -27,7 +27,7 @@ point to documents in the private companion repo `platform` (members only).
 ## Deep link: `?focus=<facility id | train id>`
 
 The dashboard's "Lihat di 3D" opens `<viewer>/?focus=<id>`. The fly-in after the loading screen goes to
-that object instead of the overview and selects it, as a click on its row in the station panel does.
+that object instead of the entrance and selects it, as a click on its row in the station panel does.
 
 - The id is the contract's `FacilityId` or `TrainId`, exact and upper case. A malformed or unknown id is
   ignored: normal start, no message.
@@ -113,8 +113,25 @@ The same command gives the same file except `emitted_at`, which starts at the ti
 ## Station assets and placeholder mode
 
 The scene loads glTF through `/assets/manifest.json`. In dev, preview and build, `vite-plugins/stationAssets.ts`
-serves `../assets/dist` at `/assets` (override the folder with `ASSETS_DIR`). The `.glb` files in the `assets` repo are
-stored with Git LFS; the README has the download command for the part the viewer needs (`dist/**`).
+serves `../assets/dist` at `/assets` (override the folder with `ASSETS_DIR`), packed by `packStation.ts`: each model is
+`/assets/h/<name>.<hash>.glb`, and the baked lightmaps of the shell are lifted out into files of their own. Nothing in
+`assets` changes. The `.glb` files there are stored with Git LFS; the README has the download command for the part the
+viewer needs (`dist/**`).
+
+### Loading order
+
+1. `station.ts`, the first module of the page, asks through `stationFiles.ts` for the manifest and the files of the first
+   view: shell without lightmaps, signs, screen doors, gates, escalators, trains (about 1 MB), and the texture decoder.
+   React and three start once these requests are out, because starting them holds the page. Files with a hash are kept
+   in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is deleted once
+   the station is whole.
+2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws four views under the
+   loading screen, so that the first flight does not stop for them. Then the screen goes.
+3. After that, in this order: lightmaps (until then an even light stands in), people from afar, furniture, people from
+   close by. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and `__viewer.ready` for everything.
+
+A missing manifest (404) means the placeholder scene; a download that fails or brings nothing for 30 s means the error on
+the loading screen (or the chip) with "Coba lagi", which asks only for what is missing.
 
 Without the assets repo, or with LFS pointers instead of binaries, the manifest fetch fails and the viewer shows a
 placeholder scene with the same IDs, a chip on screen that says so and a console warning (`assetsMode: 'placeholder'`).
@@ -138,15 +155,15 @@ public source.
 | Crowd count | Markers per side = `min(600, max(waiting, round(occupancy × CROWD_FULL)))` with `CROWD_FULL = 150` (`assumption`). The PRD VIEW-04 wording says proportional to waiting; the fixture reaches `crowded` (occupancy 1.0) with only 12 waiting because occupancy includes alighting passengers, so occupancy keeps density consistent with the level colour. Needs a PRD/simulator decision | PRD VIEW-04, fixture |
 | Facility names | From the catalog (`facility.name` = "{type} {n}, {level}"), same keys as the dashboard; no REST call | dashboard parity (VIEW-07 "values equal the dashboard") |
 | Next departure | `Platform.next_departure` from the stream; no REST timetable | contract |
-| Splash | Played on every load (it is the loading screen): `intro`, `loop` until the scene is ready, `outro`, then fly-in. Not skippable. Reduced motion: frame 72 plus progress bar | DESIGN "Splash" Duration (viewer) row |
-| Assets absent | Manifest fetch fails: placeholder scene (same IDs), console warning, test hook `assetsMode: 'placeholder'` | NFR-17 fresh clone |
+| Splash | Played on every load (it is the loading screen): `intro`, then `loop` until the first view is ready, a 200 ms fade, then the fly-in. No time limit, not skippable. Reduced motion: frame 72 plus progress bar | DESIGN "Splash" Duration (viewer) row |
+| Assets absent | Manifest answers 404 or is not valid: placeholder scene (same IDs), console warning, test hook `assetsMode: 'placeholder'` | NFR-17 fresh clone |
 | Facilities | The 20 IDs of contract 0.2.0: 6 escalators (ESC-C1..C4, ESC-P1..P2), 7 stairs (STR-C1..C4, STR-P1..P3), 3 lifts (LFT-1..3), 2 ticket gate lines, 2 sets of screen doors; Entrance C's stair has no ID. Manifest props `escalator` (ESC-P), `escalator-concourse` (ESC-C), `lift` (LFT-1, door side −X by the anchor's −90°) and `lift-street` (LFT-2, LFT-3). Lift cars stay at the lower landing. Entrances are part of the shell (layout v2); positions `assumption` until the owner site check. Placeholder mode draws primitives in the same convention | assets README "Manifest contract" |
 | Alert toasts | `toastQueue` raises a toast again when a cleared alert becomes active again | VIEW-10 alerts; a repeat incident must be visible |
 | Reduced motion | Escalator steps and handrails stop under reduced motion | `prefers-reduced-motion` |
 | Escalator handrails | Each escalator scrolls its own copy of the `-handrails` base-colour map along U at `STEP_SPEED_MPS × uPerMetre` (node extras), in step with the steps; both stop when the escalator is out of service. Steps are one instanced mesh per escalator, inside its prop, so the outage glow and the selection outline include them | assets README escalator handrails, VIEW-09 |
 | Outage markers | Depth-tested: walls, slabs and props hide a marker (owner review). Escalators and stairs carry it 3 m above the lower landing, 1.5 m in from the end, not over the truss; other facilities over their box centre. The `Insiden` view frames the demo incident (ESC-P2) and its toast flies there | owner review |
 | Crowd rings | The crowd-level ring under each platform figure shows only while that platform is selected, thin and at 55 % opacity; the crowd labels always carry the level | owner review |
-| Mirrors | `SHELL-mirrors` reflect one 256² cube capture from inside the partition (x 11.9, eye height), taken once on the first solid frame with trains, markers, the partition and the mirrors hidden | assets handoff 2026-12-16, NFR-01 |
+| Mirrors | `SHELL-mirrors` reflect one 256² cube capture from inside the partition (x 11.9, eye height), taken once on the first solid frame after the whole station is here, with trains, markers, the partition and the mirrors hidden | assets handoff 2026-12-16, NFR-01 |
 | Interior clear colour | Inside the shell the clear colour is `mat.wall-white`; the cutaway keeps the page colour. `shell.glb` positions are quantized per mesh (~5 mm steps over the 324 m passages), so shared corners can leave sub-pixel cracks that otherwise read as dark lines (owner review) | assets dist `KHR_mesh_quantization` |
 | HUD clock | One clock, the stream's `sim_time` as `07.08.58 WIB` / `07:08:58 WIB`; the viewer never reads the device clock. A chip says when it is not real time (`Rekaman`, `Dijeda`, `Simulasi N×`); N is the rate on screen: the simulation multiplier, times `mockRate` in a recording | DESIGN "Clock" |
 | Side-by-side window | From 720 px wide the viewer is supported beside the dashboard (an exception to NFR-20's 1280 px floor). Below an aspect of 16:10 the vertical field of view widens so that the presets keep what 1280×800 shows from side to side (86° at 720×900, at most 100°). The header stays one row: the station name goes below 1200 px, the wordmark below 900 px | PRD Demo script steps 3–6 |
@@ -160,4 +177,5 @@ public source.
 | Car interior | `<car>-interior` shows and `<car>-vestibules` hides while that train's doors are open, or while the camera is on the platform level within 12 m across and 70 m along of the consist (`assumption`); one distance check per train per frame, no allocation. Interior meshes cast no shadows | assets handoff batch 3 |
 | Door indicators | One 512 × 128 canvas per consist on every `interior.display` screen (both sides show the same text), redrawn only when the train state or the language changes: arriving "Segera tiba di / Arriving at" or at the platform "Stasiun ini / This station" + Bundaran HI + door side; else "Stasiun berikutnya / Next station" Dukuh Atas, "Tujuan / To" Lebak Bulus (line order from `src/data/stations.json`). Door side for a train heading north into the terminus: track 1 (west of the island) right, track 2 left (`assumption`). Generic amber on black, no operator styling | DESIGN "3D look" |
 | Station menu | Header dropdown of the 13 North–South stations from `src/data/stations.json` (synced from `../platform/reference/stations.json`, drift-checked by `sync:upstream --check`); only Bundaran HI can be chosen, the rest read "belum disimulasikan / not simulated yet". The header brand is the mark only | DESIGN "Header" |
-| Fly-in start | Eye (−300, 80, 0), target (−56.8, 18, 0): above and behind the south end of the box, descending to the overview | DESIGN "Motion" camera fly-in; assets layout v2 report |
+| Fly-in start | 6 m back on the line of sight of the start view, Entrance A (`START_VIEW`). With `?focus=` and `?capture=1`: eye (−300, 80, 0), target (−56.8, 18, 0), above and behind the south end of the box | DESIGN "Motion" camera fly-in; assets layout v2 report |
+| Upright phones | Windows narrower than 3:4 (`isPortrait`): 60° vertical angle, own poses for the overview and the start view | platform research viewer-phone-framing |

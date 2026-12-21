@@ -14,7 +14,7 @@ describe('mirrorCapture', () => {
     const target = new WebGLCubeRenderTarget(4);
 
     const mirror = mirrorCapture(mirrors, target, walls);
-    expect(material.envMap).toBe(target.texture);
+    expect(material.envMap, 'the environment until the capture').toBe(env);
 
     const seen: boolean[] = [];
     const version = target.texture.pmremVersion;
@@ -23,6 +23,7 @@ describe('mirrorCapture', () => {
     expect(seen).toEqual([false, true, false, true, false, false]);
     expect([...parts, mirrors, walls].every((p) => p.visible)).toBe(true);
     expect(target.texture.pmremVersion).toBe(version + 1);
+    expect(material.envMap).toBe(target.texture);
 
     mirror.dispose();
     expect(material.envMap).toBe(env);

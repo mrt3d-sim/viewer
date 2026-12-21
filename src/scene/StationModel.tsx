@@ -77,9 +77,9 @@ function Blocker({ children }: { children: ReactNode }) {
   );
 }
 
-function Shell({ shell }: { shell: Object3D | null }) {
+function Shell({ shell, lit }: { shell: Object3D | null; lit: boolean }) {
   const ref = useRef<Group>(null);
-  useShellCutaway(ref, shell);
+  useShellCutaway(ref, shell, lit);
   return (
     <group ref={ref} name="shell">
       {shell ? <primitive object={shell} /> : <PlaceholderShell />}
@@ -125,9 +125,9 @@ export function StationModel({ assets }: { assets: StationAssets }) {
   return (
     <group name="station">
       <Blocker>
-        <Shell shell={assets.shell} />
+        <Shell shell={assets.shell} lit={assets.lit} />
       </Blocker>
-      {assets.shell ? <Mirrors shell={assets.shell} /> : null}
+      {assets.shell ? <Mirrors shell={assets.shell} whole={assets.whole} /> : null}
       {assets.signage ? <primitive object={assets.signage} /> : null}
       <Psd panel={props['psd-panel']} />
       <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
@@ -135,7 +135,8 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Lifts platform={props.lift} street={props['lift-street']} anchors={anchors} />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
       <AmbientProps props={props} />
-      <Crowd figures={assets.crowd} />
+      {/* The key: figures from close by replace those that stood in for them. */}
+      {assets.crowd ? <Crowd key={String(assets.whole)} figures={assets.crowd} /> : null}
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (
           <Pickable key={id} target={{ kind: 'facility', id }}>
