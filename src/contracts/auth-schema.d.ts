@@ -61,6 +61,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/avatars/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A person's picture
+         * @description A square JPEG of at most 256 by 256 pixels, re-encoded by `auth` (no metadata), from Google or uploaded on `/account`. The file name is random and new with every change, so the answer never changes and may be cached for a year; an old name answers 404. Apps take the name from `GET /v1/session` (`avatar_url`) or the token claim `pic`, and show the initials when there is none or the picture does not load.
+         */
+        get: operations["getAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sign-in": {
         parameters: {
             query?: never;
@@ -204,6 +224,11 @@ export interface components {
              * @description The admin, for a person who holds any permission used there; otherwise null
              */
             admin_url: string | null;
+            /**
+             * Format: uri
+             * @description The person's picture (`GET /avatars/{file}`); null without one, then show the initials
+             */
+            avatar_url?: string | null;
             /**
              * Format: date-time
              * @description When the access token runs out; refresh before or after
@@ -426,6 +451,38 @@ export interface operations {
                      */
                     "application/json": components["schemas"]["KeySet"];
                 };
+            };
+        };
+    };
+    getAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example Nq3bTz0yR1aW8vK2mX5cPe.jpg */
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    /** @description `public, max-age=31536000, immutable` */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description No picture of that name, or not any more. No body. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
