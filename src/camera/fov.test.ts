@@ -32,8 +32,16 @@ describe('fovFor', () => {
     expect(new Set(fovs).size).toBe(fovs.length);
   });
 
+  it.each([
+    [390, 844],
+    [360, 740],
+    [768, 1024],
+  ])('is 60 on an upright phone or tablet, %ix%i', (width, height) => {
+    expect(fovFor(width, height)).toBe(60);
+  });
+
   it('stays a usable angle for a sliver or an unmeasured canvas', () => {
-    expect(fovFor(200, 900)).toBe(100);
+    expect(fovFor(200, 900)).toBe(60);
     expect(fovFor(0, 0)).toBe(50);
   });
 });

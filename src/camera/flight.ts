@@ -81,6 +81,11 @@ export function onStreet({ x, y, z }: Vector3): boolean {
   return y >= STREET_EYE_Y[0] && y <= STREET_EYE_Y[1] && STREET_AREAS.some((r) => inRect(r, x, z));
 }
 
+/** Both eyes on the pavement of the same entrance: a walk between them needs no cutaway. */
+export function onSameStreet(a: Vector3, b: Vector3): boolean {
+  return onStreet(a) && onStreet(b) && STREET_AREAS.some((r) => inRect(r, a.x, a.z) && inRect(r, b.x, b.z));
+}
+
 /** True in the station's clear rooms, where the solid shell is what to look at; false outside and within slabs and walls. */
 export function inStation(eye: Vector3): boolean {
   return roomOf(eye) !== null;

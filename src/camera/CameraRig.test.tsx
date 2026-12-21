@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cutawayActive } from '../scene/cutaway';
 import { CameraRig, type CameraRequest } from './CameraRig';
 import { PRESET_MS } from './flight';
-import { PRESETS, type PresetId } from './presets';
+import { FLY_IN_START, PRESETS, type PresetId } from './presets';
 
 const r3f = vi.hoisted(() => ({ frames: new Map<() => void, number>(), state: {} as Record<string, unknown> }));
 
@@ -57,7 +57,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
   const commands = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
-      <CameraRig started={started} request={request} overlay={overlay} commands={commands} onOrbit={() => undefined} />
+      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={() => undefined} />
     </StrictMode>
   );
   const first = { id: 'overview', pose: PRESETS.overview, durationMs: PRESET_MS } as const;

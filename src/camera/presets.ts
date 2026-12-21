@@ -62,10 +62,31 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
 };
 
+/** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, and the whole entrance. */
+const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
+  overview: { eye: [-215, 75, 12], target: [-80, 0, 0] },
+  'street-a': { eye: [-252, 20.6, 13.5], target: [-231, 18.6, 22.6] },
+};
+
+export function presetPose(id: PresetId, portrait: boolean): CameraPose {
+  return (portrait && PORTRAIT[id]) || PRESETS[id];
+}
+
+/** Where the page opens: at an entrance, as a passenger arrives. */
+export const START_VIEW: PresetId = 'street-a';
+const APPROACH_M = 6;
+
+/** The pose a few steps before `pose`, on its line of sight. */
+export function approach({ eye, target }: CameraPose): CameraPose {
+  const d = eye.map((v, i) => target[i]! - v);
+  const k = APPROACH_M / Math.hypot(...d);
+  return { eye: eye.map((v, i) => v - d[i]! * k) as Vec3, target };
+}
+
 /** Facilities whose alert toast flies to a view of them: the demo incident (decision 91). */
 export const FACILITY_PRESET: Readonly<Partial<Record<string, PresetId>>> = { 'ESC-P2': 'incident' };
 
-/** Layout v2 report: above and behind the south end of the box, looking along it at the street datum. */
+/** Where a flight to `?focus=` and the capture orbit begin. Layout v2 report: above and behind the south end of the box, looking along it at the street datum. */
 export const FLY_IN_START: CameraPose = { eye: [-300, 80, 0], target: [-56.8, 18, 0] };
 
 /** Clear of the entrance canopies (roof top 21.0) and the box roof and street plinth (18). */

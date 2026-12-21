@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Vec3 } from '../scene/layout';
 import { createCameraDriver, MAX_POLAR, type CameraDriver, type RigControls } from './driver';
 import { FLY_IN_MS, PRESET_MS } from './flight';
-import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
+import { approach, FLY_IN_START, presetPose, PRESETS, START_VIEW, type CameraPose, type PresetId } from './presets';
 
 // The controls class drei renders (not three's own), resolved through drei's dependency.
 const fromDrei = createRequire(resolve(process.cwd(), 'node_modules/@react-three/drei/package.json'));
@@ -101,6 +101,17 @@ describe('createCameraDriver', () => {
       expect(driver.cutaway).toBe(true);
       driver.cancel();
       expect(driver.cutaway).toBe(open);
+    });
+
+    it.each([false, true])('stays closed on the walk to the start view (upright phone: %s)', (portrait) => {
+      const view = presetPose(START_VIEW, portrait);
+      driver.cut(approach(view));
+      driver.flyTo(view, FLY_IN_MS);
+      for (let now = 0; now <= FLY_IN_MS + 16; now += 16) {
+        frame(now);
+        expect(driver.cutaway, `at ${now}`).toBe(false);
+      }
+      expectAt(view.eye, view.target);
     });
 
     it('follows an orbit out of the station and back in', () => {

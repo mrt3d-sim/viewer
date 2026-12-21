@@ -2,7 +2,8 @@ import { Box3, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PSD_Z } from '../scene/layout';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
-import { PRESETS } from './presets';
+import { fovFor } from './fov';
+import { approach, presetPose, PRESETS, START_VIEW } from './presets';
 
 /** StationCanvas camera; both acceptance viewports are 16:10. */
 const FOV = 50;
@@ -86,5 +87,33 @@ describe('crowd keep-clear of preset eyes', () => {
 
   it.each(Object.entries(PRESETS))('%s: no slot at the eye or in the strip ahead of it', (_, { eye, target }) => {
     for (const a of eye[1] >= CONCOURSE_Y ? concourse : platform) for (let i = 0; i < a.length / 2; i++) expect(eyeBlocks(eye, target, a[i * 2]!, a[i * 2 + 1]!)).toBe(false);
+  });
+});
+
+describe('approach', () => {
+  it('waits 6 m back on the line of sight of the start view, above the pavement', () => {
+    for (const portrait of [false, true]) {
+      const view = presetPose(START_VIEW, portrait);
+      const from = approach(view);
+      const eye = new Vector3(...view.eye);
+      expect(from.target).toEqual(view.target);
+      expect(new Vector3(...from.eye).distanceTo(eye)).toBeCloseTo(6, 5);
+      expect(new Vector3(...from.eye).distanceTo(new Vector3(...view.target))).toBeCloseTo(eye.distanceTo(new Vector3(...view.target)) + 6, 5);
+      expect(from.eye[1]).toBeGreaterThan(18.5);
+    }
+  });
+});
+
+describe('upright phone', () => {
+  it('sees the station along its length: over more than half the height, inside the width', () => {
+    const { eye, target } = presetPose('overview', true);
+    const camera = new PerspectiveCamera(fovFor(390, 844), 390 / 844, 0.1, 2000);
+    camera.position.set(...eye);
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+    // The floor of the platform level at both ends of the box, and the gates.
+    const [south, north, gates] = [[-150, 0, 0], [143, 0, 0], FACILITY_BOXES['GATE-1'].centre].map((p) => new Vector3(...(p as [number, number, number])).project(camera));
+    for (const p of [north!, gates!]) expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(0.9);
+    expect(north!.y - south!.y, 'more than half of the 2 units the view is high').toBeGreaterThan(1);
   });
 });

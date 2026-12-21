@@ -3,7 +3,8 @@ import { loadManifest, type StationManifest } from './assets/manifest';
 import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
 import type { CameraCommand } from './camera/nudge';
-import { PRESETS, type PresetId } from './camera/presets';
+import { isPortrait } from './camera/fov';
+import { FLY_IN_START, presetPose, type CameraPose, type PresetId } from './camera/presets';
 import { viewOf } from './panel/flyTo';
 import { readConfig } from './config';
 import { AppBoundary } from './errors/AppBoundary';
@@ -34,9 +35,11 @@ function reducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
+
 function Shell() {
   const retry = useDataSource(config, store);
-  const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: PRESETS.overview, durationMs: FLY_IN_MS });
+  const [shot, setShot] = useState<CameraRequest>({ id: 'overview', pose: poseOf('overview'), durationMs: FLY_IN_MS });
   const [orbiting, setOrbiting] = useState(false);
   const [shift, setShift] = useState({ x: 0, y: 0 });
   const onDock = useCallback((x: number, y: number) => setShift((s) => (s.x === x && s.y === y ? s : { x, y })), []);
@@ -70,7 +73,7 @@ function Shell() {
   const durationMs = loading ? FLY_IN_MS : PRESET_MS;
   const onPreset = (id: PresetId) => {
     focus.current = null;
-    setShot({ id, pose: PRESETS[id], durationMs });
+    setShot({ id, pose: poseOf(id), durationMs });
   };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
   const onFly = (target: SelectionTarget) => {
@@ -103,6 +106,7 @@ function Shell() {
           {manifest !== undefined ? (
             <StationCanvas manifest={manifest} onProgress={setProgress} onReady={onReady} fixedDpr={config.capture ? 2 : undefined}>
               <CameraRig
+                start={FLY_IN_START}
                 started={!loading}
                 request={shot}
                 overlay={crossfade}

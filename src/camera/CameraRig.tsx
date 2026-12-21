@@ -10,7 +10,7 @@ import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
 import { fovFor } from './fov';
 import { NUDGE_MS, ORBIT_MS, panPose, rotatePose, ROTATE_STEP, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
-import { FLY_IN_START, type CameraPose, type PresetId } from './presets';
+import type { CameraPose, PresetId } from './presets';
 
 /** DESIGN "Reduced motion rule": presets and fly-in cut with this crossfade. */
 const CROSSFADE_MS = 200;
@@ -29,6 +29,8 @@ export interface CameraRequest {
 /** What the rig hands its parent: toolbar and keyboard commands, and the pose it is heading for. */
 export interface CameraHandle {
   run(c: CameraCommand): void;
+  /** Puts the camera there at once: the views drawn under the loading screen. */
+  cut(pose: CameraPose): void;
   pose(): CameraPose | null;
 }
 
@@ -53,6 +55,7 @@ function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement): vo
 
 /** Orbit camera, fly-in once `started`, a flight per request and the shell mode that goes with the view (VIEW-11). */
 export function CameraRig({
+  start,
   started,
   request,
   overlay,
@@ -62,6 +65,8 @@ export function CameraRig({
   offsetX = 0,
   offsetY = 0,
 }: {
+  /** Where it waits until `started`. */
+  start: CameraPose;
   started: boolean;
   request: CameraRequest;
   overlay: RefObject<HTMLCanvasElement | null>;
@@ -102,6 +107,7 @@ export function CameraRig({
     commands,
     () => ({
       pose: () => driver.current?.goal() ?? null,
+      cut: (pose: CameraPose) => driver.current?.cut(pose),
       run: (c: CameraCommand) => {
       const d = driver.current;
       if (!d) return;
@@ -131,8 +137,8 @@ export function CameraRig({
   useLayoutEffect(() => {
     if (!controls.current) return;
     driver.current = createCameraDriver(camera, controls.current);
-    driver.current.cut(FLY_IN_START);
-  }, [camera]);
+    driver.current.cut(start);
+  }, [camera, start]);
 
   useEffect(() => trackPointerTravel(gl.domElement), [gl]);
 

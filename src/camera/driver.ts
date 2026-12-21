@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import { flightPath, inStation, onStreet } from './flight';
+import { flightPath, inStation, onSameStreet, onStreet } from './flight';
 import type { Vec3 } from '../scene/layout';
 import type { CameraPose } from './presets';
 
@@ -21,7 +21,7 @@ export interface RigControls {
 
 export interface CameraDriver {
   readonly flying: boolean;
-  /** Open on every flight and wherever the eye is neither in one of the station's rooms nor on the street by A or B. */
+  /** Open on every flight but a walk on one pavement, and wherever the eye is neither in one of the station's rooms nor on the street by A or B. */
   readonly cutaway: boolean;
   flyTo(to: CameraPose, durationMs: number): void;
   /** A short straight eased move (toolbar, keys, orbit) that leaves the cutaway to the room the eye is in. */
@@ -47,7 +47,8 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
     path(t: number): CameraPose;
     durationMs: number;
     startedAt: number | null;
-    glide: boolean;
+    /** Leaves the cutaway to where the eye is. */
+    solid: boolean;
     to: CameraPose;
   } | null = null;
 
@@ -93,7 +94,7 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
       return flight !== null;
     },
     get cutaway() {
-      return (flight !== null && !flight.glide) || (!inStation(camera.position) && !onStreet(camera.position));
+      return (flight !== null && !flight.solid) || (!inStation(camera.position) && !onStreet(camera.position));
     },
     flyTo(to, durationMs) {
       // Choosing the preset the camera is on is no flight, so the cutaway does not open for it.
@@ -104,13 +105,13 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
       const from = { eye: camera.position.toArray(), target: controls.target.toArray() };
       dropMomentum();
       write(from);
-      flight = { path: flightPath(from, to), durationMs, startedAt: null, glide: false, to };
+      flight = { path: flightPath(from, to), durationMs, startedAt: null, solid: onSameStreet(camera.position, scratch.set(...to.eye)), to };
     },
     glide(to, durationMs) {
       const from = { eye: camera.position.toArray(), target: controls.target.toArray() };
       dropMomentum();
       write(from);
-      flight = { path: (t) => lerpPose(from, to, easeOutCubic(t)), durationMs, startedAt: null, glide: true, to };
+      flight = { path: (t) => lerpPose(from, to, easeOutCubic(t)), durationMs, startedAt: null, solid: true, to };
     },
     goal() {
       return flight?.to ?? { eye: camera.position.toArray(), target: controls.target.toArray() };
