@@ -26,6 +26,8 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
     requestAnimationFrame(check);
   });
 
+  // Without a station (CI) the screen would be gone before a slow renderer has taken the picture.
+  const release = await holdRequests(page, '**/assets/manifest.json');
   await page.goto('/?testHooks=1', { waitUntil: 'commit' });
   await page.waitForTimeout(200);
   const size = page.viewportSize()!;
@@ -39,7 +41,8 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   });
   // One screenshot, decoded once the scene is up: on a slow renderer decoding would outlast the splash.
   const shot = await page.screenshot({ path: testInfo.outputPath('splash-200ms.png'), scale: 'css' });
-  expect(boxes.words).toMatch(/^(Mengunduh|Menyusun|Menyiapkan) .+… \d+ %$/);
+  release();
+  expect(boxes.words).toMatch(/^Mengunduh .+… \d+ %$/);
   await waitScene(page);
   const stage = [
     { x: 24, y: 120 },
