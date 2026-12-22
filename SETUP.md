@@ -30,7 +30,8 @@ Recommended `~/code/mrt3d-sim/`; any sibling folder works.
    placeholder scene, with a chip on screen that says so.
 7. Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` (first e2e run needs
    `pnpm exec playwright install chromium`). Local and CI differences, ports and output folders: `docs/notes.md` "Checks".
-8. Against the api: `pnpm dev` with the stack up (`make up` in `../platform`). The viewer has no
+8. Against the api: `pnpm dev` with the stack up (`make up` in `../platform`). At a quiet hour the page switches to its
+   recording of the peak hour; `/?replay=off` stays in real time. The viewer has no
    sign-in, because a visitor can change nothing in it. To see "Return to real time" in the clock's popover, set
    `VITE_AUTH_URL=http://localhost:8083` in `.env` and sign in on the dashboard (http://localhost:5173) with an account that
    may control the simulation; the two share the session. Empty: the control is never there. In compose, from

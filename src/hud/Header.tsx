@@ -27,6 +27,8 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
   const [open, setOpen] = useState(false);
   /** Phones keep the bell inside the menu: its button carries the count instead. */
   const alerts = useStation((s) => s.station?.alertLog.filter((l) => !l.cleared).length ?? 0);
+  /** The dashboard opens on what is on screen here. Mock mode has no counterpart there. */
+  const replay = useStation((s) => String(s.replay ?? 'off'));
   const tools = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -63,7 +65,7 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
           <AlertsBell onFly={onFly} />
           <LanguageMenu />
           <ThemeMenu />
-          <a className="header-control dashboard-link" href={appUrl(config.dashboardUrl, theme, lang)} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
+          <a className="header-control dashboard-link" href={appUrl(config.dashboardUrl, theme, lang, config.mockMode ? undefined : replay)} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
             <ExternalLink size={18} aria-hidden="true" />
             <span className="tool-label" aria-hidden="true">
               {t('nav.dashboard')}

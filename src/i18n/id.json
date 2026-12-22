@@ -203,6 +203,8 @@
   "hud.clock": "Jam {time} WIB, {mode}",
   "mode.recording": "Rekaman",
   "mode.recording.body": "Data diputar ulang dari rekaman pada {speed}, tanpa simulator. Jam menunjukkan waktu di dalam rekaman, dan kontrol simulasi nonaktif.",
+  "mode.peak": "Rekaman jam sibuk",
+  "mode.peak.body": "Ini rekaman jam sibuk pagi: hari kerja pukul 06.55 sampai 07.50, diputar berulang pada {speed}. Jam menunjukkan waktu di dalam rekaman. Tombol “Lihat waktu nyata” di atas gambar membawa Anda ke keadaan sekarang.",
   "mode.golive": "Untuk simulasi langsung, jalankan simulator dan api, lalu buka viewer tanpa mode rekaman (pnpm dev).",
   "mode.paused": "Dijeda",
   "mode.paused.body": "Simulasi sedang dijeda, jadi jam berhenti.",
@@ -213,6 +215,10 @@
   "mode.return": "Kembali ke waktu nyata",
   "mode.return.ack": "Kembali ke waktu nyata diterima",
   "mode.note": "Semua data disimulasikan, bukan data operasional.",
+  "replay.on": "Rekaman jam sibuk · hari kerja",
+  "replay.quiet": "Stasiun sedang sepi",
+  "replay.to_live": "Lihat waktu nyata",
+  "replay.to_peak": "Lihat jam sibuk",
   "control.timeout": "Tidak ada respons dari simulator",
   "control.unreachable": "API tidak terjangkau",
   "control.replay_mode": "Kontrol nonaktif pada mode rekaman",
@@ -248,7 +254,7 @@
   "tour.4.title": "Pilih kereta atau fasilitas",
   "tour.4.body": "Kereta, gerbang, lift, tangga, dan eskalator bisa dipilih langsung di gambar; satu contoh sudah dibuka. Daftar yang sama ada di panel stasiun.",
   "tour.5.title": "Jam dan mode",
-  "tour.5.body": "Ini jam simulasi, tidak selalu sama dengan waktu sekarang. Tekan untuk melihat mode dan kecepatannya; keduanya diatur dari dasbor.",
+  "tour.5.body": "Anda melihat stasiun dalam waktu nyata atau sebagai rekaman jam sibuk, dan jam ini mengikutinya. Tekan jam untuk tahu yang mana dan apa artinya.",
   "tour.6.title": "Pindah tampilan",
   "tour.6.body": "Menu Tampilan membawa Anda ke pintu masuk, concourse, peron, atau ke dalam kereta. Tur ini bisa dibuka lagi dari Bantuan, tombol terakhir di kolom ini."
 }

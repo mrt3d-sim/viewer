@@ -3,11 +3,10 @@ import type { AppConfig } from '../config';
 import { useMode } from './mode';
 import { RetryButton, useModePopover } from './ModePopover';
 
-/** Shown only when the clock is not real time or the connection is down; opens the clock's popover (decisions 111, 113). */
+/** Always there, so no screen is without a label; opens the clock's popover (decisions 111, 113). */
 export function ModeChip({ config, onRetry }: { config: AppConfig; onRetry?: (() => void) | undefined }) {
   const { kind, label, tone } = useMode(config);
   const { id, open, toggle, press, keepFocus } = useModePopover();
-  if (kind === 'realtime') return null;
   return (
     <div className="mode-root">
       <button

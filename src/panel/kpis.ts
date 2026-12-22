@@ -103,6 +103,7 @@ export function kpiBufferFor(store: StationStore): KpiBuffer {
   const record = () => {
     const s = store.getState().station?.snapshot;
     if (s) recordKpis(buf, s);
+    else Object.assign(buf, createKpiBuffer());
   };
   record();
   store.subscribe(record);

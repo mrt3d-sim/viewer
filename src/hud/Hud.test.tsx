@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config';
+import type { Snapshot } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
 import en from '../i18n/en.json';
 import id from '../i18n/id.json';
@@ -30,12 +31,13 @@ const config: AppConfig = {
   capture: false,
   pmFixture: false,
   focus: null,
+  replay: null,
 };
 
 const NO_TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
 
 function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {
-  return { current: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, tour: NO_TOUR, ...over };
+  return { current: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: NO_TOUR, ...over };
 }
 
 const OPERATOR = { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null } as unknown as SessionUser;
@@ -89,7 +91,7 @@ describe('Hud', () => {
     ['simulated', { mode: 'simulated' }, 'Simulasi 10×', 'info'],
     ['simulated at 1×', { mode: 'simulated', multiplier: 1 }, 'Simulasi 1×', 'info'],
     ['no mode from an older producer', {}, 'Simulasi 10×', 'info'],
-    ['real time', { mode: 'realtime', multiplier: 1 }, null, null],
+    ['real time', { mode: 'realtime', multiplier: 1 }, 'Waktu nyata', 'ok'],
   ] as const)('chip: %s', (_name, over, label, tone) => {
     const { store } = mount({}, 'connected');
     act(() => void store.receive(makeSnapshot(101, { clock: { ...CLOCK, ...over } })));
@@ -114,7 +116,7 @@ describe('Hud', () => {
   const clockButton = () => screen.getByRole('button', { name: /^Jam / });
   const REALTIME = { clock: { ...CLOCK, multiplier: 1, mode: 'realtime' } } as const;
 
-  it('real time: the clock opens the popover with the day type and the note, no action and no chip', () => {
+  it('real time: the clock opens the popover with the day type and the note, no action', () => {
     const { store } = mount({}, 'connected');
     act(() => void store.receive(makeSnapshot(101, REALTIME)));
     expect(clockButton().getAttribute('aria-expanded')).toBe('false');
@@ -125,7 +127,6 @@ describe('Hud', () => {
     expect(dialog.textContent).toContain(id['daytype.weekday']);
     expect(dialog.textContent).toContain(id['mode.note']);
     expect(dialog.querySelector('button')).toBeNull();
-    expect(document.querySelector('.mode-chip')).toBeNull();
     act(() => void store.receive(makeSnapshot(102, { sim_time: '00:00:00', clock: { ...REALTIME.clock, day_type: 'weekend_holiday' } })));
     expect(dialog.textContent).toContain(id['daytype.weekend_holiday']);
     fireEvent.keyDown(dialog, { key: 'Escape' });
@@ -149,30 +150,17 @@ describe('Hud', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('a chip that goes while focused hands focus to the clock', () => {
+  it('focus stays on the chip when the mode changes, and comes back to it from the popover', () => {
     const { store } = mount({}, 'connected');
-    act(() => screen.getByRole('button', { name: 'Simulasi 60×' }).focus());
+    const chip = screen.getByRole('button', { name: 'Simulasi 60×' });
+    act(() => chip.focus());
     act(() => void store.receive(makeSnapshot(101, REALTIME)));
-    expect(document.querySelector('.mode-chip')).toBeNull();
-    expect(clockButton()).toHaveFocus();
-  });
-
-  it('focus elsewhere stays there when the chip goes', () => {
-    const { store } = mount({}, 'connected');
-    const link = screen.getByRole('link', { name: id['nav.dashboard'] });
-    act(() => link.focus());
-    act(() => void store.receive(makeSnapshot(101, REALTIME)));
-    expect(link).toHaveFocus();
-  });
-
-  it('closing the popover after its chip is gone focuses the clock', () => {
-    const { store } = mount({}, 'connected');
-    fireEvent.click(screen.getByRole('button', { name: 'Simulasi 60×' }));
-    act(() => void store.receive(makeSnapshot(101, REALTIME)));
+    expect(chip).toHaveFocus();
+    expect(chip).toHaveAccessibleName('Waktu nyata');
+    fireEvent.click(chip);
     expect(screen.getByRole('dialog')).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(clockButton()).toHaveFocus();
+    expect(chip).toHaveFocus();
   });
 
   it.each(['realtime', 'simulated', 'recording'] as const)('a lost connection shows in mode %s, without the return action', (mode) => {
@@ -269,7 +257,7 @@ describe('Hud', () => {
       expect(action()).toBeNull();
     });
 
-    it('posts once; the chip and the action go, focus moves to the clock, the result stays readable for 4 s', async () => {
+    it('posts once; the action goes, focus moves to the clock, the result stays readable for 4 s', async () => {
       vi.useFakeTimers();
       let answer: (r: Response) => void = () => undefined;
       const fetched = vi.fn(() => new Promise<Response>((r) => (answer = r)));
@@ -281,7 +269,6 @@ describe('Hud', () => {
       expect(fetched).toHaveBeenCalledTimes(1);
       expect(fetched).toHaveBeenCalledWith('http://api/api/v1/control/realtime', expect.objectContaining({ method: 'POST', credentials: 'include' }));
       act(() => void store.receive(makeSnapshot(101, REALTIME)));
-      expect(document.querySelector('.mode-chip')).toBeNull();
       expect(action).not.toBeInTheDocument();
       expect(clockButton()).toHaveFocus();
       await act(async () => answer(new Response('{}')));
@@ -292,7 +279,7 @@ describe('Hud', () => {
       expect(dialog.textContent).not.toContain(id['mode.return.ack']);
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).toBeNull();
-      expect(clockButton()).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Waktu nyata' })).toHaveFocus();
     });
 
     it.each([
@@ -308,6 +295,44 @@ describe('Hud', () => {
       const result = document.querySelector('.mode-result')!;
       expect(result.textContent).toBe(id[key]);
       expect(result.getAttribute('data-tone')).toBe(tone);
+    });
+  });
+
+  describe('the bar at the top of the scene', () => {
+    const live = { mode: 'realtime', multiplier: 1 } as const;
+    const bar = () => document.querySelector('.replay-bar');
+
+    it.each([
+      ['a quiet hour', { sim_time: '12:00:00' }, 'Stasiun sedang sepi'],
+      ['closed', { sim_time: '00:30:00', platforms: [{ track: 1, waiting: 0, occupancy: 0, crowd_level: 'normal' }] as Snapshot['platforms'] }, 'Stasiun tutup'],
+      ['the peak hour', { sim_time: '07:30:00' }, null],
+      ['a demo', { sim_time: '12:00:00', clock: { ...CLOCK, mode: 'simulated' } }, null],
+    ] as const)('in real time, %s', (_name, over, text) => {
+      const { store } = mount({}, 'connected');
+      act(() => void store.receive(makeSnapshot(101, { clock: { ...CLOCK, ...live }, ...over })));
+      expect(bar()?.querySelector('p')?.textContent ?? null).toBe(text);
+      if (text) expect(within(bar() as HTMLElement).getByRole('button', { name: 'Lihat jam sibuk' })).toBeInTheDocument();
+    });
+
+    it('names the recording, in the chip and the popover too; the dashboard link shows the same second', () => {
+      const { store } = mount({}, 'connected');
+      act(() => {
+        store.restart(1797900000);
+        store.receive(makeSnapshot(0, { clock: { ...CLOCK, multiplier: 1, mode: 'recording' } }));
+      });
+      expect(within(bar() as HTMLElement).getByRole('status')).toHaveTextContent('Rekaman jam sibuk · hari kerja');
+      expect(within(bar() as HTMLElement).getByRole('button', { name: 'Lihat waktu nyata' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).toBe('http://dash/?theme=system&lang=id&replay=1797900000');
+      fireEvent.click(screen.getByRole('button', { name: 'Rekaman jam sibuk' }));
+      expect(screen.getByRole('dialog')).toHaveTextContent('diputar berulang pada 1×');
+      expect(screen.getByRole('dialog')).not.toHaveTextContent(/pnpm|simulator/);
+    });
+
+    it('is not there in mock mode, whose link carries no replay', () => {
+      const { store } = mount({ mockMode: true }, 'connected');
+      act(() => void store.receive(makeSnapshot(101, { sim_time: '12:00:00', clock: { ...CLOCK, ...live } })));
+      expect(bar()).toBeNull();
+      expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).not.toContain('replay');
     });
   });
 
@@ -458,15 +483,15 @@ describe('Hud', () => {
     // Decision 132: the mark only, no product label beside it.
     expect(brand.textContent).toBe('');
     const dashboard = screen.getByRole('link', { name: id['nav.dashboard'] });
-    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=system&lang=id');
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=system&lang=id&replay=off');
     fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: en['lang.en'] }));
     act(() => setTheme('dark'));
-    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=dark&lang=en');
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=dark&lang=en&replay=off');
     expect(brand.getAttribute('href')).toBe('http://web/?theme=dark&lang=en');
     act(() => setTheme('sim'));
     // "Follow simulated day/night" is the viewer's own: the link sends what shows (light until the first clock).
-    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=light&lang=en');
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=light&lang=en&replay=off');
     act(() => setTheme('system'));
   });
 

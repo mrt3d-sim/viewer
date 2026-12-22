@@ -25,3 +25,8 @@ export function rebuilt(prev: Pick<Snapshot, 'sim_time' | 'clock'>, next: Pick<S
 export function isClosed(s: Snapshot): boolean {
   return s.trains.length === 0 && s.platforms.length > 0 && s.platforms.every((p) => !p.next_departure);
 }
+
+/** Worth seeing as it is: the morning peak of a weekday, or an incident. Everything else is quiet; the simulated evening most of all. */
+export function isBusy(s: Pick<Snapshot, 'sim_time' | 'clock' | 'incidents'>): boolean {
+  return (s.clock.day_type === 'weekday' && s.sim_time >= '07:00:00' && s.sim_time < '09:00:00') || s.incidents.some((i) => !i.cleared_at);
+}

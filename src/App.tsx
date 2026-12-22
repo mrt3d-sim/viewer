@@ -47,7 +47,7 @@ const FIRST_POSE = config.capture || config.focus ? FLY_IN_START : approach(pose
 const NOTHING_YET: { step: LoadStep['step']; progress: number } = { step: 'download', progress: 0 };
 
 function Shell() {
-  const retry = useDataSource(config, store);
+  const { retry, opened, seeLive, seePeak, toArrival } = useDataSource(config, store);
   const [shot, setShot] = useState<CameraRequest>(() => ({ id: FIRST_VIEW, pose: poseOf(FIRST_VIEW), durationMs: FLY_IN_MS }));
   const [orbiting, setOrbiting] = useState(false);
   const [shift, setShift] = useState({ x: 0, y: 0 });
@@ -62,6 +62,11 @@ function Shell() {
   const [sceneFailed, setSceneFailed] = useState(false);
   const ready = scene !== null;
   const hasData = useStation((s) => s.station !== null);
+  const replaying = useStation((s) => s.replay !== null);
+  const opens = !loading || sceneFailed;
+  useEffect(() => {
+    if (opens) opened();
+  }, [opens, opened]);
   /** `?focus=` until it is used: once, or never when the user flies somewhere first. */
   const focus = useRef(config.focus);
 
@@ -175,6 +180,8 @@ function Shell() {
         onFly={onFly}
         onDock={onDock}
         onRetry={retry}
+        onLive={seeLive}
+        onPeak={seePeak}
         tour={{
           open: tour.open && !sceneFailed,
           start: () => {
@@ -190,7 +197,7 @@ function Shell() {
       />
       {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
-      {config.capture ? null : <Toasts onFly={onFly} />}
+      {config.capture ? null : <Toasts key={String(replaying)} onFly={onFly} />}
       {loading && !sceneFailed ? (
         <LoadingScreen
           step={progress.step}

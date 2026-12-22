@@ -6,6 +6,8 @@ export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'mo
 export interface StoreState {
   station: StationState | null;
   connection: ConnectionStatus;
+  /** Set while the live site plays the recording of the peak hour: the `replay=` that shows the same second, the unix time its first message would have played at. */
+  replay: number | null;
 }
 
 export interface StationStore {
@@ -13,12 +15,15 @@ export interface StationStore {
   subscribe(fn: () => void): () => void;
   receive(msg: StreamMessage): ApplyResult;
   setConnection(c: ConnectionStatus): void;
+  /** Changes to another world, the live stream (null) or the recording: nothing known of the old one stays. */
+  restart(replay: number | null): void;
+  setReplay(replay: number): void;
   getVersion(): number;
   lastAppliedAt(): number;
 }
 
 export function createStationStore(): StationStore {
-  let state: StoreState = { station: null, connection: 'connecting' };
+  let state: StoreState = { station: null, connection: 'connecting', replay: null };
   let version = 0;
   let appliedAt = 0;
   const listeners = new Set<() => void>();
@@ -50,5 +55,10 @@ export function createStationStore(): StationStore {
     setConnection(c) {
       if (c !== state.connection) set({ ...state, connection: c });
     },
+    restart(replay) {
+      version += 1;
+      set({ station: null, connection: replay === null ? 'connecting' : 'mock', replay });
+    },
+    setReplay: (replay) => set({ ...state, replay }),
   };
 }

@@ -41,9 +41,11 @@ describe('readLayout', () => {
     expect(layout.prefer).toEqual(expect.arrayContaining([{ left: 344, top: 193, right: 704, bottom: 257 }]));
   });
 
-  it('reads the guided tour card while it is open', () => {
+  it('reads the bar and the guided tour card while they are there', () => {
     const canvas = box('scene', { left: 0, top: 0, width: 1280, height: 800 });
-    expect(readLayout(canvas).tour).toBeNull();
+    expect(readLayout(canvas)).toMatchObject({ bar: null, tour: null });
+    box('replay-bar', { left: 68, top: 64, width: 380, height: 38 });
+    expect(readLayout(canvas).bar).toEqual({ left: 68, top: 64, right: 448, bottom: 102 });
     box('tour', { left: 62, top: 64, width: 400, height: 200 });
     expect(readLayout(canvas).tour).toEqual({ left: 62, top: 64, right: 462, bottom: 264 });
   });

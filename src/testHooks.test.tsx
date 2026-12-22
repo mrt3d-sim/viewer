@@ -35,7 +35,7 @@ vi.mock('./camera/CameraRig', () => ({ CameraRig: () => null }));
 vi.mock('./selection/Popups', () => ({ PopupLayer: () => null, PopupTracker: () => null }));
 vi.mock('./scene/SelectionOutline', () => ({ SelectionOutline: () => null }));
 vi.mock('./splash/LoadingScreen', () => ({ LoadingScreen: () => null }));
-vi.mock('./source/useDataSource', () => ({ useDataSource: () => {} }));
+vi.mock('./source/useDataSource', () => ({ useDataSource: () => ({ opened: () => undefined }) }));
 vi.mock('./assets/stationFiles', () => ({ createStationFiles: () => ({}) }));
 
 /** The whole app at `search`, so that the flag gate itself is under test. */

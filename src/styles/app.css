@@ -402,7 +402,7 @@ input {
   font-weight: 500;
 }
 
-.mode-chip[data-mode='recording'] {
+.mode-chip:is([data-mode='recording'], [data-mode='peak']) {
   border-style: dashed;
 }
 
@@ -1173,16 +1173,55 @@ kbd {
   font-weight: 600;
 }
 
+/* ---------- recording or real time: one bar at the top of the scene, everything else there goes under it ---------- */
+:root {
+  --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
+}
+
+:root:has(.replay-bar) {
+  --scene-top: calc(var(--hud-top-h, 52px) + var(--bar-h, 40px) + 2 * var(--space-3));
+}
+
+.replay-bar {
+  position: absolute;
+  top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  box-sizing: border-box;
+  max-width: calc(100% - var(--toolbar-w, 44px) - var(--dock-w, 52px) - 4 * var(--space-3));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: var(--hairline) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+}
+
+.replay-bar p {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.replay-bar .btn-small {
+  flex: none;
+}
+
 /* ---------- guided tour (DESIGN "Guided tour"): one card in one place, no overlay ---------- */
 .tour {
   position: absolute;
-  top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  top: var(--scene-top);
   left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
   box-sizing: border-box;
   width: min(400px, calc(100% - var(--toolbar-w, 44px) - var(--dock-w, 52px) - 4 * var(--space-3)));
   /* Over the strip in a low window. */
   z-index: 1;
-  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+  max-height: calc(100dvh - var(--scene-top) - var(--disclaimer-h, 32px) - var(--space-3));
   padding: var(--space-4);
   overflow-y: auto;
   border: var(--hairline) solid var(--border-control);
@@ -1820,6 +1859,17 @@ html[data-tour='6'] .cam-views {
     width: min(340px, calc(100vw - 80px));
     max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 3 * var(--space-3));
     transform: none;
+  }
+
+  /* Between the toolbar and the edge, in one row. */
+  .replay-bar {
+    right: var(--space-3);
+    max-width: none;
+    gap: var(--space-2);
+  }
+
+  .replay-bar .btn-small {
+    height: 44px;
   }
 
   /* In the place of the station sheet, so the scene stays as free as before. */
@@ -2763,7 +2813,7 @@ html[data-tour='6'] .cam-views {
  */
 .toast-stack {
   position: absolute;
-  top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  top: var(--scene-top);
   left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
   right: calc(var(--dock-w, 52px) + var(--space-3));
   bottom: calc(var(--disclaimer-h, 32px) + var(--strip-h, 0px) + var(--space-3));
@@ -2883,14 +2933,14 @@ html[data-tour='6'] .cam-views {
 /* No room for the guided tour's card beside the toasts: they go under it. */
 @media (width >= 600px) and (width < 1280px) {
   html[data-tour] .toast-stack {
-    top: calc(var(--hud-top-h, 52px) + var(--tour-h, 0px) + 2 * var(--space-3));
+    top: calc(var(--scene-top) + var(--tour-h, 0px) + var(--space-3));
   }
 }
 
 @media (width < 600px) {
   .toast-stack {
     /* Bounded by header and sheet like on desktop: a tall sheet leaves no room, and the toasts wait in the bell. */
-    top: calc(var(--hud-top-h, 52px) + var(--space-2));
+    top: calc(var(--scene-top) - var(--space-1));
     /* The toolbar sits top-left on phones; a tall sheet can bring the toasts up beside it. */
     left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-2));
     right: var(--space-3);
@@ -2900,7 +2950,7 @@ html[data-tour='6'] .cam-views {
 
   .placeholder-chip,
   .late-chip {
-    top: calc(var(--hud-top-h, 52px) + var(--space-3));
+    top: var(--scene-top);
     right: var(--space-3);
     bottom: auto;
   }

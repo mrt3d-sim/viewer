@@ -18,6 +18,7 @@ const base: AppConfig = {
   capture: false,
   pmFixture: false,
   focus: null,
+  replay: null,
 };
 
 function Probe({ config, store }: { config: AppConfig; store: ReturnType<typeof createStationStore> }) {
@@ -75,7 +76,7 @@ describe('useDataSource', () => {
     render(<Probe config={{ ...base, mockMode: true }} store={store} />);
     await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
     expect(String(warn.mock.calls[0]?.[1])).toContain('404');
-    expect(store.getState()).toEqual({ station: null, connection: 'mock' });
+    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: null });
     warn.mockRestore();
   });
 });

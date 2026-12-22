@@ -17,6 +17,8 @@ export interface AppConfig {
   pmFixture: boolean;
   /** `?focus=<facility id | train id>`: the object to fly to after loading. Only id-shaped; not yet known to exist. */
   focus: string | null;
+  /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at, or real time ('off'). Null: the viewer chooses at the first snapshot. */
+  replay: number | 'off' | null;
 }
 
 const DEFAULT_API = 'http://localhost:8080';
@@ -43,10 +45,19 @@ function parseFocus(search: string): string | null {
   return /^[A-Z0-9-]{1,32}$/.test(raw) ? raw : null;
 }
 
+/** Anything but `off` and whole seconds is as if absent. */
+function parseReplay(search: string): AppConfig['replay'] {
+  const raw = new URLSearchParams(search).get('replay') ?? '';
+  if (raw === 'off') return raw;
+  return /^\d{1,11}$/.test(raw) ? Number(raw) : null;
+}
+
 export function readConfig(env: Record<string, string | undefined>, search: string): AppConfig {
   const apiBaseUrl = nonEmpty(env['VITE_API_BASE_URL'], DEFAULT_API);
   const capture = new URLSearchParams(search).get('capture') === '1';
   const mockMode = env['VITE_MOCK_MODE'] === 'true';
+  // The capture orbit always starts from the overview (decision 75).
+  const focus = capture ? null : parseFocus(search);
   return {
     apiBaseUrl,
     wsUrl: nonEmpty(env['VITE_WS_URL'], deriveWsUrl(apiBaseUrl)),
@@ -59,15 +70,17 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     testHooks: new URLSearchParams(search).get('testHooks') === '1',
     capture,
     pmFixture: new URLSearchParams(search).get('fixture') === 'pm',
-    // The capture orbit always starts from the overview (decision 75).
-    focus: capture ? null : parseFocus(search),
+    focus,
+    // An object somebody links to is one of the live station.
+    replay: capture ? 'off' : (parseReplay(search) ?? (focus ? 'off' : null)),
   };
 }
 
-/** A link to another app (web, dashboard). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. */
-export function appUrl(base: string, theme: 'light' | 'dark' | 'system', lang: Lang): string {
+/** A link to another app (web, dashboard). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. `replay` too when the link must show what is on screen here. */
+export function appUrl(base: string, theme: 'light' | 'dark' | 'system', lang: Lang, replay?: string | undefined): string {
   const url = new URL(base, location.href);
   url.searchParams.set('theme', theme);
   url.searchParams.set('lang', lang);
+  if (replay) url.searchParams.set('replay', replay);
   return url.toString();
 }

@@ -1,7 +1,7 @@
 import type { StreamMessage } from '../contracts/types';
 import type { StationStore } from '../state/store';
 import type { DataSource } from './dataSource';
-import { parseStreamMessage } from './streamMessage';
+import { parseMessages } from './streamMessage';
 
 /** Playback that falls further behind than this (hidden tab, sleep) resumes from where it is. */
 const MAX_LAG_MS = 2000;
@@ -54,11 +54,7 @@ export function createFixtureSource(o: {
       o.load().then(
         (text) => {
           if (!running) return;
-          const messages = text
-            .split('\n')
-            .filter((line) => line.trim() !== '')
-            .map(parseStreamMessage)
-            .filter((m): m is StreamMessage => m !== null);
+          const messages = parseMessages(text);
           if (messages.length === 0) {
             console.warn('mock fixture has no valid messages');
             return;

@@ -161,6 +161,7 @@ export function occupancyBufferFor(store: StationStore): OccupancyBuffer {
   const record = () => {
     const s = store.getState().station?.snapshot;
     if (s) recordRuns(buf, s);
+    else Object.assign(buf, createOccupancyBuffer());
   };
   record();
   store.subscribe(record);

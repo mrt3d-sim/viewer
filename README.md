@@ -14,9 +14,10 @@ A web page that shows one underground metro station in 3D: the street entrances,
 platform, with trains arriving, opening their doors and leaving on both tracks. Crowds on the platform grow
 and shrink with the simulated passengers, and broken escalators or lifts are marked in the scene. Click a
 train, a platform or a facility to see its live numbers. Everything comes from a simulation; nothing is
-connected to a real operator. On the first visit a short guided tour leads from the entrance down to the
-platform. In the system it is one of two live front ends (with the dashboard), fed by the simulator through
-the api; see the organisation page https://github.com/mrt3d-sim.
+connected to a real operator. The station keeps Jakarta time, so at a quiet hour or at night a visitor sees a
+recording of the morning peak instead, with a bar that says so and leads to real time. On the first visit a short
+guided tour goes from the entrance to the platform and round the station. In the system it is one of two live
+front ends (with the dashboard), fed by the simulator through the api; see the organisation page https://github.com/mrt3d-sim.
 
 | The whole station, afternoon (light theme) | Street entrance at dusk (dark theme) |
 |---|---|
@@ -47,6 +48,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
   (port 5173). These links work only while those apps run too.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the recording at 10x; the "Rekaman" popover shows the rate.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
+- Live site: `/?replay=off` always shows real time, `/?replay=<unix seconds>` always the recording of the peak hour.
 - Deep link: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`.
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
 - No sign-in here: everybody sees the whole live station, and there is nothing on the page that needs an account. The one

@@ -48,6 +48,7 @@ bash ../platform/scripts/check-secrets.sh .   # run before every commit
 popups work). Must run alone from a fresh clone (NFR-17). Real mode connects to the api on :8080 and
 auto-reconnects, resyncing from the snapshot (VIEW-14). `VITE_AUTH_URL` names the auth service,
 asked only whether the shared session holds `sim.control` for "back to real time"; empty: that control is never there.
+At a quiet hour the live build plays the same recording instead of the stream (`src/source/siteSource.ts`, `?replay=`, docs/notes.md).
 
 ## Rules
 

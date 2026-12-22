@@ -203,6 +203,8 @@
   "hud.clock": "Clock {time} WIB, {mode}",
   "mode.recording": "Recording",
   "mode.recording.body": "Data is replayed from a recording at {speed}, without the simulator. The clock shows the time inside the recording, and simulation controls are off.",
+  "mode.peak": "Peak-hour recording",
+  "mode.peak.body": "This is a recording of the morning peak: a weekday from 06:55 to 07:50, played in a loop at {speed}. The clock shows the time inside the recording. The button “See real time” above the picture takes you to how the station is now.",
   "mode.golive": "For live simulation, start the simulator and the api, then open the viewer without recording mode (pnpm dev).",
   "mode.paused": "Paused",
   "mode.paused.body": "The simulation is paused, so the clock stands still.",
@@ -213,6 +215,10 @@
   "mode.return": "Return to real time",
   "mode.return.ack": "Return to real time accepted",
   "mode.note": "All data is simulated, not operational data.",
+  "replay.on": "Peak-hour recording · weekday",
+  "replay.quiet": "The station is quiet now",
+  "replay.to_live": "See real time",
+  "replay.to_peak": "See the peak hour",
   "control.timeout": "No response from the simulator",
   "control.unreachable": "API unreachable",
   "control.replay_mode": "Controls are off in recording mode",
@@ -248,7 +254,7 @@
   "tour.4.title": "Choose a train or a facility",
   "tour.4.body": "Trains, gates, lifts, stairs and escalators can be chosen in the picture; one is open as an example. The same list is in the station panel.",
   "tour.5.title": "Clock and mode",
-  "tour.5.body": "This is simulation time, not always the time now. Press it to see the mode and the speed; both are set from the dashboard.",
+  "tour.5.body": "You see the station in real time or as a recording of the peak hour, and this clock follows it. Press the clock to see which one, and what it means.",
   "tour.6.title": "Change the view",
   "tour.6.body": "The Views menu takes you to the entrances, the concourse, the platform or inside a train. Open this tour again from Help, the last button in this column."
 }

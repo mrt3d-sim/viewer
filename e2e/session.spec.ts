@@ -139,12 +139,13 @@ for (const viewport of [
       await page.keyboard.press('Tab');
       await expect(action).toBeFocused();
       sockets.at(-1)!.send(REALTIME);
-      await expect(page.locator('.mode-chip')).toHaveCount(0);
+      await expect(action).toHaveCount(0);
       await expect(page.locator('.clock')).toBeFocused();
       await expect(dialog).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
-      await expect(page.locator('.clock')).toBeFocused();
+      await expect(chip).toHaveText('Waktu nyata');
+      await expect(chip).toBeFocused();
     });
 
     test('axe on the popover and the header, in both themes', async ({ page }) => {

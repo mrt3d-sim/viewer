@@ -8,6 +8,7 @@ import { CameraToolbar } from './CameraToolbar';
 import { DisclaimerBar } from './DisclaimerBar';
 import { Header } from './Header';
 import { ModePopoverProvider } from './ModePopover';
+import { ReplayBar } from './ReplayBar';
 import { OccupancyStrip } from '../strip/OccupancyStrip';
 import { PHONE_QUERY, useMedia } from './useMedia';
 
@@ -20,6 +21,8 @@ export function Hud({
   onFly,
   onDock,
   onRetry,
+  onLive,
+  onPeak,
   tour,
 }: {
   config: AppConfig;
@@ -30,6 +33,8 @@ export function Hud({
   onFly(target: SelectionTarget): void;
   onDock?: (x: number, y: number) => void;
   onRetry?: () => void;
+  onLive(): void;
+  onPeak(): void;
   tour: { open: boolean; start(): void; close(): void; onStep(step: TourStep): void };
 }) {
   /** Below 600 px the strip is a compact row inside the bottom sheet. */
@@ -40,6 +45,7 @@ export function Hud({
     <ModePopoverProvider>
       <Header config={config} onFly={onFly} onRetry={onRetry} />
       <div className="hud">
+        <ReplayBar config={config} onLive={onLive} onPeak={onPeak} />
         {tour.open ? <Tour onStep={tour.onStep} onClose={tour.close} /> : null}
         <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} onTour={tour.start} />
         {phone ? null : <OccupancyStrip />}

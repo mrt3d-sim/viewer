@@ -6,7 +6,7 @@ import { makeDelta, makeSnapshot } from './testMessages';
 
 describe('station store', () => {
   it('starts empty and connecting', () => {
-    expect(createStationStore().getState()).toEqual({ station: null, connection: 'connecting' });
+    expect(createStationStore().getState()).toEqual({ station: null, connection: 'connecting', replay: null });
   });
 
   it('subscribe fires on receive and setConnection', () => {
@@ -21,6 +21,17 @@ describe('station store', () => {
     off();
     store.setConnection('disconnected');
     expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('restart leaves nothing of the old world, and tells every reader', () => {
+    const store = createStationStore();
+    store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
+    const version = store.getVersion();
+    store.restart(1000);
+    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: 1000 });
+    expect(store.getVersion()).toBeGreaterThan(version);
+    store.restart(null);
+    expect(store.getState()).toEqual({ station: null, connection: 'connecting', replay: null });
   });
 
   it('does not notify on dropped or gap, keeps last good state', () => {

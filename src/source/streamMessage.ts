@@ -12,3 +12,11 @@ export function parseStreamMessage(raw: unknown): StreamMessage | null {
   const type = (value as { type?: unknown }).type;
   return type === 'snapshot' || type === 'delta' ? (value as StreamMessage) : null;
 }
+
+/** The messages of a recording, one per line. */
+export function parseMessages(text: string): StreamMessage[] {
+  return text
+    .split('\n')
+    .map(parseStreamMessage)
+    .filter((m): m is StreamMessage => m !== null);
+}

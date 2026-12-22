@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { Schemas, Snapshot } from '../src/contracts/types';
 import { expect, gotoViewer, serveFixture, setLang, snapshotAt, test, waitScene } from './helpers';
 
-// Decisions 111, 113: one clock (the stream's sim_time) that opens the popover, a chip only when it is not real time.
+// Decisions 111, 113: one clock (the stream's sim_time) that opens the popover, a chip that names the mode.
 
 const BASE = snapshotAt('07:16:30');
 const at = (clock: Partial<Schemas['Clock']>, over: Partial<Snapshot> = {}): Snapshot => ({ ...BASE, clock: { ...BASE.clock, ...clock }, ...over });
@@ -37,13 +37,13 @@ for (const viewport of [
       ['paused', at({ mode: 'simulated', paused: true }), 'Dijeda'],
       ['simulated', SIMULATED, 'Simulasi 10×'],
       ['simulated at 1×', at({ mode: 'simulated' }), 'Simulasi 1×'],
-      ['real time', REALTIME, null],
+      ['real time', REALTIME, 'Waktu nyata'],
     ] as const) {
-      test(`${name}: one clock, ${chip ?? 'no chip'}`, async ({ page }) => {
+      test(`${name}: one clock, ${chip}`, async ({ page }) => {
         await open(page, state);
         await expect(page.locator('.clock-sim')).toHaveText('07.16.30 WIB');
-        await expect(page.locator('.clock')).toHaveAttribute('aria-label', `Jam 07.16 WIB, ${chip ?? 'Waktu nyata'}`);
-        await expect(page.locator('.mode-label:visible')).toHaveText(chip === null ? [] : [chip]);
+        await expect(page.locator('.clock')).toHaveAttribute('aria-label', `Jam 07.16 WIB, ${chip}`);
+        await expect(page.locator('.mode-label:visible')).toHaveText(chip);
         await expect(page.locator('.station-panel .panel-daytype')).toHaveText('Hari kerja');
       });
     }

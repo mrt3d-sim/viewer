@@ -15,7 +15,8 @@ point to documents in the private companion repo `platform` (members only).
   recorded number shows which mode produced it.
 - `PW_MOCK_PORT` (default 4175, not the 5174 of a running viewer) moves the mock preview to a free port. No run reuses a
   server that it did not start. `session.spec.ts` runs against a second build without mock mode on `PW_LIVE_PORT`
-  (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in place of auth and the api's control endpoint.
+  (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in place of auth and the api's control endpoint; `replay.spec.ts`
+  runs there too.
 - `E2E_BUILD_DIR` (default `dist`) is the build and preview directory of the e2e web server (the second build gets the
   same path with `-live` after it) and `E2E_OUTPUT_DIR` (default `./test-results/e2e`) is Playwright's output
   directory. Playwright empties its output directory at the start of a run; Vite does not empty a build directory
@@ -23,6 +24,27 @@ point to documents in the private companion repo `platform` (members only).
   or `test-results/e2e-<name>` (output) inside the repo, or a path at least two levels below `/tmp` (`/private/tmp` on
   macOS) outside it, such as `/tmp/run1/build`. Empty values mean the default; everything else, and shell
   metacharacters, is refused before anything runs.
+
+## The peak-hour recording on the live site: `?replay=`
+
+A live build connects to the api as always. The first snapshot decides, once: in real time (`clock.mode` `realtime`) and at a
+quiet hour the viewer closes the stream and plays `public/mock/bhi-weekday-am-peak.ndjson` (`src/source/siteSource.ts`). Busy is
+a weekday from 07:00 to 09:00, or an active incident (`isBusy`); everything else is quiet, closed hours included. A demo that
+somebody gives (`simulated`) always stays live, and so does a page whose recording does not load.
+
+| `replay` | Shows |
+|---|---|
+| absent | The rule above; with `?focus=` real time, with `?capture=1` always real time |
+| `off` | Real time at any hour |
+| `<unix seconds>` | The recording. The number is when its first message would have played: the place in it is (now − number) mod 3301 s, at 1x. Every tab with the same number shows the same second, in the dashboard too |
+
+- Anything else counts as absent. The parameter stays in the address bar; the button of the bar rewrites it.
+- The bar at the top of the scene names the recording, or says that the station is quiet or closed, and leads to the other one.
+  In a busy hour of real time there is none. The link to the dashboard carries `replay` for what is on screen.
+- Without a number the recording starts at 07:22:30, when TS-16 has just opened its doors, and waits there until the loading
+  screen is gone. All messages before that moment are applied first, so the chart and the key figures have their history.
+- A change of source empties the store (`restart`): nothing of the other world stays in the chart, figures, alerts or toasts.
+- Mock mode (`VITE_MOCK_MODE`) has none of this: no bar, no `replay`.
 
 ## Deep link: `?focus=<facility id | train id>`
 
@@ -167,14 +189,14 @@ public source.
 | Splash | Played on every load (it is the loading screen): `intro`, then `loop` until the first view is ready, a 200 ms fade, then the fly-in. No time limit, not skippable. Reduced motion: frame 72 plus progress bar | DESIGN "Splash" Duration (viewer) row |
 | Assets absent | Manifest answers 404 or is not valid: placeholder scene (same IDs), console warning, test hook `assetsMode: 'placeholder'` | NFR-17 fresh clone |
 | Facilities | The 20 IDs of contract 0.2.0: 6 escalators (ESC-C1..C4, ESC-P1..P2), 7 stairs (STR-C1..C4, STR-P1..P3), 3 lifts (LFT-1..3), 2 ticket gate lines, 2 sets of screen doors; Entrance C's stair has no ID. Manifest props `escalator` (ESC-P), `escalator-concourse` (ESC-C), `lift` (LFT-1, door side −X by the anchor's −90°) and `lift-street` (LFT-2, LFT-3). Lift cars stay at the lower landing. Entrances are part of the shell (layout v2); positions `assumption` until the owner site check. Placeholder mode draws primitives in the same convention | assets README "Manifest contract" |
-| Alert toasts | `toastQueue` raises a toast again when a cleared alert becomes active again | VIEW-10 alerts; a repeat incident must be visible |
+| Alert toasts | `toastQueue` raises a toast again when a cleared alert becomes active again. An alert already over when the viewer first sees it (the history of a recording) goes to the bell only | VIEW-10 alerts; a repeat incident must be visible |
 | Reduced motion | Escalator steps and handrails stop under reduced motion | `prefers-reduced-motion` |
 | Escalator handrails | Each escalator scrolls its own copy of the `-handrails` base-colour map along U at `STEP_SPEED_MPS × uPerMetre` (node extras), in step with the steps; both stop when the escalator is out of service. Steps are one instanced mesh per escalator, inside its prop, so the outage glow and the selection outline include them | assets README escalator handrails, VIEW-09 |
 | Outage markers | Depth-tested: walls, slabs and props hide a marker (owner review). Escalators and stairs carry it 3 m above the lower landing, 1.5 m in from the end, not over the truss; other facilities over their box centre. The `Insiden` view frames the demo incident (ESC-P2) and its toast flies there | owner review |
 | Crowd rings | The crowd-level ring under each platform figure shows only while that platform is selected, thin and at 55 % opacity; the crowd labels always carry the level | owner review |
 | Mirrors | `SHELL-mirrors` reflect one 256² cube capture from inside the partition (x 11.9, eye height), taken once on the first solid frame after the whole station is here, with trains, markers, the partition and the mirrors hidden | assets handoff 2026-12-16, NFR-01 |
 | Interior clear colour | Inside the shell the clear colour is `mat.wall-white`; the cutaway keeps the page colour. `shell.glb` positions are quantized per mesh (~5 mm steps over the 324 m passages), so shared corners can leave sub-pixel cracks that otherwise read as dark lines (owner review) | assets dist `KHR_mesh_quantization` |
-| HUD clock | One clock, the stream's `sim_time` as `07.08.58 WIB` / `07:08:58 WIB`; the viewer never reads the device clock. A chip says when it is not real time (`Rekaman`, `Dijeda`, `Simulasi N×`); N is the rate on screen: the simulation multiplier, times `mockRate` in a recording | DESIGN "Clock" |
+| HUD clock | One clock, the stream's `sim_time` as `07.08.58 WIB` / `07:08:58 WIB`; the viewer never reads the device clock. A chip always names the mode (`Waktu nyata`, `Rekaman jam sibuk`, `Rekaman` in mock mode, `Dijeda`, `Simulasi N×`); N is the rate on screen: the simulation multiplier, times `mockRate` in a recording | DESIGN "Clock" |
 | Side-by-side window | From 720 px wide the viewer is supported beside the dashboard (an exception to NFR-20's 1280 px floor). Below an aspect of 16:10 the vertical field of view widens so that the presets keep what 1280×800 shows from side to side (86° at 720×900, at most 100°). The header stays one row: the station name goes below 1200 px, the wordmark below 900 px | PRD Demo script steps 3–6 |
 | Platform camera pose | Eye (−45, 1.8, 3.5), target (−31, 1, −1): the foot of the escalator group, from the assets layout v2 phase 1 report "Suggested camera targets". Other presets (concourse, entrances A, B, E) come from the same report; scissors is `proposed`. Owner review: paid area = the GATE-1 line with its wide gate; entrances C, D and F re-aimed at their passage and stair or escalator; `Insiden`, `Bangku peron`, `Lift & kursi roda` and `Gate lebar` added (`assumption`). Layout v2 phase 2: entrances C, E and F, `Insiden` and `Bangku peron` re-aimed at the moved stairs, lift and escalators (`assumption`) | assets layout v2 report, VIEW-11 |
 | Overview cutaway | Overview eye (−150, 60, 55), target (−56.8, 6, 0). `SHELL-baffles`, `SHELL-concourse-ceiling`, `SHELL-platform-ceiling`, `SHELL-led-strips`, `SHELL-passage-ceiling` and `SHELL-street` are hidden; `SHELL-concourse-floor`, `SHELL-concourse-walls`, `SHELL-platform-walls`, `SHELL-passage-floor`, `SHELL-passage-walls`, `SHELL-wells` and `SHELL-tactile` are at opacity 0.12 without depth write. It is on for every flight and while the eye is outside the two levels; inside the concourse or platform level the shell is solid. Hidden and ghosted parts do not block picking, nor do the thin rails of `SHELL-steel` in any view. Escalators and stairs pick on their side profile, not their whole box. The railings round the voids and street wells (in `SHELL-steel` and `SHELL-glass`) are left out too, the stairs keep their handrails and balustrades | owner review; picking must work in it |
