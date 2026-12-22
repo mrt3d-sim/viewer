@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode, type OutlineEffect } from 'postprocessing';
 import { useCallback, useRef } from 'react';
-import { Vector3, type Mesh, type Object3D } from 'three';
+import { Vector3, type Mesh, type Object3D, type ShaderMaterial } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { insideBox } from '../trains/trackMath';
@@ -66,6 +66,11 @@ function seeThroughGhosts(fx: OutlineEffect): () => void {
   };
 }
 
+/** The mask of the outlined meshes is a material of its own, which leaves out the renderer's clipping planes unless told not to. */
+export function cutWithFloor(fx: OutlineEffect): void {
+  (fx as unknown as { maskPass: { overrideMaterial: ShaderMaterial } }).maskPass.overrideMaterial.clipping = true;
+}
+
 /**
  * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
  * get the dim OUTLINE_HIDDEN_COLOR. The selection is synced per frame (moving cars enter/leave the box). The composer
@@ -81,6 +86,7 @@ export function SelectionOutline() {
   const attach = useCallback((fx: OutlineEffect | null) => {
     if (!fx) return;
     effect.current = fx;
+    cutWithFloor(fx);
     const undo = seeThroughGhosts(fx);
     return () => {
       effect.current = null;

@@ -81,7 +81,6 @@ with faint floors, as before.
   An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
   closes; in such a low window also while the tour is open.
-- Known limit: the outline of a chosen escalator or stair shows its whole length, also over the cut.
 
 ## Help: the guided tour and the keyboard shortcuts
 
