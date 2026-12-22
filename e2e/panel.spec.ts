@@ -28,6 +28,8 @@ test.describe('station panel at 1280x800', () => {
     await expect(page.locator(panel)).toHaveAttribute('data-expanded', 'true');
     const box = (await page.locator(panel).boundingBox())!;
     expect(1280 - box.x, 'panel and its margin').toBeLessThanOrEqual(1280 * 0.3);
+    const strip = (await page.locator('.occupancy-strip').boundingBox())!;
+    expect(box.x - strip.x - strip.width, 'the strip keeps the 12 px gap though the panel slid in').toBeCloseTo(12, 0);
     for (const name of [/^Stasiun/, /^Kereta/, /^Fasilitas/, /^Insiden/]) await expect(page.getByRole('tab', { name })).toBeVisible();
     // DESIGN glossary labels; the on-time assumption is labelled in the figure's note.
     await expect(page.locator('.kpi-label')).toHaveText(['Orang di peron', 'Berangkat/jam', 'Tepat waktu']);

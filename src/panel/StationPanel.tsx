@@ -71,12 +71,12 @@ function useDockWidth(ref: RefObject<HTMLElement | null>, expanded: boolean, onD
     const root = document.documentElement;
     const docked = typeof window.matchMedia === 'function' ? window.matchMedia(DOCK_QUERY) : null;
     const write = (): void => {
-      const r = el.getBoundingClientRect();
       if (sheet) {
-        onDock(0, Math.round(Math.min(r.height, window.innerHeight * 0.4) / 2));
+        onDock(0, Math.round(Math.min(el.getBoundingClientRect().height, window.innerHeight * 0.4) / 2));
         return;
       }
-      const w = Math.max(0, Math.ceil(window.innerWidth - r.left));
+      // Its settled place: the offset leaves out the transform it slides in with.
+      const w = Math.max(0, window.innerWidth - el.offsetLeft);
       root.style.setProperty('--dock-w', `${w}px`);
       onDock(expanded && (docked?.matches ?? true) ? w / 2 : 0, 0);
     };
