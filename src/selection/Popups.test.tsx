@@ -55,13 +55,13 @@ describe('Popups', () => {
     const { store, selection } = mount();
     act(() => selection.dispatch({ type: 'open', target: { kind: 'train', id: 'TS-07' } }));
     expect(screen.getByRole('heading', { name: 'Kereta TS-07' })).toBeTruthy();
-    expect(screen.getByText('40 %')).toBeTruthy();
+    const cell = screen.getByText('Muatan').nextElementSibling!;
+    expect(cell.textContent).toBe('40 %');
     act(() => {
       store.receive(makeDelta(101, { trains: [train({ load: 0.55 })] }));
     });
-    const cell = screen.getByText('55 %');
-    expect(cell.closest('[data-changed]')?.getAttribute('data-changed')).toBe('true');
-    expect(screen.queryByText('40 %')).toBeNull();
+    expect(cell.textContent).toBe('55 %');
+    expect(cell.getAttribute('data-changed')).toBe('true');
     expect(screen.getAllByRole('heading')).toHaveLength(1);
   });
 

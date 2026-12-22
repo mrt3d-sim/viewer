@@ -76,7 +76,7 @@ for (const viewport of [
       await expect(page.getByRole('region', { name: 'Keberangkatan berikutnya' })).toContainText('Stasiun tutup');
       await expect(page.locator('.station-panel .status-badge').first()).toHaveText('Stasiun tutup');
       await expect(page.locator('.toast, .panel-stale, [role="alert"]')).toHaveCount(0);
-      if (phone) await expect(page.getByText('Menunggu di peron')).toHaveCount(1);
+      if (phone) await expect(page.getByText('Orang di peron')).toHaveCount(1);
     });
 
     test('strip labels neither overlap nor leave the plot (G1, G4)', async ({ page }) => {

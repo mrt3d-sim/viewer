@@ -108,12 +108,12 @@ describe('StationPanel', () => {
     });
   });
 
-  it('phone sheet: "Menunggu di peron" shows once, in the peek row (G2)', () => {
+  it('phone sheet: "Orang di peron" shows once, in the peek row (G2)', () => {
     vi.stubGlobal('matchMedia', PHONE);
     localStorage.setItem('sheet', 'half');
     mount(CLOSED);
     expect(document.querySelector('.bottom-sheet')).not.toBeNull();
-    expect(screen.getAllByText('Menunggu di peron')).toHaveLength(1);
+    expect(screen.getAllByText('Orang di peron')).toHaveLength(1);
     expect(screen.getByText('Berangkat/jam')).toBeTruthy();
     vi.unstubAllGlobals();
   });

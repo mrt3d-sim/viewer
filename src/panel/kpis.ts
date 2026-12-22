@@ -3,31 +3,29 @@ import { facilityMeta } from '../selection/facilities';
 import { near, rebuilt, seconds } from '../state/simTime';
 import type { StationStore } from '../state/store';
 
-/** DESIGN "KPI card": waiting delta over a client 15-minute rolling buffer. */
-export const DELTA_S = 15 * 60;
 export const HOUR_S = 60 * 60;
 /** Decision 106 (`assumption`): a departure within ±60 s of its schedule is on time. */
 export const ON_TIME_S = 60;
+/** People one platform side holds at crowding 1.0: `assumption`, simulator `internal/config/assumptions.json` `platform_capacity`. */
+const PLATFORM_CAPACITY = 100;
 
-/** Client-side history the snapshot does not keep: departures for an hour, waiting totals for the delta. */
+/** Client-side history the snapshot does not keep: the departures of an hour. */
 export interface KpiBuffer {
   departures: Map<string, Departure>;
-  waiting: { t: number; n: number }[];
-  /** Earliest sim time the buffer has seen, from samples or the oldest departure it was given. */
+  /** The last sim time on a time line that counts on past midnight. */
+  last: number | null;
+  /** Earliest sim time the buffer has seen, its own or that of the oldest departure it was given. */
   since: number | null;
   prev: Snapshot | null;
 }
 
 export function createKpiBuffer(): KpiBuffer {
-  return { departures: new Map(), waiting: [], since: null, prev: null };
+  return { departures: new Map(), last: null, since: null, prev: null };
 }
-
-const waitingOf = (s: Snapshot): number => s.platforms.reduce((sum, p) => sum + p.waiting, 0);
 
 /** The snapshot's time on the buffer's time line. */
 function nowOn(buf: KpiBuffer, s: Snapshot): number {
-  const last = buf.waiting.at(-1)?.t;
-  return last === undefined ? seconds(s.sim_time) : near(s.sim_time, last);
+  return buf.last === null ? seconds(s.sim_time) : near(s.sim_time, buf.last);
 }
 
 /** Adds one store state, on a time line that counts on past midnight; a rebuilt clock starts a new buffer. */
@@ -35,22 +33,20 @@ export function recordKpis(buf: KpiBuffer, s: Snapshot): void {
   if (buf.prev && rebuilt(buf.prev, s)) Object.assign(buf, createKpiBuffer());
   buf.prev = s;
   const now = nowOn(buf, s);
+  buf.last = now;
   for (const d of s.recent_departures) {
     buf.departures.set(`${d.train_id}|${d.scheduled}`, d);
     buf.since = Math.min(buf.since ?? now, near(d.actual, now));
   }
   buf.since ??= now;
-  if (buf.waiting.at(-1)?.t !== now) buf.waiting.push({ t: now, n: waitingOf(s) });
-  while (buf.waiting.length > 1 && buf.waiting[1]!.t <= now - DELTA_S) buf.waiting.shift();
   for (const [k, d] of buf.departures) if (near(d.actual, now) <= now - HOUR_S && near(d.scheduled, now) <= now - HOUR_S) buf.departures.delete(k);
 }
 
 export interface Kpis {
+  /** On both platform sides, from the crowding (decision 462). */
+  people: number;
+  /** Those of them who wait for a train; the others have just got off. */
   waiting: number;
-  /** Change against 15 minutes ago; null until the buffer covers that long. */
-  waitingDelta: number | null;
-  /** Sim time the delta becomes available; null once it is (or before any sample). */
-  deltaFrom: number | null;
   departed: number;
   scheduled: number;
   onTime: number;
@@ -69,12 +65,9 @@ export function kpis(buf: KpiBuffer, s: Snapshot): Kpis {
   const departed = deps.filter((d) => inHour(d.actual));
   const done = new Set(deps.map((d) => `${d.train_id}|${d.scheduled}`));
   const overdue = s.trains.filter((t) => inHour(t.scheduled_departure) && t.state !== 'departed' && !done.has(`${t.id}|${t.scheduled_departure}`));
-  const base = buf.waiting[0];
-  const waiting = waitingOf(s);
   return {
-    waiting,
-    waitingDelta: base && base.t <= now - DELTA_S ? waiting - base.n : null,
-    deltaFrom: base && base.t > now - DELTA_S ? base.t + DELTA_S : null,
+    people: s.platforms.reduce((sum, p) => sum + Math.round(p.occupancy * PLATFORM_CAPACITY), 0),
+    waiting: s.platforms.reduce((sum, p) => sum + p.waiting, 0),
     departed: departed.length,
     scheduled: deps.filter((d) => inHour(d.scheduled)).length + overdue.length,
     onTime: departed.filter((d) => Math.abs(near(d.actual, now) - near(d.scheduled, now)) <= ON_TIME_S).length,

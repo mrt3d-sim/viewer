@@ -144,7 +144,7 @@ export function ModePopover({ config, onRetry }: { config: AppConfig; onRetry?: 
       {clock ? (
         <dl className="mode-facts">
           <dt>{t('mode.speed')}</dt>
-          <dd>{kind === 'paused' ? label : rate}</dd>
+          <dd className={kind === 'paused' ? undefined : 'num'}>{kind === 'paused' ? label : rate}</dd>
           <dt>{t('mode.daytype')}</dt>
           <dd>{t(`daytype.${clock.day_type}`)}</dd>
         </dl>

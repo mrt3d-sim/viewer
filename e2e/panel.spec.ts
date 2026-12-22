@@ -30,7 +30,7 @@ test.describe('station panel at 1280x800', () => {
     expect(1280 - box.x, 'panel and its margin').toBeLessThanOrEqual(1280 * 0.3);
     for (const name of [/^Stasiun/, /^Kereta/, /^Fasilitas/, /^Insiden/]) await expect(page.getByRole('tab', { name })).toBeVisible();
     // DESIGN glossary labels; the on-time assumption is labelled in the figure's note.
-    await expect(page.locator('.kpi-label')).toHaveText(['Menunggu di peron', 'Berangkat/jam', 'Tepat waktu (±60 dtk)']);
+    await expect(page.locator('.kpi-label')).toHaveText(['Orang di peron', 'Berangkat/jam', 'Tepat waktu']);
     await expect(page.locator('.kpi-note').nth(2)).toContainText('asumsi');
 
     // By keyboard: focus follows the toggle from one state to the other.

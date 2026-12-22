@@ -40,7 +40,7 @@ export function LateChip({ files, failed, onRetry }: { files: StationFiles; fail
           {t('error.retry')}
         </button>
       ) : (
-        <span className="late-chip-pct" aria-hidden="true">
+        <span className="late-chip-pct num" aria-hidden="true">
           {pct} %
         </span>
       )}

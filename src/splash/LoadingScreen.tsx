@@ -95,7 +95,7 @@ export function LoadingScreen({ step, progress, ready, failed, reducedMotion, on
             </div>
             <p className="splash-progress-text">
               {/* Announced when the step changes; the figure is read from the bar. */}
-              <span role="status">{text}</span> <span aria-hidden="true">{pct} %</span>
+              <span role="status">{text}</span> <span className="splash-pct num" aria-hidden="true">{pct} %</span>
             </p>
             <div className="splash-progress" role="progressbar" aria-label={text} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
               <div className="splash-progress-fill" style={{ width: `${pct}%` }} />

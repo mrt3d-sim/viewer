@@ -18,12 +18,13 @@ const TRACKS: Track[] = [1, 2];
 /** Redrawn per sim tick at most four times a second (DESIGN perf rule: never per frame). */
 const STRIP_MS = 250;
 const AXIS_H = 15;
-/** Text needs this much of a block to sit inside it. */
-const LABEL_MIN_W = 40;
 const GRID_S = 5 * 60;
-/** Widths of the 12 px labels per character, condensed and normal: `shortcut: estimated, measure the text if a label font changes`. */
-const CHAR_W = 5.8;
-const CHAR_W_NORMAL = 6.8;
+/** Widths of the 12 px labels per character, figures (one width) and words: `shortcut: estimated, measure the text if a label font changes`. */
+const CHAR_W = 6.9;
+const CHAR_W_TEXT = 6.6;
+/** A train id sits inside its block when this much is left around it. */
+const LABEL_PAD = 4;
+const labelW = (text: string): number => text.length * CHAR_W + 2 * LABEL_PAD;
 
 function initialOpen(): boolean {
   try {
@@ -63,15 +64,17 @@ function Graph({ m, w, h, compact }: { m: StripModel; w: number; h: number; comp
   const rowH = (h - top - AXIS_H) / 2;
   const x = (s: number) => ((s - m.from) / (m.to - m.from)) * w;
   const y = (track: Track) => top + (track - 1) * rowH;
-  const block = rowH * 0.58;
+  const block = rowH * 0.7;
   const out: ReactNode[] = [];
 
+  /** On a phone two times five minutes apart would touch: every other line keeps its time. */
+  const labelS = x(m.from + GRID_S) < labelW('00.00') ? 2 * GRID_S : GRID_S;
   for (let g = Math.ceil(m.from / GRID_S) * GRID_S; g <= m.to; g += GRID_S) {
     out.push(<line key={`g${g}`} className="g-grid" x1={x(g)} x2={x(g)} y1={top - 4} y2={h - AXIS_H} />);
     const label = formatHm(g, lang);
     const half = (label.length * CHAR_W) / 2;
     // A label the plot edge would cut is left out (G4); its grid line stays.
-    if (x(g) < half || x(g) + half > w) continue;
+    if (g % labelS !== 0 || x(g) < half || x(g) + half > w) continue;
     out.push(
       <text key={`a${g}`} className="g-axis" x={x(g)} y={h - 4} textAnchor="middle">
         {label}
@@ -92,21 +95,21 @@ function Graph({ m, w, h, compact }: { m: StripModel; w: number; h: number; comp
       const ax = x(r.actArr);
       const aw = Math.max(2, x(actEnd) - ax);
       out.push(<rect key={`a${r.key}`} className="g-run" data-track={r.track} x={ax} y={Y} width={aw} height={block} rx={2} />);
-      if (r.actArr > r.schedArr) out.push(<rect key={`l${r.key}`} className="g-late" x={sx} y={Y + block + 2} width={ax - sx} height={3} />);
+      if (r.actArr > r.schedArr) out.push(<rect key={`l${r.key}`} className="g-late" x={sx} y={Y + block + 1} width={ax - sx} height={2} />);
       if (r.actDep !== null && r.actDep > r.schedDep) {
-        out.push(<rect key={`d${r.key}`} className="g-late" x={x(r.schedDep)} y={Y + block + 2} width={x(r.actDep) - x(r.schedDep)} height={3} />);
+        out.push(<rect key={`d${r.key}`} className="g-late" x={x(r.schedDep)} y={Y + block + 1} width={x(r.actDep) - x(r.schedDep)} height={2} />);
       }
       const lx = Math.max(ax, 0);
-      if (x(actEnd) - lx > LABEL_MIN_W) {
+      if (x(actEnd) - lx > labelW(r.train)) {
         out.push(
-          <text key={`i${r.key}`} className="g-id" x={lx + 4} y={Y + block / 2 + 4}>
+          <text key={`i${r.key}`} className="g-id" x={lx + LABEL_PAD} y={Y + block / 2 + 4}>
             {r.train}
           </text>,
         );
       }
-    } else if (x(r.schedDep) - Math.max(sx, 0) > LABEL_MIN_W) {
+    } else if (x(r.schedDep) - Math.max(sx, 0) > labelW(r.train)) {
       out.push(
-        <text key={`i${r.key}`} className="g-id-sched" x={Math.max(sx, 0) + 4} y={Y + block / 2 + 4}>
+        <text key={`i${r.key}`} className="g-id-sched" x={Math.max(sx, 0) + LABEL_PAD} y={Y + block / 2 + 4}>
           {r.train}
         </text>,
       );
@@ -118,8 +121,8 @@ function Graph({ m, w, h, compact }: { m: StripModel; w: number; h: number; comp
   const incidents = m.incidents.map((i) => ({ i, label: incidentLabel(t, i) }));
   const places = placeLabels({
     width: w,
-    now: { x: nx, w: nowLabel.length * CHAR_W_NORMAL },
-    incidents: incidents.map(({ i, label }) => ({ x: x(i.at), w: label.length * CHAR_W_NORMAL })),
+    now: { x: nx, w: nowLabel.length * CHAR_W },
+    incidents: incidents.map(({ i, label }) => ({ x: x(i.at), w: label.length * CHAR_W_TEXT })),
     headways: m.headways.map((hw) => ({ x: x(hw.at), w: formatHeadway(hw.s).length * CHAR_W })),
   });
   if (!compact) {
@@ -250,12 +253,6 @@ export function OccupancyStrip({ compact = false }: { compact?: boolean }) {
         <h2 id={`${id}-title`}>{t('strip.title')}</h2>
         {!compact && open ? (
           <ul className="strip-legend" aria-label={t('strip.legend')}>
-            {TRACKS.map((tr) => (
-              <li key={tr}>
-                <i className="series-swatch" data-track={tr} aria-hidden="true" />
-                {t('panel.track', { track: tr })}
-              </li>
-            ))}
             <li>
               <i className="lg-sched" aria-hidden="true" />
               {t('strip.legend.sched')}

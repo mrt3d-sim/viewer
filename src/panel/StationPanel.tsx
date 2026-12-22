@@ -5,11 +5,12 @@ import type { FacilityId, Snapshot, Train } from '../contracts/types';
 import { keyAction } from '../hud/keys';
 import { useShortcutsOn } from '../hud/shortcuts';
 import { StatusBadge } from '../hud/StatusBadge';
+import { Figures } from '../i18n/Figures';
 import { useI18n } from '../i18n/I18nProvider';
 import type { Translate } from '../i18n/message';
 import { resolveMsg } from '../i18n/message';
 import { facilityMeta, facilityNameMsg } from '../selection/facilities';
-import { formatDuration, formatHm, formatPercent } from '../selection/format';
+import { EMPTY, formatDuration, formatHm, formatPercent } from '../selection/format';
 import { HEADER_ICON } from '../selection/Popup';
 import { targetKey, type SelectionTarget } from '../selection/selection';
 import { useSelection } from '../selection/SelectionProvider';
@@ -431,23 +432,24 @@ type RowProps = (target: SelectionTarget) => { 'data-target': string; 'aria-pres
 function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typeof kpis>; row: RowProps; lang: string; phone: boolean }) {
   const { t } = useI18n();
   const next = nextDepartures(s);
-  const delta = k.waitingDelta;
   return (
     <>
       <dl className="kpis">
         {/* The sheet's peek row above already carries it (G2). */}
         {phone ? null : (
           <div className="kpi">
-            <dt className="kpi-label">{t('kpi.waiting')}</dt>
-            <dd className="kpi-value num">{k.waiting.toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB')}</dd>
-            <dd className="kpi-note" data-tone={delta !== null && delta > 0 ? 'warn' : undefined}>
-              {delta === null ? t('kpi.delta.pending', { t: k.deltaFrom === null ? '—' : formatHm(k.deltaFrom, lang) }) : t('kpi.delta', { sign: delta > 0 ? '▲' : delta < 0 ? '▼' : '=', n: Math.abs(delta) })}
+            <dt className="kpi-label">{t('kpi.people')}</dt>
+            <dd className="kpi-value">
+              <Figures text={String(k.people)} />
             </dd>
+            <dd className="kpi-note">{t('panel.waiting', { n: k.waiting })}</dd>
           </div>
         )}
         <div className="kpi">
           <dt className="kpi-label">{t('kpi.departures')}</dt>
-          <dd className="kpi-value num">{k.departed}</dd>
+          <dd className="kpi-value">
+            <Figures text={String(k.departed)} />
+          </dd>
           <dd className="kpi-note">
             {k.partialFrom === null ? t('kpi.scheduled', { n: k.scheduled }) : t('kpi.since', { n: k.scheduled, t: formatHm(k.partialFrom, lang) })}
           </dd>
@@ -456,8 +458,8 @@ function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typ
           <dt className="kpi-label" title={t('kpi.on_time.hint')}>
             {t('kpi.on_time')}
           </dt>
-          <dd className="kpi-value num">
-            {k.departed === 0 ? '—' : formatPercent(k.onTime / k.departed)}
+          <dd className="kpi-value">
+            <Figures text={k.departed === 0 ? EMPTY : formatPercent(k.onTime / k.departed)} />
           </dd>
           <dd className="kpi-note">{t('kpi.on_time.of', { n: k.onTime, of: k.departed })}</dd>
         </div>
@@ -477,9 +479,15 @@ function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typ
                     <i className="series-swatch" data-track={p.track} aria-hidden="true" />
                     {t('panel.track', { track: p.track })}
                   </span>
-                  <span className="plat-waiting num">{t('panel.waiting', { n: p.waiting })}</span>
+                  <span className="plat-waiting">
+                    <Figures text={t('panel.waiting', { n: p.waiting })} />
+                  </span>
                   <CrowdMeter occupancy={p.occupancy} level={p.crowd_level} />
-                  {p.next_departure ? <span className="plat-next">{t('panel.next', { t: formatHm(p.next_departure, lang) })}</span> : null}
+                  {p.next_departure ? (
+                    <span className="plat-next">
+                      <Figures text={t('panel.next', { t: formatHm(p.next_departure, lang) })} />
+                    </span>
+                  ) : null}
                 </button>
               </li>
             ))}
@@ -499,7 +507,7 @@ function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typ
             {next.map((tr) => (
               <li key={tr.id}>
                 <button type="button" className="panel-row next-row" {...row({ kind: 'train', id: tr.id })}>
-                  <b className="cond">{tr.id}</b>
+                  <b className="num">{tr.id}</b>
                   <span>{trainLine(t, tr)}</span>
                   <span className="num">{formatHm(tr.scheduled_departure, lang, true)}</span>
                 </button>
@@ -548,9 +556,11 @@ function TrainsTab({ s, row }: { s: Snapshot; row: RowProps }) {
         <li key={tr.id}>
           <button type="button" className="panel-row train-row" {...row({ kind: 'train', id: tr.id })}>
             <TrainFront size={16} aria-hidden="true" />
-            <b className="cond">{tr.id}</b>
+            <b className="num">{tr.id}</b>
             <span className="train-line">{trainLine(t, tr)}</span>
-            <span className="num train-load">{t('panel.load', { p: formatPercent(tr.load) })}</span>
+            <span className="train-load">
+              <Figures text={t('panel.load', { p: formatPercent(tr.load) })} />
+            </span>
             <ChevronRight size={16} aria-hidden="true" className="row-go" />
           </button>
         </li>
@@ -574,7 +584,7 @@ function FacilitiesTab({ s, row }: { s: Snapshot; row: RowProps }) {
                 <Icon size={16} aria-hidden="true" />
                 {t(`facility.type.${type}`)}
               </span>
-              <span>
+              <span className="num">
                 {of.filter((f) => f.status === 'in_service').length}/{of.length}
               </span>
             </h3>

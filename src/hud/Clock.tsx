@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { AppConfig } from '../config';
+import { Figures } from '../i18n/Figures';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatHm } from '../selection/format';
 import { useStation } from '../state/StoreProvider';
@@ -30,7 +31,9 @@ export function Clock({ config, onRetry }: { config: AppConfig; onRetry?: (() =>
         aria-controls={open ? id : undefined}
         onClick={(e) => toggle(e.currentTarget)}
       >
-        <time className="clock-sim">{t('hud.wib', { time: time ? formatHm(time, lang, true) : '--:--:--' })}</time>
+        <time className="clock-sim">
+          <Figures text={t('hud.wib', { time: time ? formatHm(time, lang, true) : '--:--:--' })} />
+        </time>
       </button>
       {open ? <ModePopover config={config} onRetry={onRetry} /> : null}
     </div>

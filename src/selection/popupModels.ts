@@ -11,8 +11,10 @@ export type PopupValue = string | Msg;
 export interface PopupRow {
   label: MessageKey;
   value: PopupValue;
-  /** The one key figure, shown in --text-stat. */
+  /** The one key figure, shown in --text-xl. */
   key?: boolean;
+  /** A figure, not words. */
+  num?: boolean;
   status?: RowStatus;
   icon?: RowIcon;
 }
@@ -34,8 +36,8 @@ export function trainPopup(s: Snapshot, id: string): PopupModel | null {
     rows: [
       { label: 'popup.field.load', value: formatPercent(tr.load), key: true },
       { label: 'popup.field.state', value: { key: `train.state.${tr.state}` } },
-      { label: 'popup.field.track', value: String(tr.track) },
-      { label: 'popup.field.delay', value: tr.delay_s === 0 ? EMPTY : formatDuration(tr.delay_s) },
+      { label: 'popup.field.track', value: String(tr.track), num: true },
+      { label: 'popup.field.delay', value: tr.delay_s === 0 ? EMPTY : formatDuration(tr.delay_s), num: true },
     ],
   };
 }

@@ -2,6 +2,7 @@ import type { CrowdLevel } from '../contracts/types';
 import { ROW_ICON } from '../selection/Popup';
 import { CROWD_STATUS } from '../selection/popupModels';
 import { formatPercent } from '../selection/format';
+import { Figures } from '../i18n/Figures';
 import { useI18n } from '../i18n/I18nProvider';
 
 /** DESIGN "Crowd meter": 8 px bar, ticks at 60 % and 85 %, value and word to its right (NFR-22). */
@@ -18,7 +19,9 @@ export function CrowdMeter({ occupancy, level }: { occupancy: number; level: Cro
       </div>
       <span className="crowd-meter-read" data-tone={CROWD_STATUS[level]}>
         <Icon size={16} aria-hidden="true" />
-        <span className="num">{formatPercent(occupancy)}</span>
+        <span>
+          <Figures text={formatPercent(occupancy)} />
+        </span>
         <span aria-hidden="true">·</span>
         <span>{t(`crowd.${level}`)}</span>
       </span>

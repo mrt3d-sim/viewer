@@ -3,6 +3,7 @@ import type { Snapshot } from '../contracts/types';
 import type { AppConfig } from '../config';
 import { ModeChip } from '../hud/ModeChip';
 import { StatusBadge } from '../hud/StatusBadge';
+import { Figures } from '../i18n/Figures';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatPercent } from '../selection/format';
 import { ROW_ICON } from '../selection/Popup';
@@ -131,7 +132,7 @@ export function SheetPeek({
   onRetry?: (() => void) | undefined;
   titleId: string;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const platforms = [...(s?.platforms ?? [])].sort((a, b) => a.track - b.track);
   return (
     <div className="sheet-peek">
@@ -148,18 +149,20 @@ export function SheetPeek({
       {s && k ? (
         <dl className="kpis sheet-kpis">
           <div className="kpi">
-            <dt className="kpi-label">{t('kpi.waiting')}</dt>
-            <dd className="kpi-value num">{k.waiting.toLocaleString(lang === 'id' ? 'id-ID' : 'en-GB')}</dd>
-            <dd className="kpi-note" data-tone={k.waitingDelta !== null && k.waitingDelta > 0 ? 'warn' : undefined}>
-              {k.waitingDelta === null ? '—' : t('kpi.delta', { sign: k.waitingDelta > 0 ? '▲' : k.waitingDelta < 0 ? '▼' : '=', n: Math.abs(k.waitingDelta) })}
+            <dt className="kpi-label">{t('kpi.people')}</dt>
+            <dd className="kpi-value">
+              <Figures text={String(k.people)} />
             </dd>
+            <dd className="kpi-note">{t('panel.waiting', { n: k.waiting })}</dd>
           </div>
           {platforms.map((p) => (
             <div className="kpi" key={p.track}>
               <dt className="kpi-label">
                 <i className="series-swatch" data-track={p.track} aria-hidden="true" /> {t('panel.track', { track: p.track })}
               </dt>
-              <dd className="kpi-value num">{formatPercent(p.occupancy)}</dd>
+              <dd className="kpi-value">
+                <Figures text={formatPercent(p.occupancy)} />
+              </dd>
               <dd>
                 <StatusBadge tone={CROWD_STATUS[p.crowd_level]} icon={ROW_ICON[`crowd-${p.crowd_level}`]} label={t(`crowd.${p.crowd_level}`)} />
               </dd>

@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Snapshot } from '../contracts/types';
 import { StatusBadge } from '../hud/StatusBadge';
+import { Figures } from '../i18n/Figures';
 import { useI18n } from '../i18n/I18nProvider';
 import { resolveMsg } from '../i18n/message';
 import { useStation } from '../state/StoreProvider';
@@ -45,7 +46,14 @@ export const ROW_ICON: Record<RowIcon, LucideIcon> = {
 
 function RowValue({ row, text }: { row: PopupRow; text: string }) {
   if (row.status && row.icon) return <StatusBadge tone={row.status} icon={ROW_ICON[row.icon]} label={text} />;
-  return <span className={row.key ? 'popup-stat' : undefined}>{text}</span>;
+  if (row.key) {
+    return (
+      <span className="popup-stat">
+        <Figures text={text} />
+      </span>
+    );
+  }
+  return <span className={row.num ? 'num' : undefined}>{text}</span>;
 }
 
 /** Popup body as a plain component (testable outside the Canvas). */
