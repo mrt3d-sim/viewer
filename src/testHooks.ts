@@ -42,7 +42,7 @@ export interface ViewerTestHooks {
   /** Camera position and view direction on the last rendered frame. */
   camera(): { eye: [number, number, number]; dir: [number, number, number] };
   /** How many of a group's figures are drawn; the platform sides are '1' and '2'. */
-  figures(group: 'entrance' | 'concourse' | '1' | '2'): number;
+  figures(group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2'): number;
   /** Flies to a preset, including those no menu offers (a facility's view before its incident). */
   preset(id: PresetId): void;
   /** Flies to any pose: framing checks and screenshots of views no menu offers. */
@@ -145,7 +145,7 @@ export function TestHooks(props: Props) {
         const root = scene.getObjectByName(`crowd-${group}`);
         if (!root?.visible) return 0;
         // The rings cast no shadow.
-        return root.children.reduce((sum, o) => sum + (o.castShadow && o.visible ? (o as InstancedMesh).count : 0), 0);
+        return [root, ...root.children].reduce((sum, o) => sum + (o.castShadow && o.visible ? (o as InstancedMesh).count : 0), 0);
       },
       preset: (id: PresetId) => latest.current.onPreset(id),
       look: (pose: CameraPose) => latest.current.onLook(pose),

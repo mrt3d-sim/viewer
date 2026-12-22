@@ -36,7 +36,7 @@ async function serve(page: Page, state: Snapshot): Promise<Api> {
 const search = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('replay'));
 const bar = (page: Page) => page.locator('.replay-bar');
 const people = async (page: Page) => Number(await page.locator('.kpi:visible', { hasText: /Orang di peron|People on the platform/ }).locator('.kpi-value').innerText());
-const figures = (page: Page, group: 'entrance' | 'concourse' | '1' | '2') => page.evaluate((g) => window.__viewer!.figures(g), group);
+const figures = (page: Page, group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2') => page.evaluate((g) => window.__viewer!.figures(g), group);
 const dashboardReplay = async (page: Page) => new URL((await page.locator('.dashboard-link').getAttribute('href'))!).searchParams.get('replay');
 const simSeconds = (page: Page) => page.evaluate(() => window.__viewer!.simTime()!).then(toSeconds);
 
@@ -83,6 +83,7 @@ for (const [viewport, colorScheme] of [
         await expect.poll(() => people(page)).toBeGreaterThan(first);
         await expect.poll(() => figures(page, 'entrance')).toBeGreaterThanOrEqual(12);
         expect(await figures(page, '1')).toBeGreaterThan(0);
+        await expect.poll(() => figures(page, 'wheelchair')).toBeGreaterThan(0);
         for (const id of ['TS-15', 'TS-16']) expect(await page.evaluate((t) => window.__viewer!.trainX(t), id), id).toBeCloseTo(0, 1);
         expect(await search(page)).toBeNull();
         expect(api.sockets).toHaveLength(1);
@@ -98,7 +99,7 @@ for (const [viewport, colorScheme] of [
       await open(page, CLOSED, { replay: 'off' });
       await expect(bar(page)).toContainText('Stasiun tutup');
       await expect(page.locator('.mode-label:visible')).toHaveText('Waktu nyata');
-      await expect.poll(async () => [await figures(page, 'entrance'), await figures(page, 'concourse')]).toEqual([0, 0]);
+      await expect.poll(async () => [await figures(page, 'entrance'), await figures(page, 'concourse'), await figures(page, 'wheelchair')]).toEqual([0, 0, 0]);
       expect(await search(page)).toBe('off');
       await page.waitForTimeout(2600);
       await page.screenshot({ path: testInfo.outputPath('closed.png') });

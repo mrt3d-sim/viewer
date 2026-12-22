@@ -1,5 +1,8 @@
+import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Object3D, type InstancedMesh } from 'three';
+import { isClosed } from '../state/simTime';
+import { useStationStore } from '../state/StoreProvider';
 import { AMBIENT_PROPS, type AmbientPropId } from './layout';
 import { meshPart } from './meshPart';
 
@@ -10,6 +13,12 @@ function PropInstances({ id, root }: { id: AmbientPropId; root: Object3D }) {
   const part = useMemo(() => meshPart(root), [root]);
   const placements = AMBIENT_PROPS[id];
   const ref = useRef<InstancedMesh>(null);
+  const store = useStationStore();
+  useFrame(() => {
+    if (id !== 'crowd-wheelchair' || !ref.current) return;
+    const snapshot = store.getState().station?.snapshot;
+    ref.current.visible = !(snapshot && isClosed(snapshot));
+  });
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;

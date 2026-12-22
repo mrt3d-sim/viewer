@@ -37,7 +37,7 @@ declare global {
       stepPhase(id: string): number | null;
       viewOffset(): Point;
       themeMix(): number;
-      figures(group: 'entrance' | 'concourse' | '1' | '2'): number;
+      figures(group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2'): number;
       preset(id: PresetId): void;
       camera(): { eye: number[]; dir: number[] };
     };
