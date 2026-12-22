@@ -93,7 +93,9 @@ test('a press during the first flight cancels it and orbit works', async ({ page
   const { start, end } = opening(page);
   expect(distance(held, start), 'it had started').toBeGreaterThan(LANDED_PX);
   expect(distance(held, end), 'cancelled before landing').toBeGreaterThan(LANDED_PX);
-  await page.clock.runFor(3000);
+  // One jump over the rest of the walk, not 180 drawn frames: those take a minute on a machine without a GPU.
+  await page.clock.fastForward(3000);
+  await page.clock.runFor(100);
   expect(distance(await landmark(), held), 'camera holds after the cancel').toBeLessThanOrEqual(LANDED_PX);
 
   await page.mouse.move(700, 420, { steps: 5 });
