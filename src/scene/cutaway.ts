@@ -33,7 +33,7 @@ let active = false;
 let outdoors = false;
 
 /**
- * The street and the sky are drawn (D1, E1): the eye is on the pavement or in an entrance passage, not in the cutaway
+ * The street and the sky are drawn (D1, E1): the camera is in a street view or in an entrance passage, not in the cutaway
  * and not on the concourse or the platform, where the street lies above the ceiling (exterior culled indoors).
  */
 export function setOutdoors(next: boolean): void {

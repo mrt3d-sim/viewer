@@ -358,7 +358,7 @@ export function containsRect(outer: Rect, inner: Rect): boolean {
   return inner.x[0] >= outer.x[0] && inner.x[1] <= outer.x[1] && inner.z[0] >= outer.z[0] && inner.z[1] <= outer.z[1];
 }
 
-function facilityRect(id: FacilityId): Rect {
+export function facilityRect(id: FacilityId): Rect {
   const { size, centre } = FACILITY_BOXES[id];
   return footprint(centre[0], centre[2], [size[0], size[2]]);
 }
@@ -408,7 +408,7 @@ export const PLATFORM_OBSTACLES: readonly Rect[] = [
 ];
 
 /** shell.yaml entrances[].wells: openings of the street plinth over the street escalators and stairs; assumption. */
-const WELLS: readonly Rect[] = [
+export const WELLS: readonly Rect[] = [
   rect(-231.5, -209.9, 20.26, 24.46),
   rect(32.44, 34.84, 20, 41.6),
   rect(62.42, 64.02, 19.5, 40.5),

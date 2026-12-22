@@ -5,6 +5,7 @@ import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
+import { Ground } from './Ground';
 import { Mirrors } from './Mirrors';
 import {
   FACILITY_BOXES,
@@ -83,6 +84,7 @@ function Shell({ shell, lit }: { shell: Object3D | null; lit: boolean }) {
   return (
     <group ref={ref} name="shell">
       {shell ? <primitive object={shell} /> : <PlaceholderShell />}
+      <Ground />
     </group>
   );
 }
