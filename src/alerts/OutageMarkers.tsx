@@ -15,6 +15,8 @@ import {
 } from 'three';
 import type { StationFacilityId } from '../assets/facilityIds';
 import type { Severity } from '../contracts/types';
+import { inView } from '../scene/cutaway';
+import { useFloor } from '../scene/floors';
 import { FACILITY_BOXES } from '../scene/layout';
 import { PickGeometry } from '../scene/PickGeometry';
 import { outlineRegistry } from '../scene/picking';
@@ -127,6 +129,8 @@ interface MarkerProps {
 
 function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
   const reduced = useReducedMotion();
+  const onConcourse = useFloor() === 'concourse';
+  const root = useRef<Group>(null);
   const ringRef = useRef<Mesh>(null);
   const boxRef = useRef<Mesh>(null);
   const setGlow = useRef<(intensity: number) => void>(noGlow);
@@ -156,6 +160,7 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
   }, [id]);
 
   useFrame(() => {
+    if (root.current) root.current.visible = inView({ kind: 'facility', id });
     const now = performance.now();
     start.current ??= now;
     const f = markerFrame(now - start.current, severity, reduced.current);
@@ -168,7 +173,7 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
   });
 
   return (
-    <group name={`outage:${id}`}>
+    <group ref={root} name={`outage:${id}`}>
       <mesh ref={boxRef} visible={false} position={FACILITY_BOXES[id].centre} raycast={noRaycast}>
         <PickGeometry id={id} />
         <meshStandardMaterial
@@ -180,7 +185,7 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
           depthWrite={false}
         />
       </mesh>
-      <Billboard position={markerPosition(id)}>
+      <Billboard position={markerPosition(id, onConcourse)}>
         <mesh ref={ringRef} renderOrder={RING_ORDER} raycast={noRaycast}>
           <planeGeometry args={[RING_SIZE_M, RING_SIZE_M]} />
           <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthWrite={false} />

@@ -3,19 +3,31 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Object3D, type InstancedMesh } from 'three';
 import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
-import { AMBIENT_PROPS, type AmbientPropId } from './layout';
+import { drawnOn } from './cutaway';
+import type { Level } from './floors';
+import { AMBIENT_PROPS, PLATFORM_Y, type AmbientPropId } from './layout';
 import { meshPart } from './meshPart';
+import { OnFloor } from './OnFloor';
 
 const IDS = Object.keys(AMBIENT_PROPS) as AmbientPropId[];
 const noRaycast = (): void => {};
 
+const PLATFORM: readonly Level[] = ['platform'];
+const FLOORS_OF = Object.fromEntries(
+  IDS.map((id) => [id, AMBIENT_PROPS[id].map((p): Level => (p.position[1] === PLATFORM_Y ? 'platform' : 'concourse'))]),
+) as Record<AmbientPropId, Level[]>;
+
 function PropInstances({ id, root }: { id: AmbientPropId; root: Object3D }) {
   const part = useMemo(() => meshPart(root), [root]);
-  const placements = AMBIENT_PROPS[id];
+  // Those of the concourse first: a count then leaves out the ones on the platform under it.
+  const placements = useMemo(() => [...AMBIENT_PROPS[id]].sort((a, b) => b.position[1] - a.position[1]), [id]);
+  const upstairs = placements.filter((p) => p.position[1] !== PLATFORM_Y).length;
   const ref = useRef<InstancedMesh>(null);
   const store = useStationStore();
   useFrame(() => {
-    if (id !== 'crowd-wheelchair' || !ref.current) return;
+    if (!ref.current) return;
+    ref.current.count = drawnOn(PLATFORM) ? placements.length : upstairs;
+    if (id !== 'crowd-wheelchair') return;
     const snapshot = store.getState().station?.snapshot;
     ref.current.visible = !(snapshot && isClosed(snapshot));
   });
@@ -50,7 +62,12 @@ export function AmbientProps({ props }: { props: Partial<Record<AmbientPropId, O
     <group name="ambient-props">
       {IDS.map((id) => {
         const root = props[id];
-        return root ? <PropInstances key={id} id={id} root={root} /> : null;
+        if (!root) return null;
+        return (
+          <OnFloor key={id} floors={FLOORS_OF[id]}>
+            <PropInstances id={id} root={root} />
+          </OnFloor>
+        );
       })}
     </group>
   );

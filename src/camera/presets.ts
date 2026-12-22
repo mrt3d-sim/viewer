@@ -2,6 +2,9 @@ import type { Vec3 } from '../scene/layout';
 
 export type PresetId =
   | 'overview'
+  | 'floor-street'
+  | 'floor-concourse'
+  | 'floor-platform'
   | 'concourse'
   | 'platform'
   | 'paid'
@@ -34,6 +37,10 @@ export interface CameraPose {
  */
 export const PRESETS: Record<PresetId, CameraPose> = {
   overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
+  // One floor from above (VIEW-21), diagonally along the hall: across it the box would fill a fifth of the window's height.
+  'floor-street': { eye: [-290, 60, 60], target: [-190, 18, 5] },
+  'floor-concourse': { eye: [-86, 50, 39], target: [-22, 8, 0] },
+  'floor-platform': { eye: [-70, 40, 26], target: [-22, 0, 0] },
   concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
   platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
   // Owner review v2 shot 14 (eye 0.5 m east, clear of the D/E connector's x range): the GATE-1 line and wide gate,
@@ -70,6 +77,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
 /** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, the whole entrance, and over the rails. */
 const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   overview: { eye: [-215, 75, 12], target: [-80, 0, 0] },
+  'floor-street': { eye: [-300, 60, 40], target: [-190, 18, 8] },
+  'floor-concourse': { eye: [-104, 48, 7], target: [-28, 8, 0] },
+  'floor-platform': { eye: [-85, 38, 6], target: [-22, 0, 0] },
   'street-a': { eye: [-252, 20.6, 13.5], target: [-231, 18.6, 22.6] },
   'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },
   'arrival-2': { eye: [74, 2.6, 6.6], target: [40, 0, 4.2] },

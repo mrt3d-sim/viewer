@@ -31,6 +31,7 @@ const config: AppConfig = {
   capture: false,
   pmFixture: false,
   focus: null,
+  floor: null,
   replay: null,
 };
 

@@ -46,6 +46,8 @@ interface Layout {
   chip: Rect | null;
   /** Always-visible platform crowd labels (decision 74): never covered, like the chip. */
   labels: Rect | null;
+  /** The floor switch: never covered. */
+  floors: Rect | null;
   /** Toasts, the crowd labels' column and the camera toolbar. */
   prefer: Rect[];
   /** The station panel: never covered. */
@@ -77,6 +79,7 @@ export function readLayout(canvas: HTMLElement): Layout {
     hudTop: relRect(document.querySelector('.header'), origin),
     chip: relRect(document.querySelector('.disclaimer-bar'), origin),
     labels: relRect(document.querySelector('.occupancy-strip'), origin),
+    floors: relRect(document.querySelector('.floor-switch'), origin),
     prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[toolbar].filter((r) => r !== null)],
     panel: relRect(document.querySelector('.station-panel'), origin),
     bar: relRect(document.querySelector('.replay-bar'), origin),
@@ -94,6 +97,7 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     const toolbar = document.querySelector('.camera-toolbar');
     const panel = document.querySelector('.station-panel');
     const labels = document.querySelector('.occupancy-strip');
+    const floors = document.querySelector('.floor-switch');
     const stack = document.querySelector<HTMLElement>('.toast-stack');
     const measure = () => {
       layout.current = readLayout(gl.domElement);
@@ -101,7 +105,7 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     measure();
     window.addEventListener('resize', measure);
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
-    for (const el of [layer, hud, chipEl, toolbar, panel, labels, stack, gl.domElement]) if (el && ro) ro.observe(el);
+    for (const el of [layer, hud, chipEl, toolbar, floors, panel, labels, stack, gl.domElement]) if (el && ro) ro.observe(el);
     const mo = new MutationObserver(measure);
     if (stack) mo.observe(stack, { childList: true, characterData: true, subtree: true });
     // The bar moves the toast stack, which is watched. The guided tour's card comes, goes and changes height with its step.
@@ -135,7 +139,7 @@ export function PopupTracker() {
     for (const k of lastRect.keys()) if (!popupElements.has(k)) lastRect.delete(k);
     const l = layout.current;
     if (popupElements.size === 0 || !l) return;
-    const { origin, canvas, hudTop, chip, labels, prefer, panel, bar, tour } = l;
+    const { origin, canvas, hudTop, chip, labels, floors, prefer, panel, bar, tour } = l;
     const topInset = hudTop?.bottom ?? 0;
     const viewport = { width: origin.width, height: origin.height };
 
@@ -162,7 +166,7 @@ export function PopupTracker() {
     });
     const rects = placePopups(
       entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
-      { viewport, topInset, avoid: [chip, labels, panel, bar, tour].filter((r) => r !== null), prefer },
+      { viewport, topInset, avoid: [chip, labels, floors, panel, bar, tour].filter((r) => r !== null), prefer },
     );
     entries.forEach(({ key, el, box, dot, lines }, i) => {
       const r = rects[i]!;

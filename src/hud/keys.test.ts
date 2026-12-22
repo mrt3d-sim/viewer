@@ -29,6 +29,8 @@ describe('keyAction', () => {
     ['i', { type: 'incident' }],
     ['?', { type: 'shortcuts' }],
     [']', { type: 'panel' }],
+    ['PageUp', { type: 'floor', step: 1 }],
+    ['PageDown', { type: 'floor', step: -1 }],
   ])('%s', (key, action) => {
     expect(keyAction(ev(key))).toEqual(action);
   });
@@ -43,6 +45,16 @@ describe('keyAction', () => {
     expect(keyAction(ev('5'))).toBeNull();
   });
 
+  it('Page Up and Page Down scroll where something scrolls, and change the floor on the switch itself', () => {
+    const inside = (role: string) => {
+      const box = document.createElement('div');
+      box.setAttribute('role', role);
+      return box.appendChild(document.createElement('button'));
+    };
+    for (const role of ['tabpanel', 'dialog', 'menu']) expect(keyAction(ev('PageDown', { target: inside(role) })), role).toBeNull();
+    expect(keyAction(ev('PageDown', { target: inside('radiogroup') }))).toEqual({ type: 'floor', step: -1 });
+  });
+
   describe('single-key shortcuts off (WCAG 2.1.4)', () => {
     afterEach(() => setShortcuts(true));
 
@@ -53,6 +65,7 @@ describe('keyAction', () => {
         expect(keyAction(ev(key)), key).toBeNull();
       }
       expect(keyAction(ev('ArrowLeft'))).toEqual({ type: 'pan', x: -1, z: 0 });
+      expect(keyAction(ev('PageUp'))).toEqual({ type: 'floor', step: 1 });
       setShortcuts(true);
       expect(localStorage.getItem('shortcuts')).toBe('on');
       expect(keyAction(ev('q'))).toEqual({ type: 'rotate', dir: -1 });

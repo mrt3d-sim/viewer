@@ -5,6 +5,7 @@ import { FLY_IN_MS, PRESET_MS } from './camera/flight';
 import type { CameraCommand } from './camera/nudge';
 import { isPortrait } from './camera/fov';
 import { approach, FLY_IN_START, presetPose, START_VIEW, type CameraPose, type PresetId } from './camera/presets';
+import { FLOOR_VIEW, floorAt } from './camera/floorView';
 import { viewOf } from './panel/flyTo';
 import { AppBoundary } from './errors/AppBoundary';
 import { SceneBoundary } from './errors/SceneBoundary';
@@ -20,6 +21,7 @@ import { useDataSource } from './source/useDataSource';
 import { LoadingScreen, overall } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type SceneState } from './scene/StationCanvas';
+import { floorFor, getFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
@@ -41,10 +43,13 @@ function reducedMotion(): boolean {
 
 const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
 
+/** The floor to open on: the link's, else the one chosen earlier in this tab. */
+const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
 /** The capture orbit always goes round the overview (decision 75). */
-const FIRST_VIEW: PresetId = config.capture ? 'overview' : START_VIEW;
+const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[asked] : START_VIEW;
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
 const FIRST_POSE = config.capture || config.focus ? FLY_IN_START : approach(poseOf(FIRST_VIEW));
+const FIRST_FLOOR = floorAt(FIRST_POSE, config.focus ? null : FIRST_VIEW);
 const NOTHING_YET: { step: LoadStep['step']; progress: number } = { step: 'download', progress: 0 };
 
 function Shell() {
@@ -75,7 +80,7 @@ function Shell() {
     (next: LoadStep) => setProgress((p) => (overall(next) < p.progress ? p : { step: next.step, progress: overall(next) })),
     [],
   );
-  const look = useCallback((pose: CameraPose) => commands.current?.cut(pose), []);
+  const look = useCallback((pose: CameraPose, id?: PresetId) => commands.current?.cut(pose, pose === FIRST_POSE ? FIRST_FLOOR : floorAt(pose, id)), []);
   const onRetryLoad = () => {
     setLoadFailed(false);
     setProgress(NOTHING_YET);
@@ -87,6 +92,10 @@ function Shell() {
     focus.current = null;
     setShot({ id, pose: poseOf(id), durationMs });
   };
+  const onFloor = (floor: Floor) => {
+    storeFloor(floor);
+    onPreset(FLOOR_VIEW[floor]);
+  };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
   const onFly = (target: SelectionTarget) => {
     focus.current = null;
@@ -94,7 +103,7 @@ function Shell() {
     // Before the fly-in the rig waits at its start, so frame from the view it is about to fly to.
     const view = viewOf(target, (loading ? null : commands.current?.pose()) ?? shot.pose);
     if (!view) return;
-    setShot({ ...view, durationMs });
+    setShot({ ...view, floor: view.id ? undefined : floorFor(target, getFloor()), durationMs });
   };
   const flyToFocus = () => {
     const snapshot = store.getState().station?.snapshot;
@@ -105,7 +114,7 @@ function Shell() {
   };
   const flyToFocusLate = useEffectEvent(flyToFocus);
 
-  const tour = useTour(hasData && !loading && !sceneFailed && !config.capture && config.focus === null);
+  const tour = useTour(hasData && !loading && !sceneFailed && !config.capture && config.focus === null && asked === null);
   /** The popup the guided tour opened itself. */
   const example = useRef<SelectionTarget | null>(null);
   const closeExample = () => {
@@ -166,7 +175,7 @@ function Shell() {
                 ready={scene?.whole ?? false}
                 assetsMode={scene?.mode ?? 'manifest'}
                 onPreset={onPreset}
-                onLook={(pose) => setShot({ id: null, pose, durationMs })}
+                onLook={(pose, floor) => setShot({ id: null, pose, floor, durationMs })}
               />
             ) : null}
           </StationCanvas>
@@ -180,6 +189,7 @@ function Shell() {
         orbiting={orbiting}
         command={command}
         onPreset={onPreset}
+        onFloor={sceneFailed ? undefined : onFloor}
         onFly={onFly}
         onDock={onDock}
         onRetry={retry}

@@ -55,7 +55,7 @@ async function advanceState(page: Page): Promise<void> {
   await page.clock.fastForward(HOUR_MS);
 }
 
-const HUD_PARTS = '.brand, .clock, .header-tools > *, .header-toggle, .crowd-labels, .camera-toolbar, .panel-tab, .disclaimer-bar';
+const HUD_PARTS = '.brand, .clock, .header-tools > *, .header-toggle, .crowd-labels, .camera-toolbar, .floor-switch, .panel-tab, .disclaimer-bar';
 
 for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {

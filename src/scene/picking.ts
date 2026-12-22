@@ -1,6 +1,6 @@
-import { Mesh, Raycaster, type Intersection, type Material, type Object3D, type Ray } from 'three';
+import { BackSide, FrontSide, Mesh, Raycaster, Vector3, type Intersection, type Material, type Object3D, type Ray } from 'three';
 import { targetKey, type SelectionTarget } from '../selection/selection';
-import { cutawayActive } from './cutaway';
+import { cutawayActive, underCut } from './cutaway';
 import { shown } from './pickPoint';
 
 /** targetKey → Pickable root, for popups, outlines and test hooks. */
@@ -56,6 +56,29 @@ export function spareRaycast(this: Mesh, raycaster: Raycaster, hits: Intersectio
   if (cutawayActive()) Mesh.prototype.raycast.call(this, raycaster, hits);
 }
 
+/**
+ * Raycast of a pick volume that a floor cut may go through: only what is left under the cut is there, and a ray that comes
+ * through the cut into the volume hits it at the cut.
+ */
+export function volumeRaycast(this: Mesh, raycaster: Raycaster, hits: Intersection[]): void {
+  const [near, far] = underCut(raycaster.ray);
+  const material = this.material as Material;
+  const cast = (side: typeof FrontSide | typeof BackSide): Intersection[] => {
+    const found: Intersection[] = [];
+    material.side = side;
+    Mesh.prototype.raycast.call(this, raycaster, found);
+    material.side = FrontSide;
+    return found;
+  };
+  const entries = cast(FrontSide);
+  const before = (list: Intersection[]): number => list.filter((h) => h.distance < near).length;
+  const first = entries[0];
+  if (first && near > 0 && near < Infinity && before(entries) > before(cast(BackSide))) {
+    hits.push({ ...first, distance: near, point: raycaster.ray.at(near, new Vector3()) });
+  }
+  hits.push(...entries.filter((h) => h.distance >= near && h.distance <= far));
+}
+
 const RANK: Record<SelectionTarget['kind'], number> = { train: 3, facility: 2, platform: 1 };
 
 export interface PickHit {
@@ -93,7 +116,7 @@ export function choosePick(hits: readonly PickHit[]): SelectionTarget | null {
   let spareDistance = Infinity;
   let blocker = Infinity;
   for (const h of sorted) {
-    const target = targetOf(h.object);
+    const target = shown(h.object) ? targetOf(h.object) : null;
     if (target && h.object.userData['spare'] === true) {
       if (!spare) {
         spare = target;
@@ -119,5 +142,6 @@ const raycaster = new Raycaster();
 export function blockerHits(ray: Ray): PickHit[] {
   if (blockerRoots.size === 0) return [];
   raycaster.ray.copy(ray);
+  [raycaster.near, raycaster.far] = underCut(ray);
   return raycaster.intersectObjects([...blockerRoots], true);
 }

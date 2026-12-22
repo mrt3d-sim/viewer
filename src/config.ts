@@ -1,4 +1,5 @@
 import type { Lang } from './i18n/I18nProvider';
+import { parseFloor, type Floor } from './scene/floors';
 
 export interface AppConfig {
   apiBaseUrl: string;
@@ -17,6 +18,8 @@ export interface AppConfig {
   pmFixture: boolean;
   /** `?focus=<facility id | train id>`: the object to fly to after loading. Only id-shaped; not yet known to exist. */
   focus: string | null;
+  /** `?floor=street|concourse|platform|all`: the floor to open on; `focus` wins. */
+  floor: Floor | null;
   /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at, or real time ('off'). Null: the viewer chooses at the first snapshot. */
   replay: number | 'off' | null;
 }
@@ -71,6 +74,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     capture,
     pmFixture: new URLSearchParams(search).get('fixture') === 'pm',
     focus,
+    floor: capture || focus ? null : parseFloor(new URLSearchParams(search).get('floor')),
     // An object somebody links to is one of the live station.
     replay: capture ? 'off' : (parseReplay(search) ?? (focus ? 'off' : null)),
   };

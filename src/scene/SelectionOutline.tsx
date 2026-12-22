@@ -6,7 +6,7 @@ import { Vector3, type Mesh, type Object3D } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { insideBox } from '../trains/trackMath';
-import { cutawayActive, withoutGhosts } from './cutaway';
+import { getShellView, inView, withoutGhosts, type ShellView } from './cutaway';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 import { TOKENS } from '../styles/tokens';
 import { useTheme, type ResolvedTheme } from '../theme/theme';
@@ -76,7 +76,7 @@ export function SelectionOutline() {
   const { resolved } = useTheme();
   const effect = useRef<OutlineEffect>(null);
   const cache = useRef({ keys: '', pickV: -1, outlineV: -1, roots: [] as OutlineRoot[] });
-  const cutaway = useRef(false);
+  const shell = useRef<ShellView>('solid');
 
   const attach = useCallback((fx: OutlineEffect | null) => {
     if (!fx) return;
@@ -91,13 +91,14 @@ export function SelectionOutline() {
   useFrame(() => {
     const fx = effect.current;
     if (!fx) return;
-    if (cutaway.current !== cutawayActive()) {
-      cutaway.current = cutawayActive();
+    if (shell.current !== getShellView()) {
+      shell.current = getShellView();
       // Hover is resolved against what blocks; it returns with the next pointer move.
       const { hovered } = selection.getState();
       if (hovered) selection.hoverEnd(hovered);
     }
-    const keys = outlinedKeys(selection.getState());
+    const { open, hovered } = selection.getState();
+    const keys = outlinedKeys({ open: open.filter(inView), hovered: hovered && inView(hovered) ? hovered : null });
     const c = cache.current;
     const pickV = pickRegistryVersion();
     const outlineV = outlineRegistryVersion();

@@ -2,7 +2,8 @@ import { act, render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cutawayActive } from '../scene/cutaway';
+import { cutawayActive, getShellView } from '../scene/cutaway';
+import { getFloor, type Floor } from '../scene/floors';
 import { CameraRig, type CameraRequest } from './CameraRig';
 import { PRESET_MS } from './flight';
 import { FLY_IN_START, PRESETS, type PresetId } from './presets';
@@ -69,7 +70,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
   };
-  const go = (id: PresetId) => act(() => view.rerender(ui(true, { id, pose: PRESETS[id], durationMs: PRESET_MS })));
+  const go = (id: PresetId, floor?: Floor) => act(() => view.rerender(ui(true, { id, pose: PRESETS[id], floor, durationMs: PRESET_MS })));
   const resize = (next: { width: number; height: number }) => {
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));
@@ -111,5 +112,40 @@ describe('CameraRig cutaway', () => {
     go('overview');
     expect(frame()).toEqual({ eye: at(id), cutaway: false });
     expect(frame()).toEqual({ eye: at('overview'), cutaway: true });
+  });
+});
+
+describe('CameraRig floor', () => {
+  it('reduced motion: the floor and its cut come with the view, not before', () => {
+    const { frame, go } = mount(true);
+    const shown = () => {
+      frame();
+      return [getFloor(), getShellView()];
+    };
+    go('overview');
+    shown();
+    expect(shown()).toEqual(['all', 'all']);
+    go('floor-platform');
+    frame();
+    expect(getShellView(), 'the frame the crossfade copies').toBe('all');
+    expect(shown()).toEqual(['platform', 'platform']);
+    go('concourse');
+    shown();
+    expect(shown()).toEqual(['concourse', 'solid']);
+    go('street-a');
+    shown();
+    expect(shown()).toEqual(['street', 'street']);
+    // Something framed from above, on the floor the app asks for.
+    go('overview', 'concourse');
+    shown();
+    expect(shown()).toEqual(['concourse', 'concourse']);
+  });
+
+  it('a flight marks its floor from the start', () => {
+    const { go } = mount(false);
+    go('floor-concourse');
+    expect(getFloor()).toBe('concourse');
+    go('platform');
+    expect(getFloor()).toBe('platform');
   });
 });

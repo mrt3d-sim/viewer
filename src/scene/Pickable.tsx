@@ -1,8 +1,9 @@
-import type { ThreeEvent } from '@react-three/fiber';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { Group } from 'three';
 import { SelectionContext, targetKey, type SelectionTarget } from '../selection/selection';
 import { isDragRelease } from './clickGuard';
+import { inView } from './cutaway';
 import { blockerHits, choosePick, registerPick } from './picking';
 
 function resolve(e: ThreeEvent<PointerEvent | MouseEvent>): SelectionTarget | null {
@@ -65,6 +66,11 @@ export function Pickable({ target, children }: { target: SelectionTarget; childr
     if (!obj) return;
     return registerPick(targetRef.current, obj);
   }, [key]);
+
+  // Hidden with its floor: a popup loses its line then, and the pointer passes through.
+  useFrame(() => {
+    if (ref.current) ref.current.visible = inView(targetRef.current);
+  });
 
   return (
     <group ref={ref} name={key} {...handlers}>

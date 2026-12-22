@@ -170,7 +170,7 @@ test.describe('camera keys and toolbar', () => {
     test.setTimeout(120_000);
     await serveFixture(page, [snapshotAt('07:16:30')]);
     await openViewer(page, { capture: 1 });
-    await expect(page.locator('.header, .camera-toolbar, .station-panel, .toast-stack')).toHaveCount(0);
+    await expect(page.locator('.header, .camera-toolbar, .floor-switch, .station-panel, .toast-stack')).toHaveCount(0);
     await expect(page.locator('.disclaimer-bar')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-capture', 'orbit', { timeout: 30_000 });
     await expect(page.locator('html')).toHaveAttribute('data-capture', 'done', { timeout: 40_000 });

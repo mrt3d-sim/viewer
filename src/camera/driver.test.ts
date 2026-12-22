@@ -312,6 +312,15 @@ describe('a street view moved by hand', () => {
     expect(driver.cutaway).toBe(true);
   });
 
+  it('does not begin over a floor drawn without the pavement', () => {
+    for (const drawn of [false, true]) {
+      driver = createCameraDriver(camera, controls, () => drawn);
+      driver.cut(PRESETS['street-a']);
+      expect(driver.street).toBe(drawn);
+      expect(driver.cutaway).toBe(!drawn);
+    }
+  });
+
   it('stops again after the view came closer in between', () => {
     driver.cut(PRESETS['street-a']);
     onStreet(120, zoomOut);

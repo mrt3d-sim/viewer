@@ -1,6 +1,6 @@
 import { Raycaster, Vector3, type Group, type Mesh } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setCutawayActive } from '../scene/cutaway';
+import { setShellView } from '../scene/cutaway';
 import { TRACK_Z, type Track, type Vec3 } from '../scene/layout';
 import { choosePick } from '../scene/picking';
 import { createPlaceholderAssets } from '../scene/Placeholders';
@@ -11,7 +11,7 @@ import { CLIP_X } from './trackMath';
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()?.();
-  setCutawayActive(false);
+  setShellView('solid');
 });
 
 /** A consist centred at `centre`, hit by rays through Consist's own raycast. */
@@ -48,12 +48,12 @@ async function consistAt(track: Track, centre: number, doubleSided = false) {
 
 const TRAIN = { kind: 'train', id: 'TS-11' };
 
-describe.each([true, false])('Consist picking, cutaway %s', (cutaway) => {
+describe.each(['all', 'platform', 'solid'] as const)('Consist picking, view %s', (view) => {
   describe.each([1, 2] as const)('track %s', (track) => {
     const z = TRACK_Z[track];
 
     it.each([1, -1])('only the part drawn inside the end wall on the %s side is picked', async (end) => {
-      setCutawayActive(cutaway);
+      setShellView(view);
       const wall = end === 1 ? CLIP_X[1] : CLIP_X[0];
       const pick = await consistAt(track, wall);
       // From both sides and from above, at places along the 120 m box.
@@ -69,13 +69,13 @@ describe.each([true, false])('Consist picking, cutaway %s', (cutaway) => {
     });
 
     it('a consist wholly inside is picked along all of it', async () => {
-      setCutawayActive(cutaway);
+      setShellView(view);
       const pick = await consistAt(track, 0);
       for (const x of [-59.5, 0, 59.5]) expect(pick([x, 40, z], [x, 1, z]), `${x}`).toEqual(TRAIN);
     });
 
     it('the cut end is picked only where the cars show their inside', async () => {
-      setCutawayActive(cutaway);
+      setShellView(view);
       // Into the cut from beyond the wall, leaving through the far side inside the station.
       const wall = CLIP_X[1];
       const ray: [Vec3, Vec3] = [[wall + 20, 1.5, z + 2], [wall - 2, 1.5, z - 0.2]];

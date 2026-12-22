@@ -1,4 +1,5 @@
 import { Box3, Vector3, type Camera, type Mesh, type Object3D } from 'three';
+import { cutPlane } from './cutaway';
 
 interface PickPoint {
   object: Object3D;
@@ -48,6 +49,8 @@ export function projectPickPoint(
   const point = pickPointOf(root);
   world.copy(point.local);
   point.object.localToWorld(world);
+  // What a floor cut leaves of a lift or an escalator, not the air over it.
+  world.y = Math.min(world.y, cutPlane.constant);
   world.project(camera);
   if (!shown(point.object) || world.z <= -1 || world.z >= 1) return null;
   return { x: ((world.x + 1) / 2) * size.width, y: ((1 - world.y) / 2) * size.height };

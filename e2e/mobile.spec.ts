@@ -103,7 +103,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
       await expect(chip).toHaveText(text);
       await onScreen(page, '.placeholder-chip');
       const a = (await chip.boundingBox())!;
-      for (const other of await page.locator('.header, .camera-toolbar, .occupancy-strip, .station-panel, .panel-tab, .disclaimer-bar').all()) {
+      for (const other of await page.locator('.header, .camera-toolbar, .floor-switch, .occupancy-strip, .station-panel, .panel-tab, .disclaimer-bar').all()) {
         const b = await other.boundingBox();
         if (!b) continue;
         const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;

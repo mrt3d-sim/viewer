@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
 import {
+  Box3,
   BoxGeometry,
   BufferGeometry,
   Float32BufferAttribute,
@@ -17,8 +18,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { glowOn } from '../alerts/OutageMarkers';
 import { PRESETS } from '../camera/presets';
 import type { SelectionTarget } from '../selection/selection';
-import { createCutaway, setCutawayActive, setOutdoors, useShellCutaway, withoutGhosts } from './cutaway';
-import { FACILITY_BOXES, PLATFORM_HALVES, RAIL_Y, TRACK_Z, type HitBox, type Vec3 } from './layout';
+import { createCutaway, cutPlane, drawnOn, inView, setOutdoors, setShellView, useShellCutaway, withoutGhosts, type ShellView } from './cutaway';
+import { FACILITY_BOXES, FACILITY_LAYOUT, PLATFORM_HALVES, RAIL_Y, TRACK_Z, type HitBox, type Vec3 } from './layout';
 import { PlaceholderShell } from './Placeholders';
 import { blockerHits, blockerRoots, choosePick, registerPick } from './picking';
 
@@ -34,7 +35,7 @@ vi.mock('@react-three/fiber', async (importOriginal) => ({
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()?.();
-  setCutawayActive(false);
+  setShellView('solid');
   setOutdoors(false);
 });
 
@@ -131,7 +132,7 @@ function expectSolid({ meshes, materials }: Shell): void {
 describe('createCutaway', () => {
   it('hides the roof and ghosts the slab and walls', () => {
     const shell = makeShell();
-    cutawayOf(shell.root).set(true);
+    cutawayOf(shell.root).set('all');
     for (const name of HIDDEN) expect(shown(shell.meshes.get(name)!), name).toBe(false);
     for (const name of GHOSTED) {
       const mesh = shell.meshes.get(name)!;
@@ -156,9 +157,9 @@ describe('createCutaway', () => {
     const cutaway = cutawayOf(shell.root);
     expectSolid(shell);
     for (let i = 0; i < 3; i++) {
-      cutaway.set(true);
-      cutaway.set(true);
-      cutaway.set(false);
+      cutaway.set('all');
+      cutaway.set('all');
+      cutaway.set('solid');
       expectSolid(shell);
     }
   });
@@ -169,18 +170,18 @@ describe('createCutaway', () => {
     const wall = shell.meshes.get('SHELL-platform-walls')!;
     wall.material = shared;
     const cutaway = cutawayOf(shell.root);
-    cutaway.set(true);
+    cutaway.set('all');
     const ghost = wall.material;
     expect(shell.meshes.get('SHELL-concourse-floor')!.material).toBe(ghost);
-    cutaway.set(false);
-    cutaway.set(true);
+    cutaway.set('solid');
+    cutaway.set('all');
     expect(wall.material).toBe(ghost);
   });
 
   it('puts the originals back and disposes only its clones', () => {
     const shell = makeShell();
     const cutaway = createCutaway(shell.root);
-    cutaway.set(true);
+    cutaway.set('all');
     const disposed: unknown[] = [];
     const all = new Set<Material>();
     for (const [name, mesh] of shell.meshes) {
@@ -208,10 +209,10 @@ describe('createCutaway', () => {
     node.add(mesh);
     root.add(node);
     const cutaway = cutawayOf(root);
-    cutaway.set(true);
+    cutaway.set('all');
     expect(geometry.drawRange.count).toBe(3);
     expect(Array.from(geometry.index!.array)).toEqual([3, 4, 5, 0, 1, 2]);
-    cutaway.set(false);
+    cutaway.set('solid');
     expect(geometry.drawRange.count).toBe(Infinity);
   });
 
@@ -233,12 +234,12 @@ describe('withoutGhosts', () => {
       return names;
     };
     expect(drawn()).toEqual(GHOSTED);
-    cutaway.set(true);
+    cutaway.set('all');
     expect(drawn()).toEqual([]);
     for (const name of GHOSTED) expect(shown(shell.meshes.get(name)!), name).toBe(true);
-    cutaway.set(false);
+    cutaway.set('solid');
     expect(drawn()).toEqual(GHOSTED);
-    cutaway.set(true);
+    cutaway.set('all');
     cutaway.dispose();
     expect(drawn()).toEqual(GHOSTED);
   });
@@ -274,20 +275,95 @@ describe('picking', () => {
     const raycaster = new Raycaster(eye, new Vector3(x, y, z).sub(eye).normalize());
     const pick = () => choosePick([...raycaster.intersectObject(mesh), ...blockerHits(raycaster.ray)]);
     expect(pick(), 'solid').toBeNull();
-    cutaway.set(true);
+    cutaway.set('all');
     expect(pick(), 'cutaway').toEqual(target);
-    cutaway.set(false);
+    cutaway.set('solid');
     expect(pick(), 'solid again').toBeNull();
   });
 });
 
+describe('one floor under a cut (VIEW-21)', () => {
+  const visible = ({ meshes }: Shell) => [...meshes].filter(([, m]) => shown(m)).map(([name]) => name);
+  const faint = ({ meshes, materials }: Shell) => [...meshes].filter(([name, m]) => m.material !== materials.get(name)).map(([name]) => name);
+
+  it.each([
+    [
+      'concourse',
+      ['SHELL-concourse-floor', 'SHELL-concourse-walls', 'SHELL-passage-floor', 'SHELL-passage-walls', 'SHELL-tactile'],
+      ['SHELL-concourse-walls', 'SHELL-passage-walls'],
+    ],
+    ['platform', ['SHELL-platform-walls', 'SHELL-platform-floor', 'SHELL-tactile'], ['SHELL-platform-walls']],
+  ] as const)('%s: its floor is solid, its walls are faint, the rest is away; both restore exactly', (floor, seen, ghosts) => {
+    const shell = makeShell();
+    const cutaway = cutawayOf(shell.root);
+    cutaway.set('all');
+    cutaway.set(floor);
+    expect(visible(shell).sort()).toEqual([...seen].sort());
+    expect(faint(shell).sort()).toEqual([...ghosts].sort());
+    cutaway.set('solid');
+    expectSolid(shell);
+  });
+
+  it('moves the one plane, never adds one, and parks it out of the way', () => {
+    const heights = (['solid', 'street', 'all', 'concourse', 'platform', 'solid'] as const).map((view) => {
+      setShellView(view);
+      return cutPlane.constant;
+    });
+    expect(heights).toEqual([1000, 1000, 1000, 12.3, 4.9, 1000]);
+  });
+
+  it('leaves out what is on another floor, and lets go of its popup and outline', () => {
+    const gate = { kind: 'facility', id: 'GATE-1' } as const;
+    const lift = { kind: 'facility', id: 'LFT-1' } as const;
+    const train = { kind: 'train', id: 'TS-01' } as const;
+    const seen = (view: ShellView) => {
+      setShellView(view);
+      return [gate, lift, train].filter(inView).map((t) => t.id);
+    };
+    expect(seen('all')).toEqual(['GATE-1', 'LFT-1', 'TS-01']);
+    expect(seen('solid'), 'the shell itself hides them').toEqual(['GATE-1', 'LFT-1', 'TS-01']);
+    expect(seen('concourse')).toEqual(['GATE-1', 'LFT-1']);
+    expect(seen('platform')).toEqual(['LFT-1', 'TS-01']);
+    expect(seen('street')).toEqual([]);
+    expect(drawnOn(['platform']), 'under the street they are drawn, for the reflections').toBe(true);
+  });
+
+  it('closes the stairs it cuts, over their full width and no farther', () => {
+    const shell = makeShell();
+    const { position: [x, , z], length, width } = FACILITY_LAYOUT['STR-P1'];
+    const stairs = new Group();
+    stairs.name = 'SHELL-stairs';
+    // Rises along +X in steps of a metre, each a box from the floor up.
+    for (let i = 0; i < 8; i++) {
+      const step = new Mesh(new BoxGeometry(length / 8, i + 1, width));
+      step.position.set(x - length / 2 + (length * (i + 0.5)) / 8, (i + 1) / 2, z);
+      stairs.add(step);
+    }
+    shell.root.add(stairs);
+    const cutaway = cutawayOf(shell.root);
+    const faces = () => shell.root.children.slice(-2).filter((g) => g.visible).flatMap((g) => g.children) as Mesh[];
+    expect(faces()).toEqual([]);
+    cutaway.set('platform');
+    expect(faces()).toHaveLength(1);
+    const box = new Box3().setFromObject(faces()[0]!);
+    // Steps five to eight reach over 4.9 m.
+    expect([box.min.x, box.max.x, box.max.y].map((v) => +v.toFixed(3))).toEqual([x, x + length / 2, 4.899].map((v) => +v.toFixed(3)));
+    expect(box.max.z - box.min.z).toBeCloseTo(width);
+    cutaway.set('concourse');
+    expect(faces(), 'they end under the concourse').toEqual([]);
+  });
+});
+
 describe('outage glow', () => {
-  it.each([true, false])('starts with cutaway %s, clears in the other mode, and both restore exactly', (startsOpen) => {
+  it.each([
+    ['all', 'solid'],
+    ['solid', 'all'],
+  ] as const)('starts in the view %s, clears in %s, and both restore exactly', (first, other) => {
     const shell = makeShell();
     const cutaway = cutawayOf(shell.root);
     const steel = new MeshStandardMaterial();
     const facility = new Mesh(new BoxGeometry(), steel);
-    cutaway.set(startsOpen);
+    cutaway.set(first);
     const glow = glowOn([facility]);
     glow.set(1.5);
     expect((facility.material as MeshStandardMaterial).emissiveIntensity).toBe(1.5);
@@ -296,11 +372,11 @@ describe('outage glow', () => {
     expect(r).toBeGreaterThan(g * 4);
     expect(r).toBeGreaterThan(b * 4);
     expect(steel.color.getHex(), 'the shared material is untouched').toBe(0xffffff);
-    cutaway.set(!startsOpen);
+    cutaway.set(other);
     expect((facility.material as MeshStandardMaterial).emissiveIntensity, 'glow survives the switch').toBe(1.5);
     glow.restore();
     expect(facility.material).toBe(steel);
-    cutaway.set(false);
+    cutaway.set('solid');
     expectSolid(shell);
   });
 });
@@ -317,7 +393,7 @@ describe('useShellCutaway', () => {
 
   it('draws one solid frame first, so that both sets of shaders are compiled under the splash', () => {
     const { shell, ghost } = mount();
-    setCutawayActive(true);
+    setShellView('all');
     loop.frame();
     expectSolid(shell);
     loop.frame();
@@ -334,7 +410,7 @@ describe('useShellCutaway', () => {
     setOutdoors(true);
     loop.frame();
     expect(street()).toBe(true);
-    setCutawayActive(true);
+    setShellView('all');
     loop.frame();
     expect(street()).toBe(false);
   });
@@ -344,14 +420,14 @@ describe('useShellCutaway', () => {
     setOutdoors(true);
     loop.frame();
     for (let i = 0; i < 2; i++) {
-      setCutawayActive(true);
+      setShellView('all');
       loop.frame();
       expect(ghost().opacity).toBe(0.12);
-      setCutawayActive(false);
+      setShellView('solid');
       loop.frame();
       expectSolid(shell);
     }
-    setCutawayActive(true);
+    setShellView('all');
     loop.frame();
     hook.unmount();
     expectSolid(shell);

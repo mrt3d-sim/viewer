@@ -63,6 +63,7 @@ const SHORTCUTS: [MessageKey, string[]][] = [
   ['keys.orbit', ['O']],
   ['keys.views', ['1', '–', '4', 'V']],
   ['keys.incident', ['I']],
+  ['keys.floor', ['Page Up', 'Page Down']],
   ['keys.panel', [']']],
   ['keys.close', ['Esc']],
   ['keys.all', ['?']],
@@ -126,7 +127,7 @@ export function CameraToolbar({
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const a = keyAction(e);
-      if (!a || a.type === 'panel') return;
+      if (!a || a.type === 'panel' || a.type === 'floor') return;
       const l = latest.current;
       e.preventDefault();
       switch (a.type) {

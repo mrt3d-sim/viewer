@@ -44,7 +44,7 @@ for (const [width, height] of [
         })
         .filter((t) => t.height > 0);
       expect(toasts.length).toBeGreaterThan(0);
-      const others = await boxes(page.locator('.station-panel, .camera-toolbar, .occupancy-strip, .disclaimer-bar, .header'));
+      const others = await boxes(page.locator('.station-panel, .camera-toolbar, .floor-switch, .occupancy-strip, .disclaimer-bar, .header'));
       for (const t of toasts) {
         expect(t.x >= 0 && t.x + t.width <= width, 'toast on screen').toBe(true);
         for (const o of others) expect(apart(t, o), `toast ${JSON.stringify(t)} clear of ${JSON.stringify(o)}`).toBe(true);

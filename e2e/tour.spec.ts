@@ -31,7 +31,7 @@ async function visit(page: Page, state: Snapshot, query = ''): Promise<void> {
 function touching(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const card = document.querySelector('.tour')!.getBoundingClientRect();
-    return ['.header', '.toast', '.popup-box', '.occupancy-strip', '.station-panel', '.camera-toolbar', '.disclaimer-bar'].filter((selector) =>
+    return ['.header', '.toast', '.popup-box', '.occupancy-strip', '.station-panel', '.camera-toolbar', '.floor-switch', '.disclaimer-bar'].filter((selector) =>
       Array.from(document.querySelectorAll(selector)).some((el) => {
         const r = el.getBoundingClientRect();
         const shown = r.width > 0 && getComputedStyle(el).visibility === 'visible';

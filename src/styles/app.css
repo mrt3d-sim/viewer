@@ -792,7 +792,111 @@ input {
   top: 50%;
   /* Its menus open over the guided tour's card and the strip. */
   z-index: 1;
-  transform: translateY(-50%);
+  /* In the middle, or as high as the floor switch over it leaves room. */
+  transform: translateY(max(-50%, calc(var(--hud-top-h, 52px) + var(--floor-h, 0px) + 2 * var(--space-3) - 50dvh)));
+}
+
+/* ---------- floor switch (DESIGN "Floor switch"): top left over the toolbar; top right on phones ---------- */
+:root {
+  /* What stands at the left edge at the height of the bar, the tour and the toasts. */
+  --rail-w: max(var(--toolbar-w, 44px), var(--floor-w, 0px));
+}
+
+.floor-switch {
+  position: absolute;
+  top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  left: var(--space-3);
+  display: grid;
+  border: var(--hairline) solid var(--grid);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.floor-switch > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-control) - 1px);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+
+.floor-switch > button:hover {
+  background: var(--surface-2);
+}
+
+.floor-switch > button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The widest name never moves the others when the mark comes to it. */
+.floor-switch > button::after {
+  content: '';
+  width: 16px;
+}
+
+.floor-switch > button:has(svg)::after {
+  display: none;
+}
+
+.floor-switch > [data-floor='all'] {
+  border-top: var(--hairline) solid var(--grid);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.floor-fault {
+  display: grid;
+  color: var(--crit-text);
+}
+
+@media (pointer: coarse) {
+  .floor-switch > button {
+    height: 44px;
+  }
+}
+
+/* Too low for both in one column: the switch stands beside the toolbar. */
+@media (width >= 600px) and ((height < 510px) or ((pointer: coarse) and (height < 610px))) {
+  :root {
+    --rail-w: calc(var(--toolbar-w, 44px) + var(--space-3) + var(--floor-w, 0px));
+  }
+
+  .floor-switch {
+    left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  }
+
+  .camera-toolbar-wrap {
+    transform: translateY(-50%);
+  }
+}
+
+/* No room for a popup, a toast and the switch: the switch waits until one of them closes. */
+@media (height < 510px) or ((width < 600px) and (height < 800px)) {
+  .app:has(.popup-box):has(.toast) .floor-switch:not(:has(:focus-visible)) {
+    display: none;
+  }
+}
+
+/* Nor for the switch beside the guided tour, which sets the floor itself. */
+@media (width >= 600px) and (height < 510px) {
+  html[data-tour] {
+    --rail-w: var(--toolbar-w, 44px);
+  }
+
+  html[data-tour] .floor-switch {
+    display: none;
+  }
 }
 
 .camera-toolbar {
@@ -923,6 +1027,7 @@ kbd {
   border: var(--hairline) solid var(--border-control);
   border-radius: var(--radius-info);
   font: 500 var(--text-xs)/1 var(--font-num);
+  white-space: nowrap;
 }
 
 .cam-tip kbd {
@@ -1185,9 +1290,9 @@ kbd {
 .replay-bar {
   position: absolute;
   top: calc(var(--hud-top-h, 52px) + var(--space-3));
-  left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  left: calc(var(--space-3) + var(--rail-w) + var(--space-3));
   box-sizing: border-box;
-  max-width: calc(100% - var(--toolbar-w, 44px) - var(--dock-w, 52px) - 4 * var(--space-3));
+  max-width: calc(100% - var(--rail-w) - var(--dock-w, 52px) - 4 * var(--space-3));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1216,9 +1321,9 @@ kbd {
 .tour {
   position: absolute;
   top: var(--scene-top);
-  left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  left: calc(var(--space-3) + var(--rail-w) + var(--space-3));
   box-sizing: border-box;
-  width: min(400px, calc(100% - var(--toolbar-w, 44px) - var(--dock-w, 52px) - 4 * var(--space-3)));
+  width: min(400px, calc(100% - var(--rail-w) - var(--dock-w, 52px) - 4 * var(--space-3)));
   /* Over the strip in a low window. */
   z-index: 1;
   max-height: calc(100dvh - var(--scene-top) - var(--disclaimer-h, 32px) - var(--space-3));
@@ -1822,9 +1927,23 @@ html[data-tour='6'] .cam-views {
 /* With the panel open the platform rows carry the crowd words; the corner labels would repeat them. */
 /* Phones (DESIGN "Layout" < 600 px): the panel is a bottom sheet; the toolbar keeps reset, orbit, views and shortcuts. */
 @media (width < 600px) {
+  :root {
+    --rail-w: var(--toolbar-w, 44px);
+  }
+
   /* A full sheet covers the scene: its camera controls go with it. */
-  .hud:has(.bottom-sheet[data-snap='full']) .camera-toolbar-wrap {
+  .hud:has(.bottom-sheet[data-snap='full']) :is(.camera-toolbar-wrap, .floor-switch) {
     display: none;
+  }
+
+  .floor-switch {
+    top: var(--scene-top);
+    right: var(--space-3);
+    left: auto;
+  }
+
+  .floor-switch > button {
+    height: 44px;
   }
 
   .cam-fine {
@@ -2808,13 +2927,13 @@ html[data-tour='6'] .cam-views {
 
 /*
  * Toast stack (DESIGN "Alerts center"): top centre of the scene, between the camera toolbar and the panel (both
- * measured: --toolbar-w, --dock-w), bounded above the strip and the disclaimer; toasts that do not fit are clipped.
+ * measured: --rail-w, --dock-w), bounded above the strip and the disclaimer; toasts that do not fit are clipped.
  * Below 600 px it sits above the bottom sheet instead.
  */
 .toast-stack {
   position: absolute;
   top: var(--scene-top);
-  left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  left: calc(var(--space-3) + var(--rail-w) + var(--space-3));
   right: calc(var(--dock-w, 52px) + var(--space-3));
   bottom: calc(var(--disclaimer-h, 32px) + var(--strip-h, 0px) + var(--space-3));
   /* Just under the HUD layer: toasts lay out clear of the toolbar, panel and strip, so only an opened menu (views,
@@ -2931,7 +3050,7 @@ html[data-tour='6'] .cam-views {
 }
 
 /* No room for the guided tour's card beside the toasts: they go under it. */
-@media (width >= 600px) and (width < 1280px) {
+@media (width >= 600px) and (width < 1360px) {
   html[data-tour] .toast-stack {
     top: calc(var(--scene-top) + var(--tour-h, 0px) + var(--space-3));
   }
@@ -2940,7 +3059,7 @@ html[data-tour='6'] .cam-views {
 @media (width < 600px) {
   .toast-stack {
     /* Bounded by header and sheet like on desktop: a tall sheet leaves no room, and the toasts wait in the bell. */
-    top: calc(var(--scene-top) - var(--space-1));
+    top: calc(var(--scene-top) + var(--floor-h, 0px) + var(--space-2));
     /* The toolbar sits top-left on phones; a tall sheet can bring the toasts up beside it. */
     left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-2));
     right: var(--space-3);
@@ -2950,7 +3069,7 @@ html[data-tour='6'] .cam-views {
 
   .placeholder-chip,
   .late-chip {
-    top: var(--scene-top);
+    top: calc(var(--scene-top) + var(--floor-h, 0px) + var(--space-2));
     right: var(--space-3);
     bottom: auto;
   }

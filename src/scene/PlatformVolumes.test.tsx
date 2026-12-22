@@ -1,7 +1,7 @@
 import { BoxGeometry, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSelectionStore, SelectionContext, type SelectionTarget } from '../selection/selection';
-import { setCutawayActive } from './cutaway';
+import { setShellView } from './cutaway';
 import { PLATFORM_HALVES, type Vec3 } from './layout';
 import { Pickable } from './Pickable';
 import { blockerRoots, pickRegistry } from './picking';
@@ -12,7 +12,7 @@ import { mountScene } from './testRoot';
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()?.();
-  setCutawayActive(false);
+  setShellView('solid');
 });
 
 const EYE: Vec3 = [0, 30, 30];
@@ -58,7 +58,7 @@ function rail(): void {
 
 describe('platform 2 raised volume', () => {
   it('picks the platform over the screen-door rail in the cutaway', async () => {
-    setCutawayActive(true);
+    setShellView('all');
     rail();
     const { root, hovered } = await mount();
     root.pointAt(FLOOR);
@@ -76,20 +76,20 @@ describe('platform 2 raised volume', () => {
     const { root, hovered } = await mount(LOW_EYE);
     root.pointAt(PAST_FLOOR);
     expect(hovered(), 'solid').toBeNull();
-    setCutawayActive(true);
+    setShellView('all');
     root.pointAt(PAST_FLOOR);
     expect(hovered(), 'cutaway').toEqual(PLATFORM_2);
   });
 
   it('gives way to a real target more than 3 m behind it', async () => {
-    setCutawayActive(true);
+    setShellView('all');
     const { root, hovered } = await mount(LOW_EYE, [0, 0.105, -7]);
     root.pointAt(PAST_FLOOR);
     expect(hovered()).toEqual(GATE);
   });
 
   it('keeps the popup anchor on the centre of the floor half', async () => {
-    setCutawayActive(true);
+    setShellView('all');
     const { root } = await mount();
     const { camera, scene, size } = root.state;
     scene.updateMatrixWorld(true);
@@ -103,7 +103,7 @@ describe('platform 2 raised volume', () => {
     const { root, hovered } = await mount();
     root.pointAt(FLOOR);
     expect(hovered(), 'solid floor').toEqual(PLATFORM_2);
-    setCutawayActive(true);
+    setShellView('all');
     root.pointAt(FLOOR);
     expect(hovered(), 'raised volume').toEqual(PLATFORM_2);
     root.pointAt(OUTSIDE);

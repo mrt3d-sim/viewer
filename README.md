@@ -13,7 +13,8 @@ The 3D view of MRT3D Sim: a simulated Bundaran HI MRT station in the browser, wi
 A web page that shows one underground metro station in 3D: the street entrances, the ticket hall and the
 platform, with trains arriving, opening their doors and leaving on both tracks. Crowds on the platform grow
 and shrink with the simulated passengers, and broken escalators or lifts are marked in the scene. Click a
-train, a platform or a facility to see its live numbers. Everything comes from a simulation; nothing is
+train, a platform or a facility to see its live numbers. A switch shows one floor at a time from above, like the floor map of a
+shopping centre: the street, the ticket hall or the platform. Everything comes from a simulation; nothing is
 connected to a real operator. The station keeps Jakarta time, so at a quiet hour or at night a visitor sees a
 recording of the morning peak instead, with a bar that says so and leads to real time. On the first visit a short
 guided tour goes from the entrance to the platform and round the station. In the system it is one of two live
@@ -49,7 +50,8 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the recording at 10x; the "Rekaman" popover shows the rate.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
 - Live site: `/?replay=off` always shows real time, `/?replay=<unix seconds>` always the recording of the peak hour.
-- Deep link: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`.
+- Deep links: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`; `/?floor=concourse` (or `street`,
+  `platform`, `all`) opens on one floor.
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
 - No sign-in here: everybody sees the whole live station, and there is nothing on the page that needs an account. The one
   control, "Kembali ke waktu nyata" / "Return to real time", appears in the clock's popover only for a person who has signed in
@@ -68,7 +70,7 @@ and the npm dependencies in `package.json`; the 3D station files come from the `
 `assets`; `auth` says whether the session shared with the other apps may control the simulation. The viewer also runs
 alone in mock mode: it plays a recorded fixture and needs no API. Message types are generated from the contracts in the
 private companion repo `platform` (members only), and the fixture is copied from there. The copies committed here are
-enough to run, test and build. Requirements VIEW-01 … VIEW-19 are listed in `CLAUDE.md`.
+enough to run, test and build. Requirements VIEW-01 … VIEW-19 and VIEW-21 are listed in `CLAUDE.md`.
 
 ## Capture
 
@@ -80,6 +82,6 @@ with the HUD and one shot of the dashboard. `dusk` takes the entrance at dusk. U
 ## Links
 
 - [SETUP.md](SETUP.md): machine setup, step by step.
-- [docs/notes.md](docs/notes.md): checks and e2e settings, deep links, guided tour, shortcuts, theme and language, capture and the
+- [docs/notes.md](docs/notes.md): checks and e2e settings, deep links, floors, guided tour, shortcuts, theme and language, capture and the
   recording command, station assets, and the choices the viewer makes where the requirements leave room.
 - Product and design docs live in the private companion repo `platform` (members only).

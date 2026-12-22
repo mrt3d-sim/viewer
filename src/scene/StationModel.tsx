@@ -1,5 +1,6 @@
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import type { Group, Mesh, Object3D } from 'three';
+import { Box3, type Group, type Mesh, type Object3D } from 'three';
 import { FACILITY_IDS, type Anchors, type StationFacilityId } from '../assets/anchors';
 import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
@@ -8,6 +9,7 @@ import { Gates } from './Gates';
 import { Ground } from './Ground';
 import { Mirrors } from './Mirrors';
 import {
+  CONCOURSE_Y,
   FACILITY_BOXES,
   FACILITY_LAYOUT,
   PLATFORM_Y,
@@ -16,11 +18,13 @@ import {
   type Vec3,
 } from './layout';
 import { HitVolume } from './HitVolume';
+import { OnFloor } from './OnFloor';
 import { Pickable } from './Pickable';
 import { PlatformVolumes } from './PlatformVolumes';
 import { PickGeometry } from './PickGeometry';
 import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
-import { useShellCutaway } from './cutaway';
+import { drawnOn, useShellCutaway } from './cutaway';
+import type { Level } from './floors';
 import { PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
 import { OutageMarkers } from '../alerts/OutageMarkers';
@@ -122,6 +126,33 @@ function Lifts({ platform, street, anchors }: { platform: Object3D; street: Obje
   );
 }
 
+const PLATFORM: readonly Level[] = ['platform'];
+const CONCOURSE: readonly Level[] = ['concourse'];
+
+interface Sign {
+  mesh: Object3D;
+  floors: readonly Level[];
+}
+
+function showSign({ mesh, floors }: Sign): void {
+  mesh.visible = drawnOn(floors);
+}
+
+/** Each sign goes with its floor. */
+function Signage({ signage }: { signage: Object3D }) {
+  const signs = useRef<Sign[]>([]);
+  useEffect(() => {
+    const box = new Box3();
+    signs.current = signage
+      .getObjectsByProperty('isMesh', true)
+      .map((mesh) => ({ mesh, floors: box.setFromObject(mesh).min.y < CONCOURSE_Y ? PLATFORM : CONCOURSE }));
+  }, [signage]);
+  useFrame(() => {
+    signs.current.forEach(showSign);
+  });
+  return <primitive object={signage} />;
+}
+
 export function StationModel({ assets }: { assets: StationAssets }) {
   const { props, anchors } = assets;
   return (
@@ -130,9 +161,13 @@ export function StationModel({ assets }: { assets: StationAssets }) {
         <Shell shell={assets.shell} lit={assets.lit} />
       </Blocker>
       {assets.shell ? <Mirrors shell={assets.shell} whole={assets.whole} /> : null}
-      {assets.signage ? <primitive object={assets.signage} /> : null}
-      <Psd panel={props['psd-panel']} />
-      <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
+      {assets.signage ? <Signage signage={assets.signage} /> : null}
+      <OnFloor floors={PLATFORM}>
+        <Psd panel={props['psd-panel']} />
+      </OnFloor>
+      <OnFloor floors={CONCOURSE}>
+        <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
+      </OnFloor>
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
       <Lifts platform={props.lift} street={props['lift-street']} anchors={anchors} />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />

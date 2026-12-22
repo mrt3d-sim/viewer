@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3, type Intersection, type Object3D } from 'three';
 import type { SelectionTarget } from '../selection/selection';
 import {
+  blockerHits,
+  blockerRoots,
   choosePick,
   outlineRegistryVersion,
   pickRegistry,
@@ -9,8 +11,9 @@ import {
   registerOutline,
   registerPick,
   spareRaycast,
+  volumeRaycast,
 } from './picking';
-import { setCutawayActive } from './cutaway';
+import { setShellView } from './cutaway';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -164,13 +167,62 @@ describe('choosePick with a spare volume', () => {
       return hits;
     };
     try {
-      setCutawayActive(false);
+      setShellView('solid');
       expect(cast()).toHaveLength(0);
-      setCutawayActive(true);
+      setShellView('all');
       expect(cast().length).toBeGreaterThan(0);
     } finally {
-      setCutawayActive(false);
+      setShellView('solid');
     }
+  });
+});
+
+describe('a floor cut', () => {
+  afterEach(() => setShellView('solid'));
+
+  /** A lift from the platform through the concourse, 2 m square round the origin. */
+  function lift(): Mesh {
+    const m = pickable({ kind: 'facility', id: 'LFT-1' });
+    m.geometry = new BoxGeometry(2, 11, 2);
+    m.position.y = 5.5;
+    m.raycast = volumeRaycast;
+    m.updateMatrixWorld();
+    return m;
+  }
+  const cast = (m: Mesh, from: [number, number, number], to: [number, number, number]): number[] => {
+    const origin = new Vector3(...from);
+    return new Raycaster(origin, new Vector3(...to).sub(origin).normalize()).intersectObject(m).map((h) => +h.point.y.toFixed(3));
+  };
+
+  it('is hit where it goes through a volume, and what is over it is not there', () => {
+    const m = lift();
+    expect(cast(m, [0.3, 40, 0], [0.3, 0, 0]), 'whole').toEqual([11]);
+    setShellView('platform');
+    expect(cast(m, [0.3, 40, 0], [0.3, 0, 0]), 'at the cut').toEqual([4.9]);
+    expect(cast(m, [-30, 30, 0], [0, 2, 0]), 'through the side under it').toHaveLength(1);
+    expect(cast(m, [-30, 34, 0], [0, 6, 0]), 'only over it').toEqual([]);
+    expect(cast(m, [-30, 1, 0], [0, 9, 0]), 'only over it, from below').toEqual([]);
+    expect(cast(m, [-30, 1, 0], [0, 3, 0])).toHaveLength(1);
+  });
+
+  it('leaves walls and stairs over it out of what blocks', () => {
+    const wall = new Mesh(new BoxGeometry(1, 12, 10), new MeshBasicMaterial());
+    wall.position.y = 6;
+    wall.updateMatrixWorld();
+    blockerRoots.add(wall);
+    cleanups.push(() => blockerRoots.delete(wall));
+    const origin = new Vector3(-10, 15, 0);
+    const ray = new Raycaster(origin, new Vector3(20, 0, 0).sub(origin).normalize()).ray;
+    expect(blockerHits(ray).length).toBeGreaterThan(0);
+    setShellView('platform');
+    expect(blockerHits(ray)).toEqual([]);
+  });
+
+  it('a target hidden with its floor is not picked', () => {
+    const gate = pickable({ kind: 'facility', id: 'GATE-1' });
+    expect(choosePick([hit(gate, 5)])).not.toBeNull();
+    gate.parent!.visible = false;
+    expect(choosePick([hit(gate, 5)])).toBeNull();
   });
 });
 

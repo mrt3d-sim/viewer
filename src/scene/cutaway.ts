@@ -1,35 +1,88 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { Vector3, type BufferGeometry, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
-import { onOpeningRailing } from './layout';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Plane, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial, type Object3D, type Ray } from 'three';
+import type { StationFacilityId } from '../assets/facilityIds';
+import type { SelectionTarget } from '../selection/selection';
+import { floorsOf, type Level } from './floors';
+import { FACILITY_LAYOUT, facilityRect, inRect, onOpeningRailing } from './layout';
 
-// Overview cutaway (owner decision 2026-11-22): what is taken away and what stays as a ghost.
-// Layout v2: the passage ceiling and the street plinth go too, the passages and wells stay as ghosts so the
-// entrances read in the overview.
-const HIDDEN = new Set([
+/**
+ * What is drawn: the rooms as they are built, the street over them, the whole station seen through (overview cutaway, owner
+ * decision 2026-11-22), or one floor under a flat cut (VIEW-21).
+ */
+export type ShellView = 'solid' | 'street' | 'all' | 'concourse' | 'platform';
+type OpenView = Exclude<ShellView, 'solid' | 'street'>;
+
+const ROOF = [
   'SHELL-baffles',
   'SHELL-concourse-ceiling',
   'SHELL-platform-ceiling',
   'SHELL-led-strips',
   'SHELL-passage-ceiling',
   'SHELL-street',
-]);
-const GHOSTED = new Set([
-  'SHELL-concourse-floor',
-  'SHELL-concourse-walls',
-  'SHELL-platform-walls',
-  'SHELL-passage-floor',
-  'SHELL-passage-walls',
-  'SHELL-wells',
-  // Strips on every level, street ones at y 18: they fade with the wells and floors they lie on.
-  'SHELL-tactile',
-]);
+];
+const HIDDEN: Record<OpenView, ReadonlySet<string>> = {
+  all: new Set(ROOF),
+  concourse: new Set([
+    ...ROOF,
+    'SHELL-wells',
+    'SHELL-mirrors',
+    'SHELL-psd-rail-1',
+    'SHELL-psd-rail-2',
+    'SHELL-rails',
+    'SHELL-trackbed-1',
+    'SHELL-trackbed-2',
+    'SHELL-platform-floor',
+    'SHELL-platform-walls',
+  ]),
+  platform: new Set([
+    ...ROOF,
+    'SHELL-wells',
+    'SHELL-concourse-floor',
+    'SHELL-concourse-walls',
+    'SHELL-passage-floor',
+    'SHELL-passage-walls',
+    'SHELL-kiosks',
+    'SHELL-staff-door-1',
+    'SHELL-staff-door-2',
+  ]),
+};
+/** Ghosts. The passages and wells stay as ghosts so the entrances read in the overview. */
+const FAINT: Record<OpenView, ReadonlySet<string>> = {
+  all: new Set([
+    'SHELL-concourse-floor',
+    'SHELL-concourse-walls',
+    'SHELL-platform-walls',
+    'SHELL-passage-floor',
+    'SHELL-passage-walls',
+    'SHELL-wells',
+    // Strips on every level, street ones at y 18: they fade with the wells and floors they lie on.
+    'SHELL-tactile',
+  ]),
+  concourse: new Set(['SHELL-concourse-walls', 'SHELL-passage-walls']),
+  platform: new Set(['SHELL-platform-walls']),
+};
+const NONE: ReadonlySet<string> = new Set();
+const setFor = (sets: Record<OpenView, ReadonlySet<string>>, view: ShellView) => (view === 'solid' || view === 'street' ? NONE : sets[view]);
+const inAny = (sets: Record<OpenView, ReadonlySet<string>>, name: string) => Object.values(sets).some((names) => names.has(name));
+
+/** Under each floor's ceiling, over its trains, figures and signs (research floors.md). */
+const CUT_Y = { concourse: 12.3, platform: 4.9 };
+const cutOf = (view: ShellView): number | undefined => (view === 'concourse' || view === 'platform' ? CUT_Y[view] : undefined);
+const NO_CUT_Y = 1000;
+const SECTION = new MeshBasicMaterial({ color: '#2B323C' });
+/**
+ * The one plane that cuts the whole picture. The renderer has it from the first frame and only its height changes: another
+ * number of planes would compile every shader again, in the middle of a flight.
+ */
+export const cutPlane = new Plane(new Vector3(0, -1, 0), NO_CUT_Y);
+
 const GHOST_OPACITY = 0.12;
 const STREET = 'SHELL-street';
 /** Their stair handrails and balustrades stay with the solid stairs; the railings round the floor openings go. */
 const RAILED = new Set(['SHELL-steel', 'SHELL-glass']);
 
-let active = false;
+let shellView: ShellView = 'solid';
 let outdoors = false;
 
 /**
@@ -45,12 +98,35 @@ export function outdoorsActive(): boolean {
 }
 
 /** The mode the camera rig wants for the frame about to be rendered. */
-export function setCutawayActive(next: boolean): void {
-  active = next;
+export function setShellView(next: ShellView): void {
+  shellView = next;
+  cutPlane.constant = cutOf(next) ?? NO_CUT_Y;
 }
 
+export function getShellView(): ShellView {
+  return shellView;
+}
+
+/** The shell is open: seen from outside, whole or cut. */
 export function cutawayActive(): boolean {
-  return active;
+  return shellView !== 'solid' && shellView !== 'street';
+}
+
+/** Something on these floors is drawn. Only a cut hides it: elsewhere the solid shell covers it, or shows it through its openings. */
+export function drawnOn(floors: readonly Level[]): boolean {
+  return cutOf(shellView) === undefined || floors.some((f) => f === shellView);
+}
+
+/** Its popup points at it and it has an outline. */
+export function inView(target: SelectionTarget): boolean {
+  const floors = floorsOf(target);
+  return drawnOn(floors) && (shellView !== 'street' || floors.includes('street'));
+}
+
+/** The part of a ray that the cut leaves, as distances along it. */
+export function underCut(ray: Ray): [near: number, far: number] {
+  const crossing = ray.distanceToPlane(cutPlane) ?? Infinity;
+  return cutPlane.distanceToPoint(ray.origin) < 0 ? [crossing, Infinity] : [0, crossing];
 }
 
 const ghostMeshes = new Set<Mesh>();
@@ -70,7 +146,7 @@ export function withoutGhosts(render: () => void): void {
 }
 
 export interface Cutaway {
-  set(open: boolean): void;
+  set(view: ShellView): void;
   /** SHELL-street (entrances, pavement, road) outside the cutaway; the cutaway hides it anyway. */
   street(on: boolean): void;
   /** Gives the ghosts the lightmaps their solid materials have by now. */
@@ -101,7 +177,35 @@ function sortRailings(mesh: Mesh): number {
   return kept.length;
 }
 
-/** Switches a shell between solid and cutaway by swapping references: ghost materials are cloned once. */
+const STAIRS = (Object.keys(FACILITY_LAYOUT) as StationFacilityId[]).filter((id) => FACILITY_LAYOUT[id].kind === 'stair');
+
+/** Dark faces where a cut opens the stairs, which are hollow: as on a drawing of a section. */
+function sectionOf(stairs: Object3D, cutY: number): Group {
+  const group = new Group();
+  group.visible = false;
+  const at = new Vector3();
+  for (const id of STAIRS) {
+    if (FACILITY_LAYOUT[id].position[1] > cutY) continue;
+    const { x, z } = facilityRect(id);
+    const above = new Box3();
+    for (const mesh of stairs.getObjectsByProperty('isMesh', true) as Mesh[]) {
+      const position = mesh.geometry.attributes['position']!;
+      for (let i = 0; i < position.count; i++) {
+        at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+        if (at.y > cutY && inRect({ x: [x[0] - 1, x[1] + 1], z: [z[0] - 0.5, z[1] + 0.5] }, at.x, at.z)) above.expandByPoint(at);
+      }
+    }
+    if (above.isEmpty()) continue;
+    const size = above.getSize(new Vector3());
+    const face = new Mesh(new BoxGeometry(size.x, 0.02, size.z), SECTION);
+    // A millimetre under the cut, or the walls between the steps stand out of it.
+    above.getCenter(face.position).setY(cutY - 0.011);
+    group.add(face);
+  }
+  return group;
+}
+
+/** Switches a shell between its views by swapping references: ghost materials are cloned once. */
 export function createCutaway(shell: Object3D): Cutaway {
   const clones = new Map<Material, Material>();
   const ghost = (material: Material): Material => {
@@ -115,39 +219,54 @@ export function createCutaway(shell: Object3D): Cutaway {
     }
     return clone;
   };
-  const roofs: { object: Object3D; visible: boolean }[] = [];
-  const streets: Object3D[] = [];
-  const ghosts: { mesh: Mesh; solid: Material | Material[]; faint: Material | Material[] }[] = [];
+  const parts: { object: Object3D; visible: boolean }[] = [];
+  const ghosts: { part: string; mesh: Mesh; solid: Material | Material[]; faint: Material | Material[] }[] = [];
   const railed: { geometry: BufferGeometry; count: number }[] = [];
   shell.updateWorldMatrix(true, true);
   shell.traverse((object) => {
-    if (HIDDEN.has(object.name)) roofs.push({ object, visible: object.visible });
-    if (object.name === STREET) streets.push(object);
+    if (inAny(HIDDEN, object.name)) parts.push({ object, visible: object.visible });
+    if (object.name === 'SHELL-tactile') {
+      // They lie millimetres over the floor, too little to tell apart from as far away as a floor's view.
+      for (const mesh of object.getObjectsByProperty('isMesh', true) as Mesh[]) {
+        for (const material of [mesh.material].flat()) Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+      }
+    }
     if (RAILED.has(object.name)) {
       object.traverse((child) => {
         const mesh = child as Mesh;
         if (mesh.isMesh) railed.push({ geometry: mesh.geometry, count: sortRailings(mesh) });
       });
     }
-    if (!GHOSTED.has(object.name)) return;
+    if (!inAny(FAINT, object.name)) return;
     object.traverse((child) => {
       const mesh = child as Mesh;
       if (!mesh.isMesh) return;
       const solid = mesh.material;
-      ghosts.push({ mesh, solid, faint: Array.isArray(solid) ? solid.map(ghost) : ghost(solid) });
+      ghosts.push({ part: object.name, mesh, solid, faint: Array.isArray(solid) ? solid.map(ghost) : ghost(solid) });
     });
   });
 
-  let open = false;
+  const stairs = shell.getObjectByName('SHELL-stairs');
+  const sections = stairs ? Object.entries(CUT_Y).map(([cut, y]) => ({ cut, group: sectionOf(stairs, y) })) : [];
+  for (const { group } of sections) shell.add(group);
+
+  let view: ShellView = 'solid';
   let streetOn = true;
-  const set = (next: boolean): void => {
-    if (next === open) return;
-    open = next;
-    for (const { object, visible } of roofs) object.visible = !next && visible && (object.name !== STREET || streetOn);
-    for (const { geometry, count } of railed) geometry.setDrawRange(0, next ? count : Infinity);
-    for (const { mesh, solid, faint } of ghosts) {
-      mesh.material = next ? faint : solid;
-      if (next) ghostMeshes.add(mesh);
+  const show = (): void => {
+    const hidden = setFor(HIDDEN, view);
+    for (const { object, visible } of parts) object.visible = visible && !hidden.has(object.name) && (object.name !== STREET || streetOn);
+  };
+  const set = (next: ShellView): void => {
+    if (next === view) return;
+    view = next;
+    show();
+    for (const { geometry, count } of railed) geometry.setDrawRange(0, next === 'all' ? count : Infinity);
+    for (const { cut, group } of sections) group.visible = cut === next;
+    const faded = setFor(FAINT, next);
+    for (const { part, mesh, solid, faint } of ghosts) {
+      const on = faded.has(part);
+      mesh.material = on ? faint : solid;
+      if (on) ghostMeshes.add(mesh);
       else ghostMeshes.delete(mesh);
     }
   };
@@ -155,7 +274,7 @@ export function createCutaway(shell: Object3D): Cutaway {
   const street = (on: boolean): void => {
     if (on === streetOn) return;
     streetOn = on;
-    for (const object of streets) object.visible = on && !open;
+    show();
   };
 
   return {
@@ -165,9 +284,13 @@ export function createCutaway(shell: Object3D): Cutaway {
       for (const [solid, clone] of clones) (clone as MeshStandardMaterial).lightMap = (solid as MeshStandardMaterial).lightMap;
     },
     dispose() {
-      set(false);
+      set('solid');
       street(true);
       for (const clone of clones.values()) clone.dispose();
+      for (const { group } of sections) {
+        group.removeFromParent();
+        for (const face of group.children) (face as Mesh).geometry.dispose();
+      }
     },
   };
 }
@@ -199,7 +322,7 @@ export function useShellCutaway(root: RefObject<Object3D | null>, shell: Object3
     const s = state.current;
     if (!s) return;
     if (s.drawnSolid) {
-      s.cutaway.set(active);
+      s.cutaway.set(shellView);
       s.cutaway.street(outdoors);
     } else s.drawnSolid = true;
   });

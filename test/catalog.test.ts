@@ -29,7 +29,7 @@ function readEnum(name: string): string[] {
 }
 
 /** Key families built from a template in the source. */
-const DYNAMIC_PREFIXES = ['lang.', 'train.state.', 'crowd.', 'alert.severity.', 'facility.type.', 'level.inline.', 'daytype.', 'mode.', 'panel.tab.', 'incident.type.', 'tour.'];
+const DYNAMIC_PREFIXES = ['lang.', 'train.state.', 'crowd.', 'alert.severity.', 'facility.type.', 'level.inline.', 'daytype.', 'mode.', 'panel.tab.', 'incident.type.', 'tour.', 'floor.'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

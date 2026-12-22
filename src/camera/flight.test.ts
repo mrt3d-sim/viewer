@@ -40,6 +40,9 @@ describe('presets', () => {
   it('holds the layout v2 report and owner review v2 poses', () => {
     expect(PRESETS).toEqual({
       overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
+      'floor-street': { eye: [-290, 60, 60], target: [-190, 18, 5] },
+      'floor-concourse': { eye: [-86, 50, 39], target: [-22, 8, 0] },
+      'floor-platform': { eye: [-70, 40, 26], target: [-22, 0, 0] },
       concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
       platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
       paid: { eye: [-50.5, 9.8, -9.0], target: [-44.3, 8.5, -3] },

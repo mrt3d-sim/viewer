@@ -5,6 +5,7 @@ import type { StationFacilityId } from './assets/facilityIds';
 import type { CameraPose, PresetId } from './camera/presets';
 import { escalatorSteps } from './scene/Escalators';
 import type { AssetsMode } from './scene/StationCanvas';
+import type { Floor } from './scene/floors';
 import type { Track } from './scene/layout';
 import { pickRegistry } from './scene/picking';
 import { psdLeaves } from './scene/Psd';
@@ -47,8 +48,8 @@ export interface ViewerTestHooks {
   figures(group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2'): number;
   /** Flies to a preset, including those no menu offers (a facility's view before its incident). */
   preset(id: PresetId): void;
-  /** Flies to any pose: framing checks and screenshots of views no menu offers. */
-  look(pose: CameraPose): void;
+  /** Flies to any pose: framing checks and screenshots of views no menu offers. Shows the floor it is on, or the one given. */
+  look(pose: CameraPose, floor?: Floor): void;
 }
 
 declare global {
@@ -69,7 +70,7 @@ interface Props {
   ready: boolean;
   assetsMode: AssetsMode;
   onPreset: (id: PresetId) => void;
-  onLook: (pose: CameraPose) => void;
+  onLook: (pose: CameraPose, floor?: Floor) => void;
 }
 
 /** In-canvas, for the camera and the frame loop. App mounts it only when `config.testHooks`. */
@@ -151,7 +152,7 @@ export function TestHooks(props: Props) {
         return [root, ...root.children].reduce((sum, o) => sum + (o.castShadow && o.visible ? (o as InstancedMesh).count : 0), 0);
       },
       preset: (id: PresetId) => latest.current.onPreset(id),
-      look: (pose: CameraPose) => latest.current.onLook(pose),
+      look: (pose: CameraPose, floor?: Floor) => latest.current.onLook(pose, floor),
     });
     Object.defineProperty(window, '__viewer', { value: hooks, configurable: true });
     return () => {

@@ -29,6 +29,8 @@ export interface CameraDriver {
    * second zoom-out at its edge.
    */
   readonly cutaway: boolean;
+  /** In a street view. */
+  readonly street: boolean;
   flyTo(to: CameraPose, durationMs: number): void;
   /** A short straight eased move (toolbar, keys, orbit; 0 ms: at once) within the limits of a move by hand. */
   glide(to: CameraPose, durationMs: number): void;
@@ -48,7 +50,8 @@ export function lerpPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
   return { eye: lerp3(a.eye, b.eye, t), target: lerp3(a.target, b.target, t) };
 }
 
-export function createCameraDriver(camera: Camera, controls: RigControls): CameraDriver {
+/** `onStreet`: whether a street view may begin where the camera comes to the pavement. Over a cut-free floor the pavement is not there. */
+export function createCameraDriver(camera: Camera, controls: RigControls, onStreet: () => boolean = () => true): CameraDriver {
   let flight: {
     path(t: number): CameraPose;
     durationMs: number;
@@ -102,7 +105,7 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
   /** After every move: begins, keeps or ends the street view. */
   function track(): void {
     const near = camera.position.distanceTo(controls.target) <= STREET_MAX_M;
-    street = near && (!flight || flight.solid) ? (street ?? streetAt(pose())) : null;
+    street = near && (!flight || flight.solid) ? (street ?? (onStreet() ? streetAt(pose()) : null)) : null;
     if (!street) stoppedAt = null;
     held.eye.copy(camera.position);
     held.target.copy(controls.target);
@@ -139,6 +142,9 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
     },
     get cutaway() {
       return (flight !== null && !flight.solid) || (!street && !inStation(camera.position));
+    },
+    get street() {
+      return street !== null;
     },
     flyTo(to, durationMs) {
       // Choosing the preset the camera is on is no flight, so the cutaway does not open for it.

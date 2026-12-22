@@ -105,4 +105,11 @@ describe('markerPosition', () => {
     expect(markerPosition('LFT-1')).toEqual([19.36, 3, 0]);
     expect(markerPosition('LFT-2')).toEqual([-59.24, 11, -22.16]);
   });
+
+  it('stands on the concourse where something comes up from the platform, while that floor is in view', () => {
+    const at = (id: 'ESC-P2' | 'LFT-1' | 'ESC-C1') => markerPosition(id, true).map((v) => +v.toFixed(6));
+    expect(at('ESC-P2')).toEqual([3.87, 11, -1.4]);
+    expect(at('LFT-1')).toEqual([19.36, 11, 0]);
+    expect(at('ESC-C1'), 'its foot is there').toEqual([-212, 11, 21.06]);
+  });
 });

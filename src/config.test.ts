@@ -16,6 +16,7 @@ describe('readConfig', () => {
       capture: false,
       pmFixture: false,
       focus: null,
+      floor: null,
       replay: null,
     });
   });
@@ -74,6 +75,14 @@ describe('readConfig', () => {
     expect(readConfig({}, '?capture=1&fixture=pm').pmFixture).toBe(true);
     expect(readConfig({}, '?fixture=am').pmFixture).toBe(false);
     expect(readConfig({}, '').pmFixture).toBe(false);
+  });
+
+  it('reads a floor to open on; an object to fly to wins', () => {
+    for (const floor of ['street', 'concourse', 'platform', 'all']) expect(readConfig({}, `?floor=${floor}`).floor).toBe(floor);
+    for (const search of ['', '?floor=', '?floor=Platform', '?floor=roof', '?floor=platform%20', '?focus=ESC-P2&floor=street', '?capture=1&floor=street']) {
+      expect(readConfig({}, search).floor, search).toBeNull();
+    }
+    expect(readConfig({}, '?focus=nonsense&floor=platform').floor, 'a focus that does not count').toBe('platform');
   });
 
   it('capture mode ignores focus', () => {

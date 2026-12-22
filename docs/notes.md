@@ -59,6 +59,30 @@ that object instead of the entrance and selects it, as a click on its row in the
 - It is used once per page load. Reduced motion: one cut instead of the flight.
 - It works with `mockRate` and `testHooks`; `capture=1` ignores it.
 
+## Floors: the switch and `?floor=<street | concourse | platform | all>`
+
+"Jalan / Concourse / Peron / Semua" (`src/hud/FloorSwitch.tsx`) shows one floor from above, cut flat under its ceiling. The other floors
+are not drawn, so nothing on them can be picked and nothing of them (figures, trains, signs, markers, outlines) shows. "Semua" is the overview
+with faint floors, as before.
+
+- `src/scene/floors.ts` holds the floor in view and which floors a thing can be seen on: a train is on the platform; an escalator, a
+  stair and a lift are on their own (lower) floor and on the one above. `src/camera/floorView.ts` says what to draw from where
+  the camera is (`viewAt`) and `CameraRig` sets it per frame, so the switch marks the floor on screen however the camera got there:
+  a preset, a flight to a facility, the tour or a move by hand. Moving the camera by hand keeps the floor; the eye inside another floor's
+  room changes it.
+- Something chosen in the panel, by "Lihat" or by `?focus=` is shown on the floor in view when it reaches it, else on its own floor. Never on
+  the street: the ground and the canopy cover it there.
+- A click on the floor in view goes back to its view. Page Up / Page Down go one floor up or down where nothing scrolls; the arrows work
+  on the switch, which is a radio group.
+- The cut is one clipping plane for the whole renderer, there from the first frame (`cutPlane` in `src/scene/cutaway.ts`), of which only
+  the height changes: y 12.3 on the concourse, 4.9 on the platform, 1000 for no cut. More or fewer planes would compile
+  every shader again at the first switch. The stairs are hollow, so a dark face closes them at the cut (`sectionOf`).
+- What opens: `?focus=`, then `?floor=`, then the floor chosen with the switch earlier in this tab (`sessionStorage` `floor`), then Entrance A.
+  An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
+- In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
+  closes; in such a low window also while the tour is open.
+- Known limit: the outline of a chosen escalator or stair shows its whole length, also over the cut.
+
 ## Help: the guided tour and the keyboard shortcuts
 
 `?` or the last button of the camera toolbar opens the help sheet: "Buka tur" / "Open the tour" on top, the shortcuts below.
@@ -82,8 +106,8 @@ closes any other that is open (`useDismiss`, one shared registry), also when it 
 
 In a street view (Entrance A, where the page opens, and Entrance B) the street stays while somebody moves the camera, with the pointer, a
 finger, the toolbar or the keys: the eye never goes below 1.15 m over the pavement, the view stays by the entrance, and zooming out stops
-40 m from what the camera looks at. Zooming out once more from there, after a short rest, opens the cut-away station, as every flight to
-another view does. Looking straight down is allowed. Round the modelled street lies a plain ground (`src/scene/Ground.tsx`) that fades into
+40 m from what the camera looks at. Zooming out once more from there, after a short rest, opens the cut-away station, or shows the street from above
+when "Jalan" was chosen before. Looking straight down is allowed. Round the modelled street lies a plain ground (`src/scene/Ground.tsx`) that fades into
 the horizon. The limits are in `src/camera/flight.ts` (`streetAt`, `streetShift`), the mode is kept in `src/camera/driver.ts`.
 
 ## The live control
@@ -164,7 +188,7 @@ viewer needs (`dist/**`).
    React and three start once these requests are out, because starting them holds the page. Files with a hash are kept
    in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is deleted once
    the station is whole.
-2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws four views under the
+2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws six views under the
    loading screen, so that the first flight does not stop for them. Then the screen goes.
 3. After that, in this order: people from afar (some stand at the entrance), lightmaps (until then an even light stands
    in), furniture, people from close by. They download meanwhile, but decoding and warming them waits until the first view
@@ -207,15 +231,15 @@ public source.
 | Alert toasts | `toastQueue` raises a toast again when a cleared alert becomes active again. An alert already over when the viewer first sees it (the history of a recording) goes to the bell only | VIEW-10 alerts; a repeat incident must be visible |
 | Reduced motion | Escalator steps and handrails stop under reduced motion | `prefers-reduced-motion` |
 | Escalator handrails | Each escalator scrolls its own copy of the `-handrails` base-colour map along U at `STEP_SPEED_MPS × uPerMetre` (node extras), in step with the steps; both stop when the escalator is out of service. Steps are one instanced mesh per escalator, inside its prop, so the outage glow and the selection outline include them | assets README escalator handrails, VIEW-09 |
-| Outage markers | Depth-tested: walls, slabs and props hide a marker (owner review). Escalators and stairs carry it 3 m above the lower landing, 1.5 m in from the end, not over the truss; other facilities over their box centre. The `Insiden` view frames the demo incident (ESC-P2) and its toast flies there | owner review |
+| Outage markers | Depth-tested: walls, slabs and props hide a marker (owner review). Escalators and stairs carry it 3 m above the lower landing, 1.5 m in from the end, not over the truss (on the floor "Concourse" at their upper end); other facilities over their box centre. The `Insiden` view frames the demo incident (ESC-P2) and its toast flies there | owner review |
 | Crowd rings | The crowd-level ring under each platform figure shows only while that platform is selected, thin and at 55 % opacity; the crowd labels always carry the level | owner review |
 | Mirrors | `SHELL-mirrors` reflect one 256² cube capture from inside the partition (x 11.9, eye height), taken once on the first solid frame after the whole station is here, with trains, markers, the partition and the mirrors hidden | assets handoff 2026-12-16, NFR-01 |
 | Interior clear colour | Inside the shell the clear colour is `mat.wall-white`; the cutaway keeps the page colour. `shell.glb` positions are quantized per mesh (~5 mm steps over the 324 m passages), so shared corners can leave sub-pixel cracks that otherwise read as dark lines (owner review) | assets dist `KHR_mesh_quantization` |
 | HUD clock | One clock, the stream's `sim_time` as `07.08.58 WIB` / `07:08:58 WIB`; the viewer never reads the device clock. A chip always names the mode (`Waktu nyata`, `Rekaman jam sibuk`, `Rekaman` in mock mode, `Dijeda`, `Simulasi N×`); N is the rate on screen: the simulation multiplier, times `mockRate` in a recording | DESIGN "Clock" |
 | Side-by-side window | From 720 px wide the viewer is supported beside the dashboard (an exception to NFR-20's 1280 px floor). Below an aspect of 16:10 the vertical field of view widens so that the presets keep what 1280×800 shows from side to side (86° at 720×900, at most 100°). The header stays one row: the station name goes below 1200 px, the wordmark below 900 px | PRD Demo script steps 3–6 |
 | Platform camera pose | Eye (−45, 1.8, 3.5), target (−31, 1, −1): the foot of the escalator group, from the assets layout v2 phase 1 report "Suggested camera targets". Other presets (concourse, entrances A, B, E) come from the same report; scissors is `proposed`. Owner review: paid area = the GATE-1 line with its wide gate; entrances C, D and F re-aimed at their passage and stair or escalator; `Insiden`, `Bangku peron`, `Lift & kursi roda` and `Gate lebar` added (`assumption`). Layout v2 phase 2: entrances C, E and F, `Insiden` and `Bangku peron` re-aimed at the moved stairs, lift and escalators (`assumption`) | assets layout v2 report, VIEW-11 |
-| Overview cutaway | Overview eye (−150, 60, 55), target (−56.8, 6, 0). `SHELL-baffles`, `SHELL-concourse-ceiling`, `SHELL-platform-ceiling`, `SHELL-led-strips`, `SHELL-passage-ceiling` and `SHELL-street` are hidden; `SHELL-concourse-floor`, `SHELL-concourse-walls`, `SHELL-platform-walls`, `SHELL-passage-floor`, `SHELL-passage-walls`, `SHELL-wells` and `SHELL-tactile` are at opacity 0.12 without depth write. It is on for every flight and while the eye is outside the two levels; inside the concourse or platform level the shell is solid. Hidden and ghosted parts do not block picking, nor do the thin rails of `SHELL-steel` in any view. Escalators and stairs pick on their side profile, not their whole box. The railings round the voids and street wells (in `SHELL-steel` and `SHELL-glass`) are left out too, the stairs keep their handrails and balustrades | owner review; picking must work in it |
-| Street and sky | `SHELL-street` (entrances A canopy, B portal, pavement, road) and the sky dome are drawn only when the eye is on the pavement by A or B (`onStreet`: x −262…−185, z 2…45 and x 12…90, z 2…65, y 17.4…30) or in an entrance passage; never on the concourse or the platform and never in the cutaway (the road covers the box from above). Views "Pintu masuk A / B, jalan" use the assets handoff poses. The sky dome alone also stands round the cutaway overview (below) | assets handoff batch 3 |
+| Overview cutaway ("Semua") | Overview eye (−150, 60, 55), target (−56.8, 6, 0). `SHELL-baffles`, `SHELL-concourse-ceiling`, `SHELL-platform-ceiling`, `SHELL-led-strips`, `SHELL-passage-ceiling` and `SHELL-street` are hidden; `SHELL-concourse-floor`, `SHELL-concourse-walls`, `SHELL-platform-walls`, `SHELL-passage-floor`, `SHELL-passage-walls`, `SHELL-wells` and `SHELL-tactile` are at opacity 0.12 without depth write. It is on for every flight and while the eye is outside the two levels; inside the concourse or platform level the shell is solid, and with one floor chosen the lists of that floor hold ("Floors" above). Hidden and ghosted parts do not block picking, nor do the thin rails of `SHELL-steel` in any view. Escalators and stairs pick on their side profile, not their whole box. The railings round the voids and street wells (in `SHELL-steel` and `SHELL-glass`) are left out too, the stairs keep their handrails and balustrades | owner review; picking must work in it |
+| Street and sky | `SHELL-street` (entrances A canopy, B portal, pavement, road) and the sky dome are drawn only when the eye is on the pavement by A or B (`onStreet`: x −262…−185, z 2…45 and x 12…90, z 2…65, y 17.4…30) or in an entrance passage, and from above on the floor "Jalan"; never on the concourse or the platform and never in the cutaway (the road covers the box from above). Views "Pintu masuk A / B, jalan" use the assets handoff poses. The sky dome alone also stands round the cutaway overview (below) | assets handoff batch 3 |
 | Overview sky | In the cutaway the sky dome of the current `sim_time` replaces the plain void (the void shows only before the first clock message); its gradient spans the lower half too, since the overview looks down. The station keeps its own indoor light (no sun, no second shadow light); the dome's colours change at most once per simulated minute. In the dark theme it leans 60 % toward the page colour (`assumption`) | DESIGN "3D look", "Theme" |
 | "Dalam kereta" view | Views menu, Detail group (no key): eye (18.5, 1.6, ∓7.1) in the middle car at x 0…20 of the train docked on track 1 (else track 2), looking along the car at its open platform-side doors and end screens; a docked consist always stands centred on x 0 (`STOP_POSITION_M`). Disabled, with the reason under it, while no train stands with its doors open; when the train leaves the camera stays where it was | DESIGN "3D look" |
 | Door side | Only the platform-side leaves move: `platformSide()` (track 1 west of the island, track 2 east, the trailing head car turned π) agrees with the assets' `sideNormal` extras turned into world space for all six cars on both tracks (unit test); end-screen glass `interior.screen_glass` stays transparent, no depth write, no shadow (e2e) | assets handoff batch 4 |

@@ -2,10 +2,12 @@ import type { CameraCommand } from '../camera/nudge';
 import type { PresetId } from '../camera/presets';
 import type { AppConfig } from '../config';
 import { StationPanel } from '../panel/StationPanel';
+import type { Floor } from '../scene/floors';
 import type { SelectionTarget } from '../selection/selection';
 import { Tour, type TourStep } from '../tour/Tour';
 import { CameraToolbar } from './CameraToolbar';
 import { DisclaimerBar } from './DisclaimerBar';
+import { FloorSwitch } from './FloorSwitch';
 import { Header } from './Header';
 import { ModePopoverProvider } from './ModePopover';
 import { ReplayBar } from './ReplayBar';
@@ -18,6 +20,7 @@ export function Hud({
   orbiting,
   command,
   onPreset,
+  onFloor,
   onFly,
   onDock,
   onRetry,
@@ -30,6 +33,8 @@ export function Hud({
   orbiting: boolean;
   command(c: CameraCommand): void;
   onPreset(p: PresetId): void;
+  /** None without a scene. */
+  onFloor?: ((floor: Floor) => void) | undefined;
   onFly(target: SelectionTarget): void;
   onDock?: (x: number, y: number) => void;
   onRetry?: () => void;
@@ -47,6 +52,7 @@ export function Hud({
       <div className="hud">
         <ReplayBar config={config} onLive={onLive} onPeak={onPeak} />
         {tour.open ? <Tour onStep={tour.onStep} onClose={tour.close} /> : null}
+        {onFloor ? <FloorSwitch onFloor={onFloor} /> : null}
         <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} onTour={tour.start} />
         {phone ? null : <OccupancyStrip />}
         <StationPanel config={config} onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />

@@ -18,6 +18,7 @@ const base: AppConfig = {
   capture: false,
   pmFixture: false,
   focus: null,
+  floor: null,
   replay: null,
 };
 

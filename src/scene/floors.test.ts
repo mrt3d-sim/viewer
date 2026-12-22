@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SelectionTarget } from '../selection/selection';
+import { floorBeside, floorFor, floorsOf, getFloor, parseFloor, setFloor, storedFloor, storeFloor, type Floor } from './floors';
+
+const facility = (id: string): SelectionTarget => ({ kind: 'facility', id });
+const train: SelectionTarget = { kind: 'train', id: 'TS-01' };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+describe('floors', () => {
+  it('knows the floors something can be seen on, its own first', () => {
+    expect(floorsOf(train)).toEqual(['platform']);
+    expect(floorsOf({ kind: 'platform', track: 1 })).toEqual(['platform']);
+    expect(floorsOf(facility('PSD-1'))).toEqual(['platform']);
+    expect(floorsOf(facility('GATE-2'))).toEqual(['concourse']);
+    for (const id of ['ESC-P2', 'STR-P3', 'LFT-1']) expect(floorsOf(facility(id)), id).toEqual(['platform', 'concourse']);
+    for (const id of ['ESC-C1', 'STR-C4', 'LFT-2']) expect(floorsOf(facility(id)), id).toEqual(['concourse', 'street']);
+    expect(floorsOf(facility('XYZ-9'))).toEqual([]);
+  });
+
+  it.each([
+    ['all', 'ESC-P2', 'platform'],
+    ['platform', 'ESC-P2', 'platform'],
+    ['concourse', 'ESC-P2', 'concourse'],
+    ['street', 'ESC-P2', 'platform'],
+    ['platform', 'GATE-1', 'concourse'],
+    ['platform', 'LFT-2', 'concourse'],
+    // The canopy and the ground would hide it.
+    ['street', 'LFT-2', 'concourse'],
+    ['concourse', 'XYZ-9', 'concourse'],
+  ] as const)('from %s, %s is shown on %s', (from, id, floor) => {
+    expect(floorFor(facility(id), from)).toBe(floor);
+  });
+
+  it('goes one floor up or down and stops at either end', () => {
+    const walk = (step: 1 | -1) => (['street', 'concourse', 'platform', 'all'] as const).map((f) => floorBeside(f, step));
+    expect(walk(1)).toEqual([null, 'street', 'concourse', 'platform']);
+    expect(walk(-1)).toEqual(['concourse', 'platform', null, 'street']);
+  });
+
+  it('tells who listens only when the floor changes', () => {
+    setFloor('all');
+    setFloor('platform');
+    expect(getFloor()).toBe('platform');
+  });
+});
+
+describe('the floor of this session', () => {
+  it('comes back, and anything else in storage is as if absent', () => {
+    expect(storedFloor()).toBeNull();
+    storeFloor('platform');
+    expect(storedFloor()).toBe('platform');
+    for (const bad of ['', 'roof', 'Platform', '{}']) {
+      sessionStorage.setItem('floor', bad);
+      expect(storedFloor(), bad).toBeNull();
+    }
+    expect(parseFloor(null)).toBeNull();
+  });
+
+  it('works without storage', () => {
+    const blocked = (): never => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    vi.stubGlobal('sessionStorage', { getItem: blocked, setItem: blocked, clear: () => undefined });
+    expect(storedFloor()).toBeNull();
+    expect(() => storeFloor('street' satisfies Floor)).not.toThrow();
+  });
+});

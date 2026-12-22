@@ -4,10 +4,11 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, t
 import { MOUSE, TOUCH } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
-import { setCutawayActive, setOutdoors } from '../scene/cutaway';
-import { roomOf } from './flight';
+import { setOutdoors, setShellView } from '../scene/cutaway';
+import { getFloor, setFloor, type Floor } from '../scene/floors';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
+import { floorAt, viewAt } from './floorView';
 import { fovFor } from './fov';
 import { NUDGE_MS, ORBIT_MS, panPose, rotatePose, ROTATE_STEP, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
 import type { CameraPose, PresetId } from './presets';
@@ -23,6 +24,8 @@ const AFTER_RENDER_PRIORITY = 2;
 export interface CameraRequest {
   pose: CameraPose;
   id: PresetId | null;
+  /** The floor to show from there, when it is not the one the view is on. */
+  floor?: Floor | undefined;
   durationMs: number;
 }
 
@@ -30,7 +33,7 @@ export interface CameraRequest {
 export interface CameraHandle {
   run(c: CameraCommand): void;
   /** Puts the camera there at once: the views drawn under the loading screen. */
-  cut(pose: CameraPose): void;
+  cut(pose: CameraPose, floor: Floor): void;
   pose(): CameraPose | null;
 }
 
@@ -85,8 +88,10 @@ export function CameraRig({
   const { width, height } = useThree((s) => s.size);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const driver = useRef<CameraDriver>(null);
-  const destination = useRef<CameraPose>(null);
-  const pendingCut = useRef<CameraPose>(null);
+  const destination = useRef<CameraRequest>(null);
+  const pendingCut = useRef<CameraRequest>(null);
+  /** In a street view on the last frame, and the floor it goes back to when a move by hand ends it. */
+  const street = useRef<{ was: boolean; back: Floor }>({ was: false, back: 'all' });
   const reduced = useReducedMotion();
   /** Cinematic orbit: the pose it started from, when, and how long one turn takes. */
   const orbit = useRef<{ from: CameraPose; at: number | null; turnMs: number; once: boolean } | null>(null);
@@ -103,11 +108,19 @@ export function CameraRig({
     onOrbitRef.current(false);
   }, []);
 
+  const showFloor = useCallback((floor: Floor) => {
+    setFloor(floor);
+    street.current.was = false;
+  }, []);
+
   useImperativeHandle(
     commands,
     () => ({
       pose: () => driver.current?.goal() ?? null,
-      cut: (pose: CameraPose) => driver.current?.cut(pose),
+      cut: (pose: CameraPose, floor: Floor) => {
+        showFloor(floor);
+        driver.current?.cut(pose);
+      },
       run: (c: CameraCommand) => {
       const d = driver.current;
       if (!d) return;
@@ -130,12 +143,13 @@ export function CameraRig({
       d.glide(next, reduced.current ? 0 : NUDGE_MS);
       },
     }),
-    [reduced, stopOrbit],
+    [reduced, stopOrbit, showFloor],
   );
 
   useLayoutEffect(() => {
     if (!controls.current) return;
-    driver.current = createCameraDriver(camera, controls.current);
+    driver.current = createCameraDriver(camera, controls.current, () => ['street', 'all'].includes(getFloor()));
+    setFloor(floorAt(start));
     driver.current.cut(start);
   }, [camera, start]);
 
@@ -177,16 +191,16 @@ export function CameraRig({
   useEffect(() => {
     if (!started || !driver.current) return;
     stopOrbit();
-    const pose = request.pose;
-    destination.current = pose;
+    destination.current = request;
     pendingCut.current = null;
     if (reduced.current) {
       driver.current.cancel();
-      pendingCut.current = pose;
+      pendingCut.current = request;
     } else {
-      driver.current.flyTo(pose, request.durationMs);
+      showFloor(request.floor ?? floorAt(request.pose, request.id));
+      driver.current.flyTo(request.pose, request.durationMs);
     }
-  }, [started, request, reduced, stopOrbit]);
+  }, [started, request, reduced, stopOrbit, showFloor]);
 
   useFrame(() => {
     const d = driver.current;
@@ -214,17 +228,23 @@ export function CameraRig({
     }
     d.step(now);
     // Here, not where a cut happens: the crossfade copies the old pose in the old mode.
-    setCutawayActive(d.cutaway);
-    const room = d.cutaway ? null : roomOf(camera.position);
-    setOutdoors(!d.cutaway && room !== 'platform' && room !== 'concourse');
+    const s = street.current;
+    if (s.was && !d.street) setFloor(s.back);
+    s.was = d.street;
+    const view = viewAt(getFloor(), camera.position, d);
+    setFloor(view.floor);
+    if (!d.street && !d.flying) s.back = view.floor === 'street' ? 'street' : 'all';
+    setShellView(view.shell);
+    setOutdoors(view.outdoors);
   }, CAMERA_PRIORITY);
 
   useFrame(() => {
-    const pose = pendingCut.current;
-    if (!pose) return;
+    const to = pendingCut.current;
+    if (!to) return;
     pendingCut.current = null;
     if (overlay.current) fadeOutFrame(gl.domElement, overlay.current);
-    driver.current?.cut(pose);
+    showFloor(to.floor ?? floorAt(to.pose, to.id));
+    driver.current?.cut(to.pose);
   }, AFTER_RENDER_PRIORITY);
 
   return (

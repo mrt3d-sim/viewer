@@ -8,7 +8,7 @@ import { PRESETS, type CameraPose, type PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { dprFor, settlingFactor, START_FACTOR } from './adaptiveDpr';
 import { Lighting } from './Lighting';
-import { cutawayActive } from './cutaway';
+import { cutawayActive, cutPlane } from './cutaway';
 import { fadeTheme, themeMix } from './themeFade';
 import { useReducedMotion } from './useReducedMotion';
 import { createPlaceholderAssets } from './Placeholders';
@@ -35,8 +35,8 @@ interface StationProps extends Omit<StationLoading, 'opened'> {
   files: StationFiles;
   /** Where the camera waits. */
   start: CameraPose;
-  /** Puts the camera somewhere at once. */
-  look(pose: CameraPose): void;
+  /** Puts the camera somewhere at once; the view of a floor shows that floor. */
+  look(pose: CameraPose, id?: PresetId): void;
   onFail(): void;
   onReady(scene: SceneState): void;
 }
@@ -50,7 +50,7 @@ interface StationCanvasProps extends StationProps {
 }
 
 /** Views that between them use every program and texture of the first part, solid and cut away. */
-const TOUR: readonly PresetId[] = ['concourse', 'platform', 'overview'];
+const TOUR: readonly PresetId[] = ['concourse', 'platform', 'floor-concourse', 'floor-platform', 'overview'];
 
 /** Two, so that at least one frame of the scene has been drawn between them. */
 const drawn = async (): Promise<void> => {
@@ -93,8 +93,9 @@ function Station({ files, start, look, onFail, onReady, ...loading }: StationPro
       if (!live() || !group.current) return false;
       group.current.visible = true;
       // The driver finishes a program and takes in a texture when something is first drawn with it: here, not in the first flight.
-      for (const pose of [...TOUR.map((id) => PRESETS[id]), start]) {
-        look(pose);
+      for (const id of [...TOUR, null]) {
+        if (id) look(PRESETS[id], id);
+        else look(start);
         await drawn();
         if (!live()) return false;
       }
@@ -179,6 +180,7 @@ export function StationCanvas({ fixedDpr, open, children, ...station }: StationC
       camera={{ position: station.start.eye, fov: 50, near: 0.1, far: 2000 }}
       onCreated={({ gl, camera }) => {
         gl.localClippingEnabled = true;
+        gl.clippingPlanes = [cutPlane];
         camera.lookAt(...station.start.target);
       }}
       role="img"
