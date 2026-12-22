@@ -5,7 +5,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Vec3 } from '../scene/layout';
 import { createCameraDriver, MAX_POLAR, type CameraDriver, type RigControls } from './driver';
-import { FLY_IN_MS, PRESET_MS } from './flight';
+import { FLY_IN_MS, PRESET_MS, STREET_MAX_M } from './flight';
+import { rotatePose, zoomPose } from './nudge';
 import { approach, FLY_IN_START, presetPose, PRESETS, START_VIEW, type CameraPose, type PresetId } from './presets';
 
 // The controls class drei renders (not three's own), resolved through drei's dependency.
@@ -15,6 +16,8 @@ const { OrbitControls } = (await import(/* @vite-ignore */ pathToFileURL(esm).hr
   OrbitControls: new (camera: PerspectiveCamera) => RigControls & {
     enableDamping: boolean;
     setAzimuthalAngle(v: number): void;
+    setPolarAngle(v: number): void;
+    dollyOut(scale: number): void;
   };
 };
 
@@ -211,7 +214,7 @@ describe('glide', () => {
     land('platform');
     const to = { eye: [-44, 1.8, 3.5] as Vec3, target: [-30, 1.0, -1] as Vec3 };
     driver.glide(to, 240);
-    expect(driver.goal()).toBe(to);
+    expect(driver.goal()).toEqual(to);
     frame(0);
     frame(120);
     expect(driver.flying).toBe(true);
@@ -219,5 +222,149 @@ describe('glide', () => {
     frame(260);
     expectAt(to.eye, to.target);
     expect(driver.flying).toBe(false);
+  });
+});
+
+describe('a street view moved by hand', () => {
+  /** Paving 0.45 m under the street datum. */
+  const PAVEMENT_Y = 17.55;
+  let now: number;
+
+  beforeEach(() => {
+    now = 10_000;
+  });
+
+  const distance = () => camera.position.distanceTo(controls.target);
+
+  /** Frames with `act` before each; every one must show the street from above the ground, by its entrance. */
+  function onStreet(frames: number, act: () => void = () => undefined): void {
+    for (let i = 0; i < frames; i++) {
+      act();
+      frame((now += 16));
+      const at = `frame ${i}, eye ${camera.position.toArray().map((v) => v.toFixed(1)).join(' ')}`;
+      expect(driver.cutaway, at).toBe(false);
+      expect(camera.position.y, at).toBeGreaterThan(PAVEMENT_Y + 1);
+      expect(distance(), at).toBeLessThanOrEqual(STREET_MAX_M);
+    }
+  }
+
+  const pan = (x: number, y: number, z: number) => () => {
+    const move = new Vector3(x, y, z);
+    camera.position.add(move);
+    controls.target.add(move);
+  };
+  const zoomOut = () => controls.dollyOut(0.95);
+
+  describe.each(['street-a', 'street-b'] as const)('%s', (id) => {
+    beforeEach(() => driver.cut(PRESETS[id]));
+
+    it('keeps the street while it tilts to look straight down, and lets it', () => {
+      onStreet(200, () => controls.setPolarAngle(0));
+      expect(camera.position.x).toBeCloseTo(PRESETS[id].target[0], 1);
+      expect(camera.position.y).toBeGreaterThan(29);
+    });
+
+    it('stays above the ground when it tilts down to it', () => {
+      onStreet(200, () => controls.setPolarAngle(Math.PI));
+    });
+
+    it('keeps the street round a full circle, from low and from high', () => {
+      for (const polar of [1.5, 0.6]) {
+        onStreet(100, () => controls.setPolarAngle(polar));
+        for (let i = 0; i < 16; i++) onStreet(20, () => controls.setAzimuthalAngle((i * Math.PI) / 8));
+      }
+    });
+
+    it.each([
+      ['down', 0, -1, 0],
+      ['up', 0, 1, 0],
+      ['north', 1, 0, 0],
+      ['south', -1, 0, 0],
+      ['east', 0, 0, 1],
+      ['west', 0, 0, -1],
+    ] as const)('a pan %s stops by the entrance without turning the view', (_, x, y, z) => {
+      const dir = controls.target.clone().sub(camera.position);
+      onStreet(200, pan(x, y, z));
+      expect(controls.target.clone().sub(camera.position).distanceTo(dir)).toBeLessThan(1e-6);
+      const resting = camera.position.clone();
+      onStreet(60);
+      expect(camera.position.distanceTo(resting)).toBeLessThan(1e-6);
+    });
+
+    it('stays above the ground when a zoom toward the cursor pulls the eye down', () => {
+      onStreet(200, () => camera.position.add(new Vector3(0, -0.5, 0)));
+    });
+  });
+
+  it('one long zoom-out stops at the edge, a second one opens the station', () => {
+    driver.cut(PRESETS['street-a']);
+    onStreet(120, zoomOut);
+    expect(distance()).toBeCloseTo(STREET_MAX_M, 3);
+    onStreet(60);
+    zoomOut();
+    frame((now += 16));
+    expect(driver.cutaway).toBe(true);
+    for (let i = 0; i < 20; i++) {
+      zoomOut();
+      frame((now += 16));
+    }
+    expect(distance()).toBeGreaterThan(2 * STREET_MAX_M);
+    expect(driver.cutaway).toBe(true);
+  });
+
+  it('stops again after the view came closer in between', () => {
+    driver.cut(PRESETS['street-a']);
+    onStreet(120, zoomOut);
+    onStreet(20, () => controls.dollyOut(1 / 0.95));
+    onStreet(60);
+    onStreet(120, zoomOut);
+  });
+
+  it.each([240, 0])('the buttons obey the same limits (%i ms)', (ms) => {
+    driver.cut(PRESETS['street-a']);
+    const press = (to: CameraPose) => {
+      driver.glide(to, ms);
+      for (let i = 0; i < 20; i++) frame((now += 16));
+    };
+    for (let i = 0; i < 5; i++) press(zoomPose(driver.goal(), 1 / 0.8));
+    expect(distance()).toBeCloseTo(STREET_MAX_M, 3);
+    expect(driver.cutaway).toBe(false);
+    for (let i = 0; i < 24; i++) press(rotatePose(driver.goal(), Math.PI / 12));
+    expect(driver.cutaway).toBe(false);
+    press(zoomPose(driver.goal(), 1 / 0.8));
+    expect(distance()).toBeCloseTo(STREET_MAX_M / 0.8, 3);
+    expect(driver.cutaway).toBe(true);
+  });
+
+  it('a held minus key stops at the edge too', () => {
+    driver.cut(PRESETS['street-a']);
+    for (let i = 0; i < 30; i++) {
+      driver.glide(zoomPose(driver.goal(), 1 / 0.8), 240);
+      onStreet(3);
+    }
+    onStreet(30);
+    expect(distance()).toBeCloseTo(STREET_MAX_M, 3);
+  });
+
+  it('goes back to the view it came from without opening the cutaway', () => {
+    driver.cut(PRESETS['street-a']);
+    onStreet(200, () => controls.setPolarAngle(0.3));
+    driver.flyTo(PRESETS['street-a'], PRESET_MS);
+    onStreet(PRESET_MS / 16 + 2);
+    expectAt(PRESETS['street-a'].eye, PRESETS['street-a'].target);
+  });
+
+  it('ends with a cut or a flight to another view, also one above the same entrance', () => {
+    const above: CameraPose = { eye: [-240, 30, 19], target: [-221, 13, 22] };
+    driver.cut(PRESETS['street-a']);
+    driver.cut(above);
+    expect(driver.cutaway).toBe(true);
+    driver.cut(PRESETS['street-a']);
+    driver.flyTo(above, PRESET_MS);
+    for (let i = 0; i < 80; i++) {
+      frame((now += 16));
+      expect(driver.cutaway).toBe(true);
+    }
+    expectAt(above.eye, above.target);
   });
 });

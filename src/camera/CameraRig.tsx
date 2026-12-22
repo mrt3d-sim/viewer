@@ -127,8 +127,7 @@ export function CameraRig({
             ? rotatePose(goal, c.dir * ROTATE_STEP)
             : panPose(goal, c.x, c.z);
       pendingCut.current = null;
-      if (reduced.current) d.cut(next);
-      else d.glide(next, NUDGE_MS);
+      d.glide(next, reduced.current ? 0 : NUDGE_MS);
       },
     }),
     [reduced, stopOrbit],
@@ -201,7 +200,7 @@ export function CameraRig({
     if (o && !d.flying) {
       o.at ??= now;
       const turn = Math.min(1, (now - o.at) / o.turnMs);
-      d.cut(rotatePose(o.from, (o.once ? turn : (now - o.at) / o.turnMs) * TWO_PI));
+      d.glide(rotatePose(o.from, (o.once ? turn : (now - o.at) / o.turnMs) * TWO_PI), 0);
       if (o.once && turn === 1) {
         stopOrbit();
         document.documentElement.dataset['capture'] = 'done';

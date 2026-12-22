@@ -1,9 +1,8 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../scene/layout';
-import { easeInOutCubic, flightPath, FLY_IN_MS, inStation,
-  onStreet, PRESET_MS, roomOf } from './flight';
-import { FLY_IN_START, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
+import { easeInOutCubic, flightPath, FLY_IN_MS, inStation, PRESET_MS, roomOf, streetAt } from './flight';
+import { approach, FLY_IN_START, presetPose, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
 const { overview, concourse, platform } = PRESETS;
 const SAMPLES = 1500;
@@ -89,16 +88,27 @@ describe('easeInOutCubic', () => {
   });
 });
 
-describe('onStreet', () => {
+describe('streetAt', () => {
+  const a = PRESETS['street-a'];
   it.each([
-    ['entrance A street view', PRESETS['street-a'].eye, true],
-    ['entrance B street view', PRESETS['street-b'].eye, true],
-    ['overview', overview.eye, false],
-    ['fly-in start', FLY_IN_START.eye, false],
-    ['above the box mid-way', [-100, 20, 0], false],
-    ['entrance A passage below the street', [-221, 9.6, 21], false],
-  ] as [string, Vec3, boolean][])('%s', (_, eye, street) => {
-    expect(onStreet(new Vector3(...eye))).toBe(street);
+    ['entrance A street view', a, true],
+    ['the same on an upright phone', presetPose('street-a', true), true],
+    ['the start of the walk up to it', approach(a), true],
+    ['its start on an upright phone', approach(presetPose('street-a', true)), true],
+    ['entrance B street view', PRESETS['street-b'], true],
+    ['overview', overview, false],
+    ['fly-in start', FLY_IN_START, false],
+    ['entrance A from above', { eye: [-240, 31, 19], target: a.target }, false],
+    ['the pavement with the view on something far away', { eye: a.eye, target: overview.target }, false],
+    ['an eye in the ground', { eye: [-246, 18, 16], target: a.target }, false],
+    ['above the box mid-way', { eye: [-100, 20, 0], target: [-90, 19, 0] }, false],
+    ['entrance A passage below the street', PRESETS['ent-a'], false],
+  ] as [string, CameraPose, boolean][])('%s', (_, pose, street) => {
+    expect(streetAt(pose) !== null).toBe(street);
+  });
+
+  it('tells the entrances apart', () => {
+    expect(streetAt(a)).not.toBe(streetAt(PRESETS['street-b']));
   });
 });
 

@@ -1,6 +1,6 @@
 import { Vector3, type Camera } from 'three';
-import { flightPath, inStation, onSameStreet, onStreet } from './flight';
-import type { Vec3 } from '../scene/layout';
+import { flightPath, inStation, STREET_MAX_M, streetAt, streetShift } from './flight';
+import type { Rect, Vec3 } from '../scene/layout';
 import type { CameraPose } from './presets';
 
 export const MAX_POLAR = 0.49 * Math.PI;
@@ -8,6 +8,8 @@ export const MIN_DISTANCE = 2;
 export const MAX_DISTANCE = 250;
 const EPSILON = 1e-6;
 const ARRIVED_M = 1e-3;
+/** Zooming out that goes on after this long a rest is a new gesture (assumption): one swipe on a trackpad keeps sending events. */
+const ZOOM_REST_MS = 250;
 
 /** The part of OrbitControls that the driver uses. */
 export interface RigControls {
@@ -21,10 +23,14 @@ export interface RigControls {
 
 export interface CameraDriver {
   readonly flying: boolean;
-  /** Open on every flight but a walk on one pavement, and wherever the eye is neither in one of the station's rooms nor on the street by A or B. */
+  /**
+   * Open on every flight but a walk on one pavement, and wherever the eye is neither in one of the station's rooms nor in a
+   * street view. A street view lasts, however it is turned, moved or zoomed by hand, until a flight or cut elsewhere or a
+   * second zoom-out at its edge.
+   */
   readonly cutaway: boolean;
   flyTo(to: CameraPose, durationMs: number): void;
-  /** A short straight eased move (toolbar, keys, orbit) that leaves the cutaway to the room the eye is in. */
+  /** A short straight eased move (toolbar, keys, orbit; 0 ms: at once) within the limits of a move by hand. */
   glide(to: CameraPose, durationMs: number): void;
   /** Where the camera is going: the end of the current move, or where it is. */
   goal(): CameraPose;
@@ -51,6 +57,16 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
     solid: boolean;
     to: CameraPose;
   } | null = null;
+
+  /** The pavement of the street view the camera is in. */
+  let street: Rect | null = null;
+  /** Its last pose, and when a zoom-out was last stopped at its edge. */
+  const held = { eye: new Vector3(), target: new Vector3() };
+  let stoppedAt: number | null = null;
+  /** Time of the last step. */
+  let clock = 0;
+
+  const pose = (): CameraPose => ({ eye: camera.position.toArray(), target: controls.target.toArray() });
 
   /**
    * controls.update() clamps to its limits, so each written pose widens them as far as it needs: a landed pose
@@ -83,10 +99,38 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
     );
   }
 
+  /** After every move: begins, keeps or ends the street view. */
+  function track(): void {
+    const near = camera.position.distanceTo(controls.target) <= STREET_MAX_M;
+    street = near && (!flight || flight.solid) ? (street ?? streetAt(pose())) : null;
+    if (!street) stoppedAt = null;
+    held.eye.copy(camera.position);
+    held.target.copy(controls.target);
+  }
+
+  /** Limits a move by hand in a street view. The first zoom-out stops at the edge, the next one goes on and so ends the view. */
+  function holdOnStreet(area: Rect): void {
+    const { target } = controls;
+    const distance = camera.position.distanceTo(target);
+    if (distance > STREET_MAX_M) {
+      if (stoppedAt !== null && clock - stoppedAt > ZOOM_REST_MS) return;
+      stoppedAt = clock;
+      camera.position.copy(held.eye).sub(held.target).setLength(STREET_MAX_M - EPSILON).add(held.target);
+      target.copy(held.target);
+    } else if (distance < STREET_MAX_M * 0.9) stoppedAt = null;
+    scratch.set(...streetShift(area, pose()));
+    camera.position.add(scratch);
+    target.add(scratch);
+  }
+
+  const goal = (): CameraPose => flight?.to ?? pose();
+
   function cut(to: CameraPose): void {
     flight = null;
+    street = null;
     dropMomentum();
     write(to);
+    track();
   }
 
   return {
@@ -94,7 +138,7 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
       return flight !== null;
     },
     get cutaway() {
-      return (flight !== null && !flight.solid) || (!inStation(camera.position) && !onStreet(camera.position));
+      return (flight !== null && !flight.solid) || (!street && !inStation(camera.position));
     },
     flyTo(to, durationMs) {
       // Choosing the preset the camera is on is no flight, so the cutaway does not open for it.
@@ -102,31 +146,43 @@ export function createCameraDriver(camera: Camera, controls: RigControls): Camer
         cut(to);
         return;
       }
-      const from = { eye: camera.position.toArray(), target: controls.target.toArray() };
+      const from = pose();
       dropMomentum();
       write(from);
-      flight = { path: flightPath(from, to), durationMs, startedAt: null, solid: onSameStreet(camera.position, scratch.set(...to.eye)), to };
+      flight = { path: flightPath(from, to), durationMs, startedAt: null, solid: street !== null && streetAt(to) === street, to };
     },
     glide(to, durationMs) {
-      const from = { eye: camera.position.toArray(), target: controls.target.toArray() };
+      const from = pose();
+      const last = goal();
       dropMomentum();
-      write(from);
-      flight = { path: (t) => lerpPose(from, to, easeOutCubic(t)), durationMs, startedAt: null, solid: true, to };
+      write(to);
+      if (street) {
+        held.eye.set(...last.eye);
+        held.target.set(...last.target);
+        holdOnStreet(street);
+      }
+      const end = pose();
+      flight = null;
+      if (durationMs > 0) {
+        write(from);
+        flight = { path: (t) => lerpPose(from, end, easeOutCubic(t)), durationMs, startedAt: null, solid: true, to: end };
+      }
+      track();
     },
-    goal() {
-      return flight?.to ?? { eye: camera.position.toArray(), target: controls.target.toArray() };
-    },
+    goal,
     cut,
     cancel() {
       flight = null;
     },
     step(now) {
+      clock = now;
       if (flight) {
         flight.startedAt ??= now;
         const t = Math.min(1, (now - flight.startedAt) / flight.durationMs);
         write(flight.path(t));
         if (t === 1) flight = null;
-      }
+      } else if (street) holdOnStreet(street);
+      track();
       // Orbit updates move the camera too; the popup tracker projects before the renderer refreshes matrices.
       camera.updateMatrixWorld();
     },

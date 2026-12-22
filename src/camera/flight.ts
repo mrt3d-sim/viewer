@@ -1,4 +1,4 @@
-import { CurvePath, LineCurve3, QuadraticBezierCurve3, Vector3, type Curve } from 'three';
+import { CurvePath, LineCurve3, MathUtils, QuadraticBezierCurve3, Vector3, type Curve } from 'three';
 import {
   BOX_CENTRE_X,
   BOX_LENGTH,
@@ -73,17 +73,25 @@ const STREET_AREAS: readonly Rect[] = [
   { x: [-262, -185], z: [2, 45] },
   { x: [12, 90], z: [2, 65] },
 ];
-// Below SAFE_Y: framed facilities and flights cross at SAFE_Y and above, where the cutaway must stay open.
-const STREET_EYE_Y: [number, number] = [STREET_Y - 0.6, STREET_Y + 3.5];
+/** Pedestrian eye heights over the pavement, which lies 0.45 m under STREET_Y. Below SAFE_Y, where framed facilities and flights need the cutaway. */
+const STREET_EYE_Y: [number, number] = [STREET_Y + 0.7, STREET_Y + 3.5];
+/** Farthest a street view goes from what it looks at (assumption, by eye). */
+export const STREET_MAX_M = 40;
 
-/** The eye is on the pavement by entrance A or B: the solid shell, the street and the sky are what to look at. */
-export function onStreet({ x, y, z }: Vector3): boolean {
-  return y >= STREET_EYE_Y[0] && y <= STREET_EYE_Y[1] && STREET_AREAS.some((r) => inRect(r, x, z));
+/** The pavement whose street view this is: an eye at a pedestrian's height there, looking at something near on it; null for any other pose. */
+export function streetAt({ eye, target }: CameraPose): Rect | null {
+  if (eye[1] < STREET_EYE_Y[0] || eye[1] > STREET_EYE_Y[1] || target[1] > SAFE_Y) return null;
+  if (Math.hypot(eye[0] - target[0], eye[1] - target[1], eye[2] - target[2]) > STREET_MAX_M) return null;
+  return STREET_AREAS.find((r) => inRect(r, eye[0], eye[2]) && inRect(r, target[0], target[2])) ?? null;
 }
 
-/** Both eyes on the pavement of the same entrance: a walk between them needs no cutaway. */
-export function onSameStreet(a: Vector3, b: Vector3): boolean {
-  return onStreet(a) && onStreet(b) && STREET_AREAS.some((r) => inRect(r, a.x, a.z) && inRect(r, b.x, b.z));
+/** How far to move eye and target together, so the view does not turn: the eye stays over the ground, the target by the entrance and no higher than its roof. */
+export function streetShift(area: Rect, { eye, target }: CameraPose): Vec3 {
+  return [
+    MathUtils.clamp(target[0], ...area.x) - target[0],
+    Math.max(STREET_EYE_Y[0] - eye[1], Math.min(0, SAFE_Y - target[1])),
+    MathUtils.clamp(target[2], ...area.z) - target[2],
+  ];
 }
 
 /** True in the station's clear rooms, where the solid shell is what to look at; false outside and within slabs and walls. */
