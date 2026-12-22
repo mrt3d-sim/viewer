@@ -18,7 +18,7 @@ export function readTheme(): ThemePref {
   return 'system';
 }
 
-/** Same rule as the inline script in index.html: an attribute only for light/dark, none for system (tokens.css follows the OS). */
+/** Same rule as public/head.js: an attribute only for light/dark, none for system (tokens.css follows the OS). */
 export function applyTheme(pref: ThemePref): void {
   if (pref === 'system') delete document.documentElement.dataset['theme'];
   else document.documentElement.dataset['theme'] = pref === 'sim' ? (simDay ? 'light' : 'dark') : pref;

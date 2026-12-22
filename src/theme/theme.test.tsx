@@ -69,15 +69,14 @@ describe('theme cross-fade (decision 144)', () => {
   });
 });
 
-/** The inline head script of index.html, run as the browser runs it before first paint. */
+/** public/head.js, which index.html loads before first paint. */
 function runHeadScript(url: string): void {
-  const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8');
-  const code = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
+  const code = readFileSync(resolve(__dirname, '../../public/head.js'), 'utf8');
   history.replaceState(null, '', url);
   new Function(code)();
 }
 
-describe('index.html head script (decision 144)', () => {
+describe('head script (decision 144)', () => {
   afterEach(() => {
     localStorage.clear();
     delete document.documentElement.dataset['theme'];
