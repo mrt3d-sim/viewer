@@ -80,6 +80,12 @@ Mouse: left-drag pans, right-drag rotates around the target, scroll zooms toward
 cursor; touch is unchanged (one finger orbits, two fingers pan and zoom). Opening one HUD popover, menu or sheet
 closes any other that is open (`useDismiss`, one shared registry), also when it is opened by a key.
 
+In a street view (Entrance A, where the page opens, and Entrance B) the street stays while somebody moves the camera, with the pointer, a
+finger, the toolbar or the keys: the eye never goes below 1.15 m over the pavement, the view stays by the entrance, and zooming out stops
+40 m from what the camera looks at. Zooming out once more from there, after a short rest, opens the cut-away station, as every flight to
+another view does. Looking straight down is allowed. Round the modelled street lies a plain ground (`src/scene/Ground.tsx`) that fades into
+the horizon. The limits are in `src/camera/flight.ts` (`streetAt`, `streetShift`), the mode is kept in `src/camera/driver.ts`.
+
 ## The live control
 
 - The viewer has no sign-in, no name and no way out (decision 251): a visitor can change nothing here, so nothing asks for
