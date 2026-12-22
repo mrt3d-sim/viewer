@@ -1,10 +1,12 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Matrix4, MeshStandardMaterial, Quaternion, RingGeometry, Vector3, type InstancedMesh, type Object3D } from 'three';
+import { Matrix4, MeshStandardMaterial, Quaternion, RingGeometry, Vector3, type Group, type InstancedMesh, type Object3D } from 'three';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import { meshPart, type MeshPart } from '../scene/meshPart';
 import { useSelectionStore } from '../selection/SelectionProvider';
-import { CONCOURSE_Y, PLATFORM_Y, type Track } from '../scene/layout';
+import { cutawayActive, outdoorsActive } from '../scene/cutaway';
+import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, STREET_Y, type Track } from '../scene/layout';
+import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import {
   CROWD_COLOR,
@@ -33,8 +35,10 @@ interface CrowdGroup {
   y: number;
   slots: Float32Array;
   look: CrowdLook;
-  /** Platform side whose waiting count sets the figure count and ring colour; none for the static concourse. */
+  /** Platform side whose waiting count sets the figure count and ring colour; none for the static figures, who go when the station closes. */
   track?: Track;
+  /** Height of each figure over `y`, on the street: drawn with it only. */
+  street?: number[];
 }
 
 function platformGroup(track: Track, variants: number): CrowdGroup {
@@ -47,14 +51,31 @@ function concourseGroup(variants: number): CrowdGroup {
   return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: concourseSlots(), look };
 }
 
+function entranceGroup(variants: number): CrowdGroup {
+  const look = crowdLook(1, variants, 98);
+  ENTRANCE_PEOPLE.forEach((p, i) => {
+    look.yaw[i] = p.yaw;
+    // So few of them, so close: chance would put the same figure side by side.
+    look.variant[i] = i % variants;
+  });
+  return {
+    name: 'crowd-entrance',
+    y: STREET_Y,
+    slots: Float32Array.from(ENTRANCE_PEOPLE.flatMap(({ position: [x, , z] }) => [x, z])),
+    look,
+    street: ENTRANCE_PEOPLE.map((p) => p.position[1] - STREET_Y),
+  };
+}
+
 /** Ring opacity: feedback for the selected platform, not a marker that competes with the figures. */
 const RIM_OPACITY = 0.55;
 
 function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPart[][]; rim: RingGeometry; ink: RingGeometry }) {
-  const { y, slots, look, track } = group;
+  const { y, slots, look, track, street } = group;
   const max = slots.length / 2;
   const store = useStationStore();
   const selection = useSelectionStore();
+  const root = useRef<Group>(null);
   const meshes = useRef<(InstancedMesh | null)[]>([]);
   const rims = useRef<InstancedMesh>(null);
   const inks = useRef<InstancedMesh>(null);
@@ -72,12 +93,12 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
     return Array.from({ length: max }, (_, i) => {
       const s = look.scale[i]!;
       return new Matrix4().compose(
-        new Vector3(slots[i * 2]!, y, slots[i * 2 + 1]!),
+        new Vector3(slots[i * 2]!, y + (street?.[i] ?? 0), slots[i * 2 + 1]!),
         q.setFromAxisAngle(up, look.yaw[i]!),
         new Vector3(s, s, s),
       );
     });
-  }, [slots, look, y, max]);
+  }, [slots, look, y, street, max]);
 
   const inkMaterial = useMemo(
     () => new MeshStandardMaterial({ color: CROWD_RIM, roughness: 1, transparent: true, opacity: RIM_OPACITY, depthWrite: false }),
@@ -106,6 +127,7 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
 
   const scratch = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
+    if (street && root.current) root.current.visible = outdoorsActive() && !cutawayActive();
     // Rings only while this platform is selected (owner review v2: under every figure they read as debug discs).
     const ringsOn = selection.getState().open.some((t) => t.kind === 'platform' && t.track === track);
     if (rims.current) rims.current.visible = ringsOn;
@@ -113,8 +135,10 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
     const v = store.getVersion();
     if (v !== version.current) {
       version.current = v;
-      const platform = store.getState().station?.snapshot.platforms.find((p) => p.track === track);
-      count.current = track === undefined ? max : platform ? crowdMarkerCount(platform) : 0;
+      const snapshot = store.getState().station?.snapshot;
+      const platform = snapshot?.platforms.find((p) => p.track === track);
+      if (track === undefined) count.current = snapshot && isClosed(snapshot) ? 0 : max;
+      else count.current = platform ? crowdMarkerCount(platform) : 0;
       if (platform) rimMaterial.color.set(CROWD_COLOR[platform.crowd_level]);
       if (rims.current) rims.current.count = count.current;
       if (inks.current) inks.current.count = count.current;
@@ -143,7 +167,7 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
   });
 
   return (
-    <group name={group.name}>
+    <group name={group.name} ref={root}>
       {parts.flatMap((lods, variant) =>
         lods.map((part, lod) => (
           <instancedMesh
@@ -172,14 +196,14 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
  * Aggregate platform crowd (VIEW-04): the six figure variants instanced per LOD by camera distance; while a platform
  * is selected its figures stand on a faint ring in the crowd-level colour with an ink rim. The always-visible crowd labels carry the
  * level in text (NFR-22). Plus
- * CONCOURSE_CROWD static figures on the concourse, without a ring (they carry no crowd level).
+ * CONCOURSE_CROWD static figures on the concourse and ENTRANCE_PEOPLE at Entrance A, without a ring (they carry no crowd level).
  */
 export function Crowd({ figures }: { figures: Record<CrowdId, Object3D[]> }) {
   const parts = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
   const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
   const ink = useMemo(() => new RingGeometry(0.34, 0.38, 16), []);
   const groups = useMemo(
-    () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length)],
+    () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length), entranceGroup(parts.length)],
     [parts.length],
   );
   useEffect(

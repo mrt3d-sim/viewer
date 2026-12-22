@@ -268,6 +268,30 @@ export const WHEELCHAIRS: readonly Pose[] = [
   at(47.8, CONCOURSE_Y, -5.1, -90),
 ];
 
+/** shell.yaml entrance_style: pavement 0.45 m under the street datum, two treads of 0.35 m up to the threshold at x −236. */
+const PAVEMENT_Y = STREET_Y - 0.45;
+
+/** People at Entrance A in the first view (assumption): coming, leaving and two talking, on the pavement, the steps and under the canopy. */
+export const ENTRANCE_PEOPLE: readonly Pose[] = [
+  at(-239.6, PAVEMENT_Y, 21.2, 95),
+  at(-240.0, PAVEMENT_Y, 22.1, 85),
+  at(-241.0, PAVEMENT_Y, 17.7, 55),
+  at(-238.0, PAVEMENT_Y, 24.2, -100),
+  at(-240.8, PAVEMENT_Y, 25.6, -60),
+  at(-243.0, PAVEMENT_Y, 23.4, -90),
+  at(-237.6, PAVEMENT_Y, 18.4, 180),
+  at(-233.0, PAVEMENT_Y, 17.6, 90),
+  at(-229.5, PAVEMENT_Y, 16.2, -90),
+  at(-224.0, PAVEMENT_Y, 14.8, -85),
+  at(-239.2, PAVEMENT_Y, 27.6, 54),
+  at(-238.4, PAVEMENT_Y, 28.2, -126),
+  at(-236.53, PAVEMENT_Y + 0.15, 21.5, 90),
+  at(-236.18, PAVEMENT_Y + 0.3, 23.5, -90),
+  at(-234.6, STREET_Y, 21.3, 90),
+  at(-234.2, STREET_Y, 23.9, -95),
+  at(-232.9, STREET_Y, 22.9, -90),
+];
+
 /**
  * Static ambient props, copied from ../assets/tools/preview/placements.json (layout v2, repeats expanded). Every
  * position is `assumption` (platform decision 84; not from a site survey). Yaw turns the +Z front.

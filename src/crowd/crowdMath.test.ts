@@ -1,10 +1,13 @@
+import { Line3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '../contracts/types';
 import { CROWD_IDS } from '../assets/manifest';
+import { approach, presetPose, START_VIEW } from '../camera/presets';
 import {
   AMBIENT_FOOTPRINT,
   CONCOURSE_OBSTACLES,
   CONCOURSE_Y,
+  ENTRANCE_PEOPLE,
   FACILITY_BOXES,
   PLATFORM_OBSTACLES,
   WHEELCHAIRS,
@@ -163,4 +166,48 @@ describe('escalator and stair exits', () => {
       }
     },
   );
+});
+
+describe('people at Entrance A', () => {
+  const at = ENTRANCE_PEOPLE.map((p) => p.position);
+
+  it('stand on the pavement, the two treads or the threshold, at its height', () => {
+    expect(at.length).toBeGreaterThanOrEqual(12);
+    expect(at.length).toBeLessThanOrEqual(18);
+    for (const [x, y, z] of at) {
+      // The threshold ends at x −236 (z 19.86 to 24.86); a tread is 0.35 m deep and 0.15 m high.
+      const over = z > 19.86 && z < 24.86;
+      const tread = Math.ceil((-236 - x) / 0.35);
+      expect(y, `${x}, ${z}`).toBeCloseTo(over && x > -236.7 ? 18 - 0.15 * Math.max(0, tread) : 17.55, 6);
+      expect(inRect({ x: [-248, -195], z: [10, 32] }, x, z, FIGURE_RADIUS), 'on the pavement').toBe(true);
+    }
+  });
+
+  it('are clear of each other, the walls, the handrails, the hedges and the stairs', () => {
+    const rects: Rect[] = [
+      // Glass walls and corner posts, then the handrails of the steps just inside them.
+      { x: [-236.7, -209.5], z: [19.76, 20.2] },
+      { x: [-236.7, -209.5], z: [24.5, 24.96] },
+      { x: [-246, -238.5], z: [13, 14] },
+      { x: [-246, -238.5], z: [30.6, 31.6] },
+      { x: [-234.5, -209], z: [25.6, 26.6] },
+      { x: [-231.5, -209.9], z: [20.26, 24.46] },
+    ];
+    at.forEach(([x, , z], i) => {
+      for (const r of rects) expect(inRect(r, x, z, -0.25), `${x}, ${z}`).toBe(false);
+      for (const [ox, , oz] of at.slice(i + 1)) expect(Math.hypot(ox - x, oz - z)).toBeGreaterThanOrEqual(2 * FIGURE_RADIUS);
+    });
+  });
+
+  it('keep off the first flight, on desktop and on an upright phone', () => {
+    for (const portrait of [false, true]) {
+      const pose = presetPose(START_VIEW, portrait);
+      const from = new Vector3(...approach(pose).eye);
+      const path = new Line3(from, new Vector3(...pose.eye));
+      for (const [x, y, z] of at) {
+        const head = new Vector3(x, y + 1.7, z);
+        expect(path.closestPointToPoint(head, true, new Vector3()).distanceTo(head)).toBeGreaterThan(3);
+      }
+    }
+  });
 });
