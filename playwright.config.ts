@@ -22,14 +22,14 @@ const gpu = process.platform === 'darwin' ? { launchOptions: { args: ['--use-ang
 
 const mock: Project = {
   name: 'mock',
-  testIgnore: /(live|perf|session)\.spec\.ts/,
+  testIgnore: /(live|perf|replay|session)\.spec\.ts/,
   use: { ...devices['Desktop Chrome'], ...gpu, baseURL },
 };
 
 /** A build without mock mode, against e2e/fake-auth.ts; each test plays the stream itself. */
 const live: Project = {
   name: 'live',
-  testMatch: /session\.spec\.ts/,
+  testMatch: /(replay|session)\.spec\.ts/,
   use: { ...devices['Desktop Chrome'], ...gpu, baseURL: `http://localhost:${LIVE_PORT}` },
 };
 
