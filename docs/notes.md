@@ -160,8 +160,9 @@ viewer needs (`dist/**`).
    the station is whole.
 2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws four views under the
    loading screen, so that the first flight does not stop for them. Then the screen goes.
-3. After that, in this order: lightmaps (until then an even light stands in), people from afar, furniture, people from
-   close by. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and `__viewer.ready` for everything.
+3. After that, in this order: people from afar (some stand at the entrance), lightmaps (until then an even light stands
+   in), furniture, people from close by. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and
+   `__viewer.ready` for everything.
 
 A missing manifest (404) means the placeholder scene; a download that fails or brings nothing for 30 s means the error on
 the loading screen (or the chip) with "Coba lagi", which asks only for what is missing.

@@ -74,11 +74,11 @@ export interface StationLoading {
   retry: RefObject<() => void>;
 }
 
-/** Order of the late files: the light of the rooms, people from afar, furniture, people from close by. */
+/** Order of the late files: people from afar (they stand at the entrance too), the light of the rooms, furniture, people from close by. */
 function lateSteps(m: StationManifest): string[][] {
   return [
-    Object.values(m.lightmapUrls),
     CROWD_IDS.flatMap((id) => m.crowdUrls[id].slice(1)),
+    Object.values(m.lightmapUrls),
     LATE_IDS.map((id) => m.urls[id]),
     CROWD_IDS.map((id) => m.crowdUrls[id][0]!),
   ];
@@ -161,35 +161,44 @@ export function useStationAssets(
       // One step after the other on the line, however long decoding takes.
       void lateSteps(m).reduce((before, step) => before.then(() => Promise.all(step.map((url) => files.get(url)))), Promise.resolve([] as unknown[])).catch(() => undefined);
 
-      const names = Object.keys(m.lightmapUrls);
-      const maps = await Promise.all(names.map(async (name) => parseLightmap(loader, await files.get(m.lightmapUrls[name]!))));
-      names.forEach((name) => files.release(m.lightmapUrls[name]!));
-      lightmaps.push(...maps);
+      const figures = {} as Record<CrowdId, Object3D[]>;
+      const people = async (): Promise<void> => {
+        const far = await Promise.all(CROWD_IDS.map(async (id) => [id, await Promise.all(m.crowdUrls[id].slice(1).map(parse))] as const));
+        await warm(far.flatMap(([, lods]) => lods));
+        if (cancelled) return;
+        for (const [id, lods] of far) figures[id] = [lods[0]!, ...lods];
+        show({ crowd: { ...figures } });
+      };
+      const light = async (): Promise<void> => {
+        // The line brings the people first, whether they come or not.
+        await Promise.allSettled(lateSteps(m)[0]!.map((url) => files.get(url)));
+        const names = Object.keys(m.lightmapUrls);
+        const maps = await Promise.all(names.map(async (name) => parseLightmap(loader, await files.get(m.lightmapUrls[name]!))));
+        names.forEach((name) => files.release(m.lightmapUrls[name]!));
+        lightmaps.push(...maps);
+        if (cancelled) return;
+        for (const map of maps) gl.initTexture(map);
+        setLightmaps(lit, Object.fromEntries(names.map((name, i) => [name, maps[i]!])));
+        show({ lit: true });
+      };
+      // Both to their end: one that still shows its part after the other has failed would take back the notice of the failure.
+      for (const part of await Promise.allSettled([people(), light()])) if (part.status === 'rejected') throw part.reason;
       if (cancelled) return;
-      for (const map of maps) gl.initTexture(map);
-      setLightmaps(lit, Object.fromEntries(names.map((name, i) => [name, maps[i]!])));
-      show({ lit: true });
 
-      const far = await Promise.all(CROWD_IDS.map(async (id) => Promise.all(m.crowdUrls[id].slice(1).map(parse))));
-      await warm(far.flat());
-      if (cancelled) return;
-      const crowd = (near: (i: number) => Object3D) => Object.fromEntries(CROWD_IDS.map((id, i) => [id, [near(i), ...far[i]!]])) as unknown as Record<CrowdId, Object3D[]>;
-      show({ crowd: crowd((i) => far[i]![0]!) });
-
-      const props = { ...first.props };
+      let props = first.props;
       for (const id of LATE_IDS) {
         const root = await parse(m.urls[id]);
-        setShadows(root, true, true);
         await warm([root]);
         if (cancelled) return;
-        props[id] = root;
-        show({ props: { ...props } });
+        props = { ...props, [id]: root };
+        show({ props });
       }
 
-      const near = await Promise.all(CROWD_IDS.map((id) => parse(m.crowdUrls[id][0]!)));
-      await warm(near);
+      const near = await Promise.all(CROWD_IDS.map(async (id) => [id, await parse(m.crowdUrls[id][0]!)] as const));
+      await warm(near.map(([, root]) => root));
       if (cancelled) return;
-      show({ crowd: crowd((i) => near[i]!), whole: true });
+      for (const [id, root] of near) figures[id] = [root, ...figures[id].slice(1)];
+      show({ crowd: { ...figures }, whole: true });
       await files.prune();
     };
 
