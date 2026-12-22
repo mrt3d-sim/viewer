@@ -877,6 +877,7 @@ input {
   }
 
   .camera-toolbar-wrap {
+    top: calc(50% + (var(--hud-top-h, 52px) - var(--disclaimer-h, 32px)) / 2);
     transform: translateY(-50%);
   }
 }
@@ -1044,6 +1045,22 @@ kbd {
   width: 300px;
   padding: 6px;
   animation-name: menu-in-side;
+}
+
+/* Too low for the whole menu beside its button: beside the middle of the toolbar, and it scrolls. */
+@media (width >= 600px) and ((height < 510px) or ((pointer: coarse) and (height < 610px))) {
+  .menu-root:has(> .cam-views) {
+    position: static;
+  }
+
+  .menu.views-menu {
+    top: 50%;
+    bottom: auto;
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+    overflow-y: auto;
+    transform: translateY(-50%);
+    animation-name: none;
+  }
 }
 
 @keyframes menu-in-side {
@@ -1925,7 +1942,18 @@ html[data-tour='6'] .cam-views {
 }
 
 /* With the panel open the platform rows carry the crowd words; the corner labels would repeat them. */
-/* Phones (DESIGN "Layout" < 600 px): the panel is a bottom sheet; the toolbar keeps reset, orbit, views and shortcuts. */
+/* On phones, also held sideways, the toolbar keeps reset, orbit, views and help: fingers zoom and turn, and all eight do not fit. */
+@media (width < 600px) or ((pointer: coarse) and (height < 460px)) {
+  .cam-fine {
+    display: none;
+  }
+
+  .cam-fine + .cam-group:not(.cam-fine) {
+    border-top: 0;
+  }
+}
+
+/* Phones (DESIGN "Layout" < 600 px): the panel is a bottom sheet. */
 @media (width < 600px) {
   :root {
     --rail-w: var(--toolbar-w, 44px);
@@ -1944,14 +1972,6 @@ html[data-tour='6'] .cam-views {
 
   .floor-switch > button {
     height: 44px;
-  }
-
-  .cam-fine {
-    display: none;
-  }
-
-  .cam-fine + .cam-group:not(.cam-fine) {
-    border-top: 0;
   }
 
   .camera-toolbar-wrap {

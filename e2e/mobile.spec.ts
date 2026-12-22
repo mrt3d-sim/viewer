@@ -65,6 +65,28 @@ test.describe('390x844: bottom sheet and compact strip (DESIGN "Mobile bottom sh
   });
 });
 
+test.describe('844x390: a phone held sideways', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('the toolbar and its menus stay between the header and the disclaimer', async ({ page }) => {
+    await serveFixture(page, [snapshotAt('07:16:30')]);
+    await gotoViewer(page);
+    await waitScene(page);
+    const top = (await page.locator('header').first().boundingBox())!.height;
+    const bottom = (await page.locator('.disclaimer-bar').boundingBox())!.y;
+    const expectBetween = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      expect(box.y, `top of ${selector}`).toBeGreaterThanOrEqual(top);
+      expect(box.y + box.height, `bottom of ${selector}`).toBeLessThanOrEqual(bottom);
+    };
+    await expectBetween('.camera-toolbar');
+    await page.locator('.cam-views').tap();
+    await expectBetween('.views-menu');
+    await page.locator('.camera-toolbar [aria-haspopup="dialog"]').tap();
+    await expectBetween('.shortcut-sheet');
+  });
+});
+
 test.describe('1280x800: track-occupancy strip', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
