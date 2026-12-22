@@ -43,6 +43,26 @@ test.describe('390x844: bottom sheet and compact strip (DESIGN "Mobile bottom sh
     await waitScene(page);
     await expect(page.locator('.bottom-sheet')).toHaveAttribute('data-snap', 'peek');
   });
+
+  test('the menus of the toolbar open over the half-open sheet', async ({ page }) => {
+    await serveFixture(page, [snapshotAt('07:16:30')]);
+    await gotoViewer(page);
+    await waitScene(page);
+    await page.locator('.sheet-handle').click();
+    await expect(page.locator('.bottom-sheet')).toHaveAttribute('data-snap', 'half');
+    for (const [key, menu] of [['v', '.views-menu'], ['?', '.shortcut-sheet']] as const) {
+      await page.keyboard.press(key);
+      const box = page.locator(menu);
+      await expect(box).toBeVisible();
+      const onTop = await box.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const sheet = document.querySelector('.bottom-sheet')!.getBoundingClientRect();
+        return { overlaps: r.bottom > sheet.top + 20, hit: el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 8)) };
+      });
+      expect(onTop, menu).toEqual({ overlaps: true, hit: true });
+      await page.keyboard.press('Escape');
+    }
+  });
 });
 
 test.describe('1280x800: track-occupancy strip', () => {

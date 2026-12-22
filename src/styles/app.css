@@ -1798,6 +1798,8 @@ html[data-tour='6'] .cam-views {
 
   .camera-toolbar-wrap {
     top: calc(var(--hud-top-h, 52px) + var(--space-3));
+    /* No layer of its own: its menus open over the sheet. */
+    z-index: auto;
     transform: none;
   }
 
