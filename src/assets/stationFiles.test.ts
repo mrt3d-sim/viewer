@@ -37,7 +37,7 @@ const text = (b: ArrayBuffer) => new TextDecoder().decode(b);
 
 describe('createStationFiles', () => {
   it('asks for the first files by itself, downloads each once and counts its bytes', async () => {
-    const files = createStationFiles('/assets');
+    const files = createStationFiles('/assets', false);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
     expect(text(await files.get(SHELL))).toBe('station');
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -48,22 +48,22 @@ describe('createStationFiles', () => {
 
   it('says when the first files are asked for, without waiting for them, and also when they cannot be', async () => {
     fetchMock.mockReturnValue(new Promise(() => undefined));
-    await createStationFiles('/assets').asked;
+    await createStationFiles('/assets', false).asked;
     expect(fetchMock).toHaveBeenCalledOnce();
     h.manifest = null;
-    await createStationFiles('/assets').asked;
+    await createStationFiles('/assets', false).asked;
     h.manifest = new Error('offline');
-    await createStationFiles('/assets').asked;
+    await createStationFiles('/assets', false).asked;
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it('takes a hashed file from Cache Storage on the next visit, and never keeps one without a hash', async () => {
-    const first = createStationFiles('/assets');
+    const first = createStationFiles('/assets', false);
     await first.get(SHELL);
     await first.get(PLAIN);
     await vi.waitFor(() => expect(store.kept.size).toBe(1));
     fetchMock.mockClear();
-    const second = createStationFiles('/assets');
+    const second = createStationFiles('/assets', false);
     expect(text(await second.get(SHELL))).toBe('station');
     expect(fetchMock).not.toHaveBeenCalled();
     await second.get(PLAIN);
@@ -72,12 +72,12 @@ describe('createStationFiles', () => {
 
   it('works without Cache Storage', async () => {
     vi.stubGlobal('caches', undefined);
-    expect(text(await createStationFiles('/assets').get(SHELL))).toBe('station');
+    expect(text(await createStationFiles('/assets', false).get(SHELL))).toBe('station');
   });
 
   it('starts a failed download again when asked again', async () => {
     fetchMock.mockResolvedValueOnce(new Response('', { status: 503 }));
-    const files = createStationFiles('/assets');
+    const files = createStationFiles('/assets', false);
     await expect(files.get(SHELL)).rejects.toThrow('503');
     expect(text(await files.get(SHELL))).toBe('station');
   });
@@ -85,7 +85,7 @@ describe('createStationFiles', () => {
   it('asks for the manifest again after a failure', async () => {
     const good = h.manifest;
     h.manifest = new TypeError('network');
-    const files = createStationFiles('/assets');
+    const files = createStationFiles('/assets', false);
     await expect(files.manifest()).rejects.toThrow('network');
     h.manifest = good;
     expect(await files.manifest()).toBe(good);
@@ -95,7 +95,7 @@ describe('createStationFiles', () => {
     vi.useFakeTimers();
     vi.stubGlobal('caches', undefined);
     fetchMock.mockImplementation((_url: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason as Error))));
-    const failed = expect(createStationFiles('/assets').get(SHELL)).rejects.toThrow('stalled');
+    const failed = expect(createStationFiles('/assets', false).get(SHELL)).rejects.toThrow('stalled');
     await vi.advanceTimersByTimeAsync(STALL_MS);
     await failed;
   });
@@ -103,7 +103,7 @@ describe('createStationFiles', () => {
   it('prunes the files of an earlier release only', async () => {
     const old = new URL('/assets/h/shell.ffffffffff.glb', location.href).href;
     store.kept.set(old, new Response('old'));
-    const files = createStationFiles('/assets');
+    const files = createStationFiles('/assets', false);
     await files.get(SHELL);
     await vi.waitFor(() => expect(store.kept.size).toBe(2));
     await files.prune();

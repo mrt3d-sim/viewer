@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
-import { ASSETS_MANIFEST, expect, gotoViewer, holdRequests, pixels, pixelsOf, test, waitHooks, waitOpen, waitScene, type Point } from './helpers';
+import { ASSETS_MANIFEST, expect, gotoViewer, holdRequests, MOBILE_VIEWPORT, pixels, pixelsOf, test, waitHooks, waitOpen, waitScene, type Point } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -176,6 +176,25 @@ test.describe('station files', () => {
     await page.unroute('**/assets/h/shell*');
     await splash.getByRole('button', { name: 'Coba lagi' }).click();
     await waitScene(page);
+  });
+
+  test.describe('phone', () => {
+    test.use({ viewport: MOBILE_VIEWPORT });
+
+    test('starts with the small models; LOD 0 of an object comes when the camera is close to it', async ({ page }, testInfo) => {
+      const asked: string[] = [];
+      page.on('request', (r) => void (HASHED.test(r.url()) && asked.push(r.url())));
+      const close = () => asked.filter((url) => /(crowd-[a-z-]+|bench|tvm|booth|bin|planter|cabinet)\.lod0\./.test(url));
+      await gotoViewer(page);
+      await waitScene(page);
+      expect(close(), 'at the entrance').toEqual([]);
+      expect(asked.filter((url) => url.includes('/tvm.lod1.'))).toHaveLength(1);
+      await page.evaluate(() => window.__viewer!.preset('benches'));
+      await expect.poll(() => close().some((url) => url.includes('platform-bench'))).toBe(true);
+      expect(close().filter((url) => url.includes('/tvm.')), 'the ticket machines are a floor up').toEqual([]);
+      await page.waitForTimeout(3000);
+      await page.screenshot({ path: testInfo.outputPath('phone-benches.png') });
+    });
   });
 
   test('people that do not come leave the scene open, with a notice and a retry', async ({ page }, testInfo) => {

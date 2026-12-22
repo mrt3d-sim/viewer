@@ -123,7 +123,7 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
     }
     version.current = -1;
     shown.current = -1;
-  }, [slots, y, max]);
+  }, [slots, y, max, parts]);
 
   const scratch = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
@@ -172,10 +172,14 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
         lods.map((part, lod) => (
           <instancedMesh
             key={`${variant}-${lod}`}
+            // LOD 0 has the figures nearest to the camera: closeUp.ts finds them by this name.
+            name={lod === 0 ? CROWD_IDS[variant] : ''}
             ref={(m) => {
               meshes.current[variant * CROWD_LODS.length + lod] = m;
             }}
-            args={[part.geometry, part.material, max]}
+            args={[undefined, undefined, max]}
+            geometry={part.geometry}
+            material={part.material}
             raycast={noRaycast}
             frustumCulled={false}
             castShadow

@@ -5,8 +5,11 @@ import { readConfig } from './config';
 /** Longest wait of the app for the first requests (`assumption`): on a very slow line the loading screen comes first. */
 const ASK_MS = 500;
 
+/** A phone, upright (the narrow tier of hud/useMedia.ts) or on its side. Decided once: a turned phone loads nothing again. */
+const phone = typeof window.matchMedia === 'function' && window.matchMedia('(width < 600px), (pointer: coarse) and (height < 600px)').matches;
+
 export const config = readConfig(import.meta.env as Record<string, string | undefined>, window.location.search);
-export const files = createStationFiles(config.assetsBaseUrl);
+export const files = createStationFiles(config.assetsBaseUrl, phone && !config.capture);
 // The texture decoder too: the browser keeps it, and three asks for the same address later.
 void fetch(basisUrl).then((r) => r.arrayBuffer()).catch(() => undefined);
 

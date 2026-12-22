@@ -164,6 +164,10 @@ viewer needs (`dist/**`).
    in), furniture, people from close by. They download meanwhile, but decoding and warming them waits until the first view
    is drawn, or it would hold that up. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and
    `__viewer.ready` for everything.
+4. Phones (`station.ts`: narrower than 600 px, or a touch screen lower than 600 px; decided once, never with
+   `?capture=1`) start with LOD 1 of the furniture, the people in wheelchairs and the figures, about 9.5 instead of 12.5 MB in all.
+   `closeUp.ts` looks for the nearest object: within 6 m its LOD 0 is loaded, put on the GPU, swapped in, and stays.
+   `whole` on a phone means that LOD 1 is there.
 
 A missing manifest (404) means the placeholder scene; a download that fails or brings nothing for 30 s means the error on
 the loading screen (or the chip) with "Coba lagi", which asks only for what is missing.

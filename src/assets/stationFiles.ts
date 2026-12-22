@@ -81,8 +81,8 @@ async function download(url: string, onChunk: (total: number) => void, onAsked: 
   }
 }
 
-/** Asks for the manifest and the files of the first frame at once, before React and WebGL have started. */
-export function createStationFiles(baseUrl: string): StationFiles {
+/** Asks for the manifest and the files of the first frame at once, before React and WebGL have started. `phone`: the late ones start small (manifest.ts). */
+export function createStationFiles(baseUrl: string, phone: boolean): StationFiles {
   const files = new Map<string, Promise<ArrayBuffer>>();
   const sizes = new Map<string, number>();
   const listeners = new Set<() => void>();
@@ -102,7 +102,7 @@ export function createStationFiles(baseUrl: string): StationFiles {
   };
   const getManifest = (): Promise<StationManifest | null> => {
     if (!manifest) {
-      manifest = loadManifest(baseUrl);
+      manifest = loadManifest(baseUrl, phone);
       manifest.catch(() => (manifest = null));
     }
     return manifest;

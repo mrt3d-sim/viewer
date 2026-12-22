@@ -64,8 +64,21 @@ describe('parseManifest', () => {
     expect(m?.urls.tvm).toBe('/assets/props/tvm.lod0.glb');
     expect(m?.crowdUrls['crowd-hijab']).toEqual([0, 1, 2].map((l) => `/assets/props/crowd-hijab.lod${l}.glb`));
     expect(m?.bytes['/assets/shell.glb']).toBe(100);
-    expect(Object.keys(m?.bytes ?? {})).toHaveLength(ASSET_IDS.length + 3 * CROWD_IDS.length);
+    expect(Object.keys(m?.bytes ?? {})).toHaveLength(ASSET_IDS.length + LATE_IDS.length + 3 * CROWD_IDS.length);
+    expect(m?.closeUrls).toEqual({});
     expect(m?.lightmapUrls, 'none: they are still inside the shell').toEqual({});
+  });
+
+  it('starts a phone with LOD 1 of the late assets and keeps LOD 0 of them and of the figures for close by', () => {
+    const [desktop, phone] = [parseManifest(trimmed)!, parseManifest(trimmed, '/assets', true)!];
+    for (const id of FIRST_IDS) expect(phone.urls[id], id).toBe(desktop.urls[id]);
+    for (const id of LATE_IDS) {
+      expect(phone.urls[id], id).toBe(`/assets/props/${id}.lod1.glb`);
+      expect(phone.closeUrls[id], id).toBe(desktop.urls[id]);
+    }
+    for (const id of CROWD_IDS) expect(phone.closeUrls[id], id).toBe(phone.crowdUrls[id][0]);
+    // prune keeps what `bytes` names.
+    expect(Object.keys(phone.bytes).sort()).toEqual(Object.keys(desktop.bytes).sort());
   });
 
   it('lists the lightmaps that packStation put beside the shell', () => {
@@ -127,26 +140,26 @@ describe('loadManifest', () => {
   it('fetches manifest.json under the base url', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve(trimmed) });
     vi.stubGlobal('fetch', fetchMock);
-    const m = await loadManifest('/assets');
+    const m = await loadManifest('/assets', false);
     expect(fetchMock).toHaveBeenCalledWith('/assets/manifest.json');
     expect(m?.urls.shell).toBe('/assets/shell.glb');
   });
 
   it('rejects when the server fails or cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
-    await expect(loadManifest('/assets')).rejects.toThrow('network');
+    await expect(loadManifest('/assets', false)).rejects.toThrow('network');
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502 }));
-    await expect(loadManifest('/assets')).rejects.toThrow('502');
+    await expect(loadManifest('/assets', false)).rejects.toThrow('502');
   });
 
   it('returns null with a warning on 404 and on a manifest it cannot read', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json: () => Promise.resolve({}) }));
-    expect(await loadManifest('/assets')).toBeNull();
+    expect(await loadManifest('/assets', false)).toBeNull();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('html')) }));
-    expect(await loadManifest('/assets')).toBeNull();
+    expect(await loadManifest('/assets', false)).toBeNull();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ schemaVersion: 1 }) }));
-    expect(await loadManifest('/assets')).toBeNull();
+    expect(await loadManifest('/assets', false)).toBeNull();
     expect(warn).toHaveBeenCalledTimes(3);
   });
 });

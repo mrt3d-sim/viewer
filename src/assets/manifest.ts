@@ -21,7 +21,7 @@ export const ASSET_IDS = [
 
 export type AssetId = (typeof ASSET_IDS)[number];
 
-/** Furniture and seated passengers inside the station: loaded after the first frame, each shown as it arrives. */
+/** Furniture and seated passengers inside the station: loaded after the first frame, each shown as it arrives; on phones first at LOD 1. */
 export const LATE_IDS = [
   'platform-bench',
   'tvm',
@@ -36,7 +36,7 @@ export type LateId = (typeof LATE_IDS)[number];
 export type FirstId = Exclude<AssetId, LateId>;
 export const FIRST_IDS = ASSET_IDS.filter((id): id is FirstId => !(LATE_IDS as readonly string[]).includes(id));
 
-/** Crowd figures: loaded at every LOD, instanced by the viewer (assets README "Outputs"). */
+/** Crowd figures: loaded at every LOD (LOD 0 on phones only from close by), instanced by the viewer (assets README "Outputs"). */
 export const CROWD_IDS = [
   'crowd-office',
   'crowd-hijab',
@@ -47,14 +47,18 @@ export const CROWD_IDS = [
 ] as const;
 export type CrowdId = (typeof CROWD_IDS)[number];
 export const CROWD_LODS = [0, 1, 2] as const;
+export type CloseId = LateId | CrowdId;
 
 export interface StationManifest {
+  /** What the start loads of each asset: LOD 0, on phones LOD 1 of the late ones. */
   urls: Record<AssetId, string>;
   /** LOD 0, 1, 2 urls per crowd figure. */
   crowdUrls: Record<CrowdId, string[]>;
   /** The shell's baked light by name, in files of their own (vite-plugins/packStation.ts). */
   lightmapUrls: Record<string, string>;
-  /** Size of each file above. */
+  /** On phones, LOD 0 of the late assets and the crowd figures: loaded once the camera comes close to one. Else empty. */
+  closeUrls: Partial<Record<CloseId, string>>;
+  /** Size of each file above, and of the LODs that only the other kind of device starts with. */
   bytes: Record<string, number>;
 }
 
@@ -74,7 +78,7 @@ function entry(list: unknown, key: string, value: unknown): { path: string; byte
   return null;
 }
 
-export function parseManifest(raw: unknown, baseUrl = '/assets'): StationManifest | null {
+export function parseManifest(raw: unknown, baseUrl = '/assets', phone = false): StationManifest | null {
   if (!isRecord(raw) || raw['schemaVersion'] !== 1 || !Array.isArray(raw['assets'])) return null;
   const byId = new Map<string, Record<string, unknown>>();
   for (const a of raw['assets'] as unknown[]) {
@@ -95,11 +99,21 @@ export function parseManifest(raw: unknown, baseUrl = '/assets'): StationManifes
     if (!u) return null;
     urls[id] = u;
   }
+  const closeUrls: StationManifest['closeUrls'] = {};
+  for (const id of LATE_IDS) {
+    // Named on every device: prune would drop what the other kind of window has stored.
+    const u = url(id, 1);
+    if (!u) return null;
+    if (!phone) continue;
+    closeUrls[id] = urls[id];
+    urls[id] = u;
+  }
   const crowdUrls = {} as Record<CrowdId, string[]>;
   for (const id of CROWD_IDS) {
     const lods = CROWD_LODS.map((level) => url(id, level));
     if (lods.some((u) => u === null)) return null;
     crowdUrls[id] = lods as string[];
+    if (phone) closeUrls[id] = crowdUrls[id][0]!;
   }
   const lightmapUrls: Record<string, string> = {};
   const lightmaps = byId.get('shell')?.['lightmaps'];
@@ -109,15 +123,15 @@ export function parseManifest(raw: unknown, baseUrl = '/assets'): StationManifes
     if (!u) return null;
     lightmapUrls[name as string] = u;
   }
-  return { urls, crowdUrls, lightmapUrls, bytes };
+  return { urls, crowdUrls, closeUrls, lightmapUrls, bytes };
 }
 
 /** null: this server has no station (or not one this viewer can read), so the placeholder scene stands in. Rejects when it cannot be reached. */
-export async function loadManifest(baseUrl: string): Promise<StationManifest | null> {
+export async function loadManifest(baseUrl: string, phone: boolean): Promise<StationManifest | null> {
   const url = `${baseUrl.replace(/\/+$/, '')}/manifest.json`;
   const res = await fetch(url);
   if (!res.ok && res.status !== 404) throw new Error(`${url} returned ${res.status}`);
-  const manifest = res.ok ? parseManifest(await res.json().catch(() => null), baseUrl) : null;
+  const manifest = res.ok ? parseManifest(await res.json().catch(() => null), baseUrl, phone) : null;
   if (!manifest) console.warn(`[viewer] assets manifest ${url} is ${res.ok ? 'invalid' : 'missing'}; using placeholder scene`);
   return manifest;
 }

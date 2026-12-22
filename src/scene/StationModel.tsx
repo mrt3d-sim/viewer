@@ -135,8 +135,7 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Lifts platform={props.lift} street={props['lift-street']} anchors={anchors} />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
       <AmbientProps props={props} />
-      {/* The key: figures from close by replace those that stood in for them. */}
-      {assets.crowd ? <Crowd key={String(assets.whole)} figures={assets.crowd} /> : null}
+      {assets.crowd ? <Crowd figures={assets.crowd} /> : null}
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (
           <Pickable key={id} target={{ kind: 'facility', id }}>

@@ -3,10 +3,11 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { prepare } from '../scene/warmUp';
 import { readAnchors, type Anchors } from './anchors';
+import { closest } from './closeUp';
 import { applyLightmaps, setLightmaps } from './lightmap';
 import { createGltfLoader, parseLightmap } from './loaders';
-import { CROWD_IDS, FIRST_IDS, LATE_IDS, type CrowdId, type FirstId, type LateId, type StationManifest } from './manifest';
-import type { StationFiles } from './stationFiles';
+import { CROWD_IDS, FIRST_IDS, LATE_IDS, type CloseId, type CrowdId, type FirstId, type LateId, type StationManifest } from './manifest';
+import { STALL_MS, type StationFiles } from './stationFiles';
 
 type FirstPropId = Exclude<FirstId, 'shell' | 'signage'>;
 export type PropId = FirstPropId | LateId;
@@ -22,7 +23,7 @@ export interface StationAssets {
   crowd: Record<CrowdId, Object3D[]> | null;
   /** The shell shows its baked lightmaps, no longer the even light that stands in for them. */
   lit: boolean;
-  /** Nothing more is on its way. */
+  /** Everything of the start is here; on a phone LOD 0 may still follow (`closeUrls`). */
   whole: boolean;
   anchors: Anchors;
 }
@@ -76,13 +77,18 @@ export interface StationLoading {
   retry: RefObject<() => void>;
 }
 
+/** Camera checks (ms) for LOD 0 on a phone. */
+const CLOSE_CHECK_MS = 250;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** Order of the late files: people from afar (they stand at the entrance too), the light of the rooms, furniture, people from close by. */
 function lateSteps(m: StationManifest): string[][] {
   return [
     CROWD_IDS.flatMap((id) => m.crowdUrls[id].slice(1)),
     Object.values(m.lightmapUrls),
     LATE_IDS.map((id) => m.urls[id]),
-    CROWD_IDS.map((id) => m.crowdUrls[id][0]!),
+    CROWD_IDS.filter((id) => !m.closeUrls[id]).map((id) => m.crowdUrls[id][0]!),
   ];
 }
 
@@ -198,12 +204,37 @@ export function useStationAssets(
         show({ props });
       }
 
-      const near = await Promise.all(CROWD_IDS.map(async (id) => [id, await parse(m.crowdUrls[id][0]!)] as const));
+      const near = await Promise.all(CROWD_IDS.filter((id) => !m.closeUrls[id]).map(async (id) => [id, await parse(m.crowdUrls[id][0]!)] as const));
       await warm(near.map(([, root]) => root));
       if (cancelled) return;
       for (const [id, root] of near) figures[id] = [root, ...figures[id].slice(1)];
       show({ crowd: { ...figures }, whole: true });
       await files.prune();
+
+      // Phones: LOD 0 one at a time, the nearest first, and it stays.
+      const waiting = new Set(Object.keys(m.closeUrls) as CloseId[]);
+      while (waiting.size > 0 && !cancelled) {
+        await sleep(CLOSE_CHECK_MS);
+        const id = closest(get().scene, waiting, get().camera.position);
+        if (!id) continue;
+        try {
+          const root = await parse(m.closeUrls[id]!);
+          await warm([root]);
+          if (cancelled) return;
+          waiting.delete(id);
+          if (id in figures) {
+            figures[id as CrowdId] = [root, ...figures[id as CrowdId].slice(1)];
+            show({ crowd: { ...figures } });
+          } else {
+            props = { ...props, [id]: root };
+            show({ props });
+          }
+        } catch (err) {
+          // Nothing is missing on screen: LOD 1 stands there.
+          console.warn(`[viewer] ${id} from close by failed to load (${String(err)})`);
+          await sleep(STALL_MS);
+        }
+      }
     };
 
     /** Runs `part` until it succeeds: after a failure it waits for `retry`. */
