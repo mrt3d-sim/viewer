@@ -14,8 +14,9 @@ A web page that shows one underground metro station in 3D: the street entrances,
 platform, with trains arriving, opening their doors and leaving on both tracks. Crowds on the platform grow
 and shrink with the simulated passengers, and broken escalators or lifts are marked in the scene. Click a
 train, a platform or a facility to see its live numbers. Everything comes from a simulation; nothing is
-connected to a real operator. In the system it is one of two live front ends (with the dashboard), fed by
-the simulator through the api; see the organisation page https://github.com/mrt3d-sim.
+connected to a real operator. On the first visit a short guided tour leads from the entrance down to the
+platform. In the system it is one of two live front ends (with the dashboard), fed by the simulator through
+the api; see the organisation page https://github.com/mrt3d-sim.
 
 | The whole station, afternoon (light theme) | Street entrance at dusk (dark theme) |
 |---|---|
@@ -56,7 +57,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 ## Licence
 
 Code: MIT ([LICENSE](LICENSE)). Docs and images: CC BY 4.0 ([LICENSE-docs](LICENSE-docs)). Third-party
-parts keep their own licence: the Archivo font (SIL Open Font License 1.1, via `@fontsource-variable/archivo`)
+parts keep their own licence: the Archivo and Sometype Mono fonts (SIL Open Font License 1.1, via `@fontsource-variable`)
 and the npm dependencies in `package.json`; the 3D station files come from the `assets` repo under its terms.
 
 ## How it fits
@@ -65,7 +66,7 @@ and the npm dependencies in `package.json`; the 3D station files come from the `
 `assets`; `auth` says whether the session shared with the other apps may control the simulation. The viewer also runs
 alone in mock mode: it plays a recorded fixture and needs no API. Message types are generated from the contracts in the
 private companion repo `platform` (members only), and the fixture is copied from there. The copies committed here are
-enough to run, test and build. Requirements VIEW-01 … VIEW-18 are listed in `CLAUDE.md`.
+enough to run, test and build. Requirements VIEW-01 … VIEW-19 are listed in `CLAUDE.md`.
 
 ## Capture
 
@@ -77,6 +78,6 @@ with the HUD and one shot of the dashboard. `dusk` takes the entrance at dusk. U
 ## Links
 
 - [SETUP.md](SETUP.md): machine setup, step by step.
-- [docs/notes.md](docs/notes.md): checks and e2e settings, deep links, shortcuts, theme and language, capture and the
+- [docs/notes.md](docs/notes.md): checks and e2e settings, deep links, guided tour, shortcuts, theme and language, capture and the
   recording command, station assets, and the choices the viewer makes where the requirements leave room.
 - Product and design docs live in the private companion repo `platform` (members only).

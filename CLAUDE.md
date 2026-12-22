@@ -85,6 +85,7 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-16 (Phase 2) station switcher; VIEW-17 (Phase 3) line overview with drill-down
 - VIEW-18 no sign-in on the page (decision 251); "Back to real time" is there only when the shared session holds
   `sim.control`
+- VIEW-19 guided tour of six steps: once per browser by itself, again from Bantuan (`src/tour/`)
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,
