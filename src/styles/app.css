@@ -540,6 +540,10 @@ input {
   white-space: normal;
 }
 
+.menu-hint a {
+  color: inherit;
+}
+
 .menu-hint-inline {
   display: block;
   font-size: var(--text-xs);
@@ -2945,6 +2949,42 @@ html[data-tour='6'] .cam-views {
   color: var(--text-muted);
 }
 
+/* The map credit, while the streets round the station show: above the strip, where maps have it; on phones above the sheet. */
+:root:has(.world-credit) {
+  --credit-h: calc(24px + var(--space-2));
+}
+
+.world-credit {
+  position: absolute;
+  right: calc(var(--dock-w, 52px) + var(--space-3));
+  bottom: calc(var(--disclaimer-h, 32px) + var(--strip-h, 0px) + var(--space-5));
+  z-index: calc(var(--z-hud) - 1);
+  margin: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-xs);
+  line-height: 16px;
+}
+
+.world-credit a {
+  display: block;
+  padding: var(--space-1) var(--space-2);
+  color: var(--text);
+}
+
+/* Finger-sized upwards, where there is only the scene. */
+@media (pointer: coarse) {
+  :root:has(.world-credit) {
+    --credit-h: 44px;
+  }
+
+  .world-credit a::before {
+    content: '';
+    position: absolute;
+    inset: -20px 0 0;
+  }
+}
+
 /*
  * Toast stack (DESIGN "Alerts center"): top centre of the scene, between the camera toolbar and the panel (both
  * measured: --rail-w, --dock-w), bounded above the strip and the disclaimer; toasts that do not fit are clipped.
@@ -2955,7 +2995,7 @@ html[data-tour='6'] .cam-views {
   top: var(--scene-top);
   left: calc(var(--space-3) + var(--rail-w) + var(--space-3));
   right: calc(var(--dock-w, 52px) + var(--space-3));
-  bottom: calc(var(--disclaimer-h, 32px) + var(--strip-h, 0px) + var(--space-3));
+  bottom: calc(var(--disclaimer-h, 32px) + var(--strip-h, 0px) + var(--credit-h, 0px) + var(--space-3));
   /* Just under the HUD layer: toasts lay out clear of the toolbar, panel and strip, so only an opened menu (views,
      shortcuts, header) or a popup ever overlaps one, and those must win. */
   z-index: calc(var(--z-hud) - 1);
@@ -3083,8 +3123,14 @@ html[data-tour='6'] .cam-views {
     /* The toolbar sits top-left on phones; a tall sheet can bring the toasts up beside it. */
     left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-2));
     right: var(--space-3);
-    bottom: calc(var(--disclaimer-h, 32px) + var(--tour-h, var(--sheet-h, 0px)) + var(--space-2));
+    bottom: calc(var(--disclaimer-h, 32px) + var(--tour-h, var(--sheet-h, 0px)) + var(--credit-h, 0px) + var(--space-2));
     justify-content: flex-end;
+  }
+
+  .world-credit {
+    right: auto;
+    bottom: calc(var(--disclaimer-h, 32px) + var(--tour-h, var(--sheet-h, 0px)) + var(--space-2));
+    left: var(--space-3);
   }
 
   .placeholder-chip,

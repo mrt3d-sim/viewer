@@ -246,6 +246,8 @@
   "camera.street_a": "Entrance A, street",
   "camera.street_b": "Entrance B, street",
   "control.forbidden": "Not allowed to control the simulation",
+  "world.credit": "© OpenStreetMap contributors",
+  "world.source": "The streets and building blocks round the station are simplified from map data",
   "tour.open": "Open the tour",
   "tour.step": "Step {n} of {of}",
   "tour.next": "Next",

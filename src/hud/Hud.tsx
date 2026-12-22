@@ -53,7 +53,7 @@ export function Hud({
         <ReplayBar config={config} onLive={onLive} onPeak={onPeak} />
         {tour.open ? <Tour onStep={tour.onStep} onClose={tour.close} /> : null}
         {onFloor ? <FloorSwitch onFloor={onFloor} /> : null}
-        <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} onTour={tour.start} />
+        <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} onTour={tour.start} world={config.world} />
         {phone ? null : <OccupancyStrip />}
         <StationPanel config={config} onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />
       </div>

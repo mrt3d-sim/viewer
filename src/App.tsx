@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
 import type { LoadStep } from './assets/useStationAssets';
 import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
@@ -32,6 +32,12 @@ import { TestHooks } from './testHooks';
 import type { TourStep } from './tour/Tour';
 import { useTour } from './tour/useTour';
 import { trainDoorsOpen } from './trains/doors';
+import { WorldCredit } from './world/WorldCredit';
+
+/** The streets round the station. When it does not come, the street stays as it is without it. */
+const World = lazy<ComponentType<{ onShow(shown: boolean): void }>>(() =>
+  import('./world/World').then((m) => ({ default: m.World }), () => ({ default: () => null })),
+);
 
 const store = createStationStore();
 const selection = createSelectionStore();
@@ -66,6 +72,7 @@ function Shell() {
   const [loadFailed, setLoadFailed] = useState(false);
   const retryLoad = useRef<() => void>(() => undefined);
   const [sceneFailed, setSceneFailed] = useState(false);
+  const [worldShown, setWorldShown] = useState(false);
   const ready = scene !== null;
   const hasData = useStation((s) => s.station !== null);
   const replaying = useStation((s) => s.replay !== null);
@@ -169,6 +176,11 @@ function Shell() {
               offsetY={config.capture ? 0 : shift.y}
             />
             <PopupTracker />
+            {config.world && !loading ? (
+              <Suspense fallback={null}>
+                <World onShow={setWorldShown} />
+              </Suspense>
+            ) : null}
             <SelectionOutline />
             {config.testHooks ? (
               <TestHooks
@@ -183,6 +195,7 @@ function Shell() {
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
       </main>
       {config.capture ? null : <PopupLayer />}
+      {worldShown && !sceneFailed ? <WorldCredit /> : null}
       <Hud
         config={config}
         current={shot.id}

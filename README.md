@@ -52,6 +52,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - Live site: `/?replay=off` always shows real time, `/?replay=<unix seconds>` always the recording of the peak hour.
 - Deep links: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`; `/?floor=concourse` (or `street`,
   `platform`, `all`) opens on one floor.
+- `/?world=1` shows the streets round the station, a first version: [docs/notes.md](docs/notes.md#the-streets-round-the-station-world1).
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
 - No sign-in here: everybody sees the whole live station, and there is nothing on the page that needs an account. The one
   control, "Kembali ke waktu nyata" / "Return to real time", appears in the clock's popover only for a person who has signed in
@@ -62,7 +63,9 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 
 Code: MIT ([LICENSE](LICENSE)). Docs and images: CC BY 4.0 ([LICENSE-docs](LICENSE-docs)). Third-party
 parts keep their own licence: the Archivo and Sometype Mono fonts (SIL Open Font License 1.1, via `@fontsource-variable`)
-and the npm dependencies in `package.json`; the 3D station files come from the `assets` repo under its terms.
+and the npm dependencies in `package.json`; the 3D station files come from the `assets` repo under its terms. The streets round the
+station (`src/world/street.json`) are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database
+License 1.0: [src/world/LICENSE-street.md](src/world/LICENSE-street.md).
 
 ## How it fits
 
@@ -82,6 +85,7 @@ with the HUD and one shot of the dashboard. `dusk` takes the entrance at dusk. U
 ## Links
 
 - [SETUP.md](SETUP.md): machine setup, step by step.
-- [docs/notes.md](docs/notes.md): checks and e2e settings, deep links, floors, guided tour, shortcuts, theme and language, capture and the
-  recording command, station assets, and the choices the viewer makes where the requirements leave room.
+- [docs/notes.md](docs/notes.md): checks and e2e settings, deep links, floors, the streets round the station, guided tour, shortcuts,
+  theme and language, capture and the recording command, station assets, and the choices the viewer makes where the
+  requirements leave room.
 - Product and design docs live in the private companion repo `platform` (members only).

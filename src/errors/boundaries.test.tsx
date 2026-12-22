@@ -27,6 +27,7 @@ const config: AppConfig = {
   pmFixture: false,
   focus: null,
   floor: null,
+  world: false,
   replay: null,
 };
 

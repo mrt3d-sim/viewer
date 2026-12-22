@@ -4,6 +4,7 @@ import type { CameraCommand } from '../camera/nudge';
 import type { PresetId } from '../camera/presets';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
+import { MapCredit } from '../world/WorldCredit';
 import { keyAction } from './keys';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
@@ -79,6 +80,7 @@ export function CameraToolbar({
   command,
   onPreset,
   onTour,
+  world,
 }: {
   /** The view the camera is on; null after a framed-object flight. */
   current: PresetId | null;
@@ -86,6 +88,8 @@ export function CameraToolbar({
   command(c: CameraCommand): void;
   onPreset(p: PresetId): void;
   onTour(): void;
+  /** Names the source of the streets round the station. */
+  world: boolean;
 }) {
   const { t } = useI18n();
   const keysOn = useShortcutsOn();
@@ -270,6 +274,11 @@ export function CameraToolbar({
             ))}
           </dl>
           <p className="menu-hint">{t('keys.mouse')}</p>
+          {world ? (
+            <p className="menu-hint">
+              {t('world.source')} <MapCredit />
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

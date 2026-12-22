@@ -82,6 +82,22 @@ with faint floors, as before.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
   closes; in such a low window also while the tour is open.
 
+## The streets round the station: `?world=1`
+
+A first version, off by default and in no menu: roads, pavements, the round pond and plain blocks from OpenStreetMap round the modelled street
+(`src/world/`). No names, no monument, no facades. Without the flag nothing of it is requested.
+
+- Data: `src/world/street.json`, 25 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. It is mirrored east
+  for west, as our station is. When the station is put right, the file must be made again.
+- `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes fade in
+  when their shaders are ready (reduced motion: they appear). If the chunk does not come, the street stays as it is without it, and nobody is told.
+- Shown whenever the street is (`getShellView() === 'street'`): at entrances A and B and on the floor "Jalan". Never indoors, on another
+  floor or in the cutaway.
+- Two draws: `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, water, at one height, so nothing
+  can flicker; `blockGeometry` makes the blocks, with a dark ground floor and a faint line per storey. Both fade into the haze like the ground.
+- "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet as long as the flag is on. The
+  licence asks for it: do not hide it.
+
 ## Help: the guided tour and the keyboard shortcuts
 
 `?` or the last button of the camera toolbar opens the help sheet: "Buka tur" / "Open the tour" on top, the shortcuts below.

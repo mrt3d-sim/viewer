@@ -3,7 +3,7 @@ import { DataTexture, LinearFilter, Path, Shape, ShapeGeometry, Vector2 } from '
 import { facilityRect, STREET_Y, WELLS, type Rect } from './layout';
 
 /** Under the pavement and the road, whose edges stand on it like kerbs. */
-const GROUND_Y = STREET_Y - 0.8;
+export const GROUND_Y = STREET_Y - 0.8;
 /** The middle of the street model, how far the ground goes from there, and the share of that where it starts to fade into the horizon (assumption, by eye). */
 const CENTRE = { x: -86, z: 20 };
 const REACH_M = 700;
@@ -27,17 +27,22 @@ export function groundGeometry(): ShapeGeometry {
   return new ShapeGeometry(shape);
 }
 
-/** Opaque in the middle, nothing at the edge. */
-function fadeMap(): DataTexture {
+/** How much is to be seen that far from the middle: all of it, less from FADE_FROM on, nothing at the edge. */
+const fadeAt = (metres: number): number => Math.min(1, Math.max(0, (1 - metres / REACH_M) / (1 - FADE_FROM)));
+
+/** The same for a thing that stands on the ground. */
+export const groundFade = (x: number, z: number): number => fadeAt(Math.hypot(x - CENTRE.x, z - CENTRE.z));
+
+/** For a flat shape with metres as texture coordinates, like ShapeGeometry's: x and −z. */
+export function fadeMap(): DataTexture {
   const data = new Uint8Array(FADE_PX * FADE_PX * 4);
   for (let i = 0; i < FADE_PX * FADE_PX; i++) {
     const x = ((i % FADE_PX) + 0.5) / FADE_PX - 0.5;
     const y = (Math.floor(i / FADE_PX) + 0.5) / FADE_PX - 0.5;
-    data.fill(255 * Math.min(1, Math.max(0, (1 - 2 * Math.hypot(x, y)) / (1 - FADE_FROM))), i * 4, i * 4 + 4);
+    data.fill(255 * fadeAt(2 * REACH_M * Math.hypot(x, y)), i * 4, i * 4 + 4);
   }
   const map = new DataTexture(data, FADE_PX, FADE_PX);
   map.magFilter = map.minFilter = LinearFilter;
-  // ShapeGeometry's texture coordinates are its metres.
   map.repeat.setScalar(1 / (2 * REACH_M));
   map.offset.set(0.5 - CENTRE.x / (2 * REACH_M), 0.5 + CENTRE.z / (2 * REACH_M));
   map.needsUpdate = true;
@@ -46,7 +51,7 @@ function fadeMap(): DataTexture {
 
 /**
  * Plain ground round the modelled street, so that a view from above or past its edge does not look into the void beside and
- * under the station. Named like the street of the shell: the cutaway hides it with that. Batch A4 replaces it with the city.
+ * under the station. Named like the street of the shell: the cutaway hides it with that. The world of `?world=1` lies on it.
  */
 export function Ground() {
   const { geometry, fade } = useMemo(() => ({ geometry: groundGeometry(), fade: fadeMap() }), []);
@@ -58,7 +63,7 @@ export function Ground() {
     [geometry, fade],
   );
   return (
-    <mesh name="SHELL-street" geometry={geometry} position={[0, GROUND_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+    <mesh name="SHELL-street" geometry={geometry} position={[0, GROUND_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2} receiveShadow>
       <meshStandardMaterial color="#6F716C" roughness={0.95} alphaMap={fade} transparent />
     </mesh>
   );

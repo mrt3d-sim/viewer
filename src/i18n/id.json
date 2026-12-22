@@ -246,6 +246,8 @@
   "camera.street_a": "Pintu masuk A, jalan",
   "camera.street_b": "Pintu masuk B, jalan",
   "control.forbidden": "Tidak diizinkan mengendalikan simulasi",
+  "world.credit": "© OpenStreetMap contributors",
+  "world.source": "Jalan dan blok gedung di sekitar stasiun disederhanakan dari data peta",
   "tour.open": "Buka tur",
   "tour.step": "Langkah {n} dari {of}",
   "tour.next": "Lanjut",
