@@ -76,6 +76,10 @@ describe('toastQueue', () => {
     expect(s.items.map((t) => t.alert.id)).toEqual(['j2', 'j1']);
   });
 
+  it('one that is already over when it is first seen is not shown', () => {
+    expect(toastQueue(EMPTY_TOASTS, [logged(alert('a1', 'warning'), true)], 0).items).toEqual([]);
+  });
+
   it('does not bring back an expired toast and keeps the state when nothing changes', () => {
     const log = [logged(alert('i1', 'info'))];
     const s1 = toastQueue(EMPTY_TOASTS, log, 0);

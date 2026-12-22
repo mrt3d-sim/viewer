@@ -40,9 +40,9 @@ export function toastQueue(prev: ToastState, alertLog: readonly LoggedAlert[], n
     const wasCleared = prev.seen.get(key);
     seen.set(key, l.cleared);
     if (wasCleared !== l.cleared) changed = true;
-    const raised = wasCleared === undefined || (wasCleared && !l.cleared);
-    if (!raised) continue;
-    fresh.push({ key, alert: l.alert, cleared: l.cleared, shownAt: now, ...(l.cleared ? { clearedAt: now } : {}) });
+    // One already over when it is first seen (the history of a recording, a jump) is for the bell only.
+    if (l.cleared || wasCleared === false) continue;
+    fresh.push({ key, alert: l.alert, cleared: false, shownAt: now });
   }
 
   const replaced = new Set(fresh.map((t) => t.key));
