@@ -37,10 +37,18 @@ that object instead of the entrance and selects it, as a click on its row in the
 - It is used once per page load. Reduced motion: one cut instead of the flight.
 - It works with `mockRate` and `testHooks`; `capture=1` ignores it.
 
-## Keyboard shortcuts
+## Help: the guided tour and the keyboard shortcuts
 
-`?` or the keyboard button in the camera toolbar lists them. "Pintasan satu tombol" / "Single-key
-shortcuts" in that sheet turns every single-character shortcut off (WCAG 2.1.4); Esc, Tab, arrows and Enter
+`?` or the last button of the camera toolbar opens the help sheet: "Buka tur" / "Open the tour" on top, the shortcuts below.
+
+- The tour (`src/tour/`, six steps) opens by itself once per browser, after the first flight: `localStorage` `tour` = `seen`. Not
+  with `?focus=` or `?capture=1`, not when the scene failed, not where storage is blocked, and not in a browser driven by a script
+  (`navigator.webdriver`), so tests, `scripts/capture.ts` and the video never see it. To see it again as a first visit, delete that key.
+- `App.tsx` flies the camera per step through the same functions as the Views menu and the station panel. Step 4 opens the popup of
+  the train with its doors open, else of the platform lift, and closes it when the step ends.
+- Esc closes an open menu first, then the tour, then the popups.
+
+"Pintasan satu tombol" / "Single-key shortcuts" in that sheet turns every single-character shortcut off (WCAG 2.1.4); Esc, Tab, arrows and Enter
 keep working. Stored in `localStorage` as `shortcuts` = `on` | `off` (default `on`).
 
 Mouse: left-drag pans, right-drag rotates around the target, scroll zooms toward the

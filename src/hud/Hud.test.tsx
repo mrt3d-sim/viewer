@@ -32,8 +32,10 @@ const config: AppConfig = {
   focus: null,
 };
 
+const NO_TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
+
 function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {
-  return { current: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, ...over };
+  return { current: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, tour: NO_TOUR, ...over };
 }
 
 const OPERATOR = { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null } as unknown as SessionUser;
@@ -561,7 +563,7 @@ describe('Hud', () => {
     expect(picked).toEqual(['ent-b']);
   });
 
-  it('keys drive the camera and open the views menu and the shortcut sheet, never while typing', () => {
+  it('keys drive the camera and open the views menu and the help sheet, never while typing', () => {
     const commands: unknown[] = [];
     const picked: string[] = [];
     render(
@@ -587,10 +589,10 @@ describe('Hud', () => {
     act(() => {
       fireEvent.keyDown(window, { key: '?' });
     });
-    const sheet = screen.getByRole('dialog', { name: id['keys.title'] });
+    const sheet = screen.getByRole('dialog', { name: id['help.title'] });
     expect(sheet.textContent).toContain(id['keys.orbit']);
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: id['keys.title'] })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: id['help.title'] })).toBeNull();
     act(() => {
       fireEvent.keyDown(window, { key: 'v' });
     });
@@ -599,7 +601,7 @@ describe('Hud', () => {
 
   it('opening one popover closes the other: sheet then views by key, views then language, language then sheet', () => {
     mount();
-    const sheetName = { name: id['keys.title'] };
+    const sheetName = { name: id['help.title'] };
     act(() => {
       fireEvent.keyDown(window, { key: '?' });
     });
@@ -619,9 +621,9 @@ describe('Hud', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('the shortcut sheet switches single-key shortcuts off and, from its toolbar button, on again', () => {
+  it('the help sheet switches single-key shortcuts off and, from its toolbar button, on again', () => {
     mount();
-    const sheetName = { name: id['keys.title'] };
+    const sheetName = { name: id['help.title'] };
     fireEvent.keyDown(window, { key: '?' });
     const toggle = screen.getByRole('switch', { name: id['keys.single'] });
     expect(toggle.getAttribute('aria-checked')).toBe('true');

@@ -40,4 +40,11 @@ describe('readLayout', () => {
     expect(layout.labels).toEqual({ left: 68, top: 600, right: 568, bottom: 704 });
     expect(layout.prefer).toEqual(expect.arrayContaining([{ left: 344, top: 193, right: 704, bottom: 257 }]));
   });
+
+  it('reads the guided tour card while it is open', () => {
+    const canvas = box('scene', { left: 0, top: 0, width: 1280, height: 800 });
+    expect(readLayout(canvas).tour).toBeNull();
+    box('tour', { left: 62, top: 64, width: 400, height: 200 });
+    expect(readLayout(canvas).tour).toEqual({ left: 62, top: 64, right: 462, bottom: 264 });
+  });
 });

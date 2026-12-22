@@ -1,4 +1,4 @@
-import { Home, Keyboard, LayoutGrid, Minus, Orbit, Plus, RotateCcw, RotateCw, X, type LucideIcon } from 'lucide-react';
+import { CircleHelp, Home, LayoutGrid, Minus, Orbit, Plus, RotateCcw, RotateCw, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { CameraCommand } from '../camera/nudge';
 import type { PresetId } from '../camera/presets';
@@ -24,15 +24,16 @@ interface ToolProps {
   disabled?: boolean;
   menu?: { open: boolean; controls: string; kind?: 'dialog' };
   buttonRef?: RefObject<HTMLButtonElement | null>;
+  className?: string;
 }
 
-function Tool({ icon: Icon, label, shortcut, onClick, pressed, disabled, menu, buttonRef }: ToolProps) {
+function Tool({ icon: Icon, label, shortcut, onClick, pressed, disabled, menu, buttonRef, className }: ToolProps) {
   const keysOn = useShortcutsOn();
   return (
     <button
       ref={buttonRef}
       type="button"
-      className="cam-tool"
+      className={className ? `cam-tool ${className}` : 'cam-tool'}
       aria-label={label}
       aria-keyshortcuts={keysOn ? shortcut : undefined}
       aria-pressed={pressed}
@@ -69,19 +70,21 @@ const SHORTCUTS: [MessageKey, string[]][] = [
 
 /**
  * Camera toolbar (DESIGN "Camera toolbar"): zoom · rotate · reset, orbit, views; tooltips name the key. Owns the
- * global key map (DESIGN "Camera and input") and the "?" shortcut sheet.
+ * global key map (DESIGN "Camera and input") and the "?" help sheet: the guided tour and the shortcuts.
  */
 export function CameraToolbar({
   current,
   orbiting,
   command,
   onPreset,
+  onTour,
 }: {
   /** The view the camera is on; null after a framed-object flight. */
   current: PresetId | null;
   orbiting: boolean;
   command(c: CameraCommand): void;
   onPreset(p: PresetId): void;
+  onTour(): void;
 }) {
   const { t } = useI18n();
   const keysOn = useShortcutsOn();
@@ -200,6 +203,7 @@ export function CameraToolbar({
               icon={LayoutGrid}
               label={t('camera.views')}
               shortcut="V"
+              className="cam-views"
               buttonRef={viewsButton}
               menu={{ open: views, controls: viewsId }}
               onClick={() => setViews((o) => !o)}
@@ -209,8 +213,8 @@ export function CameraToolbar({
         </div>
         <div className="cam-group">
           <Tool
-            icon={Keyboard}
-            label={t('keys.title')}
+            icon={CircleHelp}
+            label={t('help.title')}
             shortcut="?"
             buttonRef={sheetButton}
             menu={{ open: sheet, controls: sheetId, kind: 'dialog' }}
@@ -228,12 +232,25 @@ export function CameraToolbar({
         <div className="menu shortcut-sheet" role="dialog" id={sheetId} ref={sheetRoot} aria-labelledby={`${sheetId}-title`}>
           <div className="shortcut-head">
             <h2 id={`${sheetId}-title`} className="mode-explainer-title">
-              {t('keys.title')}
+              {t('help.title')}
             </h2>
-            <button type="button" className="sheet-close" aria-label={t('keys.close_sheet')} onClick={closeSheet}>
+            <button type="button" className="sheet-close" aria-label={t('help.close')} onClick={closeSheet}>
               <X size={16} aria-hidden="true" />
             </button>
           </div>
+          <button
+            type="button"
+            className="btn-small help-tour"
+            onClick={() => {
+              closeSheet();
+              // The tour gives the focus back to where it was.
+              sheetButton.current?.focus();
+              onTour();
+            }}
+          >
+            {t('tour.open')}
+          </button>
+          <h3>{t('keys.title')}</h3>
           <button type="button" role="switch" className="shortcut-switch" aria-checked={keysOn} aria-describedby={`${sheetId}-single`} onClick={() => setShortcuts(!keysOn)}>
             {t('keys.single')}
             <span className="switch-track" aria-hidden="true" />

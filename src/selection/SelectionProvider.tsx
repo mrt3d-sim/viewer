@@ -21,7 +21,8 @@ export function SelectionProvider({ store, children }: { store: SelectionStore; 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || isEditable(e.target)) return;
+      // The guided tour takes Esc before the popups.
+      if (e.key !== 'Escape' || e.defaultPrevented || document.documentElement.dataset['tour'] || isEditable(e.target)) return;
       if (store.getState().open.length > 0) store.dispatch({ type: 'closeLast' });
     };
     window.addEventListener('keydown', onKey);

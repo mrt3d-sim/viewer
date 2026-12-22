@@ -3,6 +3,7 @@ import type { PresetId } from '../camera/presets';
 import type { AppConfig } from '../config';
 import { StationPanel } from '../panel/StationPanel';
 import type { SelectionTarget } from '../selection/selection';
+import { Tour, type TourStep } from '../tour/Tour';
 import { CameraToolbar } from './CameraToolbar';
 import { DisclaimerBar } from './DisclaimerBar';
 import { Header } from './Header';
@@ -19,6 +20,7 @@ export function Hud({
   onFly,
   onDock,
   onRetry,
+  tour,
 }: {
   config: AppConfig;
   current: PresetId | null;
@@ -28,6 +30,7 @@ export function Hud({
   onFly(target: SelectionTarget): void;
   onDock?: (x: number, y: number) => void;
   onRetry?: () => void;
+  tour: { open: boolean; start(): void; close(): void; onStep(step: TourStep): void };
 }) {
   /** Below 600 px the strip is a compact row inside the bottom sheet. */
   const phone = useMedia(PHONE_QUERY);
@@ -37,7 +40,8 @@ export function Hud({
     <ModePopoverProvider>
       <Header config={config} onFly={onFly} onRetry={onRetry} />
       <div className="hud">
-        <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} />
+        {tour.open ? <Tour onStep={tour.onStep} onClose={tour.close} /> : null}
+        <CameraToolbar current={current} orbiting={orbiting} command={command} onPreset={onPreset} onTour={tour.start} />
         {phone ? null : <OccupancyStrip />}
         <StationPanel config={config} onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />
       </div>

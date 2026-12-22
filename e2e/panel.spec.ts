@@ -98,9 +98,9 @@ test.describe('camera keys and toolbar', () => {
     await page.keyboard.press('0');
     await waitLanded(page, 'overview');
     await page.keyboard.press('?');
-    await expect(page.getByRole('dialog', { name: 'Pintasan keyboard' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Bantuan' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Pintasan keyboard' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Bantuan' })).toHaveCount(0);
     await page.keyboard.press('v');
     await expect(page.getByRole('menu', { name: 'Tampilan' })).toBeVisible();
     await expect(page.getByRole('menuitemradio', { name: 'Ikhtisar', exact: true })).toHaveAttribute('aria-checked', 'true');
@@ -127,9 +127,9 @@ test.describe('camera keys and toolbar', () => {
       await serveFixture(page, [snapshotAt('07:16:30')]);
       await openViewer(page);
       await waitLanded(page, 'overview');
-      const sheet = page.getByRole('dialog', { name: 'Pintasan keyboard' });
+      const sheet = page.getByRole('dialog', { name: 'Bantuan' });
       const toggle = page.getByRole('switch', { name: 'Pintasan satu tombol' });
-      const tool = page.getByRole('button', { name: 'Pintasan keyboard' });
+      const tool = page.getByRole('button', { name: 'Bantuan' });
       await tool.click();
       const box = (await sheet.boundingBox())!;
       expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, 'sheet on screen').toBe(true);
@@ -153,6 +153,8 @@ test.describe('camera keys and toolbar', () => {
 
       await tool.focus();
       await page.keyboard.press('Enter');
+      // Close, the tour, the switch.
+      await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
       await expect(toggle).toBeFocused();
       await page.keyboard.press('Space');

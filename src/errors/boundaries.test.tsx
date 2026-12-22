@@ -32,7 +32,8 @@ function Boom(): never {
   throw new Error('scene child exploded');
 }
 
-const HUD_PROPS = { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined } as const;
+const TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
+const HUD_PROPS = { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, tour: TOUR } as const;
 
 function Shell({ children, onFail }: { children: React.ReactNode; onFail?: () => void }) {
   return (

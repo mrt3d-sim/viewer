@@ -1,0 +1,137 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import type { Snapshot } from '../src/contracts/types';
+import { catalog, expect, expectOneLineDisclaimer, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, popup, serveFixture, setLang, snapshotAt, test, waitLanded, waitScene, waitStartView } from './helpers';
+
+// A docked train and an incident with its toast.
+const DAY = snapshotAt('07:06:00');
+const NIGHT: Snapshot = {
+  ...DAY,
+  sim_time: '01:30:00',
+  trains: [],
+  incidents: [],
+  alerts: [],
+  platforms: DAY.platforms.map(({ track }) => ({ track, waiting: 0, occupancy: 0, crowd_level: 'normal' as const })),
+};
+
+test.use({ reducedMotion: 'reduce' });
+
+/** A person's browser on a first visit: the tour does not open for a script. */
+async function visit(page: Page, state: Snapshot, query = ''): Promise<void> {
+  await installDrawSwitch(page, false);
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+  await serveFixture(page, [state]);
+  await page.goto(`/?testHooks=1${query}`);
+  await waitScene(page);
+}
+
+/** What stands on the scene and touches the card. */
+function touching(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const card = document.querySelector('.tour')!.getBoundingClientRect();
+    return ['.header', '.toast', '.popup-box', '.occupancy-strip', '.station-panel', '.camera-toolbar', '.disclaimer-bar'].filter((selector) =>
+      Array.from(document.querySelectorAll(selector)).some((el) => {
+        const r = el.getBoundingClientRect();
+        const shown = r.width > 0 && getComputedStyle(el).visibility === 'visible';
+        return shown && r.left < card.right && r.right > card.left && r.top < card.bottom - 0.5 && r.bottom > card.top + 0.5;
+      }),
+    );
+  });
+}
+
+for (const [viewport, lang, touch] of [
+  [{ width: 1280, height: 800 }, 'id', false],
+  [{ width: 1024, height: 768 }, 'en', false],
+  [MOBILE_VIEWPORT, 'en', true],
+  [{ width: 360, height: 740 }, 'id', true],
+] as const) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: touch, isMobile: touch });
+
+    test(`first visit (${lang}): six steps from the entrance to the platform, each shows what it is about, clear of the card`, async ({ page }, testInfo) => {
+      const text = catalog(lang);
+      await setLang(page, lang);
+      await visit(page, DAY);
+      const card = page.locator('.tour');
+      const next = card.locator('.tour-next');
+      await expect(card).toBeVisible();
+      await expect(next).toBeFocused();
+      const train = popup(page, `train:${DAY.trains.find((t) => t.state === 'boarding')!.id}`);
+      for (const step of [1, 2, 3, 4, 5, 6]) {
+        await expect(card.getByRole('heading')).toHaveText(text[`tour.${step}.title`]!);
+        await expect(card).toContainText(text[step === 2 && touch ? 'tour.2.body.touch' : `tour.${step}.body`]!);
+        if (step === 1) await waitStartView(page);
+        if (step === 2) await waitLanded(page, 'concourse');
+        if (step === 3) await waitLanded(page, 'platform');
+        await expect(train).toHaveCount(step === 4 ? 1 : 0);
+        if (step === 4) await expect(train).toHaveAttribute('data-placed', 'true');
+        const about = { 5: '.clock', 6: '.cam-views' }[step];
+        if (about) {
+          const target = page.locator(about);
+          await expect(target).toHaveCSS('outline-style', 'solid');
+          await expect(target).toHaveCSS('outline-width', '3px');
+          await expect(target).toBeInViewport({ ratio: 1 });
+        }
+        await expect(card).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => touching(page), { message: `step ${step}: nothing under or over the card` }).toEqual([]);
+        await expectOneLineDisclaimer(page.locator('.disclaimer-bar'), lang);
+        await page.screenshot({ path: testInfo.outputPath(`step-${step}.png`) });
+        if (step === 4) {
+          const { violations } = await new AxeBuilder({ page }).include('.tour').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+          expect(violations).toEqual([]);
+        }
+        await next.click();
+      }
+      await expect(card).toHaveCount(0);
+      expect(await page.evaluate(() => localStorage.getItem('tour'))).toBe('seen');
+    });
+  });
+}
+
+test('at night without trains the example is the platform lift; Esc closes the tour with it, and Bantuan opens the tour again', async ({ page }) => {
+  await visit(page, NIGHT);
+  const card = page.locator('.tour');
+  for (let n = 0; n < 3; n++) await card.getByRole('button', { name: 'Lanjut' }).click();
+  await expect(popup(page, 'facility:LFT-1')).toBeVisible();
+  // An open menu takes Esc first.
+  await page.keyboard.press('v');
+  await expect(page.getByRole('menu', { name: 'Tampilan' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Tampilan' })).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('.popup-anchor')).toHaveCount(0);
+
+  const help = page.getByRole('button', { name: 'Bantuan' });
+  await help.click();
+  await page.getByRole('button', { name: 'Buka tur' }).click();
+  await expect(page.getByRole('dialog', { name: 'Anda di pintu masuk' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Bantuan' })).toHaveCount(0);
+  await waitStartView(page);
+  await card.getByRole('button', { name: 'Lewati tur' }).click();
+  await expect(card).toHaveCount(0);
+  await expect(help).toBeFocused();
+});
+
+test('it does not open by itself with ?focus=, on a second visit or for a script', async ({ page, context }) => {
+  // Longer than the first flight, after which the card comes.
+  const wait = 3500;
+  await visit(page, DAY, '&focus=ESC-P2');
+  await page.waitForTimeout(wait);
+  await expect(page.locator('.tour')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('tour')), 'a link to one object is not the first visit').toBeNull();
+  await page.goto('/?testHooks=1');
+  await expect(page.locator('.tour')).toBeVisible({ timeout: 45_000 });
+  await page.reload();
+  await waitScene(page);
+  await page.waitForTimeout(wait);
+  await expect(page.locator('.tour')).toHaveCount(0);
+
+  const script = await context.newPage();
+  await script.addInitScript(() => localStorage.removeItem('tour'));
+  await gotoViewer(script);
+  await waitScene(script);
+  await script.waitForTimeout(wait);
+  await expect(script.locator('.tour')).toHaveCount(0);
+});

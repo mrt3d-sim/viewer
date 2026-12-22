@@ -790,6 +790,8 @@ input {
   position: absolute;
   left: var(--space-3);
   top: 50%;
+  /* Its menus open over the guided tour's card and the strip. */
+  z-index: 1;
   transform: translateY(-50%);
 }
 
@@ -1035,8 +1037,11 @@ kbd {
   top: 50%;
   right: auto;
   left: calc(100% + var(--space-3));
+  box-sizing: border-box;
   width: 340px;
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
   padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow-y: auto;
   transform: translateY(-50%);
   animation-name: none;
   cursor: auto;
@@ -1153,6 +1158,100 @@ kbd {
 .shortcut-sheet .shortcut-switch + .menu-hint {
   margin: 0;
   padding: 0;
+}
+
+.shortcut-sheet .help-tour {
+  height: 36px;
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.shortcut-sheet h3 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: 600;
+}
+
+/* ---------- guided tour (DESIGN "Guided tour"): one card in one place, no overlay ---------- */
+.tour {
+  position: absolute;
+  top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
+  box-sizing: border-box;
+  width: min(400px, calc(100% - var(--toolbar-w, 44px) - var(--dock-w, 52px) - 4 * var(--space-3)));
+  /* Over the strip in a low window. */
+  z-index: 1;
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: var(--hairline) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+}
+
+.tour :is(h2, p) {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.tour h2 {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-lg);
+  line-height: 26px;
+  font-weight: 650;
+}
+
+.tour-step {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 18px;
+}
+
+.tour-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.tour-buttons > button {
+  height: var(--target-min);
+  padding: 0 var(--space-4);
+}
+
+.tour .tour-next {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tour .tour-next:hover {
+  background: color-mix(in oklab, var(--accent), var(--text) 14%);
+}
+
+.tour-buttons > .tour-skip {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tour-skip:hover {
+  color: var(--text);
+}
+
+/* What the step talks about. The camera shows the first four. */
+html[data-tour='5'] .clock,
+html[data-tour='6'] .cam-views {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ---------- station panel (DESIGN "Station dock") ---------- */
@@ -1718,9 +1817,22 @@ kbd {
     left: calc(100% + var(--space-2));
     width: min(340px, calc(100vw - 80px));
     max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 3 * var(--space-3));
-    box-sizing: border-box;
-    overflow-y: auto;
     transform: none;
+  }
+
+  /* In the place of the station sheet, so the scene stays as free as before. */
+  html[data-tour] .bottom-sheet {
+    visibility: hidden;
+  }
+
+  .tour {
+    top: auto;
+    right: 0;
+    bottom: var(--disclaimer-h, 32px);
+    left: 0;
+    width: auto;
+    border-width: var(--hairline) 0 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 }
 
@@ -2766,6 +2878,13 @@ kbd {
   }
 }
 
+/* No room for the guided tour's card beside the toasts: they go under it. */
+@media (width >= 600px) and (width < 1280px) {
+  html[data-tour] .toast-stack {
+    top: calc(var(--hud-top-h, 52px) + var(--tour-h, 0px) + 2 * var(--space-3));
+  }
+}
+
 @media (width < 600px) {
   .toast-stack {
     /* Bounded by header and sheet like on desktop: a tall sheet leaves no room, and the toasts wait in the bell. */
@@ -2773,7 +2892,7 @@ kbd {
     /* The toolbar sits top-left on phones; a tall sheet can bring the toasts up beside it. */
     left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-2));
     right: var(--space-3);
-    bottom: calc(var(--disclaimer-h, 32px) + var(--sheet-h, 0px) + var(--space-2));
+    bottom: calc(var(--disclaimer-h, 32px) + var(--tour-h, var(--sheet-h, 0px)) + var(--space-2));
     justify-content: flex-end;
   }
 

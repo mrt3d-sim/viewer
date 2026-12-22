@@ -21,11 +21,14 @@ import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type SceneState } from './scene/StationCanvas';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
-import { createSelectionStore, findTarget, type SelectionTarget } from './selection/selection';
+import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
 import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
 import { config, files } from './station';
 import { TestHooks } from './testHooks';
+import type { TourStep } from './tour/Tour';
+import { useTour } from './tour/useTour';
+import { trainDoorsOpen } from './trains/doors';
 
 const store = createStationStore();
 const selection = createSelectionStore();
@@ -95,6 +98,25 @@ function Shell() {
     if (target) onFly(target);
   };
   const flyToFocusLate = useEffectEvent(flyToFocus);
+
+  const tour = useTour(hasData && !loading && !sceneFailed && !config.capture && config.focus === null);
+  /** The popup the guided tour opened itself. */
+  const example = useRef<SelectionTarget | null>(null);
+  const closeExample = () => {
+    if (example.current) selection.dispatch({ type: 'close', key: targetKey(example.current) });
+    example.current = null;
+  };
+  const onTourStep = (step: TourStep) => {
+    closeExample();
+    if (step === 1) onPreset(START_VIEW);
+    else if (step === 2) onPreset('concourse');
+    else if (step === 3) onPreset('platform');
+    else if (step === 4) {
+      const train = store.getState().station?.snapshot.trains.find((t) => trainDoorsOpen(t.state));
+      example.current = train ? { kind: 'train', id: train.id } : { kind: 'facility', id: 'LFT-1' };
+      onFly(example.current);
+    }
+  };
   useEffect(() => {
     if (loading || !ready || !hasData) return;
     // The next frame: the canvas mounts the snapshot's trains in its own commit.
@@ -153,6 +175,18 @@ function Shell() {
         onFly={onFly}
         onDock={onDock}
         onRetry={retry}
+        tour={{
+          open: tour.open && !sceneFailed,
+          start: () => {
+            onTourStep(1);
+            tour.start();
+          },
+          close: () => {
+            closeExample();
+            tour.close();
+          },
+          onStep: onTourStep,
+        }}
       />
       {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
