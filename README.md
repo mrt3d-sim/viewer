@@ -37,7 +37,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5174 in desktop Chrome (1280×800 or larger, or
   about 720 px wide beside the dashboard). No API needed. Without the `assets` repo you see a placeholder scene of simple
   boxes, and a chip on screen says so; for the real station, clone `assets` next to `viewer`, then restart the viewer.
-  From the folder that holds `viewer/` (25 MB, needs [Git LFS](https://git-lfs.com)):
+  From the folder that holds `viewer/` (about 18 MB, needs [Git LFS](https://git-lfs.com)):
 
   ```bash
   GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mrt3d-sim/assets && cd assets && git lfs pull -I "dist/**"
