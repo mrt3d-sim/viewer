@@ -1,6 +1,7 @@
 import { FACILITY_PRESET, type PresetId } from '../camera/presets';
 import type { Snapshot } from '../contracts/types';
 import { trainDoorsOpen } from '../trains/doors';
+import { asTrack } from '../trains/trackMath';
 import type { MessageKey } from '../i18n/I18nProvider';
 
 /** Views menu groups (DESIGN "Views menu"); Utama carries keys 1–4. */
@@ -34,4 +35,11 @@ export function dockedTrainView(s: Snapshot | null): PresetId | null {
     if (s?.trains.some((t) => t.track === track && trainDoorsOpen(t.state))) return `train-${track}`;
   }
   return null;
+}
+
+/** Guided tour: the track where a train arrives, else where one stands; without one the platform. */
+export function arrivalView(s: Snapshot | null): PresetId {
+  const train = s?.trains.find((t) => t.state === 'arriving') ?? s?.trains.find((t) => trainDoorsOpen(t.state) || t.state === 'doors_closed');
+  const track = train && asTrack(train.track);
+  return track ? `arrival-${track}` : 'platform';
 }

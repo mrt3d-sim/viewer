@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { isPortrait } from '../src/camera/fov';
+import { presetPose } from '../src/camera/presets';
 import type { Snapshot } from '../src/contracts/types';
-import { catalog, expect, expectOneLineDisclaimer, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, popup, serveFixture, setLang, snapshotAt, test, waitLanded, waitScene, waitStartView } from './helpers';
+import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, popup, serveFixture, setLang, snapshotAt, test, waitLanded, waitScene, waitStartView } from './helpers';
 
 // A docked train and an incident with its toast.
 const DAY = snapshotAt('07:06:00');
@@ -48,7 +50,7 @@ for (const [viewport, lang, touch] of [
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
 
-    test(`first visit (${lang}): six steps from the entrance to the platform, each shows what it is about, clear of the card`, async ({ page }, testInfo) => {
+    test(`first visit (${lang}): six steps from the entrance over the platform, each shows what it is about, clear of the card`, async ({ page }, testInfo) => {
       const text = catalog(lang);
       await setLang(page, lang);
       await visit(page, DAY);
@@ -59,10 +61,11 @@ for (const [viewport, lang, touch] of [
       const train = popup(page, `train:${DAY.trains.find((t) => t.state === 'boarding')!.id}`);
       for (const step of [1, 2, 3, 4, 5, 6]) {
         await expect(card.getByRole('heading')).toHaveText(text[`tour.${step}.title`]!);
-        await expect(card).toContainText(text[step === 2 && touch ? 'tour.2.body.touch' : `tour.${step}.body`]!);
+        await expect(card).toContainText(text[step === 3 && touch ? 'tour.3.body.touch' : `tour.${step}.body`]!);
         if (step === 1) await waitStartView(page);
-        if (step === 2) await waitLanded(page, 'concourse');
-        if (step === 3) await waitLanded(page, 'platform');
+        // TS-12 stands on track 1.
+        if (step === 2) await expect.poll(() => cameraEye(page)).toEqual(presetPose('arrival-1', isPortrait(viewport.width, viewport.height)).eye);
+        if (step === 3) await waitLanded(page, 'concourse');
         await expect(train).toHaveCount(step === 4 ? 1 : 0);
         if (step === 4) await expect(train).toHaveAttribute('data-placed', 'true');
         const about = { 5: '.clock', 6: '.cam-views' }[step];
@@ -88,10 +91,12 @@ for (const [viewport, lang, touch] of [
   });
 }
 
-test('at night without trains the example is the platform lift; Esc closes the tour with it, and Bantuan opens the tour again', async ({ page }) => {
+test('at night without trains the tour shows the platform and the lift as example; Esc closes the tour with it, and Bantuan opens the tour again', async ({ page }) => {
   await visit(page, NIGHT);
   const card = page.locator('.tour');
-  for (let n = 0; n < 3; n++) await card.getByRole('button', { name: 'Lanjut' }).click();
+  await card.getByRole('button', { name: 'Lanjut' }).click();
+  await waitLanded(page, 'platform');
+  for (let n = 0; n < 2; n++) await card.getByRole('button', { name: 'Lanjut' }).click();
   await expect(popup(page, 'facility:LFT-1')).toBeVisible();
   // An open menu takes Esc first.
   await page.keyboard.press('v');

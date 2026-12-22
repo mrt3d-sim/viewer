@@ -492,6 +492,11 @@ export async function goMoreView(page: Page, view: Exclude<PresetId, PillPreset>
   await waitLandedOn(page, view, landmark);
 }
 
+/** Where the camera stands, to the millimetre. */
+export function cameraEye(page: Page): Promise<number[]> {
+  return page.evaluate(() => window.__viewer!.camera().eye.map((v) => Math.round(v * 1000) / 1000));
+}
+
 /** Waits until `landmark` projects where the view's pose puts it. */
 export async function waitLandedOn(page: Page, view: PresetId, landmark: StationFacilityId): Promise<void> {
   await expect

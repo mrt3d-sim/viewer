@@ -18,7 +18,9 @@ export type PresetId =
   | 'street-a'
   | 'street-b'
   | 'train-1'
-  | 'train-2';
+  | 'train-2'
+  | 'arrival-1'
+  | 'arrival-2';
 
 export interface CameraPose {
   eye: Vec3;
@@ -60,12 +62,17 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // trackMath STOP_POSITION_M), standing by the far wall and looking along the car at the open platform-side doors.
   'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
   'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
+  // Guided tour: over the rails, 10 m past the place where the train stops (its nose at x 60). It comes head-on, with the platform beside it.
+  'arrival-1': { eye: [70, 1.9, -5.8], target: [40, 1.6, -3.6] },
+  'arrival-2': { eye: [70, 1.9, 5.8], target: [40, 1.6, 3.6] },
 };
 
-/** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, and the whole entrance. */
+/** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, the whole entrance, and over the rails. */
 const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   overview: { eye: [-215, 75, 12], target: [-80, 0, 0] },
   'street-a': { eye: [-252, 20.6, 13.5], target: [-231, 18.6, 22.6] },
+  'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },
+  'arrival-2': { eye: [74, 2.6, 6.6], target: [40, 0, 4.2] },
 };
 
 export function presetPose(id: PresetId, portrait: boolean): CameraPose {

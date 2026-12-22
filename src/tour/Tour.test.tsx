@@ -108,8 +108,8 @@ describe('the tour', () => {
     const user = userEvent.setup();
     render(<Page />);
     await user.click(screen.getByRole('button', { name: 'help' }));
-    await user.click(screen.getByRole('button', { name: id['tour.next'] }));
-    expect(tour()).toHaveAccessibleDescription(id['tour.2.body.touch']);
+    for (let n = 0; n < 2; n++) await user.click(screen.getByRole('button', { name: id['tour.next'] }));
+    expect(tour()).toHaveAccessibleDescription(id['tour.3.body.touch']);
   });
 
   it('Esc closes an open menu first, then the tour, then the popups', async () => {

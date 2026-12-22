@@ -59,7 +59,7 @@ export function Tour({ onStep, onClose }: { onStep(step: TourStep): void; onClos
       <div aria-live="polite" aria-atomic="true">
         <p className="tour-step">{t('tour.step', { n: step, of: STEPS.length })}</p>
         <h2 id={`${id}-title`}>{t(`tour.${step}.title`)}</h2>
-        <p id={`${id}-text`}>{t(step === 2 && touch ? 'tour.2.body.touch' : `tour.${step}.body`)}</p>
+        <p id={`${id}-text`}>{t(step === 3 && touch ? 'tour.3.body.touch' : `tour.${step}.body`)}</p>
       </div>
       <div className="tour-buttons">
         <button ref={next} type="button" className="btn-small tour-next" onClick={() => go(step + 1)}>

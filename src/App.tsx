@@ -12,6 +12,7 @@ import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
 import { LateChip } from './hud/LateChip';
 import { PlaceholderChip } from './hud/PlaceholderChip';
+import { arrivalView } from './hud/views';
 import { I18nProvider } from './i18n/I18nProvider';
 import { createSessionClient } from './session/session';
 import { SessionContext } from './session/useSession';
@@ -114,8 +115,10 @@ function Shell() {
   const onTourStep = (step: TourStep) => {
     closeExample();
     if (step === 1) onPreset(START_VIEW);
-    else if (step === 2) onPreset('concourse');
-    else if (step === 3) onPreset('platform');
+    else if (step === 2) {
+      toArrival();
+      onPreset(arrivalView(store.getState().station?.snapshot ?? null));
+    } else if (step === 3) onPreset('concourse');
     else if (step === 4) {
       const train = store.getState().station?.snapshot.trains.find((t) => trainDoorsOpen(t.state));
       example.current = train ? { kind: 'train', id: train.id } : { kind: 'facility', id: 'LFT-1' };

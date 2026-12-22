@@ -58,6 +58,8 @@ describe('presets', () => {
       'street-b': { eye: [36, 19.3, 51], target: [33.6, 19.0, 40] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
       'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
+      'arrival-1': { eye: [70, 1.9, -5.8], target: [40, 1.6, -3.6] },
+      'arrival-2': { eye: [70, 1.9, 5.8], target: [40, 1.6, 3.6] },
     });
     expect(FLY_IN_START).toEqual({ eye: [-300, 80, 0], target: [-56.8, 18, 0] });
     expect(SAFE_Y).toBe(22);

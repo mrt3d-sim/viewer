@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeSnapshot } from '../state/testMessages';
 import type { Train } from '../contracts/types';
-import { activeIncidentView, dockedTrainView } from './views';
+import { activeIncidentView, arrivalView, dockedTrainView } from './views';
 
 describe('activeIncidentView', () => {
   it('is null without an active incident on a facility with a view', () => {
@@ -19,10 +19,10 @@ describe('activeIncidentView', () => {
   });
 });
 
-describe('dockedTrainView', () => {
-  const at = (...trains: [number, Train['state']][]) =>
-    makeSnapshot(1, { trains: trains.map(([track, state], i) => ({ id: `TS-0${i}`, track, state, position_m: 150, load: 0, delay_s: 0 })) as Train[] });
+const at = (...trains: [number, Train['state']][]) =>
+  makeSnapshot(1, { trains: trains.map(([track, state], i) => ({ id: `TS-0${i}`, track, state, position_m: 150, load: 0, delay_s: 0 })) as Train[] });
 
+describe('dockedTrainView', () => {
   it('is null until a train stands with its doors open', () => {
     expect(dockedTrainView(null)).toBeNull();
     expect(dockedTrainView(at([1, 'arriving'], [2, 'doors_closed']))).toBeNull();
@@ -31,5 +31,14 @@ describe('dockedTrainView', () => {
   it("is that train's track, track 1 first", () => {
     expect(dockedTrainView(at([2, 'boarding']))).toBe('train-2');
     expect(dockedTrainView(at([2, 'doors_open'], [1, 'boarding']))).toBe('train-1');
+  });
+});
+
+describe('arrivalView', () => {
+  it('is the track of the arriving train, else of a standing one, else the platform', () => {
+    expect(arrivalView(at([1, 'boarding'], [2, 'arriving']))).toBe('arrival-2');
+    expect(arrivalView(at([2, 'approaching'], [1, 'doors_closed']))).toBe('arrival-1');
+    expect(arrivalView(at([2, 'approaching'], [1, 'departing']))).toBe('platform');
+    expect(arrivalView(null)).toBe('platform');
   });
 });
