@@ -2673,9 +2673,7 @@ kbd {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  border: var(--hairline) solid var(--grid);
-  /* Severity stripe: DESIGN "Alerts center" pins it; icon + word carry the meaning too (NFR-22). */
-  border-left: 4px solid var(--toast-signal);
+  border: var(--hairline) solid var(--border-control);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-pop);
   background: var(--surface);
