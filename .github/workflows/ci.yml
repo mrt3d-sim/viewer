@@ -71,7 +71,8 @@ jobs:
       - name: Docker build stage
         run: docker build --target build .
 
-  # --fully-parallel makes the shards split by test, not by file; each job still runs one test at a time (workers: 1).
+  # Dealt out one by one, because `--shard` cuts the list into blocks and the slow tests stand together in it. Each job runs
+  # one test at a time (workers: 1).
   e2e:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -79,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -94,7 +95,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The runner has the libraries that the browser needs; installing them with apt took 20 s, and up to six minutes on a bad day.
       - run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm e2e --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: The tests of this job, all of them known to Playwright
+        run: |
+          list() { pnpm exec playwright test --list "$@" | grep ' › '; }
+          list | awk 'NR % ${{ strategy.job-total }} == ${{ matrix.shard }} - 1' > "$RUNNER_TEMP/mine.txt"
+          diff <(sort "$RUNNER_TEMP/mine.txt") <(list --test-list="$RUNNER_TEMP/mine.txt" | sort)
+          wc -l < "$RUNNER_TEMP/mine.txt"
+      - run: pnpm e2e --test-list="$RUNNER_TEMP/mine.txt"
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
