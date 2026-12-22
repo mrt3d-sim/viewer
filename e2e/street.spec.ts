@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { STREET_Y } from '../src/scene/layout';
-import { expect, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, stopDrawing, test, waitScene, waitStartView } from './helpers';
+import { expect, goHookView, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, stopDrawing, test, waitScene, waitStartView } from './helpers';
 
 interface Frame {
   y: number;
@@ -66,6 +66,24 @@ for (const { name, tilt, use } of [
       const frames = await stop();
       expect(frames.filter((f) => !f.street).length, 'frames without the street').toBe(0);
       expect(Math.min(...frames.map((f) => f.y)), 'lowest eye').toBeGreaterThan(STREET_Y + 0.5);
+    });
+
+    test('at Entrance B the steepest look down still shows the pavement before the steps', async ({ page }) => {
+      await installDrawSwitch(page);
+      await gotoViewer(page);
+      await waitScene(page);
+      await stopDrawing(page);
+      await goHookView(page, 'street-b', 'STR-C2');
+
+      const stop = await recordStreet(page);
+      await tilt(page, 300);
+      const view = () => page.evaluate(() => window.__viewer!.camera());
+      await expect.poll(async () => (await view()).dir[1], { message: 'looks straight down' }).toBeLessThan(-0.99);
+      const { eye } = await view();
+      // SHELL-entrance-B: the flat roofs end at z 44.75, the pavement at 52.
+      expect(eye[2]).toBeGreaterThan(45);
+      expect(eye[2]).toBeLessThan(52);
+      expect((await stop()).filter((f) => !f.street).length, 'frames without the street').toBe(0);
     });
   });
 }

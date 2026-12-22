@@ -1,4 +1,4 @@
-import { Box3, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PSD_Z } from '../scene/layout';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
@@ -100,6 +100,23 @@ describe('approach', () => {
       expect(new Vector3(...from.eye).distanceTo(eye)).toBeCloseTo(6, 5);
       expect(new Vector3(...from.eye).distanceTo(new Vector3(...view.target))).toBeCloseTo(eye.distanceTo(new Vector3(...view.target)) + 6, 5);
       expect(from.eye[1]).toBeGreaterThan(18.5);
+    }
+  });
+});
+
+describe('entrance B from the street', () => {
+  /** Of the west portal (assets dist/shell.glb SHELL-entrance-B). */
+  const roof = new Box3(new Vector3(29.19, 21.2, 37.5), new Vector3(38.01, 22.75, 44.75));
+
+  it('looks at the pavement before the steps, not at the roof, however steeply it is tilted', () => {
+    for (const portrait of [false, true]) {
+      const { eye, target } = presetPose('street-b', portrait);
+      const centre = new Vector3(...target);
+      const offset = new Spherical().setFromVector3(new Vector3(...eye).sub(centre));
+      for (offset.phi = 0.01; offset.phi < Math.PI / 2; offset.phi += 0.05) {
+        const from = new Vector3().setFromSpherical(offset).add(centre);
+        expect(new Ray(from, centre.clone().sub(from).normalize()).intersectsBox(roof), `portrait ${portrait}, ${offset.phi} rad`).toBe(false);
+      }
     }
   });
 });
