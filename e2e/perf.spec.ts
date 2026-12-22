@@ -14,6 +14,8 @@ interface Capture {
   frames: number;
   avgFps: number;
   maxFrameMs: number;
+  /** Every frame over 60 ms: when it ended and how long it took, in ms. The view changes at about 13, 26, 39 and 52 s. */
+  longFrames: [at: number, ms: number][];
   wholeIncident: boolean;
   renderer: string;
   /** Pixels per CSS pixel of the picture at the end of the run (the adaptive dpr's last step). */
@@ -46,12 +48,14 @@ for (const deviceScaleFactor of [2, 1]) {
           let last = 0;
           let frames = 0;
           let maxFrameMs = 0;
+          const longFrames: [number, number][] = [];
           let incident: 'unseen' | 'before' | 'during' | 'whole' = 'unseen';
           const step = (now: number) => {
             if (first === 0) first = now;
             else {
               frames += 1;
               maxFrameMs = Math.max(maxFrameMs, now - last);
+              if (now - last > 60) longFrames.push([Math.round(now - first), Math.round(now - last)]);
             }
             last = now;
             const t = window.__viewer?.simTime() ?? '';
@@ -65,7 +69,7 @@ for (const deviceScaleFactor of [2, 1]) {
             state.running = false;
             const pictureDpr = window.__viewer?.pictureDpr() ?? 0;
             const canvasResized = canvas?.width !== canvasWidth;
-            done({ frames, avgFps: (frames * 1000) / (now - first), maxFrameMs, wholeIncident: incident === 'whole', renderer, pictureDpr, canvasResized });
+            done({ frames, avgFps: (frames * 1000) / (now - first), maxFrameMs, longFrames, wholeIncident: incident === 'whole', renderer, pictureDpr, canvasResized });
           };
           requestAnimationFrame(step);
         });
