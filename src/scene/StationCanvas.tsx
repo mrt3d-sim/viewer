@@ -31,7 +31,7 @@ export interface SceneState {
   lateFailed: boolean;
 }
 
-interface StationProps extends StationLoading {
+interface StationProps extends Omit<StationLoading, 'opened'> {
   files: StationFiles;
   /** Where the camera waits. */
   start: CameraPose;
@@ -60,7 +60,11 @@ const drawn = async (): Promise<void> => {
 
 function Station({ files, start, look, onFail, onReady, ...loading }: StationProps) {
   const { until, onStep, retry } = loading;
-  const loaded = useStationAssets(files, { until, onStep, retry });
+  const [opening] = useState(() => {
+    let open = (): void => {};
+    return { opened: new Promise<void>((resolve) => (open = resolve)), open: () => open() };
+  });
+  const loaded = useStationAssets(files, { until, onStep, opened: opening.opened, retry });
   const get = useThree((s) => s.get);
   const missing = loaded.status === 'missing';
   const placeholder = useMemo(() => (missing ? createPlaceholderAssets() : null), [missing]);
@@ -97,11 +101,15 @@ function Station({ files, start, look, onFail, onReady, ...loading }: StationPro
   useEffect(() => {
     if (mode !== 'manifest') return;
     let live = true;
-    void warmUp(() => live).then((done) => done && setWarmedUp(true));
+    void warmUp(() => live).then((done) => {
+      if (!done) return;
+      setWarmedUp(true);
+      opening.open();
+    });
     return () => {
       live = false;
     };
-  }, [mode]);
+  }, [mode, opening]);
 
   useEffect(() => {
     if (!placeholder) return;

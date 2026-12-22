@@ -70,6 +70,8 @@ export interface StationLoading {
   /** What the first frame waits for: the entrance and the trains, also the light of the rooms (a view inside), or everything (capture mode). */
   until: 'first' | 'lit' | 'whole';
   onStep(step: LoadStep): void;
+  /** Settles once the first view is drawn; the work on the rest would hold it up. */
+  opened: Promise<void>;
   /** Filled by the hook: after a failure, tries again what is missing. */
   retry: RefObject<() => void>;
 }
@@ -94,7 +96,7 @@ export function lateUrls(m: StationManifest): string[] {
  */
 export function useStationAssets(
   files: StationFiles,
-  { until, onStep, retry }: StationLoading,
+  { until, onStep, opened, retry }: StationLoading,
 ): StationAssetsState {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
@@ -170,8 +172,8 @@ export function useStationAssets(
         show({ crowd: { ...figures } });
       };
       const light = async (): Promise<void> => {
-        // The line brings the people first, whether they come or not.
-        await Promise.allSettled(lateSteps(m)[0]!.map((url) => files.get(url)));
+        // The line brings the people first, whether they come or not; a view inside has fetched the light already.
+        if (until === 'first') await Promise.allSettled(lateSteps(m)[0]!.map((url) => files.get(url)));
         const names = Object.keys(m.lightmapUrls);
         const maps = await Promise.all(names.map(async (name) => parseLightmap(loader, await files.get(m.lightmapUrls[name]!))));
         names.forEach((name) => files.release(m.lightmapUrls[name]!));
@@ -181,8 +183,10 @@ export function useStationAssets(
         setLightmaps(lit, Object.fromEntries(names.map((name, i) => [name, maps[i]!])));
         show({ lit: true });
       };
+      if (until === 'lit') await light();
+      if (until !== 'whole') await opened;
       // Both to their end: one that still shows its part after the other has failed would take back the notice of the failure.
-      for (const part of await Promise.allSettled([people(), light()])) if (part.status === 'rejected') throw part.reason;
+      for (const part of await Promise.allSettled(until === 'lit' ? [people()] : [people(), light()])) if (part.status === 'rejected') throw part.reason;
       if (cancelled) return;
 
       let props = first.props;
@@ -247,7 +251,7 @@ export function useStationAssets(
       for (const root of roots) disposeObject(root);
       for (const map of lightmaps) map.dispose();
     };
-  }, [files, until, retry, gl, get]);
+  }, [files, until, opened, retry, gl, get]);
 
   return state;
 }
