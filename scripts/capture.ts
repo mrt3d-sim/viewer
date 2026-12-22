@@ -167,7 +167,7 @@ async function still(browser: Browser, o: { name: string; theme: Theme; width?: 
   await page.close();
 }
 
-const DEMO = { viewer: { width: 1000, height: 625 }, dashboard: { width: 1200, height: 750 }, gifWidth: 800, fps: 12.5, rate: 6 };
+const DEMO = { viewer: { width: 1000, height: 625 }, dashboard: { width: 1280, height: 800 }, gifWidth: 800, fps: 12.5, rate: 6 };
 /** Every frame is this wide, whatever the viewport: ffmpeg starts the GIF again at a size change. */
 const FRAME_W = 2000;
 const FRAMES = out('demo-frames');
