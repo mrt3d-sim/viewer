@@ -16,8 +16,10 @@ interface Capture {
   maxFrameMs: number;
   wholeIncident: boolean;
   renderer: string;
-  /** Canvas drawing-buffer pixels per CSS pixel at the end of the run (the adaptive dpr's last step). */
-  canvasDpr: number;
+  /** Pixels per CSS pixel of the picture at the end of the run (the adaptive dpr's last step). */
+  pictureDpr: number;
+  /** The canvas changed its size, which stops the page (decision 532). */
+  canvasResized: boolean;
 }
 
 test.describe.configure({ retries: 0, timeout: 150_000 });
@@ -34,7 +36,9 @@ for (const deviceScaleFactor of [2, 1]) {
       await page.evaluate((ms) => {
         const state = { running: true, result: null as Promise<Capture> | null };
         Object.assign(window, { __perf: state });
-        const gl = document.querySelector<HTMLCanvasElement>('.scene-slot canvas')?.getContext('webgl2');
+        const canvas = document.querySelector<HTMLCanvasElement>('.scene-slot canvas');
+        const canvasWidth = canvas?.width;
+        const gl = canvas?.getContext('webgl2');
         const ext = gl?.getExtension('WEBGL_debug_renderer_info');
         const renderer = gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown';
         state.result = new Promise<Capture>((done) => {
@@ -59,9 +63,9 @@ for (const deviceScaleFactor of [2, 1]) {
               return;
             }
             state.running = false;
-            const canvas = document.querySelector<HTMLCanvasElement>('.scene-slot canvas');
-            const canvasDpr = canvas ? canvas.width / canvas.clientWidth : 0;
-            done({ frames, avgFps: (frames * 1000) / (now - first), maxFrameMs, wholeIncident: incident === 'whole', renderer, canvasDpr });
+            const pictureDpr = window.__viewer?.pictureDpr() ?? 0;
+            const canvasResized = canvas?.width !== canvasWidth;
+            done({ frames, avgFps: (frames * 1000) / (now - first), maxFrameMs, wholeIncident: incident === 'whole', renderer, pictureDpr, canvasResized });
           };
           requestAnimationFrame(step);
         });
@@ -78,6 +82,7 @@ for (const deviceScaleFactor of [2, 1]) {
       writeFileSync(testInfo.outputPath('perf.json'), JSON.stringify({ ...r, routeInRun }, null, 2));
       expect(routeInRun, 'the run spans the overview cutaway and the flights both ways').toBe(true);
       expect(r.wholeIncident, 'the run spans the whole incident').toBe(true);
+      expect(r.canvasResized).toBe(false);
       expect(r.avgFps).toBeGreaterThanOrEqual(MIN_AVG_FPS);
       expect(r.maxFrameMs).toBeLessThanOrEqual(MAX_FRAME_MS);
     });

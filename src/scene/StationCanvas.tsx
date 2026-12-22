@@ -6,7 +6,7 @@ import type { StationFiles } from '../assets/stationFiles';
 import { disposeObject, useStationAssets, type StationAssets, type StationLoading } from '../assets/useStationAssets';
 import { PRESETS, type CameraPose, type PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
-import { dprFor, settlingFactor, START_FACTOR } from './adaptiveDpr';
+import { dprFor, drawAtMost, settlingFactor, START_FACTOR } from './adaptiveDpr';
 import { Lighting } from './Lighting';
 import { cutawayActive, cutPlane } from './cutaway';
 import { fadeTheme, themeMix } from './themeFade';
@@ -169,30 +169,31 @@ function Backdrop() {
 
 export function StationCanvas({ fixedDpr, open, children, ...station }: StationCanvasProps) {
   const { t } = useI18n();
-  const [factor, setFactor] = useState(START_FACTOR);
   const [settle] = useState(() => settlingFactor(3));
-  const dpr = useMemo(() => dprFor(factor), [factor]);
+  const pictureDpr = useRef(fixedDpr ?? dprFor(START_FACTOR));
   return (
     <Canvas
       shadows="percentage"
-      dpr={fixedDpr ?? dpr}
-      gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
+      dpr={fixedDpr ?? [1, 2]}
+      // The composer draws into multisampled buffers of its own; those of the canvas would only cost time.
+      gl={{ antialias: false, depth: false, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
       camera={{ position: station.start.eye, fov: 50, near: 0.1, far: 2000 }}
       onCreated={({ gl, camera }) => {
         gl.localClippingEnabled = true;
         gl.clippingPlanes = [cutPlane];
+        drawAtMost(gl, () => pictureDpr.current);
         camera.lookAt(...station.start.target);
       }}
       role="img"
       aria-label={t('scene.label')}
     >
       {/* NFR-01 at Retina density (decision 78); after 3 up/down swings it settles at dpr 1. Loading would count as slow frames. */}
-      {open ? (
+      {open && fixedDpr === undefined ? (
         <PerformanceMonitor
           factor={START_FACTOR}
           bounds={DPR_BOUNDS}
-          onIncline={(api) => setFactor(settle(1, api.factor))}
-          onDecline={(api) => setFactor(settle(-1, api.factor))}
+          onIncline={(api) => (pictureDpr.current = dprFor(settle(1, api.factor)))}
+          onDecline={(api) => (pictureDpr.current = dprFor(settle(-1, api.factor)))}
         />
       ) : null}
       <Backdrop />

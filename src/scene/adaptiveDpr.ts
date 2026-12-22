@@ -1,10 +1,23 @@
+import type { WebGLRenderer } from 'three';
+
 /** PerformanceMonitor's starting factor: dpr 1.5 until the first verdict (decision 78). */
 export const START_FACTOR = 0.5;
 
-/** Canvas dpr range for a PerformanceMonitor factor: up to 1–2 in 0.1 steps, never above the screen's own. */
-export function dprFor(factor: number): [number, number] {
+/** Dpr of the picture for a PerformanceMonitor factor: 1–2 in 0.1 steps. */
+export function dprFor(factor: number): number {
   const f = Math.min(1, Math.max(0, factor));
-  return [1, Math.round((1 + f) * 10) / 10];
+  return Math.round((1 + f) * 10) / 10;
+}
+
+/**
+ * Draws the picture at `dpr` at most while the canvas keeps the resolution of the screen: the effect composer sizes its buffers
+ * by what the renderer says here, and stretches the last one over the canvas. Another canvas size would stop the page until the
+ * GPU has finished every frame it still has (60–130 ms, decision 532).
+ */
+export function drawAtMost(gl: Pick<WebGLRenderer, 'getPixelRatio' | 'getSize' | 'getDrawingBufferSize'>, dpr: () => number): void {
+  const canvasDpr = gl.getPixelRatio.bind(gl);
+  gl.getPixelRatio = () => Math.min(dpr(), canvasDpr());
+  gl.getDrawingBufferSize = (target) => gl.getSize(target).multiplyScalar(gl.getPixelRatio()).floor();
 }
 
 /**

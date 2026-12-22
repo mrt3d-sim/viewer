@@ -42,6 +42,8 @@ export interface ViewerTestHooks {
   themeMix(): number;
   /** Camera position and view direction on the last rendered frame. */
   camera(): { eye: [number, number, number]; dir: [number, number, number] };
+  /** Pixels per CSS pixel that the picture is drawn with; the canvas itself keeps those of the screen. */
+  pictureDpr(): number;
   /** The street is drawn: false in the cutaway and on the station's own floors. */
   streetShown(): boolean;
   /** How many of a group's figures are drawn; the platform sides are '1' and '2'. */
@@ -144,6 +146,7 @@ export function TestHooks(props: Props) {
       },
       themeMix: () => themeMix(),
       camera: () => ({ eye: camera.position.toArray(), dir: camera.getWorldDirection(new Vector3()).toArray() }),
+      pictureDpr: () => gl.getPixelRatio(),
       streetShown: () => scene.getObjectByName('SHELL-street')?.visible ?? false,
       figures(group: string) {
         const root = scene.getObjectByName(`crowd-${group}`);
