@@ -65,7 +65,7 @@ Recommended `~/code/mrt3d-sim/`; any sibling folder works.
 
 ## Image for hosting
 
-After a green run on `main`, CI publishes `ghcr.io/mrt3d-sim/viewer` (tags: `main` and the commit; linux/amd64). It holds the
+After a green run on `main` that changes more than documents, CI publishes `ghcr.io/mrt3d-sim/viewer` (tags: `main` and the commit; linux/amd64). It holds the
 station from `dist` of the `assets` repo; the label `io.github.mrt3d-sim.assets.revision` names the commit it came from. The
 addresses in `.env.example` are fixed when an image is built, so this one is built for the stand-in domain
 `base-domain.invalid`, and `start.sh` puts `BASE_DOMAIN` in its place when the container starts:
