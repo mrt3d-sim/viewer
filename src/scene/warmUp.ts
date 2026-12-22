@@ -1,4 +1,4 @@
-import { Group, HalfFloatType, InstancedMesh, WebGLRenderTarget, type Camera, type Material, type Mesh, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { DataTexture, DoubleSide, FrontSide, Group, HalfFloatType, InstancedMesh, Mesh, MeshBasicMaterial, PlaneGeometry, WebGLRenderTarget, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { meshPart } from './meshPart';
 
 export const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -16,6 +16,27 @@ export function startPrograms(gl: WebGLRenderer, object: Object3D, camera: Camer
   } finally {
     gl.setRenderTarget(before);
   }
+}
+
+/**
+ * Cast shadows the way furniture does, one-sided and two-sided. That takes programs that `compile` leaves out, and the furniture
+ * itself comes after the first view: without these the first flight into the station stops for them. Each instanced mesh follows a
+ * plain one, because three asks for the program of a side only where instancing begins.
+ */
+export function furnitureLike(): Group {
+  const group = new Group();
+  for (const side of [FrontSide, DoubleSide]) {
+    const map = new DataTexture(new Uint8Array(4), 1, 1);
+    map.needsUpdate = true;
+    const geometry = new PlaneGeometry(0.01, 0.01);
+    const material = new MeshBasicMaterial({ map, side });
+    for (const mesh of [new Mesh(geometry, material), new InstancedMesh(geometry, material, 1)]) {
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      group.add(mesh);
+    }
+  }
+  return group;
 }
 
 /** Not in three's types: false while the browser still compiles the program. */

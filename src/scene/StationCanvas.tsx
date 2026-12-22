@@ -15,7 +15,7 @@ import { createPlaceholderAssets } from './Placeholders';
 import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
 import { useTheme } from '../theme/theme';
-import { nextFrame, programsReady, startPrograms } from './warmUp';
+import { furnitureLike, nextFrame, programsReady, startPrograms } from './warmUp';
 
 /** fps band of the dpr monitor: drei's default upper bound (60) is never exceeded on a 60 Hz screen, so dpr could only fall. */
 const DPR_BOUNDS = (): [number, number] => [50, 58];
@@ -79,23 +79,30 @@ function Station({ files, start, look, onFail, onReady, ...loading }: StationPro
 
   const warmUp = useEffectEvent(async (live: () => boolean): Promise<boolean> => {
     const { gl, scene, camera } = get();
-    // Programs first, with the station hidden: a frame that needs one would hold the page until it is compiled.
-    for (const pose of [start, PRESETS.overview]) {
-      look(pose);
-      await drawn();
-      if (!live()) return false;
-      startPrograms(gl, scene, camera, scene);
+    const casters = furnitureLike();
+    group.current?.add(casters);
+    try {
+      // Programs first, with the station hidden: a frame that needs one would hold the page until it is compiled.
+      for (const pose of [start, PRESETS.overview]) {
+        look(pose);
+        await drawn();
+        if (!live()) return false;
+        startPrograms(gl, scene, camera, scene);
+      }
+      await programsReady(gl, (done) => onStep({ step: 'warm', done }));
+      if (!live() || !group.current) return false;
+      group.current.visible = true;
+      // The driver finishes a program and takes in a texture when something is first drawn with it: here, not in the first flight.
+      for (const pose of [...TOUR.map((id) => PRESETS[id]), start]) {
+        look(pose);
+        await drawn();
+        if (!live()) return false;
+      }
+      return true;
+    } finally {
+      casters.removeFromParent();
+      disposeObject(casters);
     }
-    await programsReady(gl, (done) => onStep({ step: 'warm', done }));
-    if (!live() || !group.current) return false;
-    group.current.visible = true;
-    // The driver finishes a program and takes in a texture when something is first drawn with it: here, not in the first flight.
-    for (const pose of [...TOUR.map((id) => PRESETS[id]), start]) {
-      look(pose);
-      await drawn();
-      if (!live()) return false;
-    }
-    return true;
   });
 
   useEffect(() => {
