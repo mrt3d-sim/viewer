@@ -44,7 +44,7 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('busy')).toHaveTextContent('Busy');
     expect(localStorage.getItem('lang')).toBe('en');
     expect(document.documentElement.lang).toBe('en');
-    expect(document.title).toBe('3D Station Simulation');
+    expect(document.title).toBe('3D view · Bundaran HI · MRT3D Sim');
   });
 
   it('reads stored lang at mount', () => {
