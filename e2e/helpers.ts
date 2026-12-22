@@ -40,6 +40,7 @@ declare global {
       figures(group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2'): number;
       preset(id: PresetId): void;
       camera(): { eye: number[]; dir: number[] };
+      streetShown(): boolean;
     };
   }
 }
