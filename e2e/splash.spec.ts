@@ -58,8 +58,8 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   }
   const bar = { x: size.width - 12, y: size.height - 6 };
   const painted = await pixelsOf(page, shot, [...stage, bar, ...track, ...text], { x: 0, y: 0, ...size });
-  for (const rgb of painted.slice(0, 2)) expect(Math.min(...rgb), 'light --bg splash stage (#F2F4F3)').toBeGreaterThan(235);
-  expect(Math.max(...painted[2]!), 'dark disclaimer bar').toBeLessThan(90);
+  for (const rgb of painted.slice(0, 2)) expect(Math.min(...rgb), 'light --page splash stage (#FFFFFF)').toBeGreaterThan(250);
+  expect(Math.max(...painted[2]!), 'the disclaimer bar stands out from the stage (#E6EBE9)').toBeLessThan(240);
   const trackColours = painted.slice(3, 3 + track.length);
   expect(trackColours.some((rgb) => Math.min(...rgb) < 240), 'progress track painted on the stage').toBe(true);
   const textColours = painted.slice(3 + track.length);
