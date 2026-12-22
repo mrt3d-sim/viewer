@@ -102,6 +102,29 @@ describe('placePopup beside toasts and presets', () => {
   });
 });
 
+describe('placePopups under three toasts beside the floor switch at 720x780', () => {
+  const chip720: Rect = { left: 0, top: 748, right: 720, bottom: 780 };
+  const strip: Rect = { left: 60, top: 640, right: 656, bottom: 740 };
+  const floors: Rect = { left: 12, top: 64, right: 125, bottom: 194 };
+  const toolbar: Rect = { left: 12, top: 206, right: 50, bottom: 500 };
+  const toasts: Rect[] = [[64, 142], [150, 228], [236, 294]].map(([top, bottom]) => ({ left: 296, top: top!, right: 656, bottom: bottom! }));
+  const card = { width: 280, height: 197 };
+  const context = { viewport: { width: 720, height: 780 }, topInset: 52, avoid: [chip720, strip, floors], prefer: [...toasts, toolbar] };
+
+  it('the first popup makes room for the second, and both then stay', () => {
+    let previous: Rect[] = [];
+    for (let i = 0; i < 40; i++) {
+      const anchors = [{ x: 180 + (i % 2), y: 488 }, { x: 380 + (i % 3), y: 400 }];
+      const placed = placePopups(anchors.map((anchor, n) => ({ anchor, size: card, previous: previous[n] })), context);
+      const [a, b] = placed as [Rect, Rect];
+      for (const r of placed) for (const o of [chip720, strip, floors, toolbar, ...toasts]) expect(overlaps(r, o), JSON.stringify([r, o])).toBe(false);
+      expect(overlaps(a, b)).toBe(false);
+      if (previous.length) expect(placed).toEqual(previous);
+      previous = placed;
+    }
+  });
+});
+
 describe('placePopups over time', () => {
   const card = { width: 280, height: 220 };
   const wideToasts: Rect[] = [103, 175, 247].map((top) => ({ left: 1064, top, right: 1424, bottom: top + 64 }));

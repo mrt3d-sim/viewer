@@ -128,7 +128,7 @@ function candidatesFor(
   if (previous) {
     const kept = rectAt(clampX(previous.left), clampY(previous.top), w, h);
     const scored = { rect: kept, cost: cost(kept) };
-    all.push(scored);
+    all.push({ rect: kept, cost: scored.cost - STAY });
     if (scored.cost < HARD && scored.cost <= best.cost + STAY) best = scored;
   }
   return { best, all };
@@ -136,27 +136,29 @@ function candidatesFor(
 
 /**
  * Places the open popups (at most two) clear of the chip and of each other, off the toasts and presets while
- * there is room, near their anchors and steady from frame to frame. When the later one has no room beside the
- * earlier one, the other order is tried.
+ * there is room, near their anchors and steady from frame to frame. When the later one has no free room beside the
+ * earlier one, the other order is tried, then both together.
  */
 export function placePopups(requests: PopupRequest[], ctx: PlaceContext): Rect[] {
-  const run = (order: number[]): { rects: Rect[]; cost: number } => {
+  const run = (order: number[]): { rects: Rect[]; cost: number; clear: boolean } => {
     const rects: Rect[] = new Array(requests.length);
     const avoid = [...ctx.avoid];
     let total = 0;
+    let clear = true;
     for (const i of order) {
       const { rect, cost } = candidatesFor(requests[i]!, ctx, avoid).best;
+      clear &&= covered(rect, avoid) + covered(rect, ctx.prefer) === 0;
       rects[i] = rect;
       avoid.push(rect);
       total += cost;
     }
-    return { rects, cost: total };
+    return { rects, cost: total, clear };
   };
   const forward = run(requests.map((_, i) => i));
-  if (requests.length < 2 || forward.cost < HARD) return forward.rects;
+  if (requests.length < 2 || forward.clear) return forward.rects;
   const backward = run(requests.map((_, i) => requests.length - 1 - i));
   const greedy = backward.cost < forward.cost ? backward : forward;
-  if (requests.length !== 2 || greedy.cost < HARD) return greedy.rects;
+  if (requests.length !== 2 || greedy.clear) return greedy.rects;
   // Neither order leaves room: search the two popups' places together.
   const [first, second] = requests.map((r) => candidatesFor(r, ctx, ctx.avoid, true).all);
   let pair = { rects: greedy.rects, cost: greedy.cost };
