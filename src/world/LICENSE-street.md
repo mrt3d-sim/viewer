@@ -5,13 +5,18 @@
   repository. Credit: <https://www.openstreetmap.org/copyright>. The page shows it wherever the data shows.
 - Taken on 2026-12-22 from the OpenStreetMap API 0.6 (address written down afterwards, from the bounds in the answer):
   `https://api.openstreetmap.org/api/0.6/map.json?bbox=106.821,-6.197,106.8252,-6.1885`
-- There are no names, brands, addresses or map ids in the file, only shapes and heights. The monument, statues and columns
-  are left out on purpose.
+- What stands in the streets (trees, crossings, stops) was taken on 2026-12-23 from
+  `https://api.openstreetmap.org/api/0.6/map.json?bbox=106.8195,-6.1985,106.8265,-6.1880`
+- There are no names, brands, addresses or map ids in the file, only shapes, heights and places. The monument, statues and
+  columns are left out on purpose.
 
 ## What is in it
 
 `paving`, `road`, `green`, `water`: flat shapes, each an outline and its holes. `blocks`: a height in metres, then the
 outline. A line is x, z in tenths of a metre: the first corner, then the step from each corner to the next.
+
+Places, one after the other, x and z in tenths of a metre too: `trees`, `palms`, `lanterns` (lamps for people on foot); `lamps`
+with the way the arm points, in degrees from north towards east; `zebra` with the way people walk, in degrees, and the length.
 
 ## How it was reduced
 
@@ -32,4 +37,22 @@ outline. A line is x, z in tenths of a metre: the first corner, then the step fr
    other openings and 1.5 m from asphalt. Neighbours of one height are one block; blocks under 80 m² are left out.
 8. Corners are simplified (0.2 … 1.5 m) and rounded to 10 cm.
 
+## What stands in the streets (batch A7)
+
+| Thing | Where from |
+|---|---|
+| Trees and palms | 171 trees and 3 palms of the map; a row of trees is one every 9 m. Left out where they would stand on our asphalt, in a block, in the pond, less than 5 m from another one, where the haze hides them, or at Entrance B, so that it stays in sight (six trees) |
+| 17 more trees and palms | `assumption`: every 24 m on the two pavements of our own street, where the map has none |
+| Crossings | Five of the map: the one with lights by Entrance A, and four round the pond, all five tagged `crossing:markings=yes` there, moved onto our asphalt. Its other crossings are left out |
+| Lights of the crossing | The map says that there are some. Their place and their times are an `assumption` |
+| Two stops at the side | At the stops of the map with a shelter, west and east of our street, moved to our kerb |
+| The stop in the middle of the road | At the bus station of the map. Its length is an `assumption`: 58 m, about a third of the real one, because our road is shorter there |
+| Pond, flower beds | The pond is a circle that covers the shape in the map. The four beds have the directions of the map; they lie 3.5 m nearer to the water, because our road is wider |
+| Lamps, lanterns | `assumption`: every 30 to 34 m along the roads, every 24 m on our pavements, 12 round the pond. The map has five lamps here, all west of the station |
+| Jets, hedges, flowers, kerbs, paint | `assumption` |
+
+The things themselves are made in code (`furniture.ts`, `trees.ts`, `fountain.ts`): plain forms of no maker and no operator, with no name, logo or colours of one.
+In the middle of the pond lies a low round step in two levels. Only the highest jets of water rise from it: no column and no figure, because the monument is a work of art.
+
 `worldGeometry.test.ts` checks the limits: size, heights, and that nothing lies over an entrance, a lift or our pavement.
+`streetObjects.test.ts` checks that nothing stands on a road, in a block, in a stairwell, among the people or before the camera.

@@ -1,11 +1,14 @@
-import type { Page } from '@playwright/test';
-import { DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
+import type { Locator, Page } from '@playwright/test';
+import { presetPose } from '../src/camera/presets';
+import { cameraEye, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
 
-/** The streets round the station (`?world=1`), a first version that is off by default. */
+/** The streets round the station (`?world=1`), off by default. */
 const CHUNK = /\/app\/World-[^/]+\.js$/;
 const CREDIT = '.world-credit a';
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+
+const roundabout = (page: Page): Locator => page.getByRole('menuitemradio', { name: 'Bundaran', exact: true });
 
 /** Opens the page and returns the requests for the streets. */
 async function open(page: Page, query: Record<string, string> = {}): Promise<string[]> {
@@ -41,6 +44,10 @@ test('off by default: nothing is requested, and no credit shows', async ({ page 
   await expect(page.locator(CREDIT)).toHaveCount(0);
   await page.getByRole('button', { name: 'Bantuan' }).click();
   await expect(page.getByText('OpenStreetMap')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('v');
+  await expect(page.getByRole('menuitemradio', { name: 'Pintu masuk B, jalan' })).toBeVisible();
+  await expect(roundabout(page)).toHaveCount(0);
 });
 
 test('on: with the street and its credit, away on the other floors', async ({ page }) => {
@@ -60,6 +67,12 @@ test('on: with the street and its credit, away on the other floors', async ({ pa
     await expect(credit, `back from ${floor}`).toBeVisible();
   }
 
+  await page.keyboard.press('v');
+  await roundabout(page).click();
+  await expect.poll(() => cameraEye(page)).toEqual(presetPose('roundabout', false).eye);
+  await expect(page.locator('[role=radio][data-floor="street"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(credit).toBeVisible();
+
   await page.getByRole('button', { name: 'Bantuan' }).click();
   await expect(page.getByRole('dialog').getByRole('link', { name: 'OpenStreetMap' })).toBeVisible();
 });
@@ -72,6 +85,41 @@ test('when the streets do not load, the page is as without them', async ({ page 
   await expect(page.locator(CREDIT)).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await page.evaluate(() => window.__viewer!.streetShown())).toBe(true);
+  await page.keyboard.press('v');
+  await expect(page.getByRole('menuitemradio', { name: 'Pintu masuk B, jalan' })).toBeVisible();
+  await expect(roundabout(page), 'no view of what is not there').toHaveCount(0);
+});
+
+test.describe('the Views menu, one row longer with the streets', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('its top stays where it is without them, clear of the header', async ({ page }) => {
+    const top = async (query: Record<string, string>): Promise<number> => {
+      await open(page, query);
+      await page.keyboard.press('v');
+      const menu = page.locator('.views-menu');
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      return (await menu.boundingBox())!.y;
+    };
+    const without = await top({});
+    expect(without).toBeGreaterThan((await page.locator('.header').boundingBox())!.height);
+    expect(Math.abs((await top({ world: '1' })) - without)).toBeLessThan(4);
+  });
+});
+
+async function menuEndsAboveBar(page: Page) {
+  await page.locator('.cam-views').tap();
+  const menu = (await page.locator('.views-menu').boundingBox())!;
+  expect(menu.y + menu.height, 'the menu ends above the disclaimer').toBeLessThanOrEqual((await page.locator('.disclaimer-bar').boundingBox())!.y);
+}
+
+test.describe('a phone with the bars of its browser', () => {
+  test.use({ viewport: { width: 375, height: 553 }, hasTouch: true, isMobile: true });
+
+  test('touch: the Views menu scrolls instead of going under the disclaimer', async ({ page }) => {
+    await open(page, { world: '1' });
+    await menuEndsAboveBar(page);
+  });
 });
 
 for (const viewport of [SMALLEST_VIEWPORT, { width: 844, height: 390 }]) {
@@ -84,6 +132,8 @@ for (const viewport of [SMALLEST_VIEWPORT, { width: 844, height: 390 }]) {
       await expect(credit).toBeInViewport({ ratio: 1 });
       await expect(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
       await expect.poll(() => touching(page)).toEqual([]);
+      await menuEndsAboveBar(page);
+      await page.keyboard.press('Escape');
       const hit = await credit.evaluate((a) => {
         const { left, width, bottom } = a.getBoundingClientRect();
         return document.elementFromPoint(left + width / 2, bottom - 43) === a;

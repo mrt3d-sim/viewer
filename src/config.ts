@@ -20,7 +20,7 @@ export interface AppConfig {
   focus: string | null;
   /** `?floor=street|concourse|platform|all`: the floor to open on; `focus` wins. */
   floor: Floor | null;
-  /** `?world=1`: the streets round the station from OpenStreetMap, a first version that is off by default. */
+  /** `?world=1`: the streets round the station from OpenStreetMap, off by default. */
   world: boolean;
   /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at, or real time ('off'). Null: the viewer chooses at the first snapshot. */
   replay: number | 'off' | null;

@@ -58,6 +58,7 @@ describe('presets', () => {
       lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
       'street-a': { eye: [-246, 20.5, -16], target: [-232, 18.6, -22.4] },
       'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
+      roundabout: { eye: [-464, 43, 17], target: [-378, 18, -2] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
       'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
       'arrival-1': { eye: [70, 1.9, -5.8], target: [40, 1.6, -3.6] },
@@ -175,7 +176,9 @@ describe('flightPath', () => {
   it.each(pairs)('%s has no jumps', (_, from, to) => {
     const eyes = sample(from, to).map((p) => new Vector3(...p.eye));
     const steps = eyes.slice(1).map((e, i) => e.distanceTo(eyes[i]!));
-    expect(Math.max(...steps)).toBeLessThan(1);
+    // Halfway the easing is three times as fast as on average.
+    const average = steps.reduce((sum, step) => sum + step, 0) / steps.length;
+    expect(Math.max(...steps)).toBeLessThan(average * 3.3 + 1e-6);
   });
 
   it.each([

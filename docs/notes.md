@@ -86,17 +86,30 @@ with faint floors, as before.
 
 ## The streets round the station: `?world=1`
 
-A first version, off by default and in no menu: roads, pavements, the round pond and plain blocks from OpenStreetMap round the modelled street
-(`src/world/`). No names, no monument, no facades. Without the flag nothing of it is requested.
+Off by default: roads, pavements and plain blocks from OpenStreetMap round the modelled street, and what stands there: the round pond with its
+fountain, trees, lamps, crossings (the one by Entrance A with lights), three bus stops (`src/world/`). No names, no monument, no facades. Without the flag nothing
+of it is requested. With it the Views menu has one more view, "Bundaran".
 
-- Data: `src/world/street.json`, 25 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
+- Data: `src/world/street.json`, 29 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
   those of the station: +x north, +z east.
-- `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes fade in
-  when their shaders are ready (reduced motion: they appear). If the chunk does not come, the street stays as it is without it, and nobody is told.
+- `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes
+  are made one piece a frame, so that the opening flight does not stop for them, and fade in when their shaders are ready (reduced motion: they appear).
+  If the chunk does not come or a shape cannot be made, the page is as without the flag, also without that view. The console says why, the page does not.
 - Shown whenever the street is (`getShellView() === 'street'`): at entrances A and B and on the floor "Jalan". Never indoors, on another
   floor or in the cutaway.
-- Two draws: `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, water, at one height, so nothing
-  can flicker; `blockGeometry` makes the blocks, with a dark ground floor and a faint line per storey. Both fade into the haze like the ground.
+- Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
+- Two draws: `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, water, white paint, at one
+  height, so nothing can flicker. Only the crossing by Entrance A lies higher, on the modelled road; there the polygon offset does that job.
+  `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
+- What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
+  (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
+  colour says what makes a face shine: the night, or the crossing light at "walk" or "wait". A phone gets fewer leaves, bush leaves and jets.
+  Things that throw a shadow have no colour of their own per instance: that would need another shader in the first frame.
+- The clock is that of the simulation, in real time and in a replay: the lamps and some windows of the blocks come on slowly between 17:45 and
+  18:10 and go out between 05:20 and 05:45 (`lampLevel`). Both shipped recordings are of daytime, so the night shows in real time or with a night
+  hour in the simulation. No real light is added, because that would build every shader of the station again.
+- The crossing by Entrance A turns every 90 s of the simulation, 25 s of it for people on foot (`walking`). Nobody walks and no car drives there.
+- The water moves by its shaders. With reduced motion it stands still, and so do the jets.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet as long as the flag is on. The
   licence asks for it: do not hide it.
 
@@ -268,4 +281,4 @@ public source.
 | Door indicators | One 512 × 128 canvas per consist on every `interior.display` screen (both sides show the same text), redrawn only when the train state or the language changes: arriving "Segera tiba di / Arriving at" or at the platform "Stasiun ini / This station" + Bundaran HI + door side; else "Stasiun berikutnya / Next station" Dukuh Atas, "Tujuan / To" Lebak Bulus (line order from `src/data/stations.json`). Door side for a train heading north into the terminus: track 1 (west of the island) right, track 2 left (`assumption`). Generic amber on black, no operator styling | DESIGN "3D look" |
 | Station menu | Header dropdown of the 13 North–South stations from `src/data/stations.json` (synced from `../platform/reference/stations.json`, drift-checked by `sync:upstream --check`); only Bundaran HI can be chosen, the rest read "belum disimulasikan / not simulated yet". The header brand is the logo, below 900 px its mark only | DESIGN "Header" |
 | Fly-in start | 6 m back on the line of sight of the start view, Entrance A (`START_VIEW`). With `?focus=` and `?capture=1`: eye (−300, 80, 0), target (−56.8, 18, 0), above and behind the south end of the box | DESIGN "Motion" camera fly-in; assets layout v2 report |
-| Upright phones | Windows narrower than 3:4 (`isPortrait`): 60° vertical angle, own poses for the overview, the floors, the two street views and the arriving train of the tour (`PORTRAIT` in `src/camera/presets.ts`) | platform research viewer-phone-framing |
+| Upright phones | Windows narrower than 3:4 (`isPortrait`): 60° vertical angle, own poses for the overview, the floors, the two street views, the roundabout and the arriving train of the tour (`PORTRAIT` in `src/camera/presets.ts`) | platform research viewer-phone-framing |

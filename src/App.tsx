@@ -27,17 +27,21 @@ import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
 import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
-import { config, files } from './station';
+import { config, files, phone } from './station';
 import { TestHooks } from './testHooks';
 import type { TourStep } from './tour/Tour';
 import { useTour } from './tour/useTour';
 import { trainDoorsOpen } from './trains/doors';
 import { WorldCredit } from './world/WorldCredit';
 
-/** The streets round the station. When it does not come, the street stays as it is without it. */
-const World = lazy<ComponentType<{ onShow(shown: boolean): void }>>(() =>
-  import('./world/World').then((m) => ({ default: m.World }), () => ({ default: () => null })),
+/** The streets round the station. When they do not come, the page is as without them. */
+const World = lazy<ComponentType<{ light: boolean; onShow(shown: boolean): void; onMissing(): void }>>(() =>
+  import('./world/World').then((m) => ({ default: m.World }), () => ({ default: NoWorld })),
 );
+function NoWorld({ onMissing }: { onMissing(): void }) {
+  useEffect(onMissing, [onMissing]);
+  return null;
+}
 
 const store = createStationStore();
 const selection = createSelectionStore();
@@ -72,6 +76,8 @@ function Shell() {
   const [loadFailed, setLoadFailed] = useState(false);
   const retryLoad = useRef<() => void>(() => undefined);
   const [sceneFailed, setSceneFailed] = useState(false);
+  /** The configuration; without the streets when they did not come. */
+  const [settings, setSettings] = useState(config);
   const [worldShown, setWorldShown] = useState(false);
   const ready = scene !== null;
   const hasData = useStation((s) => s.station !== null);
@@ -172,13 +178,14 @@ function Shell() {
               commands={commands}
               onOrbit={setOrbiting}
               capture={config.capture}
+              world={settings.world}
               offsetX={config.capture ? 0 : shift.x}
               offsetY={config.capture ? 0 : shift.y}
             />
             <PopupTracker />
-            {config.world && !loading ? (
+            {settings.world && !loading ? (
               <Suspense fallback={null}>
-                <World onShow={setWorldShown} />
+                <World light={phone} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
               </Suspense>
             ) : null}
             <SelectionOutline />
@@ -197,7 +204,7 @@ function Shell() {
       {config.capture ? null : <PopupLayer />}
       {worldShown && !sceneFailed ? <WorldCredit /> : null}
       <Hud
-        config={config}
+        config={settings}
         current={shot.id}
         orbiting={orbiting}
         command={command}

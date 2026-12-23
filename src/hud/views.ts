@@ -19,6 +19,8 @@ export const DETAIL_VIEWS: { id: PresetId; label: MessageKey }[] = [
   { id: 'street-a', label: 'camera.street_a' },
   { id: 'street-b', label: 'camera.street_b' },
 ];
+/** Only with the streets round the station. */
+export const WORLD_VIEW: { id: PresetId; label: MessageKey } = { id: 'roundabout', label: 'camera.roundabout' };
 
 /** The view of the first active incident whose facility has one; null disables "Ke insiden aktif". */
 export function activeIncidentView(s: Snapshot | null): PresetId | null {

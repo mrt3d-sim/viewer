@@ -1,16 +1,17 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
-import { MOUSE, TOUCH } from 'three';
+import { MOUSE, TOUCH, Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
 import { setOutdoors, setShellView } from '../scene/cutaway';
 import { getFloor, setFloor, type Floor } from '../scene/floors';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
-import { floorAt, viewAt } from './floorView';
+import { STREET_EYE_Y } from './flight';
+import { floorAt, overStation, viewAt } from './floorView';
 import { fovFor } from './fov';
-import { NUDGE_MS, ORBIT_MS, panPose, rotatePose, ROTATE_STEP, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
+import { NUDGE_MS, ORBIT_MS, panPose, raisePose, rotatePose, ROTATE_STEP, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
 import type { CameraPose, PresetId } from './presets';
 
 /** DESIGN "Reduced motion rule": presets and fly-in cut with this crossfade. */
@@ -42,6 +43,10 @@ export const CAPTURE_MS = 24_000;
 
 const TWO_PI = Math.PI * 2;
 
+/** How far a move by hand has to go up: beside the station nothing lies under the streets, so there it stays over them. */
+const lift = (world: boolean, eye: Vector3): number =>
+  world && getFloor() === 'street' && !overStation(eye) ? Math.max(0, STREET_EYE_Y[0] - eye.y) : 0;
+
 function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement): void {
   const context = overlay.getContext('2d');
   if (!context) return;
@@ -65,6 +70,7 @@ export function CameraRig({
   commands,
   onOrbit,
   capture = false,
+  world = false,
   offsetX = 0,
   offsetY = 0,
 }: {
@@ -77,6 +83,8 @@ export function CameraRig({
   commands: RefObject<CameraHandle | null>;
   onOrbit(on: boolean): void;
   capture?: boolean;
+  /** The streets round the station are there. */
+  world?: boolean;
   /** Pixels to shift the projection centre left, so the scene centres in the space beside the docked panel. */
   offsetX?: number;
   /** Pixels to shift it up, so the scene centres above the mobile bottom sheet. */
@@ -140,10 +148,10 @@ export function CameraRig({
             ? rotatePose(goal, c.dir * ROTATE_STEP)
             : panPose(goal, c.x, c.z);
       pendingCut.current = null;
-      d.glide(next, reduced.current ? 0 : NUDGE_MS);
+      d.glide(raisePose(next, lift(world, new Vector3(...next.eye))), reduced.current ? 0 : NUDGE_MS);
       },
     }),
-    [reduced, stopOrbit, showFloor],
+    [reduced, stopOrbit, showFloor, world],
   );
 
   useLayoutEffect(() => {
@@ -225,6 +233,12 @@ export function CameraRig({
     if (capture && flown.current.landed && !orbit.current && document.documentElement.dataset['capture'] === undefined) {
       document.documentElement.dataset['capture'] = 'orbit';
       orbit.current = { from: d.goal(), at: null, turnMs: CAPTURE_MS, once: true };
+    }
+    const eye = get().camera.position;
+    const up = lift(world, eye);
+    if (up > 0) {
+      eye.y += up;
+      controls.current!.target.y += up;
     }
     d.step(now);
     // Here, not where a cut happens: the crossfade copies the old pose in the old mode.

@@ -4,8 +4,9 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cutawayActive, getShellView } from '../scene/cutaway';
 import { getFloor, type Floor } from '../scene/floors';
-import { CameraRig, type CameraRequest } from './CameraRig';
+import { CameraRig, type CameraHandle, type CameraRequest } from './CameraRig';
 import { PRESET_MS } from './flight';
+import { NUDGE_MS } from './nudge';
 import { FLY_IN_START, PRESETS, type PresetId } from './presets';
 
 const r3f = vi.hoisted(() => ({ frames: new Map<() => void, number>(), state: {} as Record<string, unknown> }));
@@ -50,15 +51,15 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false) {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
   const overlay = { current: null };
-  const commands = { current: null };
+  const commands: { current: CameraHandle | null } = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
-      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={() => undefined} />
+      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={() => undefined} world={world} />
     </StrictMode>
   );
   const first = { id: 'overview', pose: PRESETS.overview, durationMs: PRESET_MS } as const;
@@ -75,7 +76,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }) {
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));
   };
-  return { frame, go, camera, resize };
+  return { frame, go, camera, resize, commands };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
@@ -116,6 +117,36 @@ describe('CameraRig cutaway', () => {
 });
 
 describe('CameraRig floor', () => {
+  it.each([
+    ['beside the station it stays over the streets round it', true, [-385, 5, 10], ['street', 'street'], 18.7],
+    ['without those streets it leaves the floor, as ever', false, [-385, 5, 10], ['all', 'all'], 5],
+    ['over the station it goes in', true, [-100, 14, 0], ['all', 'all'], 14],
+  ] as const)('a move by hand to under the ground: %s', (_, world, eye, shown, y) => {
+    const { frame, go, camera } = mount(true, undefined, world);
+    go('floor-street');
+    frame();
+    frame();
+    expect([getFloor(), getShellView()]).toEqual(['street', 'street']);
+    camera.position.fromArray(eye);
+    frame();
+    expect([getFloor(), getShellView()]).toEqual(shown);
+    expect(camera.position.y).toBeCloseTo(y);
+  });
+
+  it('the zoom button stays over the streets too, through the whole move', () => {
+    const { frame, camera, commands } = mount(false, undefined, true);
+    const now = vi.spyOn(performance, 'now');
+    commands.current!.cut({ eye: [-385, 19, 10], target: [-385, 5, -20] }, 'street');
+    commands.current!.run({ type: 'zoom', dir: 1 });
+    for (const t of [0, NUDGE_MS / 2, NUDGE_MS, NUDGE_MS + 16]) {
+      now.mockReturnValue(1000 + t);
+      frame();
+      expect([getFloor(), getShellView()]).toEqual(['street', 'street']);
+    }
+    now.mockRestore();
+    expect(camera.position.y).toBeCloseTo(18.7);
+  });
+
   it('reduced motion: the floor and its cut come with the view, not before', () => {
     const { frame, go } = mount(true);
     const shown = () => {

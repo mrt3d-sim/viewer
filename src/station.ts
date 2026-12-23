@@ -6,7 +6,7 @@ import { readConfig } from './config';
 const ASK_MS = 500;
 
 /** A phone, upright (the narrow tier of hud/useMedia.ts) or on its side. Decided once: a turned phone loads nothing again. */
-const phone = typeof window.matchMedia === 'function' && window.matchMedia('(width < 600px), (pointer: coarse) and (height < 600px)').matches;
+export const phone = typeof window.matchMedia === 'function' && window.matchMedia('(width < 600px), (pointer: coarse) and (height < 600px)').matches;
 
 export const config = readConfig(import.meta.env as Record<string, string | undefined>, window.location.search);
 export const files = createStationFiles(config.assetsBaseUrl, phone && !config.capture);

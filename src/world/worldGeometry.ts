@@ -1,4 +1,5 @@
 import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
+import { ISLAND } from './fountain';
 
 /** Corners of a closed line as x, z in tenths of a metre; each pair after the first is the step from the corner before. */
 type Ring = readonly number[];
@@ -12,6 +13,14 @@ export interface Street {
   water: readonly (readonly Ring[])[];
   /** Height in metres, then the outline. */
   blocks: readonly Ring[];
+  /** x, z of each in tenths of a metre. */
+  trees: readonly number[];
+  palms: readonly number[];
+  lanterns: readonly number[];
+  /** x, z, and where its arm points, in degrees from +x towards +z. */
+  lamps: readonly number[];
+  /** Of each crossing: x, z of its middle, the way people walk in degrees, its length in tenths of a metre. */
+  zebra: readonly number[];
 }
 
 /** Painted in this order, all at one height. */
@@ -21,6 +30,8 @@ const WALL = new Color('#9C9D9E');
 const FOOT_M = 4;
 const FOOT_SHADE = 0.6;
 const STOREY_M = 4;
+/** A window's share of a wall. */
+const BAY_M = 3.5;
 
 /** As x and −z, like the shapes of the ground. */
 export function corners(ring: Ring): Vector2[] {
@@ -63,8 +74,46 @@ class Builder {
 }
 
 const UP = [0, 1, 0] as const;
+const PAINT = '#DEDCD2';
+/** The road of the station model: its ends, half its width, and how much higher it lies than the streets round it. */
+export const ROAD = { x: [-262, 150], z: 10, y: 0.2 } as const;
+const CROSSING_M = 4;
+/** On the road round the pond: how far from the middle of the island the lines between the lanes lie (`assumption`). */
+const LANE_LINES = [56.4, 60.2];
 
-/** Roads, pavements, green and water: texture coordinates in metres, as the ground has them. */
+/** White paint: corners as x and −z, and height. */
+function paint(street: Street): { corners: Vector2[]; y: number }[] {
+  const out: { corners: Vector2[]; y: number }[] = [];
+  const bar = (x: number, z: number, degrees: number, length: number, width: number): void => {
+    const a = (degrees * Math.PI) / 180;
+    const [ux, uz] = [Math.cos(a), Math.sin(a)];
+    const at = (l: number, w: number): Vector2 => new Vector2(x + ux * l - uz * w, -(z + uz * l + ux * w));
+    const y = x > ROAD.x[0] && x < ROAD.x[1] && Math.abs(z) < ROAD.z ? ROAD.y : 0;
+    out.push({ corners: [at(-length / 2, -width / 2), at(length / 2, -width / 2), at(length / 2, width / 2), at(-length / 2, width / 2)], y });
+  };
+  for (let i = 0; i < street.zebra.length; i += 4) {
+    const [x, z, turn, length] = [street.zebra[i]! / 10, street.zebra[i + 1]! / 10, street.zebra[i + 2]!, street.zebra[i + 3]! / 10];
+    const a = (turn * Math.PI) / 180;
+    const bars = Math.floor(length);
+    for (let k = 0; k < bars; k++) {
+      const along = k - (bars - 1) / 2;
+      bar(x + Math.cos(a) * along, z + Math.sin(a) * along, turn + 90, CROSSING_M, 0.5);
+    }
+  }
+  // Where cars wait at the lights.
+  bar(-194.2, -6.4, 90, 6, 0.35);
+  bar(-183.8, 5.3, 90, 8, 0.35);
+  for (const r of LANE_LINES) {
+    const dashes = Math.round((2 * Math.PI * r) / 9);
+    for (let i = 0; i < dashes; i++) {
+      const a = (i / dashes) * 360;
+      bar(ISLAND.x + r * Math.cos((a * Math.PI) / 180), ISLAND.z + r * Math.sin((a * Math.PI) / 180), a + 90, 3, 0.16);
+    }
+  }
+  return out;
+}
+
+/** Roads, pavements, green, water and the paint on the roads: texture coordinates in metres, as the ground has them. */
 export function flatGeometry(street: Street): BufferGeometry {
   const b = new Builder();
   for (const [layer, colour] of Object.entries(FLAT) as [keyof typeof FLAT, string][]) {
@@ -75,6 +124,13 @@ export function flatGeometry(street: Street): BufferGeometry {
       for (const p of rings.flat()) b.vertex(p, 0, UP, c, p.x, p.y);
       for (const [i, j, k] of ShapeUtils.triangulateShape(rings[0]!, rings.slice(1)) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
     }
+  }
+  const white = new Color(PAINT).toArray();
+  for (const { corners: bar, y } of paint(street)) {
+    const first = b.position.length / 3;
+    for (const p of bar) b.vertex(p, y, UP, white, p.x, p.y);
+    if (ShapeUtils.isClockWise(bar)) b.index.push(first, first + 2, first + 1, first, first + 3, first + 2);
+    else b.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
   return b.build(3);
 }
@@ -98,9 +154,10 @@ export function blockGeometry(street: Street, clear: (x: number, z: number) => n
       const length = from.distanceTo(to);
       const out = [(to.y - from.y) / length, 0, (to.x - from.x) / length] as const;
       for (const [low, high, dark, light] of bands) {
+        const u = Math.round(length / BAY_M);
         const v = b.vertex(from, low, out, dark, 0, low / STOREY_M);
-        b.vertex(to, low, out, dark, 0, low / STOREY_M);
-        b.vertex(to, high, out, light, 0, high / STOREY_M);
+        b.vertex(to, low, out, dark, u, low / STOREY_M);
+        b.vertex(to, high, out, light, u, high / STOREY_M);
         b.vertex(from, high, out, light, 0, high / STOREY_M);
         b.index.push(v, v + 1, v + 2, v, v + 2, v + 3);
       }

@@ -213,7 +213,7 @@ export function CameraToolbar({
               menu={{ open: views, controls: viewsId }}
               onClick={() => setViews((o) => !o)}
             />
-            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} train={train} onPick={pick} /> : null}
+            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} train={train} world={world} onPick={pick} /> : null}
           </div>
         </div>
         <div className="cam-group">

@@ -1,5 +1,5 @@
 import { gzipSync } from 'node:zlib';
-import { ShapeUtils, Vector2, type BufferGeometry } from 'three';
+import { Box2, ShapeUtils, Vector2, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { facilityRect, WELLS, type Rect } from '../scene/layout';
 import street from './street.json';
@@ -26,8 +26,10 @@ function* points({ x: [x0, x1], z: [z0, z1] }: Rect): Generator<Vector2> {
 /** The first point of the places that one of the shapes covers. */
 function covered(places: Rect[], shapes: Vector2[][][]): string | null {
   for (const place of places) {
+    const box = new Box2(new Vector2(place.x[0], -place.z[1]), new Vector2(place.x[1], -place.z[0]));
+    const near = shapes.filter(([outline]) => new Box2().setFromPoints(outline!).intersectsBox(box));
     for (const p of points(place)) {
-      if (shapes.some(([outline, ...holes]) => inside(p, outline!) && !holes.some((h) => inside(p, h)))) return `${p.x} ${-p.y}`;
+      if (near.some(([outline, ...holes]) => inside(p, outline!) && !holes.some((h) => inside(p, h)))) return `${p.x} ${-p.y}`;
     }
   }
   return null;
@@ -52,8 +54,9 @@ describe('street.json', () => {
   it('is small and holds shapes and heights only, so no name', () => {
     const text = JSON.stringify(street);
     expect(gzipSync(text).length).toBeLessThan(15_000);
-    expect(Object.keys(street).sort()).toEqual(['blocks', 'green', 'paving', 'road', 'water']);
-    expect(text.replace(/"(paving|road|green|water|blocks)"/g, '')).toMatch(/^[\d,:[\]{}-]+$/);
+    const keys = ['blocks', 'green', 'lamps', 'lanterns', 'palms', 'paving', 'road', 'trees', 'water', 'zebra'];
+    expect(Object.keys(street).sort()).toEqual(keys);
+    expect(text.replace(new RegExp(`"(${keys.join('|')})"`, 'g'), '')).toMatch(/^[\d,:[\]{}-]+$/);
   });
 
   it('has blocks of a real size, none over 60 m', () => {
@@ -68,12 +71,27 @@ describe('street.json', () => {
     expect(covered([ROAD, ...PAVEMENTS, ...OPENINGS], flat)).toBeNull();
     expect(covered([ROAD, ...PAVEMENTS, ...OPENINGS], blocks)).toBeNull();
   });
+
+  it('has crossings that lie on a road from side to side', () => {
+    const roads = street.road.map((rings) => rings.map(corners));
+    expect(street.zebra.length / 4).toBe(5);
+    // The crossing by Entrance A: its lights, stop lines and the gap in the median stand where the code says, not where the map does.
+    expect(street.zebra.slice(0, 3)).toEqual([-1890, 0, 90]);
+    for (let i = 0; i < street.zebra.length; i += 4) {
+      const [x, z, turn, length] = [street.zebra[i]! / 10, street.zebra[i + 1]! / 10, (street.zebra[i + 2]! * Math.PI) / 180, street.zebra[i + 3]! / 10];
+      for (const along of [-0.4, 0, 0.4]) {
+        const p = new Vector2(x + Math.cos(turn) * length * along, -(z + Math.sin(turn) * length * along));
+        const modelled = p.x > ROAD.x[0] && p.x < ROAD.x[1] && Math.abs(p.y) < ROAD.z[1];
+        expect(modelled || roads.some(([outline, ...holes]) => inside(p, outline!) && !holes.some((h) => inside(p, h))), `${p.x} ${-p.y}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe('the shapes of the streets', () => {
-  it('lie flat and face up', () => {
+  it('lie flat and face up, the paint of the crossing by Entrance A on the higher road of the station model', () => {
     const geometry = flatGeometry(street);
-    expect(new Set(Array.from({ length: geometry.attributes.position!.count }, (_, i) => geometry.attributes.position!.getY(i)))).toEqual(new Set([0]));
+    expect(new Set(Array.from({ length: geometry.attributes.position!.count }, (_, i) => geometry.attributes.position!.getY(i)))).toEqual(new Set([0, Math.fround(0.2)]));
     expect(Math.min(...facing(geometry))).toBeGreaterThanOrEqual(0);
   });
 
@@ -83,7 +101,7 @@ describe('the shapes of the streets', () => {
       [0, 0, 100, 0, 0, 200, -100, 0],
       [0, 0, 0, 200, 100, 0, 0, -200],
     ]) {
-      const geometry = blockGeometry({ paving: [], road: [], green: [], water: [], blocks: [[30, ...ring]] }, () => 0.25);
+      const geometry = blockGeometry({ ...street, blocks: [[30, ...ring]] }, () => 0.25);
       geometry.computeBoundingBox();
       expect(geometry.boundingBox).toMatchObject({ min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 30, z: 20 } });
       expect(Math.min(...facing(geometry))).toBeGreaterThan(0);

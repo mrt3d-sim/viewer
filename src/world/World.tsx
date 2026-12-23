@@ -1,69 +1,148 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, type BufferGeometry, type Group, type Mesh } from 'three';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Group } from 'three';
+import { mulberry32 } from '../crowd/crowdMath';
+import { logError } from '../errors/logError';
 import { getShellView } from '../scene/cutaway';
 import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
+import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
-import { programsReady, startPrograms } from '../scene/warmUp';
+import { nextFrame, programsReady, startPrograms } from '../scene/warmUp';
+import { useStationStore } from '../state/StoreProvider';
 import street from './street.json';
+import { createStreetObjects, lampLevel } from './streetObjects';
 import { blockGeometry, flatGeometry } from './worldGeometry';
 
 /** DESIGN `--dur-slow` is for the page; a street that comes in needs longer (assumption, by eye). */
 const FADE_MS = 600;
 
-/** One storey, with a faint line at its floor. */
-function storeyMap(): DataTexture {
-  const px = 32;
-  const data = new Uint8Array(px * 4).fill(255).fill(205, 0, 3 * 4);
-  const map = new DataTexture(data, 1, px);
-  map.wrapT = RepeatWrapping;
-  map.magFilter = LinearFilter;
+/** Windows in each direction of the night picture, and pixels of one. */
+const WINDOWS = 16;
+const PX = 16;
+/** Which pixels of a window are glass: two panes with a bar between them. */
+const glass = (x: number, y: number): boolean => y > 4 && y < 13 && x > 1 && x < 14 && x !== 8;
+
+/** Repeats, with sharp edges from near by. */
+function tiled(data: Uint8Array, size: number): DataTexture {
+  const map = new DataTexture(data, size, size);
+  map.wrapS = map.wrapT = RepeatWrapping;
   map.minFilter = LinearMipmapLinearFilter;
   map.generateMipmaps = true;
-  map.anisotropy = 8;
   map.needsUpdate = true;
   return map;
 }
 
-function build() {
+/** One window of one storey by day: its glass a little darker than the wall, and a faint line at the floor. */
+function storeyMap(): DataTexture {
+  const data = new Uint8Array(PX * PX * 4).fill(255);
+  for (let i = 0; i < PX * PX; i++) {
+    const [x, y] = [i % PX, Math.floor(i / PX)];
+    if (glass(x, y)) data.set([184, 196, 206], i * 4);
+    else if (y < 2) data.fill(205, i * 4, i * 4 + 3);
+  }
+  return tiled(data, PX);
+}
+
+/** The same windows at night, some of them lit; the first of the first storey is dark, which is where the roofs look it up. */
+function windowMap(): DataTexture {
+  const rand = mulberry32(17);
+  const size = WINDOWS * PX;
+  const data = new Uint8Array(size * size * 4).fill(255);
+  for (let i = 0; i < size * size; i++) data.fill(0, i * 4, i * 4 + 3);
+  for (let n = 1; n < WINDOWS * WINDOWS; n++) {
+    if (rand() > 0.24) continue;
+    const warm = rand();
+    const power = 0.3 + rand() * 0.6;
+    const colour = [255, 206 + warm * 34, 140 + warm * 95].map((c) => c * power);
+    for (let i = 0; i < PX * PX; i++) {
+      const [x, y] = [i % PX, Math.floor(i / PX)];
+      if (glass(x, y)) data.set(colour, ((Math.floor(n / WINDOWS) * PX + y) * size + (n % WINDOWS) * PX + x) * 4);
+    }
+  }
+  const map = tiled(data, size);
+  map.repeat.setScalar(1 / WINDOWS);
+  map.colorSpace = SRGBColorSpace;
+  return map;
+}
+
+/** One piece a frame: it comes while the camera flies in. */
+async function build(light: boolean) {
   const fade = fadeMap();
   const storey = storeyMap();
+  const windows = windowMap();
+  await nextFrame();
+  const flat = flatGeometry(street);
+  await nextFrame();
+  const blocks = blockGeometry(street, groundFade);
+  await nextFrame();
+  const objects = await createStreetObjects(street, light);
+  // At one height the later shape wins, so none can flicker. The paint of the crossing lies on the modelled road: there the offset lifts it.
+  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
   return {
-    flat: flatGeometry(street),
-    blocks: blockGeometry(street, groundFade),
-    // All of it lies at one height, on the ground: the later shape wins, and none can flicker.
-    paint: new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
-    walls: new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, transparent: true }),
-    fade,
-    storey,
+    flat,
+    blocks,
+    paint,
+    walls,
+    objects: objects.group,
+    setOpacity(opacity: number): void {
+      paint.opacity = walls.opacity = opacity;
+      objects.setOpacity(opacity);
+    },
+    update(simTime: string | undefined, seconds: number): void {
+      objects.update(simTime, seconds);
+      walls.emissiveIntensity = 0.6 * lampLevel(minuteOf(simTime) ?? 720);
+    },
+    dispose(): void {
+      for (const part of [fade, storey, windows, flat, blocks, objects, paint, walls]) part.dispose();
+    },
   };
 }
 
-function setOpacity(group: Group, opacity: number): void {
-  for (const mesh of group.children as Mesh<BufferGeometry, MeshStandardMaterial>[]) mesh.material.opacity = opacity;
-}
+/** The water stands still where people ask for less motion: a moment of it, not an empty basin. */
+const STILL_S = 4;
 
 /**
- * The streets round the station (`?world=1`): roads, pavements, the round pond and plain blocks from OpenStreetMap. Drawn
- * only with the street, so never in a room, in the cutaway or on another floor.
+ * The streets round the station (`?world=1`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
+ * only with the street, so never in a room, in the cutaway or on another floor. `light`: for a phone.
  */
-export function World({ onShow }: { onShow(shown: boolean): void }) {
+export function World({ light, onShow, onMissing }: { light: boolean; onShow(shown: boolean): void; onMissing(): void }) {
   const get = useThree((s) => s.get);
+  const store = useStationStore();
   const group = useRef<Group>(null);
   const state = useRef({ ready: false, shown: false, since: 0, opacity: 0 });
   const reduced = useReducedMotion();
-  const parts = useMemo(() => build(), []);
+  const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
 
+  const missing = useEffectEvent(onMissing);
   useEffect(() => {
     let live = true;
+    const building = build(light);
+    building.then(
+      (made) => {
+        if (live) setParts(made);
+      },
+      (error: unknown) => {
+        logError('world', error);
+        if (live) missing();
+      },
+    );
+    return () => {
+      live = false;
+      building.then((made) => made.dispose(), () => undefined);
+    };
+  }, [light]);
+
+  useEffect(() => {
+    if (!parts) return;
+    let live = true;
     const { gl, scene, camera } = get();
-    if (group.current) startPrograms(gl, group.current, camera, scene);
+    startPrograms(gl, group.current!, camera, scene);
     void programsReady(gl).then(() => {
       if (live) state.current.ready = true;
     });
     return () => {
       live = false;
-      for (const part of Object.values(parts)) part.dispose();
     };
   }, [get, parts]);
 
@@ -72,22 +151,30 @@ export function World({ onShow }: { onShow(shown: boolean): void }) {
 
   useFrame(() => {
     const s = state.current;
-    const shown = s.ready && getShellView() === 'street';
+    const shown = parts !== null && s.ready && getShellView() === 'street';
     if (shown !== s.shown) {
       s.shown = shown;
       group.current!.visible = shown;
       onShow(shown);
     }
-    if (!shown || s.opacity === 1) return;
-    s.since ||= performance.now();
-    s.opacity = reduced.current ? 1 : Math.min(1, (performance.now() - s.since) / FADE_MS);
-    setOpacity(group.current!, s.opacity);
+    if (!shown) return;
+    const now = performance.now();
+    parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? STILL_S : (now / 1000) % 3600);
+    if (s.opacity === 1) return;
+    s.since ||= now;
+    s.opacity = reduced.current ? 1 : Math.min(1, (now - s.since) / FADE_MS);
+    parts.setOpacity(s.opacity);
   });
 
   return (
     <group ref={group} name="world" position={[0, GROUND_Y, 0]} visible={false}>
-      <mesh geometry={parts.flat} material={parts.paint} renderOrder={-1} receiveShadow />
-      <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
+      {parts ? (
+        <>
+          <mesh geometry={parts.flat} material={parts.paint} renderOrder={-1} receiveShadow />
+          <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
+          <primitive object={parts.objects} />
+        </>
+      ) : null}
     </group>
   );
 }

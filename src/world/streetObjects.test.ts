@@ -1,0 +1,178 @@
+import { InstancedMesh, Matrix4, Mesh, Raycaster, ShaderLib, Vector3, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { describe, expect, it } from 'vitest';
+import { rotatePose } from '../camera/nudge';
+import { presetPose } from '../camera/presets';
+import { GROUND_Y } from '../scene/Ground';
+import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
+import { minuteOf } from '../scene/timeOfDay';
+import street from './street.json';
+import { createStreetObjects, groundAt, lampLevel, walking } from './streetObjects';
+import { corners, ROAD } from './worldGeometry';
+
+const objects = await createStreetObjects(street, false);
+const mesh = (name: string): InstancedMesh => objects.group.getObjectByName(name) as InstancedMesh;
+const triangles = (g: BufferGeometry): number => g.index!.count / 3;
+
+/** Where the instances of a mesh stand. */
+function places(name: string): Vector3[] {
+  const m = new Matrix4();
+  return Array.from({ length: mesh(name).count }, (_, i) => {
+    mesh(name).getMatrixAt(i, m);
+    return new Vector3().setFromMatrixPosition(m);
+  });
+}
+
+const STANDING = ['lamps', 'lanterns', 'trees', 'trees-far', 'palms'] as const;
+
+const inside = (x: number, z: number, ring: { x: number; y: number }[]): boolean =>
+  ring.reduce((odd, a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    return a.y > -z !== b.y > -z && x < ((b.x - a.x) * (-z - a.y)) / (b.y - a.y) + a.x ? !odd : odd;
+  }, false);
+const blocks = street.blocks.map(([height, ...ring]) => ({ top: GROUND_Y + height!, ring: corners(ring) }));
+
+describe('what stands in the streets', () => {
+  it('faces outwards: each side that is drawn is the one that is lit', () => {
+    for (const child of objects.group.children as Mesh<BufferGeometry>[]) {
+      const { position, normal } = child.geometry.attributes;
+      // Light comes through the leaves of a palm: their undersides are lit like their tops.
+      if (!position || !normal || !child.geometry.index || child.name === 'palms') continue;
+      const index = child.geometry.index;
+      const [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+      let wrong = 0;
+      for (let i = 0; i < index.count; i += 3) {
+        a.fromBufferAttribute(position, index.getX(i));
+        b.fromBufferAttribute(position, index.getX(i + 1)).sub(a);
+        c.fromBufferAttribute(position, index.getX(i + 2)).sub(a);
+        n.fromBufferAttribute(normal, index.getX(i));
+        if (b.cross(c).dot(n) < -1e-6) wrong++;
+      }
+      expect(wrong, child.name || child.uuid).toBe(0);
+    }
+  });
+
+  it.each([
+    ['our pavement, on the east', -150, 15.3, 0.35],
+    ['our pavement, on the west', -100, -15.3, 0.35],
+    ['before entrance D', -90, 15.3, 0.35],
+    ['before entrance E', -40, 19.5, 0.35],
+    ['before entrance F', 75, 15.3, 0.35],
+    ['the slope between the streets and our road', -265.5, 5, 0.105],
+    ['the median', -100, 0.3, 0.4],
+    ['the island', -390.5, -43, 0.24],
+    ['the rim of the pond', -350.5, 3, 0.66],
+  ])('is to be seen from above: %s', (_, x, z, height) => {
+    const hits: Intersection[] = [];
+    Mesh.prototype.raycast.call(objects.group.children[0] as Mesh, new Raycaster(new Vector3(x, 30, z), new Vector3(0, -1, 0)), hits);
+    expect(Math.max(...hits.map((h) => h.point.y))).toBeCloseTo(height);
+  });
+
+  it('stays light enough for a phone', async () => {
+    const phone = await createStreetObjects(street, true);
+    const drawn = (group: typeof objects.group): number =>
+      (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(11);
+    expect(drawn(phone.group)).toBeLessThan(140_000);
+    expect(drawn(objects.group)).toBeLessThan(260_000);
+    expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);
+    phone.dispose();
+  });
+
+  it('nothing stands on a road, in a block, in a stairwell or among the people at the entrance', () => {
+    const roads = street.road.map((rings) => rings.map(corners));
+    const own: Rect = { x: [...ROAD.x], z: [-ROAD.z, ROAD.z] };
+    const openings: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
+    for (const name of STANDING) {
+      for (const { x, z } of places(name)) {
+        const at = `${name} ${x.toFixed(1)} ${z.toFixed(1)}`;
+        const onMedian = name === 'lamps' && Math.abs(z) < 0.9;
+        expect(inRect(own, x, z) && !onMedian, at).toBe(false);
+        expect(roads.some(([outline, ...holes]) => inside(x, z, outline!) && !holes.some((h) => inside(x, z, h))), at).toBe(false);
+        expect(blocks.some(({ ring }) => inside(x, z, ring)), at).toBe(false);
+        expect(openings.some((r) => inRect(r, x, z)), at).toBe(false);
+        for (const { position } of ENTRANCE_PEOPLE) expect(Math.hypot(position[0] - x, position[2] - z), at).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  it('nothing tall stands between the camera and an entrance', () => {
+    for (const portrait of [false, true]) {
+      for (const id of ['street-a', 'street-b'] as const) {
+        const { eye, target } = presetPose(id, portrait);
+        const [ex, , ez] = eye;
+        const [dx, dz] = [target[0] - ex, target[2] - ez];
+        const length = Math.hypot(dx, dz);
+        for (const name of STANDING) {
+          for (const { x, z } of places(name)) {
+            const along = ((x - ex) * dx + (z - ez) * dz) / length;
+            const beside = Math.abs((x - ex) * dz - (z - ez) * dx) / length;
+            expect(along > -1 && along < length + 4 && beside < 4, `${id}: ${name} ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it.each(['street-a', 'street-b', 'roundabout'] as const)('no block stands between the camera and what "%s" shows', (id) => {
+    for (const portrait of [false, true]) {
+      const { eye, target } = presetPose(id, portrait);
+      for (let k = 0; k <= 1; k += 0.01) {
+        const [x, y, z] = eye.map((v, i) => target[i]! + (v - target[i]!) * k) as [number, number, number];
+        expect(blocks.some(({ top, ring }) => y < top && inside(x, z, ring)), `${portrait ? 'phone' : 'desktop'} ${x.toFixed(0)} ${z.toFixed(0)}`).toBe(false);
+      }
+    }
+  });
+
+  it('a turn round the pond passes through no block', () => {
+    for (const portrait of [false, true]) {
+      const { eye, target } = presetPose('roundabout', portrait);
+      for (let degrees = 0; degrees < 360; degrees++) {
+        const [x, y, z] = rotatePose({ eye, target }, (degrees * Math.PI) / 180).eye;
+        expect(blocks.some(({ top, ring }) => y < top && inside(x, z, ring)), `${portrait ? 'phone' : 'desktop'} ${degrees}`).toBe(false);
+      }
+    }
+  });
+
+  it('stands on what lies under it', () => {
+    expect([groundAt(-189, 0), groundAt(-189, 12), groundAt(-240, -20), groundAt(-300, 12), groundAt(0, 30)]).toEqual([0.2, 0.35, 0.35, 0, 0]);
+  });
+});
+
+describe('the clock', () => {
+  it.each([
+    ['00:30', 1],
+    ['05:10', 1],
+    ['05:50', 0],
+    ['07:30', 0],
+    ['12:00', 0],
+    ['17:05', 0],
+    ['18:15', 1],
+    ['23:59', 1],
+  ])('lamps at %s: %i', (time, level) => {
+    expect(lampLevel(minuteOf(`${time}:00`)!)).toBe(level);
+  });
+
+  it('dusk: they come on little by little', () => {
+    const levels = [1065, 1070, 1080, 1090].map(lampLevel);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(levels[1]).toBeGreaterThan(0);
+    expect(levels[2]).toBeLessThan(1);
+  });
+
+  it('people and cars take turns at the crossing', () => {
+    expect([walking('07:00:00'), walking('07:00:24'), walking('07:00:25'), walking('07:01:29'), walking('07:01:30')]).toEqual([true, true, false, false, true]);
+  });
+
+  it('lights the lamps at night, and one crossing light at a time', () => {
+    const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
+    (mesh('lamps').material as MeshStandardMaterial).onBeforeCompile(shader, {} as WebGLRenderer);
+    for (const line of ['uniform vec3 shine;', 'int lamp = ', 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
+    const shine = (time: string): number[] => {
+      objects.update(time, 0);
+      return (shader.uniforms['shine']!.value as Vector3).toArray();
+    };
+    expect(shine('07:00:00')).toEqual([0, 1.8, 0]);
+    expect(shine('07:00:30')).toEqual([0, 0, 1.8]);
+    expect(shine('21:00:00')).toEqual([2.4, 1.8, 0]);
+  });
+});

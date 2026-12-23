@@ -74,7 +74,7 @@ const STREET_AREAS: readonly Rect[] = [
   { x: [12, 90], z: [-65, -2] },
 ];
 /** Pedestrian eye heights over the pavement, which lies 0.45 m under STREET_Y. Below SAFE_Y, where framed facilities and flights need the cutaway. */
-const STREET_EYE_Y: [number, number] = [STREET_Y + 0.7, STREET_Y + 3.5];
+export const STREET_EYE_Y: [number, number] = [STREET_Y + 0.7, STREET_Y + 3.5];
 /** Farthest a street view goes from what it looks at (assumption, by eye). */
 export const STREET_MAX_M = 40;
 

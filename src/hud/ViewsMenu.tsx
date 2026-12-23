@@ -3,7 +3,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { useShortcutsOn } from './shortcuts';
-import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS } from './views';
+import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS, WORLD_VIEW } from './views';
 
 const INCIDENT_KEY = 'I';
 
@@ -16,6 +16,7 @@ export function ViewsMenu({
   current,
   incident,
   train,
+  world,
   onPick,
 }: {
   id: string;
@@ -23,6 +24,8 @@ export function ViewsMenu({
   incident: PresetId | null;
   /** "Dalam kereta" for the docked train's track; null when no train stands with its doors open. */
   train: PresetId | null;
+  /** With the streets round the station there is a roundabout to see. */
+  world: boolean;
   onPick(view: PresetId): void;
 }) {
   const { t } = useI18n();
@@ -94,7 +97,7 @@ export function ViewsMenu({
         {t('camera.group.detail')}
       </h3>
       <div role="group" aria-label={t('camera.group.detail')} className="views-grid">
-        {DETAIL_VIEWS.map((v) => item(v.id, t(v.label)))}
+        {(world ? [...DETAIL_VIEWS, WORLD_VIEW] : DETAIL_VIEWS).map((v) => item(v.id, t(v.label)))}
         {item(train ?? 'train-1', t('camera.train'), undefined, undefined, train === null)}
       </div>
       {train === null ? <p className="menu-hint views-hint">{t('camera.train.none')}</p> : null}

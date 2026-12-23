@@ -1,0 +1,165 @@
+import { CircleGeometry, Color, InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShaderMaterial, type IUniform } from 'three';
+import { mulberry32 } from '../crowd/crowdMath';
+import { kerb, PALE, STONE } from './furniture';
+import { Solid, type P3 } from './solid';
+
+/** The round pond of the map: middle and radius. */
+export const POND = { x: -390.5, z: 3, r: 39.7 } as const;
+/** The traffic island round it: a circle that covers the corners of the inner edge of the road. */
+export const ISLAND = { x: -388.7, z: -0.4, r: 52.4 } as const;
+/** The flower beds of the map, from … to, in degrees from +x towards +z. There they lie 47 … 50 m from the middle; our road is wider, so here nearer to the water. */
+const BEDS = [[-40.3, -18.3], [17.4, 40.3], [140.1, 163.3], [193.4, 220.4]] as const;
+const BED = { from: 43.4, to: 46.4, y: 0.62 } as const;
+/** In patches along a bed. */
+const FLOWERS = ['#A83A62', '#4E6B32', '#C27A2A', '#4E6B32', '#B0402F', '#C9A544', '#4E6B32'] as const;
+
+export const ISLAND_Y = 0.24;
+const WATER_Y = 0.42;
+const RIM_Y = 0.66;
+
+const on = (centre: { x: number; z: number }, r: number, degrees: number, y: number): P3 => {
+  const a = (degrees * Math.PI) / 180;
+  return [centre.x + Math.cos(a) * r, y, centre.z + Math.sin(a) * r];
+};
+
+/** A ring or a part of one: its top, and its walls down to `low`. */
+function ring(s: Solid, centre: { x: number; z: number }, r0: number, r1: number, low: number, high: number, steps: number, color: string, from = 0, to = 360): void {
+  for (let i = 0; i < steps; i++) {
+    const [a, b] = [from + ((to - from) * i) / steps, from + ((to - from) * (i + 1)) / steps];
+    s.quad(on(centre, r0, b, high), on(centre, r1, b, high), on(centre, r1, a, high), on(centre, r0, a, high), color);
+    s.quad(on(centre, r1, b, low), on(centre, r1, a, low), on(centre, r1, a, high), on(centre, r1, b, high), STONE);
+    if (r0 > 0) s.quad(on(centre, r0, a, low), on(centre, r0, b, low), on(centre, r0, b, high), on(centre, r0, a, high), STONE);
+  }
+  if (to - from < 360) {
+    s.quad(on(centre, r0, from, low), on(centre, r0, from, high), on(centre, r1, from, high), on(centre, r1, from, low), STONE);
+    s.quad(on(centre, r1, to, low), on(centre, r1, to, high), on(centre, r0, to, high), on(centre, r0, to, low), STONE);
+  }
+}
+
+/** The island, the basin and the flower beds. In the middle a low round step without column or figure: the monument there is a work of art and is left out. */
+export function island(s: Solid): void {
+  const edge = Array.from({ length: 96 }, (_, i): [number, number] => {
+    const [x, , z] = on(ISLAND, ISLAND.r, -i * 3.75, 0);
+    return [x, z];
+  });
+  kerb(s, edge, 0, ISLAND_Y + 0.06);
+  ring(s, ISLAND, 0, ISLAND.r - 0.2, 0, ISLAND_Y, 96, '#85827A');
+  // Bands in the paving, round the water.
+  ring(s, POND, POND.r + 1, POND.r + 2.6, 0, ISLAND_Y + 0.01, 96, '#9E9B91');
+  ring(s, POND, POND.r + 7.2, POND.r + 7.7, 0, ISLAND_Y + 0.01, 96, '#9E9B91');
+  ring(s, POND, POND.r - 0.1, POND.r + 1, 0, RIM_Y, 96, PALE);
+  for (const [from, to] of BEDS) {
+    ring(s, POND, BED.from - 0.25, BED.to + 0.25, 0, BED.y, 10, PALE, from - 0.3, to + 0.3);
+    ring(s, POND, BED.from, BED.to, 0, BED.y + 0.02, 10, '#4A4234', from, to);
+  }
+  ring(s, POND, 0, 4.6, 0, WATER_Y + 0.4, 40, PALE);
+  ring(s, POND, 0, 2.9, 0, WATER_Y + 0.8, 40, '#BDBBB3');
+}
+
+/** The flowers in the beds: where each bush stands, and its colour. */
+export function flowers(): { at: P3; color: string }[] {
+  return BEDS.flatMap(([from, to], bed) =>
+    [0, 1, 2].flatMap((row) => {
+      const r = BED.from + 0.5 + row;
+      const n = Math.floor((((to - from) * Math.PI) / 180) * r);
+      return Array.from({ length: n }, (_, i) => ({ at: on(POND, r, from + ((to - from) * (i + 0.5)) / n, BED.y), color: FLOWERS[Math.floor(i / 2.6 + row * 0.5 + bed * 2) % FLOWERS.length]! }));
+    }),
+  );
+}
+
+export interface Water {
+  mesh: Mesh<CircleGeometry, MeshStandardMaterial>;
+  jets: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  time: IUniform<number>;
+  /** How bright the falling water is. */
+  light: IUniform<Color>;
+}
+
+/** Of each jet: where it stands round the middle, how far out it begins and comes down, how high it goes. */
+function jetList(light: boolean): number[][] {
+  const some = (n: number): number => (light ? Math.round(n / 2) : n);
+  const round = (n: number, r0: number, r1: number, h: number, w: number): number[][] => Array.from({ length: n }, (_, i) => [(i / n) * Math.PI * 2, r0, r1, h, w]);
+  return [...round(some(56), 37, 34.4, 1.7, 0.8), ...round(some(40), 27, 14, 6.2, 1), ...round(some(16), 2.2, 7.4, 5, 1), ...round(9, 0.5, 3.4, 8.6, 1.1), ...round(5, 0.2, 1.7, 11, 1.2)];
+}
+
+const STEPS = 12;
+
+/** The surface with its small waves, and the jets: one draw each. `light`: fewer jets, for a phone. */
+export function water(light: boolean): Water {
+  const time = { value: 0 };
+  const material = new MeshStandardMaterial({ color: '#356670', roughness: 0.28, transparent: true });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms['time'] = time;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec2 vAt;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', 'uniform float time;\nvarying vec2 vAt;\n#include <common>')
+      .replace(
+        '#include <color_fragment>',
+        `float r = length(vAt);
+        float ripple = sin(r * 5.0 - time * 5.0 + sin(atan(vAt.y, vAt.x) * 20.0) * 1.5);
+        float foam = exp(-abs(r - 14.0) * 0.8) + 0.6 * exp(-abs(r - 34.4) * 1.4) + 0.45 * exp(-max(r - 7.0, 0.0) * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.84, 0.88), clamp(foam, 0.0, 1.0) * (0.5 + 0.2 * ripple));`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `// Bent a little, or the waves would draw a net.
+        vec2 bent = vAt + 1.9 * vec2(sin(vAt.y * 0.31 + time * 0.3), sin(vAt.x * 0.27 - time * 0.25));
+        vec2 slope = vec2(0.8, 0.6) * cos(dot(bent, vec2(0.8, 0.6)) * 2.1 + time * 1.7);
+        slope += vec2(-0.5, 0.87) * cos(dot(bent, vec2(-0.5, 0.87)) * 3.3 + time * 2.3);
+        slope += vec2(0.97, -0.26) * cos(dot(bent, vec2(0.97, -0.26)) * 1.3 + time * 1.1);
+        normal = normalize(normal + (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * 0.035);`,
+      );
+  };
+  const surface = new CircleGeometry(POND.r, 64).rotateX(-Math.PI / 2);
+  const mesh = new Mesh(surface, material);
+  mesh.position.set(POND.x, WATER_Y, POND.z);
+
+  const jets = jetList(light);
+  const ribbon = new InstancedBufferGeometry();
+  const strip = Array.from({ length: STEPS + 1 }, (_, i) => [-1, i / STEPS, 0, 1, i / STEPS, 0]).flat();
+  ribbon.setAttribute('position', new Float32BufferAttribute(strip, 3));
+  ribbon.setIndex(Array.from({ length: STEPS }, (_, i) => [0, 1, 3, 0, 3, 2].map((k) => i * 2 + k)).flat());
+  ribbon.setAttribute('jet', new InstancedBufferAttribute(Float32Array.from(jets.flatMap((j) => j.slice(0, 4))), 4));
+  const rand = mulberry32(5);
+  ribbon.setAttribute('kind', new InstancedBufferAttribute(Float32Array.from(jets.flatMap((j) => [j[4]!, rand()])), 2));
+  ribbon.instanceCount = jets.length;
+  const colour = { value: new Color(1, 1, 1) };
+  const spray = new ShaderMaterial({
+    uniforms: { time, light: colour, opacity: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    side: 2,
+    vertexShader: /* glsl */ `
+      attribute vec4 jet;
+      attribute vec2 kind;
+      varying vec3 vAt;
+      vec3 path(float s) {
+        float r = mix(jet.y, jet.z, s);
+        return vec3(cos(jet.x) * r, jet.w * 4.0 * s * (1.0 - s), sin(jet.x) * r);
+      }
+      void main() {
+        float s = position.y;
+        vec4 p = modelViewMatrix * vec4(path(s), 1.0);
+        vec4 q = modelViewMatrix * vec4(path(s + 0.03), 1.0);
+        vec2 along = normalize(q.xy - p.xy + vec2(1e-5, 0.0));
+        p.xy += vec2(-along.y, along.x) * position.x * kind.x * mix(0.07, 0.42, s);
+        gl_Position = projectionMatrix * p;
+        vAt = vec3(position.x, s, kind.y);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float time;
+      uniform float opacity;
+      uniform vec3 light;
+      varying vec3 vAt;
+      void main() {
+        float edge = 1.0 - vAt.x * vAt.x;
+        float drops = 0.7 + 0.3 * sin(vAt.y * 42.0 - time * 13.0 + vAt.z * 6.3 + vAt.x * 3.0) * sin(vAt.y * 19.0 - time * 9.0 + vAt.z * 17.0);
+        gl_FragColor = vec4(light, opacity * edge * drops * mix(0.85, 0.22, vAt.y));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const falling = new Mesh(ribbon, spray);
+  falling.position.set(POND.x, WATER_Y, POND.z);
+  falling.frustumCulled = false;
+  return { mesh, jets: falling, time, light: colour };
+}

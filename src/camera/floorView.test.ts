@@ -23,6 +23,7 @@ describe('floorAt', () => {
     ['arrival-2', 'platform'],
     ['street-a', 'street'],
     ['street-b', 'street'],
+    ['roundabout', 'street'],
   ] as const)('%s belongs to %s, on a phone too', (id, floor) => {
     for (const portrait of [false, true]) expect(floorAt(presetPose(id, portrait), id)).toBe(floor);
   });

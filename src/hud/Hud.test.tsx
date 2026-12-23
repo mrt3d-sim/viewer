@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
@@ -588,6 +588,16 @@ describe('Hud', () => {
     expect(toIncident.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(toIncident);
     expect(picked).toEqual(['ent-b']);
+  });
+
+  it('views menu: the roundabout is offered only with the streets round the station', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
+    expect(screen.queryByRole('menuitemradio', { name: id['camera.roundabout'] })).toBeNull();
+    cleanup();
+    mount({ world: true });
+    fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
+    expect(screen.getByRole('menuitemradio', { name: id['camera.roundabout'] })).toBeInTheDocument();
   });
 
   it('keys drive the camera and open the views menu and the help sheet, never while typing', () => {

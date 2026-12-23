@@ -91,7 +91,7 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-19 guided tour of six steps: once per browser by itself, again from Bantuan (`src/tour/`)
 - VIEW-21 floor switch: street, concourse, platform or the whole station; camera, tour, picking and links follow it
   (`src/scene/floors.ts`, `src/hud/FloorSwitch.tsx`; docs/notes.md "Floors")
-- VIEW-22 streets round the station from OpenStreetMap, behind `?world=1`, off by default
+- VIEW-22 streets round the station from OpenStreetMap with fountain, trees, lamps, crossings and stops, behind `?world=1`, off by default
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,

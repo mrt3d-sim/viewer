@@ -52,6 +52,10 @@ export function panPose(p: CameraPose, x: number, z: number): CameraPose {
   return { eye: add(p.eye, move), target: add(p.target, move) };
 }
 
+export function raisePose({ eye, target }: CameraPose, m: number): CameraPose {
+  return { eye: add(eye, [0, m, 0]), target: add(target, [0, m, 0]) };
+}
+
 /** Looks at `center` from FRAME_M away, keeping the current horizontal bearing and a slight downward look. */
 export function framePose(center: Vec3, from: CameraPose): CameraPose {
   const o = offset(from);

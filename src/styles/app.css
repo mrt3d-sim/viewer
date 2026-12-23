@@ -1051,6 +1051,11 @@ kbd {
   animation-name: menu-in-side;
 }
 
+/* One row longer with the streets round the station. It grows down: above there is only just room for the rest. */
+.menu.views-menu:has([data-view='roundabout']) {
+  margin-bottom: -38px;
+}
+
 /* Too low for the whole menu beside its button: beside the middle of the toolbar, and it scrolls. */
 @media (width >= 600px) and ((height < 510px) or ((pointer: coarse) and (height < 610px))) {
   .menu-root:has(> .cam-views) {
@@ -1994,6 +1999,9 @@ html[data-tour='6'] .cam-views {
     bottom: auto;
     top: 0;
     width: min(300px, calc(100vw - 80px));
+    /* From its button, 89px down the toolbar, to the disclaimer. */
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3) - 89px);
+    overflow-y: auto;
   }
 
   .menu.shortcut-sheet {

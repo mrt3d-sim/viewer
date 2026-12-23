@@ -20,6 +20,7 @@ export type PresetId =
   | 'lift'
   | 'street-a'
   | 'street-b'
+  | 'roundabout'
   | 'train-1'
   | 'train-2'
   | 'arrival-1'
@@ -66,6 +67,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // the steps, not under the flat roof, so that a view tilted down over it shows the steps and the pavement too.
   'street-a': { eye: [-246, 20.5, -16], target: [-232, 18.6, -22.4] },
   'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
+  // The pond and its fountain from the south, with the street to Entrance A behind it: offered only with the streets round the station
+  // (`?world=1`). Less than 90 m from its target on the level, so that a turn round the pond passes through no block.
+  roundabout: { eye: [-464, 43, 17], target: [-378, 18, -2] },
   // Decision 138, "Dalam kereta": in the saloon of the middle car at world x 0…20 (a docked consist is centred on x 0,
   // trackMath STOP_POSITION_M), standing by the far wall and looking along the car at the open platform-side doors.
   'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
@@ -83,6 +87,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
   'street-a': { eye: [-252, 20.6, -13.5], target: [-231, 18.6, -22.6] },
   'street-b': { eye: [24, 20.6, -64], target: [33.5, 19, -46.5] },
+  roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
   'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },
   'arrival-2': { eye: [74, 2.6, 6.6], target: [40, 0, 4.2] },
 };

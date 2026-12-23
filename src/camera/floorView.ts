@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { ShellView } from '../scene/cutaway';
 import { FLOORS, type Floor } from '../scene/floors';
-import { STREET_Y } from '../scene/layout';
+import { BOX_CENTRE_X, BOX_LENGTH, STREET_Y } from '../scene/layout';
 import type { CameraDriver } from './driver';
 import { roomOf, streetAt, type Room } from './flight';
 import type { CameraPose, PresetId } from './presets';
@@ -16,12 +16,17 @@ export const FLOOR_VIEW: Record<Floor, PresetId> = {
 
 const floorOf = (room: Room): Floor => (room === 'platform' ? 'platform' : 'concourse');
 
-/** The floor that belongs to a view: its own for a view of a floor, else that of the room or the street it is in. */
+/** The floor that belongs to a view: its own for a view of a floor, the street for the roundabout from above, else that of the room or the street it is in. */
 export function floorAt(pose: CameraPose, id: PresetId | null = null): Floor {
-  const own = FLOORS.find((f) => FLOOR_VIEW[f] === id);
+  const own = id === 'roundabout' ? 'street' : FLOORS.find((f) => FLOOR_VIEW[f] === id);
   if (own) return own;
   const room = roomOf(new Vector3(...pose.eye));
   return room ? floorOf(room) : streetAt(pose) ? 'street' : 'all';
+}
+
+/** Whether the station or one of its entrances lies under this place. */
+export function overStation({ x, z }: Vector3): boolean {
+  return Math.abs(x - BOX_CENTRE_X) < BOX_LENGTH / 2 + 5 && z > -60 && z < 45;
 }
 
 export interface FloorView {
