@@ -44,7 +44,7 @@ const simSeconds = (page: Page) => page.evaluate(() => window.__viewer!.simTime(
 const touching = (page: Page) =>
   page.evaluate(() => {
     const b = document.querySelector('.replay-bar')!.getBoundingClientRect();
-    return ['.header', '.camera-toolbar', '.floor-switch', '.station-panel', '.tour', '.toast', '.late-chip', '.occupancy-strip', '.disclaimer-bar'].filter((selector) =>
+    return ['.header', '.camera-toolbar', '.floor-switch', '.station-panel', '.tour', '.toast', '.late-chip', '.occupancy-strip', '.world-credit', '.disclaimer-bar'].filter((selector) =>
       Array.from(document.querySelectorAll(selector)).some((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && getComputedStyle(el).visibility === 'visible' && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;

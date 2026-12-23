@@ -2957,7 +2957,7 @@ html[data-tour='6'] .cam-views {
   color: var(--text-muted);
 }
 
-/* The map credit, while the streets round the station show: above the strip, where maps have it; on phones above the sheet. */
+/* The map credit, while the streets round the station show: above the strip, where maps have it. */
 :root:has(.world-credit) {
   --credit-h: calc(24px + var(--space-2));
 }
@@ -2990,6 +2990,27 @@ html[data-tour='6'] .cam-views {
     content: '';
     position: absolute;
     inset: -20px 0 0;
+  }
+}
+
+/* Too low for it beside the guided tour's card or an open panel: at the end of the disclaimer bar, which nothing covers. */
+@media (width >= 600px) and (height < 510px) {
+  :root:has(.world-credit) {
+    --credit-h: 0px;
+  }
+
+  .world-credit {
+    right: var(--space-2);
+    bottom: 0;
+    z-index: calc(var(--z-disclaimer) + 1);
+    padding: var(--space-1) 0;
+    background: none;
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+
+  .world-credit a::before {
+    inset: -12px 0 0;
   }
 }
 
@@ -3135,10 +3156,24 @@ html[data-tour='6'] .cam-views {
     justify-content: flex-end;
   }
 
+  /* Between the toolbar and the floor switch: over the sheet it took the place of a toast, and a low window put it under them. */
+  :root:has(.world-credit) {
+    --credit-h: 0px;
+  }
+
   .world-credit {
-    right: auto;
-    bottom: calc(var(--disclaimer-h, 32px) + var(--tour-h, var(--sheet-h, 0px)) + var(--space-2));
-    left: var(--space-3);
+    top: var(--scene-top);
+    right: calc(var(--space-3) + var(--floor-w, 0px) + var(--space-2));
+    bottom: auto;
+    left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-2));
+    width: fit-content;
+    margin-inline: auto;
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+
+  .world-credit a::before {
+    inset: 0 0 -20px;
   }
 
   .placeholder-chip,

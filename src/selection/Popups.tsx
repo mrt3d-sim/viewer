@@ -56,6 +56,8 @@ interface Layout {
   bar: Rect | null;
   /** The guided tour's card: never covered. */
   tour: Rect | null;
+  /** The map credit: never covered. */
+  credit: Rect | null;
 }
 
 /** A toast's settled box: offsets leave out the transform it slides in with. */
@@ -84,6 +86,7 @@ export function readLayout(canvas: HTMLElement): Layout {
     panel: relRect(document.querySelector('.station-panel'), origin),
     bar: relRect(document.querySelector('.replay-bar'), origin),
     tour: relRect(document.querySelector('.tour'), origin),
+    credit: relRect(document.querySelector('.world-credit'), origin),
   };
 }
 
@@ -110,6 +113,8 @@ function useLayoutRects(gl: { domElement: HTMLElement }) {
     if (stack) mo.observe(stack, { childList: true, characterData: true, subtree: true });
     // The bar moves the toast stack, which is watched. The guided tour's card comes, goes and changes height with its step.
     mo.observe(document.documentElement, { attributeFilter: ['data-tour'] });
+    // The map credit comes and goes with the street, beside this layer.
+    if (layer) mo.observe(layer.parentElement!, { childList: true });
     return () => {
       mo.disconnect();
       window.removeEventListener('resize', measure);
@@ -139,7 +144,7 @@ export function PopupTracker() {
     for (const k of lastRect.keys()) if (!popupElements.has(k)) lastRect.delete(k);
     const l = layout.current;
     if (popupElements.size === 0 || !l) return;
-    const { origin, canvas, hudTop, chip, labels, floors, prefer, panel, bar, tour } = l;
+    const { origin, canvas, hudTop, chip, labels, floors, prefer, panel, bar, tour, credit } = l;
     const topInset = hudTop?.bottom ?? 0;
     const viewport = { width: origin.width, height: origin.height };
 
@@ -166,7 +171,7 @@ export function PopupTracker() {
     });
     const rects = placePopups(
       entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
-      { viewport, topInset, avoid: [chip, labels, floors, panel, bar, tour].filter((r) => r !== null), prefer },
+      { viewport, topInset, avoid: [chip, labels, floors, panel, bar, tour, credit].filter((r) => r !== null), prefer },
     );
     entries.forEach(({ key, el, box, dot, lines }, i) => {
       const r = rects[i]!;

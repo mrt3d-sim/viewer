@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { presetPose } from '../src/camera/presets';
-import { cameraEye, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
+import { FACILITY_BOXES } from '../src/scene/layout';
+import { cameraEye, clickScene, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, popup, screenPoint, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
 
 /** The streets round the station; `?world=0` leaves them out. */
 const CHUNK = /\/app\/World-[^/]+\.js$/;
@@ -28,10 +29,12 @@ async function open(page: Page, query: Record<string, string> = {}): Promise<str
 function touching(page: Page): Promise<string[]> {
   return page.evaluate((credit) => {
     const own = document.querySelector(credit)!.getBoundingClientRect();
-    return ['.header', '.floor-switch', '.camera-toolbar', '.occupancy-strip', '.station-panel', '.bottom-sheet', '.toast', '.placeholder-chip', '.disclaimer-bar', '.tour'].filter((selector) =>
+    return ['.header', '.floor-switch', '.camera-toolbar', '.occupancy-strip', '.station-panel', '.bottom-sheet', '.toast', '.popup-box', '.placeholder-chip', '.disclaimer-bar p', '.tour'].filter((selector) =>
       Array.from(document.querySelectorAll(selector)).some((el) => {
         const r = el.getBoundingClientRect();
-        return r.width > 0 && getComputedStyle(el).visibility === 'visible' && r.left < own.right && r.right > own.left && r.top < own.bottom && r.bottom > own.top;
+        // The stack clips a toast that does not fit.
+        const bottom = Math.min(r.bottom, el.closest('.toast-stack')?.getBoundingClientRect().bottom ?? r.bottom);
+        return r.width > 0 && getComputedStyle(el).visibility === 'visible' && r.left < own.right && r.right > own.left && r.top < own.bottom && bottom > own.top;
       }),
     );
   }, CREDIT);
@@ -107,6 +110,18 @@ test.describe('the Views menu, one row longer with the streets', () => {
   });
 });
 
+test.describe('a window where a popup would lie over the credit', () => {
+  test.use({ viewport: { width: 900, height: 520 } });
+
+  test('it makes way', async ({ page }) => {
+    await open(page);
+    const { centre: [x, , z] } = FACILITY_BOXES['LFT-2'];
+    await clickScene(page, screenPoint(page, presetPose('street-a', false), [x, 20, z]));
+    await expect(popup(page, 'facility:LFT-2')).toHaveAttribute('data-placed', 'true');
+    expect(await touching(page)).toEqual([]);
+  });
+});
+
 async function menuEndsAboveBar(page: Page) {
   await page.locator('.cam-views').click();
   const bar = (await page.locator('.disclaimer-bar').boundingBox())!;
@@ -122,7 +137,7 @@ for (const [pointer, height] of [['mouse', 540], ['touch', 645]] as const) {
 
     test('the Views menu and its toolbar never go under the disclaimer', async ({ page }) => {
       await open(page);
-      for (const h of [height, height - 1]) {
+      for (const h of [height, height - 1, height - 30]) {
         await page.setViewportSize({ width: 1280, height: h });
         await menuEndsAboveBar(page);
         await page.keyboard.press('Escape');
@@ -140,23 +155,37 @@ test.describe('a phone with the bars of its browser', () => {
   });
 });
 
-for (const viewport of [SMALLEST_VIEWPORT, { width: 844, height: 390 }]) {
+for (const viewport of [SMALLEST_VIEWPORT, { width: 375, height: 553 }, { width: 390, height: 664 }, { width: 844, height: 390 }, { width: 667, height: 375 }, { width: 600, height: 360 }]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true });
 
-    test('touch: the credit is finger-sized and clear of the rest', async ({ page }) => {
+    test('touch: the credit is finger-sized and clear of the rest, also with the sheet or the panel open and in the tour', async ({ page }) => {
       await open(page);
       const credit = page.locator(CREDIT);
-      await expect(credit).toBeInViewport({ ratio: 1 });
-      await expect(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
-      await expect.poll(() => touching(page)).toEqual([]);
-      await menuEndsAboveBar(page);
-      await page.keyboard.press('Escape');
+      const clear = async (state: string) => {
+        await expect(credit, state).toBeInViewport({ ratio: 1 });
+        await expect(page.getByText(DISCLAIMER_ID), state).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => touching(page), { message: state }).toEqual([]);
+      };
+      await clear('opened');
       const hit = await credit.evaluate((a) => {
-        const { left, width, bottom } = a.getBoundingClientRect();
-        return document.elementFromPoint(left + width / 2, bottom - 43) === a;
+        const { left, width } = a.getBoundingClientRect();
+        const { top, bottom } = a.parentElement!.getBoundingClientRect();
+        return [top + 43, bottom - 43].some((y) => document.elementFromPoint(left + width / 2, y) === a);
       });
       expect(hit, '44 px high').toBe(true);
+      await menuEndsAboveBar(page);
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Bantuan' }).click();
+      await page.getByRole('button', { name: 'Buka tur' }).click();
+      await expect(page.locator('.tour')).toBeVisible();
+      await clear('tour');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.tour')).toHaveCount(0);
+
+      await page.locator('.sheet-handle, .panel-tab').click();
+      await clear('sheet or panel open');
     });
   });
 }

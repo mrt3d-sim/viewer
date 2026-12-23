@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, facilityOutage, gotoViewer, serveFixture, snapshotAt, test, waitLandedOn, waitScene, withOutages } from './helpers';
+import { expect, facilityOutage, gotoViewer, serveFixture, setLang, snapshotAt, test, waitLandedOn, waitScene, withOutages } from './helpers';
 
 type Box = { x: number; y: number; width: number; height: number };
 const apart = (a: Box, b: Box) => a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
@@ -52,6 +52,17 @@ for (const [width, height] of [
     });
   }
 }
+
+test('390x664, a phone with the bars of its browser: the newest toast is whole beside the map credit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await setLang(page, 'en');
+  await openWithOutages(page, 'collapsed');
+  await expect(page.locator('.world-credit')).toBeVisible();
+  const stack = (await page.locator('.toast-stack').boundingBox())!;
+  const newest = (await page.locator('.toast').last().boundingBox())!;
+  expect(newest.y).toBeGreaterThanOrEqual(stack.y);
+  expect(newest.y + newest.height).toBeLessThanOrEqual(stack.y + stack.height);
+});
 
 test('alerts center: Aktif / Semua from the bell, "Lihat di 3D" flies there; a closed toast stays in the bell', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
