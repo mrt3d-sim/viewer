@@ -91,7 +91,7 @@ export function readLayout(canvas: HTMLElement): Layout {
 }
 
 /** readLayout, re-read only when one of its parts changes (no per-frame layout reads). */
-function useLayoutRects(gl: { domElement: HTMLElement }) {
+export function useLayoutRects(gl: { domElement: HTMLElement }) {
   const layout = useRef<Layout | null>(null);
   useEffect(() => {
     const layer = document.querySelector('.popup-layer');

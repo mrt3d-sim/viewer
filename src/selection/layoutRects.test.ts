@@ -1,5 +1,6 @@
+import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readLayout } from './Popups';
+import { readLayout, useLayoutRects } from './Popups';
 
 const made: HTMLElement[] = [];
 afterEach(() => {
@@ -50,5 +51,19 @@ describe('readLayout', () => {
     expect(readLayout(canvas).tour).toEqual({ left: 62, top: 64, right: 462, bottom: 264 });
     box('world-credit', { left: 1037, top: 618, width: 179, height: 24 });
     expect(readLayout(canvas).credit).toEqual({ left: 1037, top: 618, right: 1216, bottom: 642 });
+  });
+});
+
+describe('useLayoutRects', () => {
+  // On a phone nothing else changes its size with the credit.
+  it('reads again when the map credit comes and goes', async () => {
+    box('popup-layer', { left: 0, top: 0, width: 375, height: 553 });
+    const canvas = box('scene', { left: 0, top: 0, width: 375, height: 553 });
+    const { result } = renderHook(() => useLayoutRects({ domElement: canvas }));
+    expect(result.current.current).toMatchObject({ credit: null });
+    const credit = box('world-credit', { left: 116, top: 64, width: 120, height: 24 });
+    await waitFor(() => expect(result.current.current).toMatchObject({ credit: { left: 116, top: 64, right: 236, bottom: 88 } }));
+    credit.remove();
+    await waitFor(() => expect(result.current.current).toMatchObject({ credit: null }));
   });
 });
