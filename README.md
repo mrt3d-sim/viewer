@@ -4,6 +4,9 @@ The 3D view of MRT3D Sim: a simulated Bundaran HI MRT station in the browser, wi
 
 > **Concept/demo — not an official MRT Jakarta product. All operational data is simulated.**
 
+Live: **https://3d.mrt3d.didapatria.com**, no account needed. Dashboard: https://dash.mrt3d.didapatria.com. About the project:
+https://mrt3d.didapatria.com/en/.
+
 ![MRT3D Sim — simulated Bundaran HI station, 3D view](docs/media/demo-light.gif)
 
 *Simulation recording: a train arrives, an escalator goes out of service, and the dashboard alert leads to it in 3D.*
@@ -13,12 +16,18 @@ The 3D view of MRT3D Sim: a simulated Bundaran HI MRT station in the browser, wi
 A web page that shows one underground metro station in 3D: the street entrances, the ticket hall and the
 platform, with trains arriving, opening their doors and leaving on both tracks. Crowds on the platform grow
 and shrink with the simulated passengers, and broken escalators or lifts are marked in the scene. Click a
-train, a platform or a facility to see its live numbers. A switch shows one floor at a time from above, like the floor map of a
-shopping centre: the street, the ticket hall or the platform. Everything comes from a simulation; nothing is
-connected to a real operator. The station keeps Jakarta time, so at a quiet hour or at night a visitor sees a
-recording of the morning peak instead, with a bar that says so and leads to real time. On the first visit a short
-guided tour goes from the entrance to the platform and round the station. In the system it is one of two live
+train, a platform or a facility to see its live numbers. Everything comes from a simulation; nothing is
+connected to a real operator. In the system it is one of two live
 front ends (with the dashboard), fed by the simulator through the api; see the organisation page https://github.com/mrt3d-sim.
+
+- **Street view.** The page opens on the pavement at Entrance A. The street stays while you move the camera, and the eye stays above
+  the ground.
+- **Floor switch.** "Jalan / Concourse / Peron / Semua" (Street / Concourse / Platform / All) shows one floor at a time from above, like
+  the floor map of a shopping centre. Page Up and Page Down go one floor up or down.
+- **Peak-hour recording.** The station keeps Jakarta time. When it is quiet or closed, the page opens on a recording of a weekday
+  morning, 06:55 to 07:50. A bar says so, and its button "Lihat waktu nyata" / "See real time" leads to the station as it is now; while that is
+  quiet, "Lihat jam sibuk" / "See the peak hour" leads back.
+- **Guided tour.** Six steps on the first visit, from the entrance to the platform and round the station; again from "Bantuan" / "Help".
 
 | The whole station, afternoon (light theme) | Street entrance at dusk (dark theme) |
 |---|---|
@@ -32,6 +41,17 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
 
 Screenshots show the Indonesian UI (English is one click away in the header).
 
+## How fast it loads
+
+| First visit | Desktop, 40 Mbit/s | Phone, throttled 4G |
+|---|---|---|
+| Ready to use after | 1.7 s (was 13.4 s) | 4.7 s (was 22.7 s) |
+| Downloaded in all | 12.5 MB (was 19.3 MB) | 9.5 MB (was 19.3 MB) |
+
+The first useful frame needs about 2.4 MB; people and furniture follow. "Was" is before the station was loaded in stages. Measured in December 2026
+in Chrome on a MacBook Air M1 with a local server, medians of three runs. The phone is a phone-sized window on that Mac with a slower line and
+processor, not a real phone, and the live site was not measured again after the change. How it works: [Loading order](docs/notes.md#loading-order).
+
 ## Run it
 
 You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
@@ -39,7 +59,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5174 in desktop Chrome (1280×800 or larger, or
   about 720 px wide beside the dashboard). No API needed. Without the `assets` repo you see a placeholder scene of simple
   boxes, and a chip on screen says so; for the real station, clone `assets` next to `viewer`, then restart the viewer.
-  From the folder that holds `viewer/` (about 16 MB, needs [Git LFS](https://git-lfs.com)):
+  From the folder that holds `viewer/` (about 15.5 MB, needs [Git LFS](https://git-lfs.com)):
 
   ```bash
   GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mrt3d-sim/assets && cd assets && git lfs pull -I "dist/**"
@@ -49,15 +69,17 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
   (port 5173). These links work only while those apps run too.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the recording at 10x; the "Rekaman" popover shows the rate.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
-- Live site: `/?replay=off` always shows real time, `/?replay=<unix seconds>` always the recording of the peak hour.
+- Live site: `/?replay=off` always shows real time, `/?replay=<unix seconds>` always the recording of the peak hour, at the same second in
+  every tab. The links between this view and the dashboard carry it.
 - Deep links: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`; `/?floor=concourse` (or `street`,
   `platform`, `all`) opens on one floor.
-- `/?world=1` shows the streets round the station, a first version: [docs/notes.md](docs/notes.md#the-streets-round-the-station-world1).
+- `/?world=1` shows the streets round the station, a first version that is off by default: [docs/notes.md](docs/notes.md#the-streets-round-the-station-world1).
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
 - No sign-in here: everybody sees the whole live station, and there is nothing on the page that needs an account. The one
   control, "Kembali ke waktu nyata" / "Return to real time", appears in the clock's popover only for a person who has signed in
   in another app, such as the dashboard, and may control the simulation.
-- Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`.
+- Checks: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e`. On GitHub a push to `main` takes about 8.5 minutes (December 2026); one
+  that changes only documents skips the browser tests, the image and its publishing.
 
 ## Licence
 
@@ -73,7 +95,7 @@ License 1.0: [src/world/LICENSE-street.md](src/world/LICENSE-street.md).
 `assets`; `auth` says whether the session shared with the other apps may control the simulation. The viewer also runs
 alone in mock mode: it plays a recorded fixture and needs no API. Message types are generated from the contracts in the
 private companion repo `platform` (members only), and the fixture is copied from there. The copies committed here are
-enough to run, test and build. Requirements VIEW-01 … VIEW-19 and VIEW-21 are listed in `CLAUDE.md`.
+enough to run, test and build. Requirements VIEW-01 … VIEW-19, VIEW-21 and VIEW-22 are listed in `CLAUDE.md`.
 
 ## Capture
 

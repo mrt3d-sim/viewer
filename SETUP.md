@@ -4,7 +4,7 @@
 
 No access to `platform`? The README's Run it steps are enough.
 
-Runs this repo alone. The viewer can be hosted, see [Image for hosting](#image-for-hosting). Whole-system setup:
+Runs this repo alone. The live site is https://3d.mrt3d.didapatria.com; its image: [Image for hosting](#image-for-hosting). Whole-system setup:
 `../platform/docs/SETUP-MACBOOK.md` in the private companion repo `platform` (members only).
 
 Mock mode needs only this repo. Members clone `platform` and `viewer` as siblings in one folder
