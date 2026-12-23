@@ -11,7 +11,7 @@
 //     docs/media/entrance-dusk.png (1280×800), from a recording of 17:55 (docs/notes.md has the command).
 //
 // All but `dusk` play the afternoon recording (`?fixture=pm`). The dashboard of `readme` is a live build whose services do
-// not exist: the script answers for auth, and the recording comes from "Putar rekaman", as for any visitor.
+// not exist: the script answers for auth, and the recording comes from "Lihat jam sibuk", as for any visitor.
 // ffmpeg on PATH. Default outDir work/capture (gitignored); the files for docs/media are copied there by hand.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
@@ -259,7 +259,7 @@ async function demo(browser: Browser): Promise<void> {
     r.fulfill({ json: { state: 'signed_out', user: null }, headers: { 'access-control-allow-origin': new URL(second!).origin, 'access-control-allow-credentials': 'true' } }),
   );
   await dashboard.goto(`${second}/?theme=light&lang=id&mockRate=${DEMO.rate}#controls`);
-  const play = dashboard.getByRole('button', { name: 'Putar rekaman' });
+  const play = dashboard.getByRole('button', { name: 'Lihat jam sibuk' });
   while ((await play.count()) === 0) {
     await dashboard.clock.runFor(50);
     await dashboard.waitForTimeout(10);
