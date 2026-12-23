@@ -46,7 +46,7 @@ export function corners(ring: Ring): Vector2[] {
   return out;
 }
 
-class Builder {
+export class Builder {
   readonly position: number[] = [];
   readonly normal: number[] = [];
   readonly color: number[] = [];

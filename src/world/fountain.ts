@@ -16,6 +16,8 @@ const FLOWERS = ['#A83A62', '#4E6B32', '#C27A2A', '#4E6B32', '#B0402F', '#C9A544
 export const ISLAND_Y = 0.24;
 const WATER_Y = 0.42;
 const RIM_Y = 0.66;
+/** The plain column in the middle of the pond: its top over the ground and its radius at the foot (`assumption`). */
+export const COLUMN = { top: 24, r: 1.25 } as const;
 
 const on = (centre: { x: number; z: number }, r: number, degrees: number, y: number): P3 => {
   const a = (degrees * Math.PI) / 180;
@@ -36,7 +38,7 @@ function ring(s: Solid, centre: { x: number; z: number }, r0: number, r1: number
   }
 }
 
-/** The island, the basin and the flower beds. In the middle a low round step without column or figure: the monument there is a work of art and is left out. */
+/** The island, the basin and the flower beds. In the middle a plain round column that copies nothing: the monument there is a work of art (decision 603). */
 export function island(s: Solid): void {
   const edge = Array.from({ length: 96 }, (_, i): [number, number] => {
     const [x, , z] = on(ISLAND, ISLAND.r, -i * 3.75, 0);
@@ -54,6 +56,7 @@ export function island(s: Solid): void {
   }
   ring(s, POND, 0, 4.6, 0, WATER_Y + 0.4, 40, PALE);
   ring(s, POND, 0, 2.9, 0, WATER_Y + 0.8, 40, '#BDBBB3');
+  s.tube([POND.x, WATER_Y + 0.8, POND.z], [POND.x, COLUMN.top, POND.z], COLUMN.r, COLUMN.r * 0.84, 20, PALE);
 }
 
 /** The flowers in the beds: where each bush stands, and its colour. */
@@ -79,7 +82,7 @@ export interface Water {
 function jetList(light: boolean): number[][] {
   const some = (n: number): number => (light ? Math.round(n / 2) : n);
   const round = (n: number, r0: number, r1: number, h: number, w: number): number[][] => Array.from({ length: n }, (_, i) => [(i / n) * Math.PI * 2, r0, r1, h, w]);
-  return [...round(some(56), 37, 34.4, 1.7, 0.8), ...round(some(40), 27, 14, 6.2, 1), ...round(some(16), 2.2, 7.4, 5, 1), ...round(9, 0.5, 3.4, 8.6, 1.1), ...round(5, 0.2, 1.7, 11, 1.2)];
+  return [...round(some(56), 37, 34.4, 1.7, 0.8), ...round(some(40), 27, 14, 6.2, 1), ...round(some(16), 2.2, 7.4, 5, 1), ...round(9, 1.9, 4.8, 8.6, 1.1), ...round(5, 1.6, 3.1, 11, 1.2)];
 }
 
 const STEPS = 12;
