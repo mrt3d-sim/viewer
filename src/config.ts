@@ -24,6 +24,8 @@ export interface AppConfig {
   world: boolean;
   /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at, or real time ('off'). Null: the viewer chooses at the first snapshot. */
   replay: number | 'off' | null;
+  /** Short hash of the commit this was built from; 'dev' for a build that was not told. */
+  version: string;
 }
 
 const DEFAULT_API = 'http://localhost:8080';
@@ -67,7 +69,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     apiBaseUrl,
     wsUrl: nonEmpty(env['VITE_WS_URL'], deriveWsUrl(apiBaseUrl)),
     assetsBaseUrl: nonEmpty(env['VITE_ASSETS_BASE_URL'], '/assets').replace(/\/+$/, ''),
-    webUrl: nonEmpty(env['VITE_WEB_URL'], 'http://localhost:4321'),
+    webUrl: nonEmpty(env['VITE_WEB_URL'], 'http://localhost:4321').replace(/\/+$/, ''),
     dashboardUrl: nonEmpty(env['VITE_DASHBOARD_URL'], 'http://localhost:5173'),
     authUrl: mockMode || capture ? '' : (env['VITE_AUTH_URL'] ?? '').trim().replace(/\/+$/, ''),
     mockMode,
@@ -80,14 +82,13 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     world: new URLSearchParams(search).get('world') !== '0',
     // An object somebody links to is one of the live station.
     replay: capture ? 'off' : (parseReplay(search) ?? (focus ? 'off' : null)),
+    version: nonEmpty(env['VITE_VERSION'], 'dev').slice(0, 7),
   };
 }
 
-/** A link to another app (web, dashboard). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. `replay` too when the link must show what is on screen here. */
-export function appUrl(base: string, theme: 'light' | 'dark' | 'system', lang: Lang, replay?: string | undefined): string {
+/** A link to another app (web, dashboard). Decision 144: it carries the current `theme` and `lang`, which that app stores and strips. `more` says what is on screen here; empty values are left out. */
+export function appUrl(base: string, theme: 'light' | 'dark' | 'system', lang: Lang, more: Record<string, string | null | undefined> = {}): string {
   const url = new URL(base, location.href);
-  url.searchParams.set('theme', theme);
-  url.searchParams.set('lang', lang);
-  if (replay) url.searchParams.set('replay', replay);
+  for (const [name, value] of Object.entries({ theme, lang, ...more })) if (value) url.searchParams.set(name, value);
   return url.toString();
 }

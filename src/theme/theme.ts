@@ -106,6 +106,12 @@ function resolve(): ResolvedTheme {
   return pref === 'dark' || (pref === 'system' && media()?.matches === true) ? 'dark' : 'light';
 }
 
+/** Decision 144: the other apps know light, dark and system; "follow simulated day/night" sends what shows now. */
+export function useLinkTheme(): 'light' | 'dark' | 'system' {
+  const { pref, resolved } = useTheme();
+  return pref === 'sim' ? resolved : pref;
+}
+
 export function useTheme(): { pref: ThemePref; resolved: ResolvedTheme; setPref(p: ThemePref): void } {
   const current = useSyncExternalStore(subscribe, () => pref);
   const resolved = useSyncExternalStore(subscribe, resolve);
