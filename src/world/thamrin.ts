@@ -1,0 +1,256 @@
+import { MathUtils, Vector2 } from 'three';
+import { facilityRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
+import { hedge, kerb, STONE } from './furniture';
+import type { P3, Solid } from './solid';
+
+/** The street over the station. It is not in the data, because it has heights: road, pavement and median over the ground of the streets round it. */
+export const ROAD = { x: [-296, 100], y: 0.2 } as const;
+export const PAVEMENT_Y = 0.35;
+export const MEDIAN_Y = 0.42;
+/** At both ends it comes down to the streets of the map. */
+const RAMP_M = 6;
+/** Along it: x, then z of the edges of the median and of the kerbs, west before east, straight in between. Its ends meet the roads of the map. */
+const SECTIONS = [
+  [-296, -2.9, 2.3, -16.3, 18],
+  [-275, -2.9, 2.1, -18.4, 17.6],
+  [-122, -2.9, 2.1, -18.4, 17.6],
+  [-100, -1.8, 1, -18.4, 17.6],
+  [60, -1.8, 1, -18.4, 17.6],
+  [100, -3.6, 4.3, -16.1, 16.6],
+] as const;
+/** Where the pavements end, west and east. */
+const WALKS = [-27, 26.5] as const;
+/** People cross here, on the level through the bus station: the middle, and half the gap in the barriers and in the median. */
+export const CROSSING = { x: -189, half: 3 } as const;
+
+/** From the edge of the median outwards: the bus lane, the barriers that close it off, the line beside them. */
+const BUS_LANE_M = 3.9;
+const BARRIER = { x: [-285, 95], out: BUS_LANE_M + 0.25, piece: 1.2, high: 0.75 } as const;
+/** From the kerb inwards: the cycle lane, the planters that close it off. */
+const CYCLE_LANE_M = 1.6;
+const PLANTERS = { x: [-246, 50], in: CYCLE_LANE_M + 0.2, piece: 3 } as const;
+/** The strip that guides blind people: how far behind the kerb. */
+const GUIDE_M = 3.4;
+
+const ASPHALT = '#3C3D40';
+const CONCRETE = '#8B8A84';
+const CYCLE = '#2E7A4E';
+const PAVING = '#66645E';
+const MEDIAN = '#7D7B74';
+const SOIL = '#4F4A3E';
+const PAINT = '#DEDCD2';
+const TACTILE = '#E3BC55';
+
+type Side = -1 | 1;
+const SIDES = [-1, 1] as const;
+
+function sectionAt(column: 1 | 2 | 3 | 4, x: number): number {
+  const i = SECTIONS.findIndex(([to], n) => n > 0 && x <= to);
+  const [a, b] = [SECTIONS.at(i - 1)!, SECTIONS.at(i)!];
+  return MathUtils.mapLinear(x, a[0], b[0], a[column], b[column]);
+}
+const medianAt = (side: Side, x: number): number => sectionAt(side < 0 ? 1 : 2, x);
+const kerbAt = (side: Side, x: number): number => sectionAt(side < 0 ? 3 : 4, x);
+
+/** 0 at the ends of the road, 1 where it has its height. */
+const rise = (x: number): number => MathUtils.clamp(Math.min(x - ROAD.x[0], ROAD.x[1] - x) / RAMP_M, 0, 1);
+const roadY = (x: number): number => ROAD.y * rise(x);
+const pavementY = (x: number): number => PAVEMENT_Y * rise(x);
+const medianY = (x: number): number => MEDIAN_Y - ROAD.y + roadY(x);
+
+/** Height of what lies under a place, over the ground of the streets. */
+export function groundAt(x: number, z: number): number {
+  if (x <= ROAD.x[0] || x >= ROAD.x[1] || z < WALKS[0] || z > WALKS[1]) return 0;
+  if (z < kerbAt(-1, x) || z > kerbAt(1, x)) return pavementY(x);
+  const onMedian = z > medianAt(-1, x) && z < medianAt(1, x) && Math.abs(x - CROSSING.x) > CROSSING.half;
+  return onMedian ? medianY(x) : roadY(x);
+}
+
+/** A flat piece of the street: its outline and holes as x and −z, and its height along it. */
+export interface Flat {
+  color: string;
+  rings: Vector2[][];
+  y(x: number): number;
+}
+
+const BREAKS = [ROAD.x[0], ROAD.x[0] + RAMP_M, ...SECTIONS.slice(1, -1).map(([x]) => x), ROAD.x[1] - RAMP_M, ROAD.x[1]];
+/** From x to x, in pieces that are each flat and straight. */
+function pieces(from: number, to: number): [number, number][] {
+  const xs = [from, ...BREAKS.filter((x) => x > from && x < to), to];
+  return xs.slice(1).map((x, i) => [xs[i]!, x]);
+}
+const box = ({ x: [x0, x1], z: [z0, z1] }: Rect): Vector2[] => [new Vector2(x0, -z0), new Vector2(x1, -z0), new Vector2(x1, -z1), new Vector2(x0, -z1)];
+
+/** Along the road between two lines. */
+function strip(from: number, to: number, near: (x: number) => number, far: (x: number) => number, color: string, y: (x: number) => number): Flat[] {
+  return pieces(from, to).map(([a, b]) => ({ color, y, rings: [[new Vector2(a, -near(a)), new Vector2(b, -near(b)), new Vector2(b, -far(b)), new Vector2(a, -far(a))]] }));
+}
+
+/** What comes up through the street: stairs, escalators, lifts. */
+const OPENINGS: readonly Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
+
+/** From x to x without what lies in between. */
+function without([from, to]: readonly [number, number], gaps: readonly (readonly [number, number])[]): [number, number][] {
+  const out: [number, number][] = [];
+  let at = from;
+  for (const [a, b] of [...gaps].sort((p, q) => p[0] - q[0])) {
+    if (a > at) out.push([at, Math.min(a, to)]);
+    at = Math.max(at, b);
+  }
+  if (at < to) out.push([at, to]);
+  return out;
+}
+const GAP = [CROSSING.x - CROSSING.half, CROSSING.x + CROSSING.half] as const;
+
+/** Decks and paint of the street, in the order they are painted. */
+export function thamrinFlats(): Flat[] {
+  const [south, north] = ROAD.x;
+  const out: Flat[] = [];
+  const bar = (x: readonly [number, number], z: readonly [number, number], color: string, y = roadY): number => out.push({ color, y, rings: [box({ x: [...x], z: [...z] })] });
+  for (const side of SIDES) {
+    const median = (add: number) => (x: number): number => medianAt(side, x) + side * add;
+    const kerbs = (add: number) => (x: number): number => kerbAt(side, x) + side * add;
+    out.push(...strip(south, north, median(0), kerbs(0), ASPHALT, roadY));
+    out.push(...strip(south, north, median(0), median(BUS_LANE_M), CONCRETE, roadY));
+    out.push(...strip(south, north, kerbs(-CYCLE_LANE_M), kerbs(0), CYCLE, roadY));
+
+    const edge = side < 0 ? WALKS[0] : WALKS[1];
+    for (const [a, b] of [[south, south + RAMP_M], [south + RAMP_M, north - RAMP_M], [north - RAMP_M, north]] as const) {
+      const line = [...pieces(a, b).map(([x]) => x), b].map((x) => new Vector2(x, -kerbs(0.3)(x)));
+      const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] * side > 0 && z[1] * side > 0).map(box);
+      out.push({ color: PAVING, y: pavementY, rings: [[...line, new Vector2(b, -edge), new Vector2(a, -edge)], ...holes] });
+    }
+    out.push(...strip(south, north, kerbs(0), kerbs(0.3), STONE, pavementY));
+    // The guide strip ends at an entrance that stands in its way, and goes on behind it.
+    const guide = kerbs(GUIDE_M)(0);
+    const entrances = Object.values(PASSAGES).flat().filter(({ z }) => z[0] < guide + 0.6 && z[1] > guide - 0.6).map(({ x }) => [x[0] - 1.6, x[1] + 0.6] as const);
+    for (const x of without([south + RAMP_M, north - RAMP_M], entrances)) bar(x, [guide - 0.15, guide + 0.15], TACTILE, pavementY);
+    // Where people wait to cross, and the way there.
+    const wait = kerbs(0.5)(CROSSING.x);
+    bar([CROSSING.x - 2, CROSSING.x + 2], side < 0 ? [wait - 0.6, wait] : [wait, wait + 0.6], TACTILE, pavementY);
+    bar([CROSSING.x - 0.15, CROSSING.x + 0.15], side < 0 ? [guide, wait] : [wait, guide], TACTILE, pavementY);
+
+    // Paint: beside the barriers and the cycle lane, between three lanes, before the lights.
+    const [inner, outer] = [median(BUS_LANE_M + 0.75), kerbs(-CYCLE_LANE_M - 0.45)];
+    for (const x of without(BARRIER.x, [GAP])) out.push(...strip(...x, median(BUS_LANE_M + 0.65), inner, PAINT, roadY));
+    out.push(...strip(south + RAMP_M, north - RAMP_M, kerbs(-CYCLE_LANE_M), kerbs(-CYCLE_LANE_M + 0.12), PAINT, roadY));
+    for (let x = south + 8; x < north - 8; x += 8) {
+      if (x + 3 > GAP[0] - 3 && x < GAP[1] + 3) continue;
+      for (const k of [1 / 3, 2 / 3]) {
+        const lane = (at: number): number => MathUtils.lerp(inner(at), outer(at), k);
+        out.push(...strip(x, x + 3, (at) => lane(at) - 0.06, (at) => lane(at) + 0.06, PAINT, roadY));
+      }
+    }
+    const stop = CROSSING.x + side * 5.4;
+    const [a, b] = [median(0.3)(stop), kerbs(-0.2)(stop)];
+    bar([stop - 0.18, stop + 0.18], [Math.min(a, b), Math.max(a, b)], PAINT);
+  }
+  // The crossing goes through the median, on the level of the road.
+  bar(GAP, [medianAt(-1, CROSSING.x), medianAt(1, CROSSING.x)], MEDIAN);
+  const [west, east] = [kerbAt(-1, CROSSING.x), kerbAt(1, CROSSING.x)];
+  for (let z = west + 0.75; z < east - 0.5; z++) {
+    if (z + 0.5 > medianAt(-1, CROSSING.x) && z < medianAt(1, CROSSING.x)) continue;
+    bar([CROSSING.x - 1.5, CROSSING.x + 1.5], [z, z + 0.5], PAINT);
+  }
+  for (const x of [-2.4, 2.4]) for (const [a, b] of [[west, medianAt(-1, CROSSING.x)], [medianAt(1, CROSSING.x), east]] as const) bar([CROSSING.x + x - 0.08, CROSSING.x + x + 0.08], [a, b], PAINT);
+  for (const { outline, soil } of medians()) {
+    const xs = outline.map(([x]) => x);
+    const [a, b] = [Math.min(...xs), Math.max(...xs)];
+    const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] < 3 && z[1] > -3).map(box);
+    out.push({ color: soil ? SOIL : MEDIAN, y: (x) => medianY(x) - 0.01, rings: [outline.map(([x, z]) => new Vector2(x, -z)), ...holes] });
+  }
+  return out;
+}
+
+/** South of the road the median widens to the island where the two directions part (its corners are the map's). */
+const ISLAND: readonly [number, number][] = [[-302, -3.1], [-313.3, -5.8], [-322.8, -10.4], [-323.6, -9.8], [-323.2, -0.6], [-324.2, 11.8], [-323.4, 12.5], [-317.8, 8.9], [-308.5, 3.9], [-301.7, 2.4]];
+
+/** Between two places: against the clock from above. */
+function medianLine(from: number, to: number): [number, number][] {
+  const xs = [...pieces(from, to).map(([x]) => x), to];
+  return [...xs.map((x): [number, number] => [x, medianAt(1, x)]), ...xs.reverse().map((x): [number, number] => [x, medianAt(-1, x)])];
+}
+
+/** The median in pieces that are each flat: paved round the bus station and Entrance C, planted elsewhere. */
+function medians(): { outline: [number, number][]; soil: boolean }[] {
+  const [south, north] = ROAD.x;
+  return [
+    { outline: [...ISLAND, [south, medianAt(1, south)], [south, medianAt(-1, south)]], soil: true },
+    { outline: medianLine(south, south + RAMP_M), soil: true },
+    { outline: medianLine(south + RAMP_M, GAP[0]), soil: false },
+    { outline: medianLine(GAP[1], -122), soil: false },
+    { outline: medianLine(-122, north - RAMP_M), soil: true },
+    { outline: medianLine(north - RAMP_M, north), soil: true },
+  ];
+}
+
+/** Concrete pieces in a row beside the bus lane, their upper edge yellow. */
+function barriers(s: Solid, side: Side): void {
+  for (const [from, to] of without(BARRIER.x, [GAP])) {
+    const count = Math.round((to - from) / BARRIER.piece);
+    for (let i = 0; i < count; i++) {
+      const [a, b] = [from + i * BARRIER.piece + 0.02, from + (i + 1) * BARRIER.piece - 0.02];
+      const at = (x: number, out: number, up: number): P3 => [x, roadY(x) + up, medianAt(side, x) + side * BARRIER.out + out];
+      for (const out of [-1, 1]) {
+        const [c, d] = out > 0 ? [a, b] : [b, a];
+        s.quad(at(c, out * 0.25, 0), at(d, out * 0.25, 0), at(d, out * 0.13, 0.58), at(c, out * 0.13, 0.58), '#9A9891');
+        s.quad(at(c, out * 0.13, 0.58), at(d, out * 0.13, 0.58), at(d, 0, BARRIER.high), at(c, 0, BARRIER.high), '#D9A824');
+      }
+    }
+  }
+}
+
+/** Low troughs with plants between the lanes and the cycle lane. */
+function planters(s: Solid, side: Side): void {
+  for (const [from, to] of without(PLANTERS.x, [[GAP[0] - 4, GAP[1] + 4]])) {
+    for (let x = from; x + PLANTERS.piece <= to; x += PLANTERS.piece) {
+      const z = kerbAt(side, x) - side * PLANTERS.in;
+      const [a, b] = [x, x + PLANTERS.piece - 0.6];
+      const y = roadY(x);
+      s.block([[a, y + 0.42, z + 0.24], [b, y + 0.42, z + 0.24], [b, y + 0.42, z - 0.24], [a, y + 0.42, z - 0.24]], y, '#C9C7BF');
+      s.quad([a, y + 0.42, z + 0.2], [b, y + 0.42, z + 0.2], [b - 0.1, y + 0.72, z], [a + 0.1, y + 0.72, z], '#55743A');
+      s.quad([b, y + 0.42, z - 0.2], [a, y + 0.42, z - 0.2], [a + 0.1, y + 0.72, z], [b - 0.1, y + 0.72, z], '#4A6632');
+    }
+  }
+}
+
+/** The stone hut without windows in the hedge, north of Entrance C. */
+const HUT = { x: [-106, -99], z: [-1.75, 0.95], high: 4 } as const;
+
+/** What stands up from the decks: kerbs, barriers, planters, hedges, the hut. */
+export function thamrinSolids(s: Solid): void {
+  const [south, north] = ROAD.x;
+  for (const side of SIDES) {
+    for (const [a, b] of pieces(south, north)) {
+      const [c, d] = side < 0 ? [a, b] : [b, a];
+      const at = (x: number, y: number): P3 => [x, y, kerbAt(side, x)];
+      s.quad(at(c, roadY(c)), at(d, roadY(d)), at(d, pavementY(d)), at(c, pavementY(c)), STONE);
+    }
+    barriers(s, side);
+    planters(s, side);
+  }
+  kerb(s, [...ISLAND, ...medianLine(south, GAP[0])], -0.05, medianY);
+  kerb(s, medianLine(GAP[1], north), -0.05, medianY);
+  for (const [a, b] of [[-120, HUT.x[0] - 0.3], [HUT.x[1] + 0.3, north - RAMP_M]] as const) hedge(s, a, b, (x) => medianAt(-1, x) + 0.35, (x) => medianAt(1, x) - 0.35, MEDIAN_Y, 1);
+  const { x, z, high } = HUT;
+  s.box([x[0], MEDIAN_Y, z[0]], [x[1], MEDIAN_Y + high - 0.25, z[1]], '#8B8983')
+    .box([x[0] - 0.15, MEDIAN_Y + high - 0.25, z[0] - 0.15], [x[1] + 0.15, MEDIAN_Y + high, z[1] + 0.15], '#A3A19A')
+    .box([x[0] + 2.6, MEDIAN_Y, z[1]], [x[0] + 4.4, MEDIAN_Y + 2.3, z[1] + 0.03], '#5E6469');
+}
+
+/** Low plants on the island south of the bus station: where each stands, and its colour. */
+export function islandPlants(): { at: P3; color: string }[] {
+  const colors = ['#7E8F73', '#6B2F38', '#8B9A45'] as const;
+  const out: { at: P3; color: string }[] = [];
+  const line = [...ISLAND, [ROAD.x[0], medianAt(1, ROAD.x[0])], [ROAD.x[0], medianAt(-1, ROAD.x[0])]] as const;
+  for (let x = -323; x < ROAD.x[0]; x += 1.05) {
+    // The two edges of the island at this x; it has no more, its corners go round.
+    const edges = line.flatMap(([ax, az], i) => {
+      const [bx, bz] = line[(i + 1) % line.length]!;
+      return ax > x !== bx > x ? [az + ((bz - az) * (x - ax)) / (bx - ax)] : [];
+    });
+    const [west, east] = [Math.min(...edges) + 0.7, Math.max(...edges) - 0.7];
+    for (let z = west; z <= east; z += 1.05) out.push({ at: [x, medianY(x), z], color: colors[x < -316 ? 0 : z < -0.4 ? 1 : 2]! });
+  }
+  return out;
+}
