@@ -2,8 +2,10 @@ import { Color, Group, InstancedMesh, MathUtils, MeshStandardMaterial, Mesh, Sha
 import { mulberry32 } from '../crowd/crowdMath';
 import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { nextFrame } from '../scene/warmUp';
+import { busStation } from './busStation';
+import { entranceHouses } from './entranceHouses';
 import { flowers, island, ISLAND_Y, POND, water } from './fountain';
-import { carSignal, kerb, lantern, medianStop, roadLamp, rounded, shelter, STONE, walkSignal } from './furniture';
+import { carSignal, kerb, lantern, roadLamp, rounded, shelter, STONE, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { placing, Solid, solidMaterial, type P3 } from './solid';
 import { bush, palm, roundTree } from './trees';
@@ -106,11 +108,13 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
   median(-186.8, north, 0.9, 0, top);
   median(-309, -271, 2.1, -0.5, 0.24);
 
-  await nextFrame();
-  const stop = medianStop(-258, -200, top);
-  solid.put(stop.solid, [0, 0, 0]);
-  glass.put(stop.glass, [0, 0, 0]);
-  for (const [x, y, z0] of stop.lamps) glowing.push({ at: [x, y + POOL_LIFT, z0], radius: 4, pool: true, color: LANTERN_COLOR, power: 0.5 });
+  for (const make of [() => busStation(top), entranceHouses]) {
+    await nextFrame();
+    const made = make();
+    solid.put(made.solid, [0, 0, 0]);
+    glass.put(made.glass, [0, 0, 0]);
+    for (const [x, y, z0] of made.lamps) glowing.push({ at: [x, y + POOL_LIFT, z0], radius: 4, pool: true, color: LANTERN_COLOR, power: 0.5 });
+  }
 
   await nextFrame();
   const side = shelter();
