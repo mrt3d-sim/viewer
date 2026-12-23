@@ -18,8 +18,8 @@ const ENTRANCE_Y = 0.8;
 const PAVEMENT_Z = 22;
 /** Between the modelled pavements and entrances, on the west and on the east: from x to x, and how far from the middle of the road where an entrance lies along it. */
 const PAVEMENTS: readonly { side: 1 | -1; x: readonly (readonly [number, number, number?])[] }[] = [
-  { side: -1, x: [[-262, -248], [-195, 22], [76, 150]] },
-  { side: 1, x: [[-262, -186.8], [-173.5, -111.6], [-111.6, -64.56, 19.24], [-50.76, -24, 19.86], [-24, 55.04], [63.52, 87.6, 18.68], [87.6, 150]] },
+  { side: -1, x: [[-262, -180.8], [-127.8, 22], [76, 150]] },
+  { side: 1, x: [[-262, -92.4], [-92.4, -64.56, 19.24], [-50.76, -24, 19.86], [-24, 55.04], [63.52, 87.6, 18.68], [87.6, 150]] },
 ];
 /** At the ends of our road the asphalt of the map is this much wider on either side. */
 const WIDER_M = 1.8;
@@ -27,9 +27,10 @@ const PAVING = '#75736B';
 const ASPHALT = '#3C3D40';
 const TACTILE = '#E3BC55';
 
-/** The planted strips: along the middle of our road, and between its end and the pond. */
+/** The planted strips: along the middle of our road, on both sides of Entrance C, and between its end and the pond. */
 const HEDGES = [
-  { x: [-185.4, 149], z: 0, y: ROAD.y + 0.18 },
+  { x: [-185.4, -152], z: 0, y: ROAD.y + 0.18 },
+  { x: [-121.5, 149], z: 0, y: ROAD.y + 0.18 },
   { x: [-306.5, -273.5], z: -1.4, y: 0.2 },
   { x: [-306.5, -273.5], z: 0.4, y: 0.2 },
 ] as const;
@@ -105,7 +106,8 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
     }
   };
   median(-264.5, -191.2, 3.1, 0, top);
-  median(-186.8, north, 0.9, 0, top);
+  median(-186.8, -149.3, 0.9, 0, top);
+  median(-123, north, 0.9, 0, top);
   median(-309, -271, 2.1, -0.5, 0.24);
 
   for (const make of [() => busStation(top), entranceHouses]) {
@@ -179,7 +181,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     glowing.push({ at: [x, y + POOL_LIFT, z], radius: 6, pool: true, color: LANTERN_COLOR, power: 0.3 });
   }
   // The entrances have lamps of their own under their roofs; at night their light falls out on the pavement.
-  for (const [x, z, y, radius] of [[-239, -22.4, PAVEMENT_Y, 6.5], [-234, -22.4, ENTRANCE_Y, 4], [33.6, -47.5, PAVEMENT_Y, 6], [63.2, -47.5, PAVEMENT_Y, 6], [33.6, -43, ENTRANCE_Y, 3.2], [63.2, -43, ENTRANCE_Y, 3.2]] as const) {
+  for (const [x, z, y, radius] of [[-171.8, -22.4, PAVEMENT_Y, 6.5], [-166.8, -22.4, ENTRANCE_Y, 4], [33.6, -47.5, PAVEMENT_Y, 6], [63.2, -47.5, PAVEMENT_Y, 6], [33.6, -43, ENTRANCE_Y, 3.2], [63.2, -43, ENTRANCE_Y, 3.2]] as const) {
     glowing.push({ at: [x, y + POOL_LIFT, z], radius, pool: true, color: '#FFF0DA', power: 0.34 });
   }
   const pond = water(light);
@@ -196,7 +198,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     list.map(([x, z]) => placing(x! / 10, groundAt(x! / 10, z! / 10) - 0.05, z! / 10, rand() * 360, low + rand() * (high - low)));
   const shade = (): Color => new Color().setScalar(0.85 + rand() * 0.3);
   // The sun throws shadows only round the entrances (Lighting.tsx); farther trees throw none and need fewer leaves.
-  const byEntrance = ([x, z]: number[]): boolean => Math.min(Math.hypot(x! / 10 + 222, z! / 10 + 22), Math.hypot(x! / 10 - 48, z! / 10 + 40)) < 110;
+  const byEntrance = ([x, z]: number[]): boolean => Math.min(Math.hypot(x! / 10 + 155, z! / 10 + 22), Math.hypot(x! / 10 - 48, z! / 10 + 40)) < 110;
   const trees = tuples(street.trees, 2);
   const [near, far] = [trees.filter(byEntrance), trees.filter((t) => !byEntrance(t))];
 
