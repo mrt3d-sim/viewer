@@ -14,6 +14,7 @@ import { useReducedMotion } from './useReducedMotion';
 import { createPlaceholderAssets } from './Placeholders';
 import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
+import { SUMMARY_ID } from '../text/StationText';
 import { useTheme } from '../theme/theme';
 import { furnitureLike, nextFrame, programsReady, startPrograms } from './warmUp';
 
@@ -186,6 +187,7 @@ export function StationCanvas({ fixedDpr, open, children, ...station }: StationC
       }}
       role="img"
       aria-label={t('scene.label')}
+      aria-describedby={SUMMARY_ID}
     >
       {/* NFR-01 at Retina density (decision 78); after 3 up/down swings it settles at dpr 1. Loading would count as slow frames. */}
       {open && fixedDpr === undefined ? (

@@ -98,6 +98,22 @@ describe('Popups', () => {
     expect(screen.queryAllByRole('heading')).toHaveLength(0);
   });
 
+  it('gives the focus back when it closes under it, and leaves it alone when it is elsewhere', () => {
+    const { selection } = mount();
+    const row = screen.getByText('en');
+    const open = () => act(() => selection.dispatch({ type: 'open', target: { kind: 'train', id: 'TS-07' } }));
+    act(() => row.focus());
+    open();
+    act(() => screen.getByRole('button', { name: 'Tutup' }).focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+    expect(row).toHaveFocus();
+    open();
+    act(() => row.blur());
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryAllByRole('heading')).toHaveLength(0);
+    expect(document.body).toHaveFocus();
+  });
+
   it('a platform opens no popover: its figures live in the station panel', () => {
     const { selection } = mount();
     act(() => selection.dispatch({ type: 'open', target: { kind: 'platform', track: 1 } }));

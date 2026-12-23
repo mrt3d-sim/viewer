@@ -1,4 +1,5 @@
 import { RotateCw, TriangleAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 
 interface Props {
@@ -6,9 +7,11 @@ interface Props {
   bodyKey: MessageKey;
   /** What the button does; without it the page is loaded again. */
   onRetry?: () => void;
+  /** Another way out, beside the button. */
+  children?: ReactNode;
 }
 
-export function ErrorPanel({ titleKey, bodyKey, onRetry }: Props) {
+export function ErrorPanel({ titleKey, bodyKey, onRetry, children }: Props) {
   const { t } = useI18n();
   return (
     <div className="error-panel" role="alert">
@@ -19,6 +22,7 @@ export function ErrorPanel({ titleKey, bodyKey, onRetry }: Props) {
         <RotateCw size={16} aria-hidden="true" />
         {t(onRetry ? 'error.retry' : 'error.reload')}
       </button>
+      {children}
     </div>
   );
 }
