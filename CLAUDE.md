@@ -62,7 +62,8 @@ At a quiet hour the live build plays the same recording instead of the stream (`
 - UI copy Bahasa Indonesia first, English toggle, no hard-coded UI text (NFR-09).
 - Severity and status never by color alone (NFR-22). Visual tokens from `../platform/docs/DESIGN.md`.
 - Go and Rust never in frontend; one framework only.
-- Conventional Commits, no `Co-Authored-By`, push to `main`.
+- Conventional Commits, no `Co-Authored-By`.
+- Changes reach `main` by a pull request (owner, 2026-12-24), which replaces "push to `main`" in older rules: one branch per topic; `gh pr create --assignee @me` with what, why, evidence and before/after; an independent reviewer agent comments and its findings are mended; with green CI a merge commit, then the branch is deleted. Small useful PRs, never a force-push; on conflicts merge `main` into the branch.
 - Run `bash ../platform/scripts/check-secrets.sh .` before every commit.
 - No manual Blender work; assets are rebuilt by script in `assets`.
 
