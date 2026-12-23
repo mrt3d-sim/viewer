@@ -1,5 +1,6 @@
 import { CircleHelp, Home, LayoutGrid, Minus, Orbit, Plus, RotateCcw, RotateCw, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useLessMotion } from '../a11y/motion';
 import type { CameraCommand } from '../camera/nudge';
 import type { CameraPose, PresetId } from '../camera/presets';
 import type { AppConfig } from '../config';
@@ -13,10 +14,6 @@ import { ReportLink } from './ReportLink';
 import { setShortcuts, useShortcutsOn } from './shortcuts';
 import { activeIncidentView, dockedTrainView, MAIN_VIEWS } from './views';
 import { ViewsMenu } from './ViewsMenu';
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 interface ToolProps {
   icon: LucideIcon;
@@ -113,7 +110,11 @@ export function CameraToolbar({
   const closeSheet = useCallback(() => setSheet(false), []);
   useDismiss(views, closeViews, viewsRoot, viewsButton);
   useDismiss(sheet, closeSheet, sheetRoot, sheetButton, sheetReturn);
-  const reduced = prefersReducedMotion();
+  const reduced = useLessMotion();
+  // Also while it turns: the choice is made beside it.
+  useEffect(() => {
+    if (reduced && orbiting) command({ type: 'orbit', on: false });
+  }, [reduced, orbiting, command]);
   /** `I` with no incident to show: said for a moment beside the toolbar instead of doing nothing. */
   const [noIncident, setNoIncident] = useState(false);
   useEffect(() => {

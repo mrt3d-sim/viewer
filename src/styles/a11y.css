@@ -1,0 +1,59 @@
+/*
+ * MRT3D Sim — what the accessibility panel of web, viewer and dashboard changes (docs/DESIGN.md, "Accessibility choices").
+ * Copied verbatim beside tokens.css and loaded after it. Each choice is an attribute of <html>, which the head script sets from the
+ * cookie mrt3d_prefs, and for contrast and motion also when the system asks for it.
+ * Contrast of the pairs below: design/contrast.py, at least 7:1 for text.
+ */
+
+/* The type scale is in rem; space stays, so that more text fits. */
+:root[data-text="large"] { font-size: 118.75%; }
+:root[data-text="larger"] { font-size: 137.5%; }
+
+@supports (color: light-dark(#000, #fff)) {
+  :root[data-contrast="more"] {
+    --page: light-dark(#FFFFFF, #000000);
+    --plot: light-dark(#FFFFFF, #000000);
+    --bg: light-dark(#FFFFFF, #000000);
+    --surface: light-dark(#FFFFFF, #000000);
+    --surface-2: light-dark(#F2F4F3, #101514);
+    --surface-hud: light-dark(#FFFFFF, #000000);
+    --grid: light-dark(#76827E, #7E8D89);
+    --text: light-dark(#000000, #FFFFFF);
+    --text-muted: light-dark(#1E2625, #E5ECE9);
+    --border-control: light-dark(#1E2625, #E5ECE9);
+    --accent: light-dark(#00474D, #8FE6EA);
+    --on-accent: light-dark(#FFFFFF, #000000);
+    --accent-soft: light-dark(#E3F3F3, #0E2A2C);
+    --focus: light-dark(#00474D, #8FE6EA);
+    --ok-text: light-dark(#0D4A1E, #A9EBBD);
+    --warn-text: light-dark(#663400, #FFD3A3);
+    --crit-signal: light-dark(#A01D17, #FF6A5D);
+    --crit-text: light-dark(#7D140F, #FFC4BD);
+    --info-text: light-dark(#173A70, #CBDCFB);
+    --neutral-text: light-dark(#1E2625, #E5ECE9);
+    --series-1: light-dark(#4146A8, #878CF1);
+    --heat-3: light-dark(#9DADA7, #465651);
+    --heat-4: light-dark(#475650, #8FA29C);
+    --disclaimer-text: light-dark(#000000, #FFFFFF);
+    --disclaimer-muted: light-dark(#1E2625, #E5ECE9);
+  }
+}
+
+/* Beside the rules that the apps have for prefers-reduced-motion. */
+:root[data-motion="less"] { --dur-fast: 0ms; --dur-base: 0ms; --dur-slow: 0ms; --cam-preset: 200ms; --cam-flyin: 200ms; scroll-behavior: auto; }
+:root[data-motion="less"] *,
+:root[data-motion="less"] *::before,
+:root[data-motion="less"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-links="underline"] a:any-link { text-decoration: underline !important; text-underline-offset: 0.15em; }
+
+:root[data-focus="strong"] :focus-visible {
+  outline: 4px solid var(--focus) !important;
+  /* An element that is cut off at its edge sets --focus-offset: -4px. */
+  outline-offset: var(--focus-offset, 2px) !important;
+}

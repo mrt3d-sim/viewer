@@ -1315,6 +1315,120 @@ kbd {
   font-weight: 600;
 }
 
+/* ---------- text view: the station in words instead of the 3D view, between the header and the disclaimer ---------- */
+.text-view {
+  position: absolute;
+  inset: var(--hud-top-h, 52px) 0 var(--disclaimer-h, 32px);
+  box-sizing: border-box;
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: var(--page);
+}
+
+.text-view > * {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.text-view :is(h1, h2) {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.text-view h1 {
+  margin-top: 0;
+  font-size: var(--text-lg);
+}
+
+.text-view :is(p, ul) {
+  margin: 0;
+}
+
+.text-view ul {
+  padding-left: var(--space-5);
+}
+
+.text-view li + li {
+  margin-top: var(--space-1);
+}
+
+.text-view .btn-small[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.text-view .replay-bar {
+  position: static;
+  margin-bottom: var(--space-4);
+}
+
+.error-panel-text {
+  height: 36px;
+  margin-left: var(--space-2);
+}
+
+/* ---------- accessibility panel: the switches and the row of buttons are those of the help sheet ---------- */
+.menu.a11y-menu {
+  width: 320px;
+  max-width: calc(100vw - 2 * var(--space-3));
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+  padding: var(--space-3) var(--space-4) var(--space-3);
+  overflow-y: auto;
+  cursor: auto;
+}
+
+.a11y-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.a11y-sizes > legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.a11y-sizes > label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.a11y-sizes input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.shortcut-switch[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.a11y-menu .menu-hint {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border-top: 0;
+}
+
+.a11y-menu .help-actions {
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: 0;
+}
+
+.a11y-menu .help-actions > a {
+  color: inherit;
+}
+
 /* ---------- recording or real time: one bar at the top of the scene, everything else there goes under it ---------- */
 :root {
   --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
@@ -3204,15 +3318,13 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .popup-card,
-  .toast {
-    animation: popup-fade-in var(--dur-slow) linear;
-  }
+/* The attribute is there too when the system asks for it (public/head.js). */
+:root[data-motion='less'] :is(.popup-card, .toast) {
+  animation: popup-fade-in var(--dur-slow) linear;
+}
 
-  .popup-row dd[data-changed='true'] {
-    animation: none;
-    text-decoration: underline 2px var(--accent);
-    text-underline-offset: 3px;
-  }
+:root[data-motion='less'] .popup-row dd[data-changed='true'] {
+  animation: none;
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 3px;
 }
