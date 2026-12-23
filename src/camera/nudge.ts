@@ -63,7 +63,7 @@ export function framePose(center: Vec3, from: CameraPose): CameraPose {
 /** Turn off a facility's front, so that a stair runs up and away from its popover, which opens to the upper right. */
 const LEAN = (35 * Math.PI) / 180;
 
-/** Leaning the other way keeps GATE-1, on the concourse above, off the line to STR-P1's foot (batch 2 review). */
+/** Leaning the other way keeps ESC-P1, which stands beside it, from hiding the steps of STR-P1. */
 const LEAN_OTHER_WAY: ReadonlySet<StationFacilityId> = new Set(['STR-P1']);
 
 /**

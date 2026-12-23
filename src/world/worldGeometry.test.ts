@@ -7,8 +7,8 @@ import { blockGeometry, corners, flatGeometry } from './worldGeometry';
 
 const ROAD: Rect = { x: [-262, 150], z: [-10, 10] };
 const PAVEMENTS: Rect[] = [
-  { x: [-248, -195], z: [10, 32] },
-  { x: [22, 76], z: [10, 52] },
+  { x: [-248, -195], z: [-32, -10] },
+  { x: [22, 76], z: [-52, -10] },
 ];
 const OPENINGS: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
 

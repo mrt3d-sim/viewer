@@ -39,25 +39,25 @@ const pairs: [string, CameraPose, CameraPose][] = [
 describe('presets', () => {
   it('holds the layout v2 report and owner review v2 poses', () => {
     expect(PRESETS).toEqual({
-      overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
-      'floor-street': { eye: [-290, 60, 60], target: [-190, 18, 5] },
-      'floor-concourse': { eye: [-86, 50, 39], target: [-22, 8, 0] },
-      'floor-platform': { eye: [-70, 40, 26], target: [-22, 0, 0] },
-      concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
+      overview: { eye: [-150, 60, -55], target: [-56.8, 6, 0] },
+      'floor-street': { eye: [-290, 60, -60], target: [-190, 18, -5] },
+      'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
+      'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
+      concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
       platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
-      paid: { eye: [-50.5, 9.8, -9.0], target: [-44.3, 8.5, -3] },
-      'ent-a': { eye: [-200, 9.6, 21], target: [-221, 12, 22] },
-      'ent-b': { eye: [57, 9.6, 12], target: [63.22, 12, 30] },
-      'ent-c': { eye: [-181, 9.8, 1.5], target: [-185.3, 11.5, -20] },
-      'ent-d': { eye: [-74, 10.2, -21.74], target: [-100, 12.5, -21.5] },
-      'ent-e': { eye: [-57.4, 9.6, -21.6], target: [-30, 11.6, -22.2] },
-      'ent-f': { eye: [56, 9.8, -20.0], target: [80, 12.2, -20.35] },
+      paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
+      'ent-a': { eye: [-200, 9.6, -21], target: [-221, 12, -22] },
+      'ent-b': { eye: [57, 9.6, -12], target: [63.22, 12, -30] },
+      'ent-c': { eye: [-181, 9.8, -1.5], target: [-185.3, 11.5, 20] },
+      'ent-d': { eye: [-74, 10.2, 21.74], target: [-100, 12.5, 21.5] },
+      'ent-e': { eye: [-57.4, 9.6, 21.6], target: [-30, 11.6, 22.2] },
+      'ent-f': { eye: [56, 9.8, 20.0], target: [80, 12.2, 20.35] },
       scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
       incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
       benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
       lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
-      'street-a': { eye: [-246, 20.5, 16], target: [-232, 18.6, 22.4] },
-      'street-b': { eye: [24, 20.5, 60], target: [36, 18.6, 46.5] },
+      'street-a': { eye: [-246, 20.5, -16], target: [-232, 18.6, -22.4] },
+      'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
       'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
       'arrival-1': { eye: [70, 1.9, -5.8], target: [40, 1.6, -3.6] },
@@ -102,9 +102,9 @@ describe('streetAt', () => {
     ['the same on an upright phone', presetPose('street-b', true), true],
     ['overview', overview, false],
     ['fly-in start', FLY_IN_START, false],
-    ['entrance A from above', { eye: [-240, 31, 19], target: a.target }, false],
+    ['entrance A from above', { eye: [-240, 31, -19], target: a.target }, false],
     ['the pavement with the view on something far away', { eye: a.eye, target: overview.target }, false],
-    ['an eye in the ground', { eye: [-246, 18, 16], target: a.target }, false],
+    ['an eye in the ground', { eye: [-246, 18, -16], target: a.target }, false],
     ['above the box mid-way', { eye: [-100, 20, 0], target: [-90, 19, 0] }, false],
     ['entrance A passage below the street', PRESETS['ent-a'], false],
   ] as [string, CameraPose, boolean][])('%s', (_, pose, street) => {
@@ -122,8 +122,8 @@ describe('inStation', () => {
     ['platform preset', platform.eye, true],
     ['overview', overview.eye, false],
     ['fly-in start', FLY_IN_START.eye, false],
-    ['entrance A passage', [-221, 9.6, 21], true],
-    ['entrance C link, inside the box', [-180, 9.6, 1.5], true],
+    ['entrance A passage', [-221, 9.6, -21], true],
+    ['entrance C link, inside the box', [-180, 9.6, -1.5], true],
     ['paid view, in the B1 ceiling', [0, 14, 9], false],
     ['scissors view', [-150, 3.2, -1], true],
     ['trackside', [0, 1, -9], true],
@@ -134,7 +134,7 @@ describe('inStation', () => {
     ['end of the platform level', [140, 1, 0], true],
     ['south end of the platform level', [-255, 1, 0], true],
     ['beyond the north end of the concourse', [70, 9, 0], false],
-    ['back of house on the concourse level', [-100, 9, -5], false],
+    ['back of house on the concourse level', [-100, 9, 5], false],
     ['in the slab', [0, 6, 0], false],
     ['in the roof', [0, 14, 0], false],
     ['under the trackbed', [0, -3, 8], false],
@@ -223,7 +223,7 @@ describe('flightPath', () => {
     const bad: string[] = [];
     for (const x of [-220, -120, -14, 12, 70]) {
       for (const y of [1, 4.8, 6.2, 9, 12.3, 13, 17, 25]) {
-        for (const z of [-25, -12, 0, 2.5, 16, 25]) {
+        for (const z of [-25, -16, -2.5, 0, 12, 25]) {
           for (const [id, to] of Object.entries(PRESETS)) {
             const eye: Vec3 = [x, y, z];
             const path = flightPath({ eye, target: [0, 2, 0] }, to);

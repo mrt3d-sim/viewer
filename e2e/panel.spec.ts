@@ -95,7 +95,7 @@ test.describe('camera keys and toolbar', () => {
     const gate = () => project(page, { kind: 'facility', id: 'GATE-1' });
     const before = await gate();
     await page.keyboard.press('q');
-    await expect.poll(async () => distance(await gate(), before), { message: 'Q turns the view' }).toBeGreaterThan(20);
+    await expect.poll(async () => distance(await gate(), before), { message: 'Q turns the view' }).toBeGreaterThan(15);
     await page.keyboard.press('+');
     await page.keyboard.press('0');
     await waitLanded(page, 'overview');

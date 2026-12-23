@@ -201,8 +201,8 @@ describe('createCutaway', () => {
     // One triangle of the well railing over STR-C2, then one of that stair's handrail head.
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute([
-      32.34, 19.1, 22, 32.34, 19.1, 40, 32.32, 19.06, 22,
-      32.57, 18.9, 41.3, 32.57, 18.9, 41.5, 32.55, 18.86, 41.5,
+      32.34, 19.1, -22, 32.34, 19.1, -40, 32.32, 19.06, -22,
+      32.57, 18.9, -41.3, 32.57, 18.9, -41.5, 32.55, 18.86, -41.5,
     ], 3));
     geometry.setIndex([0, 1, 2, 3, 4, 5]);
     const mesh = new Mesh(geometry, new MeshStandardMaterial());

@@ -44,8 +44,8 @@ function setOpacity(group: Group, opacity: number): void {
 }
 
 /**
- * The streets round the station (`?world=1`): roads, pavements, the round pond and plain blocks from OpenStreetMap, mirrored
- * as our station is. Drawn only with the street, so never in a room, in the cutaway or on another floor.
+ * The streets round the station (`?world=1`): roads, pavements, the round pond and plain blocks from OpenStreetMap. Drawn
+ * only with the street, so never in a room, in the cutaway or on another floor.
  */
 export function World({ onShow }: { onShow(shown: boolean): void }) {
   const get = useThree((s) => s.get);

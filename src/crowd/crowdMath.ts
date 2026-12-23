@@ -6,7 +6,9 @@ import {
   inRect,
   PASSAGES,
   PLATFORM_OBSTACLES,
+  PLATFORM_Y,
   WHEELCHAIR_RECTS,
+  WHEELCHAIRS,
   type Rect,
   type Track,
 } from '../scene/layout';
@@ -95,10 +97,11 @@ const clearOfEyes = (concourse: boolean) => (x: number, z: number): boolean =>
 const clearOfPlatformEyes = clearOfEyes(false);
 const clearOfConcourseEyes = clearOfEyes(true);
 
-const PLATFORM_BLOCKED = [...PLATFORM_OBSTACLES, ...WHEELCHAIR_RECTS];
+const wheelchairsOn = (floorY: number): Rect[] => WHEELCHAIR_RECTS.filter((_, i) => WHEELCHAIRS[i]!.position[1] === floorY);
+const PLATFORM_BLOCKED = [...PLATFORM_OBSTACLES, ...wheelchairsOn(PLATFORM_Y)];
 
 /**
- * CROWD_MAX (x, z) pairs on the track's platform half, clear of PLATFORM_OBSTACLES and the wheelchairs; stratified
+ * CROWD_MAX (x, z) pairs on the track's platform half, clear of PLATFORM_OBSTACLES and the wheelchairs there; stratified
  * by x then shuffled so any prefix covers the platform evenly.
  */
 export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
@@ -124,7 +127,7 @@ export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
 
 /** Public concourse and passages: where concourse figures may stand. */
 export const CONCOURSE_WALKABLE: readonly Rect[] = [...CONCOURSE_PUBLIC, ...Object.values(PASSAGES).flat()];
-const CONCOURSE_BLOCKED = [...CONCOURSE_OBSTACLES, ...WHEELCHAIR_RECTS];
+const CONCOURSE_BLOCKED = [...CONCOURSE_OBSTACLES, ...wheelchairsOn(CONCOURSE_Y)];
 
 /**
  * CONCOURSE_CROWD (x, z) pairs over CONCOURSE_WALKABLE (area-weighted), WALL_CLEAR from every rect edge, clear of

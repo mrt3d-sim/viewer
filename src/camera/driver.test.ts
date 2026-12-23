@@ -364,7 +364,7 @@ describe('a street view moved by hand', () => {
   });
 
   it('ends with a cut or a flight to another view, also one above the same entrance', () => {
-    const above: CameraPose = { eye: [-240, 30, 19], target: [-221, 13, 22] };
+    const above: CameraPose = { eye: [-240, 30, -19], target: [-221, 13, -22] };
     driver.cut(PRESETS['street-a']);
     driver.cut(above);
     expect(driver.cutaway).toBe(true);

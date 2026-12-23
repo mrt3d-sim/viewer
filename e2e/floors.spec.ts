@@ -31,7 +31,7 @@ type Floor = keyof typeof FLOOR_VIEW;
 
 const NOW = snapshotAt('07:06:00');
 const TRAIN: Target = { kind: 'train', id: NOW.trains.find((t) => t.state === 'boarding')!.id };
-/** On its roof, on track 1, where the concourse over it is bare floor. */
+/** On its roof, on track 1: from the view of the concourse, the edge of that floor lies in front of it. */
 const ROOF: Vec3 = [-8, 2.4, -6.6];
 const GATES: Target = { kind: 'facility', id: 'GATE-1' };
 

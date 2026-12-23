@@ -66,22 +66,22 @@ describe('pickVolume', () => {
     }
   });
 
-  it('turns ESC-C2 (−90°) so it rises along +Z inside its well', () => {
+  it('turns ESC-C2 (90°) so it rises along −Z inside its well', () => {
     const box = new Box3().setFromObject(volume('ESC-C2'));
-    expect(box.min.z).toBeCloseTo(19.5);
-    expect(box.max.z).toBeCloseTo(40.5);
+    expect(box.min.z).toBeCloseTo(-40.5);
+    expect(box.max.z).toBeCloseTo(-19.5);
     expect(box.min.x).toBeCloseTo(62.42);
     expect(box.max.x).toBeCloseTo(64.02);
     const down = (z: number) => hitYs('ESC-C2', [63.22, 30, z], [63.22, 0, z]);
-    expect(Math.max(...down(40))).toBeGreaterThan(16);
-    const low = down(20);
+    expect(Math.max(...down(-40))).toBeGreaterThan(16);
+    const low = down(-20);
     expect(low.length).toBeGreaterThan(0);
     expect(Math.max(...low)).toBeLessThan(11);
   });
 
   it.each([
-    ['ESC-P1', 'STR-P1', [-31.16, 5.1, -1.4]],
-    ['ESC-P2', 'STR-P2', [-3.38, 5.1, -1.4]],
+    ['STR-P1', 'ESC-P1', [-30.96, 4.5, 1]],
+    ['STR-P2', 'ESC-P2', [-3.18, 4.5, 1]],
   ] as [StationFacilityId, StationFacilityId, Vec3][])('from the overview, a ray to the steps of %s misses the air of %s', (id, other, steps) => {
     expect(hits(id, PRESETS.overview.eye, steps)).toBe(true);
     expect(hits(other, PRESETS.overview.eye, steps)).toBe(false);

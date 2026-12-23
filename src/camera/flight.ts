@@ -66,12 +66,12 @@ export function roomOf({ x, y, z }: Vector3): Room | null {
 }
 
 /**
- * Pavement round entrances A and B (assets handoff batch 3: A x −248…−195, z 10…32; B x 22…76, z 10…52, a margin
+ * Pavement round entrances A and B (A x −248…−195, z −32…−10; B x 22…76, z −52…−10, a margin
  * added) at pedestrian eye heights.
  */
 const STREET_AREAS: readonly Rect[] = [
-  { x: [-262, -185], z: [2, 45] },
-  { x: [12, 90], z: [2, 65] },
+  { x: [-262, -185], z: [-45, -2] },
+  { x: [12, 90], z: [-65, -2] },
 ];
 /** Pedestrian eye heights over the pavement, which lies 0.45 m under STREET_Y. Below SAFE_Y, where framed facilities and flights need the cutaway. */
 const STREET_EYE_Y: [number, number] = [STREET_Y + 0.7, STREET_Y + 3.5];

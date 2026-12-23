@@ -5,7 +5,7 @@ import { facilityRect, STREET_Y, WELLS, type Rect } from './layout';
 /** Under the pavement and the road, whose edges stand on it like kerbs. */
 export const GROUND_Y = STREET_Y - 0.8;
 /** The middle of the street model, how far the ground goes from there, and the share of that where it starts to fade into the horizon (assumption, by eye). */
-const CENTRE = { x: -86, z: 20 };
+const CENTRE = { x: -86, z: -20 };
 const REACH_M = 700;
 const FADE_FROM = 0.35;
 const FADE_PX = 128;

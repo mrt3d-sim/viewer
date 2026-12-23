@@ -38,12 +38,12 @@ describe('layout', () => {
 
   it('has the public concourse and the six entrance passages', () => {
     expect(CONCOURSE_PUBLIC).toEqual([
-      { x: [-207.52, -69.0], z: [2.5, 9.7] },
-      { x: [-207.52, -192.32], z: [1.25, 2.5] },
+      { x: [-207.52, -69.0], z: [-9.7, -2.5] },
+      { x: [-207.52, -192.32], z: [-2.5, -1.25] },
       { x: [-69.0, 68.96], z: [-9.7, 9.7] },
     ]);
     expect(Object.keys(PASSAGES)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
-    expect(PASSAGES.A[1]).toEqual({ x: [-236, -207.52], z: [19.86, 24.86] });
+    expect(PASSAGES.A[1]).toEqual({ x: [-236, -207.52], z: [-24.86, -19.86] });
     expect(PASSAGES.B).toHaveLength(5);
   });
 
@@ -60,14 +60,14 @@ describe('layout', () => {
     const g2 = gateCabinets('GATE-2');
     expect(g1).toHaveLength(9);
     expect(g2).toHaveLength(9);
-    expect(g1[0]!.position.z).toBeCloseTo(-3.56);
-    expect(g1.at(-1)!.position.z).toBeCloseTo(3.64);
-    expect(g2[0]!.position.toArray()).toEqual([45.6, 8, -3.6]);
+    expect(g1[0]!.position.z).toBeCloseTo(-3.6);
+    expect(g1.at(-1)!.position.z).toBeCloseTo(3.6);
+    expect(g2[0]!.position.toArray()).toEqual([45.6, 8, -3.64]);
     expect(g2[0]!.yaw).toBe(Math.PI);
-    expect(g2.at(-1)!.position.z).toBeCloseTo(3.6);
+    expect(g2.at(-1)!.position.z).toBeCloseTo(3.56);
     for (const c of g1) expect([c.position.x, c.position.y, c.yaw]).toEqual([-44.3, 8, 0]);
-    expect(WIDE_GATES['GATE-1']).toEqual({ position: [-44.3, 8, -5.1], yaw: 0 });
-    expect(WIDE_GATES['GATE-2']).toEqual({ position: [45.6, 8, -5.1], yaw: Math.PI });
+    expect(WIDE_GATES['GATE-1']).toEqual({ position: [-44.3, 8, 5.1], yaw: 0 });
+    expect(WIDE_GATES['GATE-2']).toEqual({ position: [45.6, 8, 5.1], yaw: Math.PI });
   });
 
   it('has a hit box for every facility', () => {
@@ -80,13 +80,13 @@ describe('layout', () => {
 
   it('sizes hit boxes from the shell facility list, swapping X and Z when turned ±90°', () => {
     expect(FACILITY_BOXES['ESC-P1']).toEqual({ size: [17.5, 8, 1.6], centre: [-31.16, 4, -1.4] });
-    expect(FACILITY_BOXES['ESC-C1']).toEqual({ size: [21, 10, 1.6], centre: [-221, 13, 21.06] });
-    expect(FACILITY_BOXES['ESC-C2']).toEqual({ size: [1.6, 10, 21], centre: [63.22, 13, 30] });
-    expect(FACILITY_BOXES['STR-C2']).toEqual({ size: [2.4, 10, 21.6], centre: [33.64, 13, 30.8] });
+    expect(FACILITY_BOXES['ESC-C1']).toEqual({ size: [21, 10, 1.6], centre: [-221, 13, -21.06] });
+    expect(FACILITY_BOXES['ESC-C2']).toEqual({ size: [1.6, 10, 21], centre: [63.22, 13, -30] });
+    expect(FACILITY_BOXES['STR-C2']).toEqual({ size: [2.4, 10, 21.6], centre: [33.64, 13, -30.8] });
     expect(FACILITY_BOXES['STR-P3']).toEqual({ size: [17.1, 8, 2.4], centre: [32.67, 4, 0] });
     expect(FACILITY_BOXES['LFT-1']).toEqual({ size: [2, 11, 2], centre: [19.36, 5.5, 0] });
-    expect(FACILITY_BOXES['LFT-2']).toEqual({ size: [2, 13, 2], centre: [-59.24, 14.5, -22.16] });
-    expect(FACILITY_BOXES['GATE-1']).toEqual({ size: [3, 1.2, 10.2], centre: [-44.3, 8.6, -1.05] });
+    expect(FACILITY_BOXES['LFT-2']).toEqual({ size: [2, 13, 2], centre: [-59.24, 14.5, 22.16] });
+    expect(FACILITY_BOXES['GATE-1']).toEqual({ size: [3, 1.2, 10.2], centre: [-44.3, 8.6, 1.05] });
     expect(FACILITY_BOXES['PSD-2']).toEqual({ size: [120, 2.4, 0.3], centre: [0, 1.2, 4.875] });
   });
 
@@ -100,12 +100,12 @@ describe('layout', () => {
   it('tells the railings round voids and wells from the handrails inside them', () => {
     // dist/shell.glb: the void railing beside ESC-P1 and the well railing over STR-C2.
     expect(onOpeningRailing(-31, 9.1, -2.31)).toBe(true);
-    expect(onOpeningRailing(32.34, 19.1, 30)).toBe(true);
+    expect(onOpeningRailing(32.34, 19.1, -30)).toBe(true);
     // STR-P1's handrail at its head, STR-C2's at the street and its end post on the concourse, the paid-area fence.
     expect(onOpeningRailing(-22.5, 8.9, -0.07)).toBe(false);
-    expect(onOpeningRailing(32.57, 18.9, 41.5)).toBe(false);
-    expect(onOpeningRailing(32.57, 8.5, 19.71)).toBe(false);
-    expect(onOpeningRailing(0, 9.05, 6.74)).toBe(false);
+    expect(onOpeningRailing(32.57, 18.9, -41.5)).toBe(false);
+    expect(onOpeningRailing(32.57, 8.5, -19.71)).toBe(false);
+    expect(onOpeningRailing(0, 9.05, -6.74)).toBe(false);
   });
 
   it('places the v2 ambient props from placements.json', () => {
@@ -113,12 +113,12 @@ describe('layout', () => {
     expect(AMBIENT_PROPS.tvm).toHaveLength(6);
     expect(AMBIENT_PROPS.planter).toHaveLength(8);
     expect(AMBIENT_PROPS['waste-bin']).toHaveLength(8);
-    // Entrance B forecourt: planters 2.4 m apart against the north wall, bins by the neck.
+    // Entrance B forecourt: planters 2.4 m apart against the west wall, bins by the neck.
     expect(AMBIENT_PROPS.planter.slice(4).map((p) => p.position.map((v) => +v.toFixed(6)))).toEqual([
-      [40, 8, 25.28],
-      [42.4, 8, 25.28],
-      [54.8, 8, 25.28],
-      [57.2, 8, 25.28],
+      [40, 8, -25.28],
+      [42.4, 8, -25.28],
+      [54.8, 8, -25.28],
+      [57.2, 8, -25.28],
     ]);
     expect(AMBIENT_PROPS['crowd-wheelchair']).toHaveLength(6);
     for (const [id, poses] of Object.entries(AMBIENT_PROPS)) {

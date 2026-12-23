@@ -25,7 +25,7 @@ import { minuteOf, skyAt, type Sky } from './timeOfDay';
 const SHADOW_EXTENT = 80;
 const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3 };
 /** Outdoors the same shadow light is the sun, its 2048 map centred on the nearer entrance (research 08 D, decision 78). */
-const ENTRANCE_CENTRES = { a: [-222, 18, 22], b: [48, 18, 40] } as const;
+const ENTRANCE_CENTRES = { a: [-222, 18, -22], b: [48, 18, -40] } as const;
 const SUN_DISTANCE = 120;
 const SKY_RADIUS = 1500;
 const ENV_INTENSITY = 1.2;

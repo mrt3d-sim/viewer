@@ -15,10 +15,10 @@ outline. A line is x, z in tenths of a metre: the first corner, then the step fr
 
 ## How it was reduced
 
-1. **Our frame, mirrored.** North and east in metres from the platform centre (−6.19148, 106.82298), turned to the axis
-   (358.8°): x = north, z = **minus** east. Our station has east and west swapped, so the map is mirrored to fit it. When
-   the station is put right, make the file again with z = east.
-2. **Within 560 m** of the middle of the modelled street (x −86, z 20). Blocks up to 500 m.
+1. **Our frame.** North and east in metres from the platform centre (−6.19148, 106.82298), turned to the axis (358.8°):
+   x = north, z = east. The file was made with z = minus east, because our station had east and west swapped. When the station
+   was put right (2026-12-23), every z here got the other sign; nothing was taken from the map again.
+2. **Within 560 m** of the middle of the modelled street (x −86, z −20). Blocks up to 500 m.
 3. **Roads:** primary, secondary, tertiary, residential, living street, busway. Width: lanes × 3.3 m; without lanes 13 m
    primary, 8 m secondary and tertiary, 6 m residential, 5 m links and living streets, 3.6 m busway (`assumption`).
    Tunnels, service roads and footpaths are left out.

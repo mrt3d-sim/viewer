@@ -10,6 +10,7 @@ import {
   ENTRANCE_PEOPLE,
   FACILITY_BOXES,
   PLATFORM_OBSTACLES,
+  PLATFORM_Y,
   WHEELCHAIRS,
   WHEELCHAIR_RECTS,
   containsRect,
@@ -72,6 +73,8 @@ describe('crowdSlots', () => {
   });
 });
 
+const wheelchairsOn = (floorY: number): Rect[] => WHEELCHAIR_RECTS.filter((_, i) => WHEELCHAIRS[i]!.position[1] === floorY);
+
 /** Index of the first rect that a figure at (x, z) stands in (expanded by FIGURE_RADIUS), or -1. */
 function hit(rects: readonly Rect[], x: number, z: number): number {
   return rects.findIndex((r) => inRect(r, x, z, -FIGURE_RADIUS));
@@ -79,13 +82,14 @@ function hit(rects: readonly Rect[], x: number, z: number): number {
 
 describe('crowd slots stand clear (review focus 3)', () => {
   it('platform: every slot outside every obstacle and wheelchair, inside its half', () => {
+    expect(wheelchairsOn(PLATFORM_Y)).toHaveLength(2);
     for (const track of [1, 2] as const) {
       const a = crowdSlots(track);
       for (let i = 0; i < CROWD_MAX; i++) {
         const x = a[i * 2]!;
         const z = a[i * 2 + 1]!;
         expect(hit(PLATFORM_OBSTACLES, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
-        expect(hit(WHEELCHAIR_RECTS, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
+        expect(hit(wheelchairsOn(PLATFORM_Y), x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
       }
     }
   });
@@ -100,7 +104,7 @@ describe('crowd slots stand clear (review focus 3)', () => {
       const z = a[i * 2 + 1]!;
       expect(CONCOURSE_WALKABLE.some((r) => inRect(r, x, z, 0.5)), `slot ${i} at ${x}, ${z}`).toBe(true);
       expect(hit(CONCOURSE_OBSTACLES, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
-      expect(hit(WHEELCHAIR_RECTS, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
+      expect(hit(wheelchairsOn(CONCOURSE_Y), x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
       for (let j = 0; j < i; j++) expect(Math.hypot(a[j * 2]! - x, a[j * 2 + 1]! - z)).toBeGreaterThanOrEqual(0.7);
     }
   });
@@ -175,23 +179,23 @@ describe('people at Entrance A', () => {
     expect(at.length).toBeGreaterThanOrEqual(12);
     expect(at.length).toBeLessThanOrEqual(18);
     for (const [x, y, z] of at) {
-      // The threshold ends at x −236 (z 19.86 to 24.86); a tread is 0.35 m deep and 0.15 m high.
-      const over = z > 19.86 && z < 24.86;
+      // The threshold ends at x −236 (z −24.86 to −19.86); a tread is 0.35 m deep and 0.15 m high.
+      const over = z > -24.86 && z < -19.86;
       const tread = Math.ceil((-236 - x) / 0.35);
       expect(y, `${x}, ${z}`).toBeCloseTo(over && x > -236.7 ? 18 - 0.15 * Math.max(0, tread) : 17.55, 6);
-      expect(inRect({ x: [-248, -195], z: [10, 32] }, x, z, FIGURE_RADIUS), 'on the pavement').toBe(true);
+      expect(inRect({ x: [-248, -195], z: [-32, -10] }, x, z, FIGURE_RADIUS), 'on the pavement').toBe(true);
     }
   });
 
   it('are clear of each other, the walls, the handrails, the hedges and the stairs', () => {
     const rects: Rect[] = [
       // Glass walls and corner posts, then the handrails of the steps just inside them.
-      { x: [-236.7, -209.5], z: [19.76, 20.2] },
-      { x: [-236.7, -209.5], z: [24.5, 24.96] },
-      { x: [-246, -238.5], z: [13, 14] },
-      { x: [-246, -238.5], z: [30.6, 31.6] },
-      { x: [-234.5, -209], z: [25.6, 26.6] },
-      { x: [-231.5, -209.9], z: [20.26, 24.46] },
+      { x: [-236.7, -209.5], z: [-20.2, -19.76] },
+      { x: [-236.7, -209.5], z: [-24.96, -24.5] },
+      { x: [-246, -238.5], z: [-14, -13] },
+      { x: [-246, -238.5], z: [-31.6, -30.6] },
+      { x: [-234.5, -209], z: [-26.6, -25.6] },
+      { x: [-231.5, -209.9], z: [-24.46, -20.26] },
     ];
     at.forEach(([x, , z], i) => {
       for (const r of rects) expect(inRect(r, x, z, -0.25), `${x}, ${z}`).toBe(false);

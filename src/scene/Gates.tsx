@@ -39,8 +39,8 @@ export function Gates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) 
         w.position.set(...WIDE_GATES[gate].position);
         w.rotation.y = WIDE_GATES[gate].yaw;
         closeGateParts(w);
-        // The outer flap facing world −Z (the array end) closes no lane: local −Z (flap-b) unless turned by 180°.
-        const end = w.getObjectByName(Math.cos(WIDE_GATES[gate].yaw) > 0 ? 'ticket-gate-wide-flap-b' : 'ticket-gate-wide-flap-a');
+        // The outer flap facing world +Z (the array end) closes no lane: local +Z (flap-a) unless turned by 180°.
+        const end = w.getObjectByName(Math.cos(WIDE_GATES[gate].yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b');
         if (end) end.visible = false;
         return { gate, parts: [...cabinets, w] };
       }),

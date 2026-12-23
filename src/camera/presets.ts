@@ -36,26 +36,26 @@ export interface CameraPose {
  * looking at the crossing (shell.yaml track.scissors x_centre −128).
  */
 export const PRESETS: Record<PresetId, CameraPose> = {
-  overview: { eye: [-150, 60, 55], target: [-56.8, 6, 0] },
+  overview: { eye: [-150, 60, -55], target: [-56.8, 6, 0] },
   // One floor from above (VIEW-21), diagonally along the hall: across it the box would fill a fifth of the window's height.
-  'floor-street': { eye: [-290, 60, 60], target: [-190, 18, 5] },
-  'floor-concourse': { eye: [-86, 50, 39], target: [-22, 8, 0] },
-  'floor-platform': { eye: [-70, 40, 26], target: [-22, 0, 0] },
-  concourse: { eye: [-20, 11, 5], target: [-44.3, 8.5, -1] },
+  'floor-street': { eye: [-290, 60, -60], target: [-190, 18, -5] },
+  'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
+  'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
+  concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
   platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
-  // Owner review v2 shot 14 (eye 0.5 m east, clear of the D/E connector's x range): the GATE-1 line and wide gate,
+  // Owner review v2 shot 14 (eye 0.5 m north, clear of the D/E connector's x range): the GATE-1 line and wide gate,
   // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
-  paid: { eye: [-50.5, 9.8, -9.0], target: [-44.3, 8.5, -3] },
-  'ent-a': { eye: [-200, 9.6, 21], target: [-221, 12, 22] },
-  'ent-b': { eye: [57, 9.6, 12], target: [63.22, 12, 30] },
-  // shell.yaml street_stairs C: x −185.3, foot at z −10.5, enclosed shaft against the west wall.
-  'ent-c': { eye: [-181, 9.8, 1.5], target: [-185.3, 11.5, -20] },
-  // shell.yaml D-strip z −24.24…−19.24 (5.0 m): inside the strip, beside ESC-C3's foot.
-  'ent-d': { eye: [-74, 10.2, -21.74], target: [-100, 12.5, -21.5] },
+  paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
+  'ent-a': { eye: [-200, 9.6, -21], target: [-221, 12, -22] },
+  'ent-b': { eye: [57, 9.6, -12], target: [63.22, 12, -30] },
+  // Street stair of Entrance C: x −185.3, foot at z 10.5, enclosed shaft against the south wall.
+  'ent-c': { eye: [-181, 9.8, -1.5], target: [-185.3, 11.5, 20] },
+  // Entrance D strip, z 19.24…24.24 (5.0 m): inside the strip, beside ESC-C3's foot.
+  'ent-d': { eye: [-74, 10.2, 21.74], target: [-100, 12.5, 21.5] },
   // Between LFT-2's shaft (x −58.24) and the foot of STR-C3 and ESC-C4.
-  'ent-e': { eye: [-57.4, 9.6, -21.6], target: [-30, 11.6, -22.2] },
-  // shell.yaml F-foot (z −22.01…−18.68): from its west end along the street stair.
-  'ent-f': { eye: [56, 9.8, -20.0], target: [80, 12.2, -20.35] },
+  'ent-e': { eye: [-57.4, 9.6, 21.6], target: [-30, 11.6, 22.2] },
+  // Foot of Entrance F (z 18.68…22.01): from its south end along the street stair.
+  'ent-f': { eye: [56, 9.8, 20.0], target: [80, 12.2, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: ESC-P2 from the track 1 side of the platform, its lower landing and outage marker in view.
   incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
@@ -64,8 +64,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
   // Entrance A (canopy) from the pavement: assets handoff batch 3 "Camera ideas". Entrance B's two portals: the target lies before
   // the steps, not under the flat roof, so that a view tilted down over it shows the steps and the pavement too.
-  'street-a': { eye: [-246, 20.5, 16], target: [-232, 18.6, 22.4] },
-  'street-b': { eye: [24, 20.5, 60], target: [36, 18.6, 46.5] },
+  'street-a': { eye: [-246, 20.5, -16], target: [-232, 18.6, -22.4] },
+  'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
   // Decision 138, "Dalam kereta": in the saloon of the middle car at world x 0…20 (a docked consist is centred on x 0,
   // trackMath STOP_POSITION_M), standing by the far wall and looking along the car at the open platform-side doors.
   'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
@@ -77,12 +77,12 @@ export const PRESETS: Record<PresetId, CameraPose> = {
 
 /** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, the whole entrance, and over the rails. */
 const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
-  overview: { eye: [-215, 75, 12], target: [-80, 0, 0] },
-  'floor-street': { eye: [-300, 60, 40], target: [-190, 18, 8] },
-  'floor-concourse': { eye: [-104, 48, 7], target: [-28, 8, 0] },
-  'floor-platform': { eye: [-85, 38, 6], target: [-22, 0, 0] },
-  'street-a': { eye: [-252, 20.6, 13.5], target: [-231, 18.6, 22.6] },
-  'street-b': { eye: [24, 20.6, 64], target: [33.5, 19, 46.5] },
+  overview: { eye: [-215, 75, -12], target: [-80, 0, 0] },
+  'floor-street': { eye: [-300, 60, -40], target: [-190, 18, -8] },
+  'floor-concourse': { eye: [-104, 48, -7], target: [-28, 8, 0] },
+  'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
+  'street-a': { eye: [-252, 20.6, -13.5], target: [-231, 18.6, -22.6] },
+  'street-b': { eye: [24, 20.6, -64], target: [33.5, 19, -46.5] },
   'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },
   'arrival-2': { eye: [74, 2.6, 6.6], target: [40, 0, 4.2] },
 };
