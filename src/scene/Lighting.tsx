@@ -16,7 +16,10 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { useStationStore } from '../state/StoreProvider';
 import { TOKENS } from '../styles/tokens';
+import { castBetween } from './castBetween';
 import { cutawayActive, outdoorsActive } from './cutaway';
+import { getFloor } from './floors';
+import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y } from './layout';
 import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
 import { minuteOf, skyAt, type Sky } from './timeOfDay';
@@ -24,9 +27,15 @@ import { minuteOf, skyAt, type Sky } from './timeOfDay';
 /** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
 const SHADOW_EXTENT = 80;
 const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3 };
+/** The heights that cast shadows on a floor: one shadow map, so it serves the floor in view, and the other has none. */
+const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: number]> = {
+  platform: [RAIL_Y - 1, CONCOURSE_Y - 0.1],
+  concourse: [PLATFORM_HEIGHT, STREET_Y],
+};
 /** Outdoors the same shadow light is the sun, its 2048 map centred on the nearer entrance (research 08 D, decision 78). */
 const ENTRANCE_CENTRES = { a: [-222, 18, -22], b: [48, 18, -40] } as const;
 const SUN_DISTANCE = 120;
+const SUN_BIAS = -0.0005;
 const SKY_RADIUS = 1500;
 const ENV_INTENSITY = 1.2;
 /**
@@ -145,7 +154,9 @@ export function Lighting() {
     const uniforms = (d.material as ShaderMaterial).uniforms;
     uniforms['tintAmount']!.value = cutaway ? themeMix() * DARK_SKY_TINT : 0;
     uniforms['lift']!.value = cutaway ? 1 : 0;
-    const key = `${outdoors ? entrance : 'in'}:${minute ?? ''}`;
+    const level = getFloor() === 'concourse' ? 'concourse' : 'platform';
+    // With its first frame the renderer makes the shadow map and resets the camera of it.
+    const key = `${outdoors ? entrance : level}:${minute ?? ''}:${light.shadow.map ? '' : 'new'}`;
     if (key === applied.current.key) return;
     applied.current.key = key;
     const s: Sky | null = minute === null ? null : skyAt(minute);
@@ -162,6 +173,7 @@ export function Lighting() {
       light.color.copy(s.sunColor);
       light.intensity = s.sunIntensity;
       light.shadow.camera.far = SUN_DISTANCE * 2;
+      light.shadow.bias = SUN_BIAS;
       h.color.copy(s.hemiSky);
       h.groundColor.copy(s.hemiGround);
       h.intensity = s.hemiIntensity;
@@ -183,6 +195,7 @@ export function Lighting() {
     }
     light.target.updateMatrixWorld();
     light.shadow.camera.updateProjectionMatrix();
+    if (!outdoors) castBetween(light, ...CASTING[level]);
   });
 
   return (
@@ -194,7 +207,7 @@ export function Lighting() {
         intensity={INDOOR.intensity}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-bias={-0.0005}
+        shadow-bias={SUN_BIAS}
         shadow-normalBias={0.02}
         shadow-camera-left={-SHADOW_EXTENT}
         shadow-camera-right={SHADOW_EXTENT}

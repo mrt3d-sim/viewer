@@ -86,6 +86,16 @@ test('mouse: each floor has its view, and only what is on it can be picked', asy
   await expect.poll(() => page.evaluate(() => window.__viewer!.streetShown())).toBe(true);
 });
 
+test('people and things throw shadows on their own floor, and none through it', async ({ page }) => {
+  await open(page);
+  const casts = () => page.evaluate(() => ([[-222, 19, -22], [0, 9, 0], [0, 1, 0]] as const).map((at) => window.__viewer!.casts([...at])));
+  await expect.poll(casts, { message: 'the sun at Entrance A' }).toEqual([true, false, false]);
+  for (const [floor, thrown] of [['concourse', [false, true, false]], ['platform', [false, false, true]], ['all', [false, false, true]]] as const) {
+    await radio(page, floor).click();
+    await expect.poll(casts, { message: floor }).toEqual(thrown);
+  }
+});
+
 test('the floor stays while the camera moves, and a click on it goes back to its view', async ({ page }) => {
   await open(page, { floor: 'platform' });
   await expectFloor(page, 'platform');

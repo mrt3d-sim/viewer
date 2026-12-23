@@ -42,6 +42,7 @@ declare global {
       camera(): { eye: number[]; dir: number[] };
       pictureDpr(): number;
       streetShown(): boolean;
+      casts(at: Vec3): boolean;
     };
   }
 }

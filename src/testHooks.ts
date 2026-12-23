@@ -1,12 +1,12 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Vector3, type InstancedMesh, type Mesh, type PerspectiveCamera } from 'three';
+import { Vector3, type DirectionalLight, type InstancedMesh, type Mesh, type PerspectiveCamera } from 'three';
 import type { StationFacilityId } from './assets/facilityIds';
 import type { CameraPose, PresetId } from './camera/presets';
 import { escalatorSteps } from './scene/Escalators';
 import type { AssetsMode } from './scene/StationCanvas';
 import type { Floor } from './scene/floors';
-import type { Track } from './scene/layout';
+import type { Track, Vec3 } from './scene/layout';
 import { pickRegistry } from './scene/picking';
 import { psdLeaves } from './scene/Psd';
 import { themeMix } from './scene/themeFade';
@@ -46,6 +46,8 @@ export interface ViewerTestHooks {
   pictureDpr(): number;
   /** The street is drawn: false in the cutaway and on the station's own floors. */
   streetShown(): boolean;
+  /** Something at this place threw a shadow on the last rendered frame. */
+  casts(at: Vec3): boolean;
   /** How many of a group's figures are drawn; the platform sides are '1' and '2'. */
   figures(group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2'): number;
   /** Flies to a preset, including those no menu offers (a facility's view before its incident). */
@@ -148,6 +150,10 @@ export function TestHooks(props: Props) {
       camera: () => ({ eye: camera.position.toArray(), dir: camera.getWorldDirection(new Vector3()).toArray() }),
       pictureDpr: () => gl.getPixelRatio(),
       streetShown: () => scene.getObjectByName('SHELL-street')?.visible ?? false,
+      casts(at: Vec3) {
+        const { shadow } = scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight;
+        return shadow.getFrustum().containsPoint(new Vector3(...at));
+      },
       figures(group: string) {
         const root = scene.getObjectByName(`crowd-${group}`);
         if (!root?.visible) return 0;
