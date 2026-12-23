@@ -166,7 +166,7 @@ on a stopped clock, so the motion is even however busy the machine is. The files
 
 - `node scripts/capture.ts hero <viewerUrl> [outDir]`: the landing page, light and dark, without the HUD and the disclaimer
   bar, because the page has its own. `hero-<theme>-1600.mp4` (1600×900) and `hero-<theme>-1080.mp4` (1080×810, for phones)
-  are 9 s at 25 fps that loop: beside the rails a train pulls in, then its doors open on the platform at double speed.
+  are 9 s at 25 fps that loop, in real time: beside the rails a train pulls in, then its doors open on the platform.
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
 - The files in `docs/media` of batch A5 (2026-12-23) do not come from this script: they were made with a script outside the repos, from
   the peak-hour recording that both apps ship (`?replay=`).

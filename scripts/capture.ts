@@ -85,10 +85,10 @@ const HERO_FPS = 25;
 const TRACKSIDE: Pose = { eye: [53, 1.9, -9.4], target: [40, 1.75, -0.8] };
 /** On the platform along track 1: the doors open on the left, ESC-P2 stands at the far end on the right. */
 const DOORS: Pose = { eye: [-27, 1.9, -1.6], target: [-18, 1.4, -5.6] };
-/** The two shots, in simulated time. The doors play at double speed. */
+/** The two shots, in simulated time. Both play at normal speed: the page has no place for a speed label. */
 const HERO_SHOTS = [
   { pose: TRACKSIDE, at: '16:28:25', seconds: 5, rate: 1 },
-  { pose: DOORS, at: '16:28:30', seconds: 4, rate: 2 },
+  { pose: DOORS, at: '16:28:30', seconds: 4, rate: 1 },
 ];
 /** The clip starts here in the first shot, where the train is large: the still shows this frame, and the loop has no gap. */
 const HERO_STARTS_S = 3;
