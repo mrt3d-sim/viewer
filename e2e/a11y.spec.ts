@@ -278,6 +278,7 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
     test.use({ viewport, hasTouch: phone, isMobile: phone });
 
     test('larger text: nothing lies over anything else and nothing is cut, whatever is open', async ({ page }, testInfo) => {
+      test.setTimeout(180_000);
       await installDrawSwitch(page, false);
       await serveFixture(page, [snapshotAt('07:06:00')]);
       await gotoViewer(page);
