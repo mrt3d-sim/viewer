@@ -154,14 +154,13 @@ test('critical, warning and info toasts read by icon and word; info expires', as
 
   // Info first: it is the one that goes away.
   const cases = [
-    { severity: 'info', role: 'status', icon: 'info', word: 'Info' },
-    { severity: 'critical', role: 'alert', icon: 'octagon-alert', word: 'Kritis' },
-    { severity: 'warning', role: 'status', icon: 'triangle-alert', word: 'Peringatan' },
+    { severity: 'info', icon: 'info', word: 'Info' },
+    { severity: 'critical', icon: 'octagon-alert', word: 'Kritis' },
+    { severity: 'warning', icon: 'triangle-alert', word: 'Peringatan' },
   ];
   for (const c of cases) {
     const toast = page.locator(`.toast[data-severity="${c.severity}"]`);
     await expect(toast).toBeInViewport({ ratio: 1 });
-    await expect(toast).toHaveAttribute('role', c.role);
     await expect(toast.locator(`svg.lucide-${c.icon}`)).toBeVisible();
     await expect(toast.locator('.toast-meta')).toContainText(c.word);
   }

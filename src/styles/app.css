@@ -3424,6 +3424,10 @@ html[data-tour='6'] .cam-views {
 
 /* A notice and the map credit do not fit beside each other any more. */
 @media (600px <= width < 900px) and (height >= 510px) {
+  :root[data-text]:has(:is(.placeholder-chip, .late-chip)):has(.world-credit) {
+    --credit-h: calc(4.5rem + var(--space-2));
+  }
+
   :root[data-text]:has(:is(.placeholder-chip, .late-chip)) .world-credit {
     margin-bottom: 2.5rem;
   }
@@ -3456,6 +3460,14 @@ html[data-tour='6'] .cam-views {
   :root[data-text] .sheet-kpis .status-badge {
     font-stretch: 75%;
     font-variation-settings: 'wdth' 75;
+  }
+
+  :root[data-text] .views-grid {
+    grid-template-columns: 1fr;
+  }
+
+  :root[data-text] :is(.views-letters, .shortcut-list > div) {
+    flex-wrap: wrap;
   }
 }
 
