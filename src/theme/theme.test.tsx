@@ -9,6 +9,13 @@ function Probe() {
   return <p>{`${pref}/${resolved}`}</p>;
 }
 
+/** The cookie of all apps, as another one of them left it. */
+function setCookie(value: string, maxAge = 60): void {
+  document.cookie = `mrt3d_prefs=${value}; path=/; max-age=${maxAge}`;
+}
+
+afterEach(() => setCookie('', 0));
+
 describe('theme', () => {
   afterEach(() => {
     localStorage.clear();
@@ -28,11 +35,13 @@ describe('theme', () => {
     expect(document.documentElement.dataset['theme']).toBeUndefined();
   });
 
-  it('persists the choice and re-renders readers', () => {
+  it('persists the choice, for every app too, and re-renders readers', () => {
+    setCookie('theme=light&lang=en');
     render(<Probe />);
     act(() => setTheme('dark'));
     expect(screen.getByText('dark/dark')).toBeInTheDocument();
     expect(localStorage.getItem('theme')).toBe('dark');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=dark&lang=en');
     act(() => setTheme('system'));
     // jsdom has no matchMedia: system resolves to light.
     expect(screen.getByText('system/light')).toBeInTheDocument();
@@ -76,8 +85,10 @@ function runHeadScript(url: string): void {
   new Function(code)();
 }
 
-describe('head script (decision 144)', () => {
+describe('head script (decisions 144 and 580)', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     localStorage.clear();
     delete document.documentElement.dataset['theme'];
     document.documentElement.lang = 'id';
@@ -86,7 +97,9 @@ describe('head script (decision 144)', () => {
 
   it('stores ?theme=&lang=, applies them, and strips only those two', () => {
     localStorage.setItem('theme', 'light');
+    setCookie('theme=light&lang=id');
     runHeadScript('/?capture=1&theme=dark&focus=ESC-P2&lang=en&tour=main#x');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=dark&lang=en');
     expect(localStorage.getItem('theme')).toBe('dark');
     expect(localStorage.getItem('lang')).toBe('en');
     expect(document.documentElement.dataset['theme']).toBe('dark');
@@ -99,6 +112,7 @@ describe('head script (decision 144)', () => {
     localStorage.setItem('theme', 'dark');
     runHeadScript('/?theme=system');
     expect(localStorage.getItem('theme')).toBe('system');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=system');
     expect(document.documentElement.dataset['theme']).toBeUndefined();
     expect(location.search).toBe('');
   });
@@ -112,5 +126,76 @@ describe('head script (decision 144)', () => {
     expect(document.documentElement.dataset['theme']).toBe('light');
     expect(document.documentElement.lang).toBe('en');
     expect(location.search).toBe('?mockRate=10');
+    expect(document.cookie).toBe('');
+  });
+
+  it('without parameters it only applies what is stored, and writes no cookie', () => {
+    localStorage.setItem('theme', 'dark');
+    runHeadScript('/?mockRate=10');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(location.search).toBe('?mockRate=10');
+    expect(document.cookie).toBe('');
+  });
+
+  it.each([
+    ['counts before the own copy', 'theme=dark&lang=en', ['light', 'id'], ['dark', 'en']],
+    ['says one of the two', 'theme=system', ['dark', 'en'], ['system', 'en']],
+    ['is nonsense', 'theme=neon&lang=sim', ['light', 'en'], ['light', 'en']],
+  ])('a cookie that %s', (_, cookie, [theme, lang], want) => {
+    setCookie(cookie);
+    localStorage.setItem('theme', theme!);
+    localStorage.setItem('lang', lang!);
+    runHeadScript('/');
+    expect([document.documentElement.dataset['theme'] ?? 'system', document.documentElement.lang]).toEqual(want);
+    // The app starts from its own copy.
+    expect([localStorage.getItem('theme'), localStorage.getItem('lang')]).toEqual(want);
+    expect(document.cookie).toBe(`mrt3d_prefs=${cookie}`);
+  });
+
+  it('the cookie may say sim, which no address can', () => {
+    localStorage.setItem('theme', 'dark');
+    setCookie('theme=sim');
+    runHeadScript('/');
+    expect(readTheme()).toBe('sim');
+    runHeadScript('/?theme=light');
+    runHeadScript('/?theme=sim');
+    expect(readTheme()).toBe('light');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=light');
+  });
+
+  it('?theme=&lang= also count in a browser that keeps no cookies', () => {
+    vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
+    runHeadScript('/?theme=dark&lang=en');
+    expect([document.documentElement.dataset['theme'], document.documentElement.lang]).toEqual(['dark', 'en']);
+    expect([localStorage.getItem('theme'), localStorage.getItem('lang')]).toEqual(['dark', 'en']);
+  });
+
+  it('a page that comes back as it was left loads again, only when something else was chosen since', () => {
+    const listen = vi.spyOn(window, 'addEventListener');
+    runHeadScript('/');
+    const pageshow = listen.mock.calls.find(([type]) => type === 'pageshow')![1] as EventListener;
+    const reload = vi.fn();
+    vi.stubGlobal('location', { hostname: 'localhost', reload });
+    const loadsAgain = (cookie: string, persisted = true) => {
+      setCookie(cookie);
+      reload.mockClear();
+      pageshow(new PageTransitionEvent('pageshow', { persisted }));
+      return reload.mock.calls.length === 1;
+    };
+    // The link to the dashboard says what nobody has chosen yet.
+    expect(loadsAgain('theme=system&lang=id')).toBe(false);
+    expect(loadsAgain('theme=neon&lang=fr')).toBe(false);
+    expect(loadsAgain('theme=dark', false)).toBe(false);
+    expect(loadsAgain('theme=dark')).toBe(true);
+    expect(loadsAgain('lang=en')).toBe(true);
+    // Another page of the viewer has put it into the own copy, which all its pages share.
+    localStorage.setItem('theme', 'dark');
+    expect(loadsAgain('theme=dark')).toBe(true);
+    // Simulated day and night shows as light or dark.
+    setTheme('sim');
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(loadsAgain('theme=sim')).toBe(false);
+    expect(loadsAgain('theme=light')).toBe(true);
+    setTheme('system');
   });
 });

@@ -39,6 +39,7 @@ export function I18nProvider({ children, initialLang }: { children: ReactNode; i
     setLangState(next);
     try {
       localStorage.setItem(STORAGE_KEY, next);
+      window.sharePref(STORAGE_KEY, next);
     } catch {
       // storage unavailable
     }

@@ -15,6 +15,7 @@ import {
 } from './helpers';
 
 const bg = { light: 'rgb(242, 244, 243)', dark: 'rgb(16, 21, 20)' } as const;
+const cookies = async (page: Page) => (await page.context().cookies()).map((c) => `${c.name}=${c.value}`);
 
 test('?theme=&lang= from another app: stored, painted first, stripped; focus and the others stay (decision 144)', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
@@ -24,6 +25,7 @@ test('?theme=&lang= from another app: stored, painted first, stripped; focus and
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(new URL(page.url()).search + new URL(page.url()).hash).toBe('?focus=ESC-P2&mockRate=10#x');
   expect(await page.evaluate(() => [localStorage.getItem('theme'), localStorage.getItem('lang')])).toEqual(['dark', 'en']);
+  expect(await cookies(page)).toEqual(['mrt3d_prefs=theme=dark&lang=en']);
 
   await page.unroute('**/app/*.js');
   await gotoViewer(page, { theme: 'neon', lang: 'fr' });
@@ -32,20 +34,62 @@ test('?theme=&lang= from another app: stored, painted first, stripped; focus and
   await expect(page.getByRole('button', { name: 'Language: English' })).toBeVisible();
   expect(new URL(page.url()).searchParams.has('theme')).toBe(false);
   expect(new URL(page.url()).searchParams.has('lang')).toBe(false);
+  expect(await cookies(page)).toEqual(['mrt3d_prefs=theme=dark&lang=en']);
 });
 
-test('links to the dashboard and the landing page carry the current theme and language (decision 144)', async ({ page }) => {
+test('the choice made in another app counts before the own copy, and is painted first (decision 580)', async ({ page, baseURL }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => {
+    localStorage.setItem('theme', 'light');
+    localStorage.setItem('lang', 'id');
+  });
+  await page.context().addCookies([{ name: 'mrt3d_prefs', value: 'theme=dark&lang=en', url: baseURL! }]);
+  await page.route('**/app/*.js', (r) => r.abort());
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  await page.unroute('**/app/*.js');
+  await gotoViewer(page);
+  await waitHooks(page);
+  await expect(page.locator('body')).toHaveCSS('background-color', bg.dark);
+  await expect(page.getByRole('button', { name: 'Theme: Dark' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Language: English' })).toBeVisible();
+});
+
+test('hosted, the cookie belongs to the domain that all apps share', async ({ page }) => {
+  // The page with its head script; the app itself stays out.
+  await page.route('https://3d.sim.test/**', async (r) => {
+    const { pathname } = new URL(r.request().url());
+    await (['/', '/head.js'].includes(pathname) ? r.fulfill({ response: await page.request.get(pathname) }) : r.abort());
+  });
+  await page.goto('https://3d.sim.test/?theme=dark&lang=en');
+  const [cookie, ...more] = await page.context().cookies();
+  expect(more).toEqual([]);
+  expect(cookie).toMatchObject({ name: 'mrt3d_prefs', value: 'theme=dark&lang=en', domain: '.sim.test', path: '/', secure: true, httpOnly: false, sameSite: 'Lax' });
+  expect(Math.round((cookie!.expires - Date.now() / 1000) / 86_400)).toBe(365);
+});
+
+test('a choice in the menus is kept for all apps, and the links to them carry it (decisions 144 and 580)', async ({ page }) => {
   await openViewer(page);
   const dashboard = page.locator('a.dashboard-link');
   const web = page.locator('a.brand');
   await expect(dashboard).toHaveAttribute('href', 'http://localhost:5173/?theme=system&lang=id');
   await expect(web).toHaveAttribute('href', 'http://localhost:4321/?theme=system&lang=id');
+  // A page that is only shown says nothing to the other apps.
+  expect(await cookies(page)).toEqual([]);
   await page.getByRole('button', { name: /^Tema/ }).click();
   await page.getByRole('menuitemradio', { name: 'Gelap' }).click();
   await page.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }).click();
   await page.getByRole('menuitemradio', { name: 'English' }).click();
   await expect(dashboard).toHaveAttribute('href', 'http://localhost:5173/?theme=dark&lang=en');
   await expect(web).toHaveAttribute('href', 'http://localhost:4321/?theme=dark&lang=en');
+  expect(await cookies(page)).toEqual(['mrt3d_prefs=theme=dark&lang=en']);
+  // Only the viewer knows simulated day and night: a link names what shows.
+  await page.getByRole('button', { name: 'Theme: Dark' }).click();
+  await page.getByRole('menuitemradio', { name: 'Follow simulated day/night' }).click();
+  await expect(dashboard).toHaveAttribute('href', 'http://localhost:5173/?theme=light&lang=en');
+  expect(await cookies(page)).toEqual(['mrt3d_prefs=theme=sim&lang=en']);
 });
 
 /** themeMix on every animation frame until it reaches `to`. */

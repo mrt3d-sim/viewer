@@ -5,6 +5,13 @@ import { flushSync } from 'react-dom';
 export type ThemePref = 'light' | 'dark' | 'system' | 'sim';
 export type ResolvedTheme = 'light' | 'dark';
 
+declare global {
+  interface Window {
+    /** public/head.js: keeps a choice in the cookie that every app reads (decision 580). */
+    sharePref(name: 'theme' | 'lang', value: string): void;
+  }
+}
+
 const KEY = 'theme';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -38,6 +45,7 @@ export function setTheme(next: ThemePref): void {
   pref = next;
   try {
     localStorage.setItem(KEY, next);
+    window.sharePref(KEY, next);
   } catch {
     // storage unavailable
   }
