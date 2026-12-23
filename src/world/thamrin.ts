@@ -7,6 +7,7 @@ import type { P3, Solid } from './solid';
 export const ROAD = { x: [-296, 100], y: 0.2 } as const;
 export const PAVEMENT_Y = 0.35;
 export const MEDIAN_Y = 0.42;
+export const ENTRANCE_Y = 0.8;
 /** At both ends it comes down to the streets of the map. */
 const RAMP_M = 6;
 /** Along it: x, then z of the edges of the median and of the kerbs, west before east, straight in between. Its ends meet the roads of the map. */
@@ -34,8 +35,8 @@ const GUIDE_M = 3.4;
 
 const ASPHALT = '#3C3D40';
 const CONCRETE = '#8B8A84';
-const CYCLE = '#2E7A4E';
-const PAVING = '#66645E';
+const CYCLE = '#2F6F4A';
+const PAVING = '#55534E';
 const MEDIAN = '#7D7B74';
 const SOIL = '#4F4A3E';
 const PAINT = '#DEDCD2';
@@ -165,6 +166,9 @@ export function thamrinFlats(): Flat[] {
 /** South of the road the median widens to the island where the two directions part (its corners are the map's). */
 const ISLAND: readonly [number, number][] = [[-302, -3.1], [-313.3, -5.8], [-322.8, -10.4], [-323.6, -9.8], [-323.2, -0.6], [-324.2, 11.8], [-323.4, 12.5], [-317.8, 8.9], [-308.5, 3.9], [-301.7, 2.4]];
 
+/** Beside it, between the bus lane and the other lanes to the south (the map's too). */
+const DIVIDER: readonly [number, number][] = [[-296.4, 7.4], [-297.1, 6.4], [-301, 6.4], [-307.6, 8], [-316.1, 12.8], [-325.9, 19.1], [-328, 21.1], [-327.6, 23], [-310.9, 13.2], [-301.8, 8.9]];
+
 /** Between two places: against the clock from above. */
 function medianLine(from: number, to: number): [number, number][] {
   const xs = [...pieces(from, to).map(([x]) => x), to];
@@ -176,6 +180,7 @@ function medians(): { outline: [number, number][]; soil: boolean }[] {
   const [south, north] = ROAD.x;
   return [
     { outline: [...ISLAND, [south, medianAt(1, south)], [south, medianAt(-1, south)]], soil: true },
+    { outline: [...DIVIDER], soil: false },
     { outline: medianLine(south, south + RAMP_M), soil: true },
     { outline: medianLine(south + RAMP_M, GAP[0]), soil: false },
     { outline: medianLine(GAP[1], -122), soil: false },
@@ -208,9 +213,26 @@ function planters(s: Solid, side: Side): void {
       const [a, b] = [x, x + PLANTERS.piece - 0.6];
       const y = roadY(x);
       s.block([[a, y + 0.42, z + 0.24], [b, y + 0.42, z + 0.24], [b, y + 0.42, z - 0.24], [a, y + 0.42, z - 0.24]], y, '#C9C7BF');
-      s.quad([a, y + 0.42, z + 0.2], [b, y + 0.42, z + 0.2], [b - 0.1, y + 0.72, z], [a + 0.1, y + 0.72, z], '#55743A');
-      s.quad([b, y + 0.42, z - 0.2], [a, y + 0.42, z - 0.2], [a + 0.1, y + 0.72, z], [b - 0.1, y + 0.72, z], '#4A6632');
+      s.block([[a + 0.15, y + 0.68, z + 0.17], [b - 0.15, y + 0.68, z + 0.17], [b - 0.15, y + 0.68, z - 0.17], [a + 0.15, y + 0.68, z - 0.17]], y + 0.42, x % 2 ? '#4F6E35' : '#5B7A3E');
     }
+  }
+}
+
+/** Clipped hedges behind the pavements: before the hotel and the mall in the west, before the two buildings in the east (from … to is an `assumption`). */
+const HEDGES: readonly { side: Side; x: readonly [number, number] }[] = [
+  { side: -1, x: [-292, -228] },
+  { side: -1, x: [-180, -132] },
+  { side: 1, x: [-289, -258] },
+  { side: 1, x: [-246, -148] },
+];
+
+/** The floor of Entrance A round its stairs. In the station model it is the roof of the whole passage, which reaches into the lanes of this road. */
+function floorOfA(s: Solid): void {
+  const [x0, x1] = WELLS[0]!.x;
+  const [z0, z1] = WELLS[0]!.z;
+  const { x: [south], z: [west, east] } = PASSAGES.A[1]!;
+  for (const [a, b, c, d] of [[south, x0, west, east], [x1, x1 + 0.45, west, east], [x0, x1, west, z0], [x0, x1, z1, east]] as const) {
+    s.block([[a, ENTRANCE_Y, d], [b, ENTRANCE_Y, d], [b, ENTRANCE_Y, c], [a, ENTRANCE_Y, c]], -0.05, '#85837B');
   }
 }
 
@@ -230,8 +252,14 @@ export function thamrinSolids(s: Solid): void {
     planters(s, side);
   }
   kerb(s, [...ISLAND, ...medianLine(south, GAP[0])], -0.05, medianY);
+  kerb(s, DIVIDER, -0.05, medianY);
   kerb(s, medianLine(GAP[1], north), -0.05, medianY);
   for (const [a, b] of [[-120, HUT.x[0] - 0.3], [HUT.x[1] + 0.3, north - RAMP_M]] as const) hedge(s, a, b, (x) => medianAt(-1, x) + 0.35, (x) => medianAt(1, x) - 0.35, MEDIAN_Y, 1);
+  for (const { side, x: [a, b] } of HEDGES) {
+    const [near, far] = [side < 0 ? WALKS[0] : WALKS[1], (side < 0 ? WALKS[0] : WALKS[1]) + side * 1.1];
+    hedge(s, a, b, () => Math.min(near, far), () => Math.max(near, far), 0, 1.5);
+  }
+  floorOfA(s);
   const { x, z, high } = HUT;
   s.box([x[0], MEDIAN_Y, z[0]], [x[1], MEDIAN_Y + high - 0.25, z[1]], '#8B8983')
     .box([x[0] - 0.15, MEDIAN_Y + high - 0.25, z[0] - 0.15], [x[1] + 0.15, MEDIAN_Y + high, z[1] + 0.15], '#A3A19A')

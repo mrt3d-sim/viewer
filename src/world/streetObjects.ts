@@ -9,12 +9,10 @@ import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, roadLamp, shelter, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { placing, Solid, solidMaterial, type P3 } from './solid';
-import { CROSSING, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, thamrinSolids } from './thamrin';
+import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, thamrinSolids } from './thamrin';
 import { bush, palm, roundTree } from './trees';
 import type { Street } from './worldGeometry';
 
-/** Height of the ground of the entrances over that of the streets. */
-const ENTRANCE_Y = 0.8;
 const LAMP_COLOR = '#FFC37A';
 const LANTERN_COLOR = '#FFD9A6';
 const POOL_LIFT = 0.03;
@@ -153,7 +151,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     () => instanced('lanterns', lantern().geometry(), material, lanterns.map(([x, y, z], i) => placing(x, y, z, i * 40))),
     () => instanced('trees', roundTree(light ? 110 : 340), material, stand(near, 0.8, 1.2)),
     () => instanced('trees-far', roundTree(light ? 80 : 150), material, stand(far, 0.8, 1.25), shade),
-    () => instanced('palms', palm(), material, stand(tuples(street.palms, 2), 0.85, 1.1)),
+    // Higher than the roof of the bus station.
+    () => instanced('palms', palm(), material, stand(tuples(street.palms, 2), 1.35, 1.6)),
     () => instanced('bushes', bush(light ? 16 : 36), material, planted.map(({ at: [x, y, z] }, i) => placing(x, y, z, i * 137, 0.85 + rand() * 0.35)), (i) => tints[i]!),
   ]) {
     await nextFrame();
