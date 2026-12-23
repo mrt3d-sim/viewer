@@ -48,6 +48,13 @@ export function I18nProvider({ children, initialLang }: { children: ReactNode; i
 
   const t = useMemo(() => makeT(catalogs[lang]), [lang]);
 
+  // public/head.js: something else may have been chosen in another tab (decision 588).
+  useEffect(() => {
+    const follow = () => setLangState(readStoredLang());
+    window.addEventListener('prefs', follow);
+    return () => window.removeEventListener('prefs', follow);
+  }, []);
+
   useEffect(() => {
     applyLang(lang);
     document.title = t('app.title');

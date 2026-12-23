@@ -44,18 +44,28 @@ let pref: ThemePref = readTheme();
 const listeners = new Set<() => void>();
 
 export function setTheme(next: ThemePref): void {
-  pref = next;
   try {
     window.sharePref(KEY, next);
     localStorage.setItem(KEY, next);
   } catch {
     // storage unavailable
   }
+  show(next);
+}
+
+function show(next: ThemePref): void {
+  pref = next;
   crossFade(() => {
     applyTheme(next);
     for (const fn of [...listeners]) fn();
   });
 }
+
+/** public/head.js: something else may have been chosen in another tab (decision 588). */
+window.addEventListener('prefs', () => {
+  const next = readTheme();
+  if (next !== pref) show(next);
+});
 
 /**
  * Decision 144: a theme change cross-fades the page (200 ms, app.css); at once under reduced motion or without View

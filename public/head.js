@@ -7,11 +7,9 @@
   const q = new URLSearchParams(location.search);
   // `sim`, simulated day and night, is this app's own: the cookie may say it, an address may not.
   const known = { theme: ['light', 'dark', 'system', 'sim'], lang: ['id', 'en'] };
-  let theme;
   const shared = () => new URLSearchParams(/(?:^|; )mrt3d_prefs=([^;]*)/.exec(document.cookie)?.[1]);
   // The only code that writes the cookie, for those parameters and for the menus. Showing a page never does.
   window.sharePref = (name, value) => {
-    if (name === 'theme') theme = value;
     const prefs = shared();
     prefs.set(name, value);
     // 3d.example.org writes it for example.org, where all apps are; localhost has no domain to name.
@@ -34,7 +32,7 @@
     }
     return value;
   };
-  theme = choice('theme');
+  const theme = choice('theme');
   const lang = choice('lang');
   if (lang === 'id' || lang === 'en') d.lang = lang;
   if (theme === 'light' || theme === 'dark') d.dataset.theme = theme;
@@ -44,11 +42,12 @@
     const rest = q.toString();
     history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
   }
-  // Back from another app may show this page as it was left. `sim` shows as light or dark, and other pages of this app write the
-  // own copy too, so the cookie is compared with the choice that this page knows.
-  addEventListener('pageshow', (e) => {
-    const now = shared();
-    const other = (name, chosen) => known[name].includes(now.get(name)) && now.get(name) !== chosen;
-    if (e.persisted && (other('theme', theme ?? 'system') || other('lang', d.lang))) location.reload();
-  });
+  // Another tab may have chosen something since, and Back may show this page as it was left: the app reads its own copy again.
+  const follow = () => {
+    choice('theme');
+    choice('lang');
+    dispatchEvent(new Event('prefs'));
+  };
+  addEventListener('focus', follow);
+  addEventListener('pageshow', (e) => e.persisted && follow());
 })();

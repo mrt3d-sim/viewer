@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readStoredLang } from '../i18n/I18nProvider';
+import { I18nProvider, readStoredLang } from '../i18n/I18nProvider';
 import { applyTheme, readTheme, setTheme, useTheme } from './theme';
 
 function Probe() {
@@ -192,32 +192,27 @@ describe('head script (decisions 144 and 580)', () => {
     setTheme('system');
   });
 
-  it('a page that comes back as it was left loads again, only when something else was chosen since', () => {
-    const listen = vi.spyOn(window, 'addEventListener');
+  it('takes over what was chosen elsewhere since, when its tab comes to the front or Back shows it', () => {
     runHeadScript('/');
-    const pageshow = listen.mock.calls.find(([type]) => type === 'pageshow')![1] as EventListener;
-    const reload = vi.fn();
-    vi.stubGlobal('location', { hostname: 'localhost', reload });
-    const loadsAgain = (cookie: string, persisted = true) => {
-      setCookie(cookie);
-      reload.mockClear();
-      pageshow(new PageTransitionEvent('pageshow', { persisted }));
-      return reload.mock.calls.length === 1;
+    render(
+      <I18nProvider>
+        <Probe />
+      </I18nProvider>,
+    );
+    const { dataset } = document.documentElement;
+    const after = (event: Event) => {
+      act(() => void window.dispatchEvent(event));
+      return [document.documentElement.lang, dataset['theme'] ?? 'system'];
     };
-    // The link to the dashboard says what nobody has chosen yet.
-    expect(loadsAgain('theme=system&lang=id')).toBe(false);
-    expect(loadsAgain('theme=neon&lang=fr')).toBe(false);
-    expect(loadsAgain('theme=dark', false)).toBe(false);
-    expect(loadsAgain('theme=dark')).toBe(true);
-    expect(loadsAgain('lang=en')).toBe(true);
-    // Another page of the viewer has put it into the own copy, which all its pages share.
-    localStorage.setItem('theme', 'dark');
-    expect(loadsAgain('theme=dark')).toBe(true);
+    setCookie('theme=dark&lang=en');
+    expect(after(new PageTransitionEvent('pageshow'))).toEqual(['id', 'system']);
+    expect(after(new Event('focus'))).toEqual(['en', 'dark']);
+    expect(screen.getByText('dark/dark')).toBeInTheDocument();
     // Simulated day and night shows as light or dark.
-    setTheme('sim');
-    expect(document.documentElement.dataset['theme']).toBe('light');
-    expect(loadsAgain('theme=sim')).toBe(false);
-    expect(loadsAgain('theme=light')).toBe(true);
-    setTheme('system');
+    setCookie('theme=sim&lang=fr');
+    expect(after(new Event('focus'))).toEqual(['en', 'light']);
+    expect(screen.getByText('sim/light')).toBeInTheDocument();
+    setCookie('theme=system&lang=id');
+    expect(after(new PageTransitionEvent('pageshow', { persisted: true }))).toEqual(['id', 'system']);
   });
 });
