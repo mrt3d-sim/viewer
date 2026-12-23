@@ -84,17 +84,17 @@ with faint floors, as before.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
   closes; in such a low window also while the tour is open.
 
-## The streets round the station: `?world=1`
+## The streets round the station
 
-Off by default: roads, pavements and plain blocks from OpenStreetMap round the modelled street, and what stands there: the round pond with its
-fountain, trees, lamps, crossings (the one by Entrance A with lights), three bus stops (`src/world/`). No names, no monument, no facades. Without the flag nothing
-of it is requested. With it the Views menu has one more view, "Bundaran".
+Roads, pavements and plain blocks from OpenStreetMap round the modelled street, and what stands there: the round pond with its
+fountain, trees, lamps, crossings (the one by Entrance A with lights), three bus stops (`src/world/`). No names, no monument, no facades. They bring one
+more view into the Views menu, "Bundaran". `?world=0` leaves them out: then nothing of it is requested.
 
 - Data: `src/world/street.json`, 29 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
   those of the station: +x north, +z east.
 - `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes
   are made one piece a frame, so that the opening flight does not stop for them, and fade in when their shaders are ready (reduced motion: they appear).
-  If the chunk does not come or a shape cannot be made, the page is as without the flag, also without that view. The console says why, the page does not.
+  If the chunk does not come or a shape cannot be made, the page is as with `?world=0`, also without that view. The console says why, the page does not.
 - Shown whenever the street is (`getShellView() === 'street'`): at entrances A and B and on the floor "Jalan". Never indoors, on another
   floor or in the cutaway.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
@@ -110,8 +110,8 @@ of it is requested. With it the Views menu has one more view, "Bundaran".
   hour in the simulation. No real light is added, because that would build every shader of the station again.
 - The crossing by Entrance A turns every 90 s of the simulation, 25 s of it for people on foot (`walking`). Nobody walks and no car drives there.
 - The water moves by its shaders. With reduced motion it stands still, and so do the jets.
-- "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet as long as the flag is on. The
-  licence asks for it: do not hide it.
+- "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The
+  licence asks for it: do not hide it, and keep it in every picture that shows them.
 
 ## Help: the guided tour and the keyboard shortcuts
 

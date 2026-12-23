@@ -77,7 +77,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
   every tab. The links between this view and the dashboard carry it.
 - Deep links: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`; `/?floor=concourse` (or `street`,
   `platform`, `all`) opens on one floor.
-- `/?world=1` shows the streets round the station, off by default: [docs/notes.md](docs/notes.md#the-streets-round-the-station-world1).
+- `/?world=0` leaves out the streets round the station: [docs/notes.md](docs/notes.md#the-streets-round-the-station).
 - Full stack: `make up` in the private companion repo `platform` (members only), then `pnpm dev`.
 - No sign-in here: everybody sees the whole live station, and there is nothing on the page that needs an account. The one
   control, "Kembali ke waktu nyata" / "Return to real time", appears in the clock's popover only for a person who has signed in

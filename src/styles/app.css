@@ -871,7 +871,7 @@ input {
 }
 
 /* Too low for both in one column: the switch stands beside the toolbar. */
-@media (width >= 600px) and ((height < 510px) or ((pointer: coarse) and (height < 610px))) {
+@media (width >= 600px) and ((height < 540px) or ((pointer: coarse) and (height < 645px))) {
   :root {
     --rail-w: calc(var(--toolbar-w, 44px) + var(--space-3) + var(--floor-w, 0px));
   }
@@ -1057,7 +1057,7 @@ kbd {
 }
 
 /* Too low for the whole menu beside its button: beside the middle of the toolbar, and it scrolls. */
-@media (width >= 600px) and ((height < 510px) or ((pointer: coarse) and (height < 610px))) {
+@media (width >= 600px) and ((height < 540px) or ((pointer: coarse) and (height < 645px))) {
   .menu-root:has(> .cam-views) {
     position: static;
   }

@@ -103,7 +103,7 @@ async function build(light: boolean) {
 const STILL_S = 4;
 
 /**
- * The streets round the station (`?world=1`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
+ * The streets round the station (none with `?world=0`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
  * only with the street, so never in a room, in the cutaway or on another floor. `light`: for a phone.
  */
 export function World({ light, onShow, onMissing }: { light: boolean; onShow(shown: boolean): void; onMissing(): void }) {

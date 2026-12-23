@@ -20,7 +20,7 @@ export interface AppConfig {
   focus: string | null;
   /** `?floor=street|concourse|platform|all`: the floor to open on; `focus` wins. */
   floor: Floor | null;
-  /** `?world=1`: the streets round the station from OpenStreetMap, off by default. */
+  /** The streets round the station from OpenStreetMap; `?world=0` leaves them out. */
   world: boolean;
   /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at, or real time ('off'). Null: the viewer chooses at the first snapshot. */
   replay: number | 'off' | null;
@@ -77,7 +77,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     pmFixture: new URLSearchParams(search).get('fixture') === 'pm',
     focus,
     floor: capture || focus ? null : parseFloor(new URLSearchParams(search).get('floor')),
-    world: new URLSearchParams(search).get('world') === '1',
+    world: new URLSearchParams(search).get('world') !== '0',
     // An object somebody links to is one of the live station.
     replay: capture ? 'off' : (parseReplay(search) ?? (focus ? 'off' : null)),
   };

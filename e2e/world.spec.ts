@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { presetPose } from '../src/camera/presets';
 import { cameraEye, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
 
-/** The streets round the station (`?world=1`), off by default. */
+/** The streets round the station; `?world=0` leaves them out. */
 const CHUNK = /\/app\/World-[^/]+\.js$/;
 const CREDIT = '.world-credit a';
 
@@ -37,8 +37,8 @@ function touching(page: Page): Promise<string[]> {
   }, CREDIT);
 }
 
-test('off by default: nothing is requested, and no credit shows', async ({ page }) => {
-  const asked = await open(page);
+test('left out: nothing is requested, and no credit shows', async ({ page }) => {
+  const asked = await open(page, { world: '0' });
   await drawFrames(page, 5);
   expect(asked).toEqual([]);
   await expect(page.locator(CREDIT)).toHaveCount(0);
@@ -50,8 +50,8 @@ test('off by default: nothing is requested, and no credit shows', async ({ page 
   await expect(roundabout(page)).toHaveCount(0);
 });
 
-test('on: with the street and its credit, away on the other floors', async ({ page }) => {
-  const asked = await open(page, { world: '1' });
+test('with the street and its credit, away on the other floors', async ({ page }) => {
+  const asked = await open(page);
   const credit = page.locator(CREDIT);
   await expect(credit).toBeInViewport({ ratio: 1 });
   expect(asked).toHaveLength(1);
@@ -79,7 +79,7 @@ test('on: with the street and its credit, away on the other floors', async ({ pa
 
 test('when the streets do not load, the page is as without them', async ({ page }) => {
   await page.route(CHUNK, (route) => route.abort());
-  const asked = await open(page, { world: '1' });
+  const asked = await open(page);
   await expect.poll(() => asked.length).toBeGreaterThan(0);
   await drawFrames(page, 5);
   await expect(page.locator(CREDIT)).toHaveCount(0);
@@ -101,23 +101,41 @@ test.describe('the Views menu, one row longer with the streets', () => {
       await expect(menu).toBeInViewport({ ratio: 1 });
       return (await menu.boundingBox())!.y;
     };
-    const without = await top({});
+    const without = await top({ world: '0' });
     expect(without).toBeGreaterThan((await page.locator('.header').boundingBox())!.height);
-    expect(Math.abs((await top({ world: '1' })) - without)).toBeLessThan(4);
+    expect(Math.abs((await top({})) - without)).toBeLessThan(4);
   });
 });
 
 async function menuEndsAboveBar(page: Page) {
-  await page.locator('.cam-views').tap();
-  const menu = (await page.locator('.views-menu').boundingBox())!;
-  expect(menu.y + menu.height, 'the menu ends above the disclaimer').toBeLessThanOrEqual((await page.locator('.disclaimer-bar').boundingBox())!.y);
+  await page.locator('.cam-views').click();
+  const bar = (await page.locator('.disclaimer-bar').boundingBox())!;
+  for (const part of ['.views-menu', '.camera-toolbar']) {
+    const { y, height } = (await page.locator(part).boundingBox())!;
+    expect(y + height, `${part} ends above the disclaimer`).toBeLessThanOrEqual(bar.y);
+  }
+}
+
+for (const [pointer, height] of [['mouse', 540], ['touch', 645]] as const) {
+  test.describe(`${pointer}, at the window height where the menu moves to the middle`, () => {
+    test.use({ viewport: { width: 1280, height }, hasTouch: pointer === 'touch', isMobile: pointer === 'touch' });
+
+    test('the Views menu and its toolbar never go under the disclaimer', async ({ page }) => {
+      await open(page);
+      for (const h of [height, height - 1]) {
+        await page.setViewportSize({ width: 1280, height: h });
+        await menuEndsAboveBar(page);
+        await page.keyboard.press('Escape');
+      }
+    });
+  });
 }
 
 test.describe('a phone with the bars of its browser', () => {
   test.use({ viewport: { width: 375, height: 553 }, hasTouch: true, isMobile: true });
 
   test('touch: the Views menu scrolls instead of going under the disclaimer', async ({ page }) => {
-    await open(page, { world: '1' });
+    await open(page);
     await menuEndsAboveBar(page);
   });
 });
@@ -127,7 +145,7 @@ for (const viewport of [SMALLEST_VIEWPORT, { width: 844, height: 390 }]) {
     test.use({ viewport, hasTouch: true, isMobile: true });
 
     test('touch: the credit is finger-sized and clear of the rest', async ({ page }) => {
-      await open(page, { world: '1' });
+      await open(page);
       const credit = page.locator(CREDIT);
       await expect(credit).toBeInViewport({ ratio: 1 });
       await expect(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });

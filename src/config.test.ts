@@ -17,7 +17,7 @@ describe('readConfig', () => {
       pmFixture: false,
       focus: null,
       floor: null,
-      world: false,
+      world: true,
       replay: null,
     });
   });
@@ -55,10 +55,9 @@ describe('readConfig', () => {
     expect(readConfig({}, '?mockRate=abc').mockRate).toBe(1);
   });
 
-  it('shows the streets round the station only when asked', () => {
-    expect(readConfig({}, '?world=1').world).toBe(true);
+  it('shows the streets round the station unless asked not to', () => {
     expect(readConfig({}, '?world=0').world).toBe(false);
-    expect(readConfig({}, '?world=true').world).toBe(false);
+    for (const search of ['?world=1', '?world=', '?world=false']) expect(readConfig({}, search).world, search).toBe(true);
   });
 
   it('enables test hooks from query', () => {

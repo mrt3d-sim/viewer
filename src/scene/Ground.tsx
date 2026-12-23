@@ -51,7 +51,7 @@ export function fadeMap(): DataTexture {
 
 /**
  * Plain ground round the modelled street, so that a view from above or past its edge does not look into the void beside and
- * under the station. Named like the street of the shell: the cutaway hides it with that. The world of `?world=1` lies on it.
+ * under the station. Named like the street of the shell: the cutaway hides it with that. The streets of `src/world` lie on it.
  */
 export function Ground() {
   const { geometry, fade } = useMemo(() => ({ geometry: groundGeometry(), fade: fadeMap() }), []);

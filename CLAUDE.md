@@ -57,7 +57,7 @@ At a quiet hour the live build plays the same recording instead of the stream (`
   or cited public sources; every seed value has a source URL or is labeled `assumption`. Never use Bundaran HI "Tentang Stasiun"/Metromini content.
 - The disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated." shows
   verbatim on the splash and HUD, visible without scrolling at 1280×800 and 1440×900 (NFR-10).
-- "© OpenStreetMap contributors" stays in view while the streets of `?world=1` show (ODbL, `src/world/LICENSE-street.md`).
+- "© OpenStreetMap contributors" stays in view while the streets round the station show, in pictures too (ODbL, `src/world/LICENSE-street.md`).
   No names, no monument, no facades in that data.
 - UI copy Bahasa Indonesia first, English toggle, no hard-coded UI text (NFR-09).
 - Severity and status never by color alone (NFR-22). Visual tokens from `../platform/docs/DESIGN.md`.
@@ -91,7 +91,7 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-19 guided tour of six steps: once per browser by itself, again from Bantuan (`src/tour/`)
 - VIEW-21 floor switch: street, concourse, platform or the whole station; camera, tour, picking and links follow it
   (`src/scene/floors.ts`, `src/hud/FloorSwitch.tsx`; docs/notes.md "Floors")
-- VIEW-22 streets round the station from OpenStreetMap with fountain, trees, lamps, crossings and stops, behind `?world=1`, off by default
+- VIEW-22 streets round the station from OpenStreetMap with fountain, trees, lamps, crossings and stops; `?world=0` leaves them out
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,
