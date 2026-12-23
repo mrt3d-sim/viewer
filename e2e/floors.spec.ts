@@ -90,7 +90,7 @@ test('people and things throw shadows on their own floor, and none through it', 
   await open(page);
   const casts = () => page.evaluate(() => ([[-222, 19, -22], [0, 9, 0], [0, 1, 0]] as const).map((at) => window.__viewer!.casts([...at])));
   await expect.poll(casts, { message: 'the sun at Entrance A' }).toEqual([true, false, false]);
-  for (const [floor, thrown] of [['concourse', [false, true, false]], ['platform', [false, false, true]], ['all', [false, false, true]]] as const) {
+  for (const [floor, thrown] of [['platform', [false, false, true]], ['concourse', [false, true, false]], ['all', [false, false, true]]] as const) {
     await radio(page, floor).click();
     await expect.poll(casts, { message: floor }).toEqual(thrown);
   }

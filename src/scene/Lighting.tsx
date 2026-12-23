@@ -166,6 +166,7 @@ export function Lighting() {
       applied.current.dim = dim;
       dimInterior(scene, dim);
     }
+    light.shadow.bias = SUN_BIAS;
     if (outdoors && s) {
       const c = ENTRANCE_CENTRES[entrance];
       light.target.position.set(c[0], c[1], c[2]);
@@ -173,7 +174,6 @@ export function Lighting() {
       light.color.copy(s.sunColor);
       light.intensity = s.sunIntensity;
       light.shadow.camera.far = SUN_DISTANCE * 2;
-      light.shadow.bias = SUN_BIAS;
       h.color.copy(s.hemiSky);
       h.groundColor.copy(s.hemiGround);
       h.intensity = s.hemiIntensity;
