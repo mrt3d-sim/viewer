@@ -4,6 +4,7 @@ import { PSD_BAYS, psdBayCentres, TRACK_Z } from '../src/scene/layout';
 import {
   expect,
   goPreset,
+  installDrawSwitch,
   NARROW_VIEWPORTS,
   openViewer,
   pickView,
@@ -83,6 +84,47 @@ for (const viewport of [...VIEWPORTS, NARROW_VIEWPORTS[0]!]) {
     await page.screenshot({ path: info.outputPath(`doors-${viewport.width}x${viewport.height}.png`) });
   });
 }
+
+/** A train rolls in, boards and leaves, a message a second, over and over. */
+const RIDE = (
+  [
+    [172.5, 'arriving'], [165, 'arriving'], [157.5, 'arriving'], [150, 'doors_open'], [150, 'boarding'], [150, 'boarding'],
+    [150, 'doors_closed'], [150, 'departing'], [160, 'departing'], [170, 'departing'],
+  ] as const
+).map(([position_m, state], i) => ({
+  ...BASE,
+  seq: BASE.seq + i,
+  emitted_at: new Date(i * 1000).toISOString(),
+  trains: [{ ...A!, track: 1, position_m, state }] as Train[],
+}));
+
+test('no door is open while a train rolls in or leaves, and every screen door opens in between', async ({ page }) => {
+  await installDrawSwitch(page, false);
+  await serveFixture(page, RIDE);
+  await openViewer(page);
+  // One round and a bit, frame by frame: where the train is drawn, how far its widest door or screen door is open, and its narrowest screen door.
+  const frames = await page.evaluate(
+    ({ id, ms }) =>
+      new Promise<{ x: number | null; open: number; screens: number }[]>((done) => {
+        const seen: { x: number | null; open: number; screens: number }[] = [];
+        const until = performance.now() + ms;
+        const step = () => {
+          const v = window.__viewer!;
+          const screens = v.psdSlides(1).map(Math.abs);
+          const own = v.doorLeaves(id).map((l) => Math.abs(l.slide));
+          seen.push({ x: v.trainX(id), open: Math.max(...screens, ...own), screens: Math.min(...screens) });
+          if (performance.now() < until) requestAnimationFrame(step);
+          else done(seen);
+        };
+        requestAnimationFrame(step);
+      }),
+    { id: A!.id, ms: 12_000 },
+  );
+  const moves = frames.flatMap((now, i) => (i > 0 && now.x !== frames[i - 1]!.x ? [[frames[i - 1]!, now]] : []));
+  expect(moves.length).toBeGreaterThan(5);
+  expect(moves.find((ends) => ends.some((f) => f.open > 0)), 'moves with a door open').toBeUndefined();
+  expect(Math.max(...frames.map((f) => f.screens))).toBeCloseTo(1, 6);
+});
 
 test('"Dalam kereta" stands in a docked car with its platform-side doors open (decision 138)', async ({ page }, info) => {
   await page.setViewportSize(VIEWPORTS[0]!);

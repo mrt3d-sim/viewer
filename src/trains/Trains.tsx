@@ -12,6 +12,7 @@ import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator, type TrainSample } from './interpolator';
 import { asTrack, CLIP_X, isConsistVisible } from './trackMath';
 import { TRACK_Z } from '../scene/layout';
+import { psdLeaves } from '../scene/Psd';
 import type { Train } from '../contracts/types';
 
 /** "id:track" list of renderable trains; a string so the selector result is stable between deltas. */
@@ -88,6 +89,7 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
   /** Door open fraction 0..1 per train. */
   const fractions = useRef(new Map<string, number>());
   const version = useRef(-1);
+  const pace = useRef(1);
   const reduced = useReducedMotion();
 
   const trains = useMemo(
@@ -130,13 +132,19 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
       const trains = snapshot?.trains ?? [];
       interpolator.update(trains, now, snapshot?.clock.paused ?? false);
       open.current = new Set(trains.filter((t) => trainDoorsOpen(t.state)).map((t) => t.id));
+      // The simulator shuts the doors 30 simulated seconds before a train leaves: above 30× they slide faster, to be shut by then.
+      pace.current = Math.max(1, (snapshot?.clock.multiplier ?? 1) / 30);
     }
     const samples = interpolator.sample(now);
+    const screens: Record<Track, number> = { 1: 0, 2: 0 };
     for (const [id, p] of groups.current) {
-      place(p.group, samples.get(id));
-      // Same step and easing as the PSD leaves (Psd.tsx), so both slide together.
+      const sample = samples.get(id);
       const prev = fractions.current.get(id) ?? 0;
-      const next = stepDoor(prev, open.current.has(id), delta * 1000, reduced.current);
+      // The picture is a message behind: a train stands only when this frame and the one before have it where the last message has it. Until then it rolls, with its doors shut.
+      const rolling = !sample || sample.x !== sample.toX || p.group.position.x !== sample.toX;
+      const next = rolling ? 0 : stepDoor(prev, open.current.has(id), delta * 1000 * pace.current, reduced.current);
+      screens[p.track] = Math.max(screens[p.track], next);
+      place(p.group, sample);
       if (p.interior) {
         const { x, y, z } = camera.position;
         const near =
@@ -147,6 +155,8 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
       fractions.current.set(id, next);
       placeLeaves(p.doors, next);
     }
+    // The screen doors go with the doors of the train behind them.
+    for (const track of [1, 2] as const) placeLeaves(psdLeaves[track], screens[track]);
   });
 
   return (

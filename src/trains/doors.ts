@@ -4,14 +4,9 @@ import { TRACK_Z, type Track } from '../scene/layout';
 
 export const DOOR_SLIDE_MS = 800;
 
-/** A train's doors (and its track's PSD leaves) are open while it is doors_open or boarding (constraints "Doors"). */
+/** The states in which a train at the platform has its doors open (constraints "Doors"). */
 export function trainDoorsOpen(state: Train['state']): boolean {
   return state === 'doors_open' || state === 'boarding';
-}
-
-/** PSD leaves of a track are open while that track's train is doors_open or boarding (constraints "Doors"). */
-export function doorsOpen(trains: readonly Train[], track: Track): boolean {
-  return trains.some((t) => t.track === track && trainDoorsOpen(t.state));
 }
 
 /** Advance an open fraction 0..1 toward open (1) or closed (0); full travel takes DOOR_SLIDE_MS. */

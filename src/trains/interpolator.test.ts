@@ -83,11 +83,11 @@ describe('TrainInterpolator', () => {
   it('snaps a new train and drops absent trains', () => {
     const interp = new TrainInterpolator();
     interp.update([train('TS-01', 200)], 0, false);
-    expect(interp.sample(0).get('TS-01')).toEqual({ x: -50, track: 2 });
+    expect(interp.sample(0).get('TS-01')).toEqual({ x: -50, toX: -50, track: 2 });
     interp.update([train('TS-02', 300, { track: 1 })], 1000, false);
     const s = interp.sample(1000);
     expect(s.has('TS-01')).toBe(false);
-    expect(s.get('TS-02')).toEqual({ x: -150, track: 1 });
+    expect(s.get('TS-02')).toEqual({ x: -150, toX: -150, track: 1 });
   });
 
   it('interpolates from the displayed x toward a near target over the window', () => {
@@ -97,6 +97,17 @@ describe('TrainInterpolator', () => {
     expect(interp.sample(1000).get('TS-01')?.x).toBe(0);
     expect(interp.sample(1000 + interp.windowMs / 2).get('TS-01')?.x).toBeCloseTo(-5, 6);
     expect(interp.sample(1000 + interp.windowMs).get('TS-01')?.x).toBe(-10);
+  });
+
+  it('ends exactly at the target, from wherever it set out: the doors go by it (Trains.tsx)', () => {
+    for (let ms = 1; ms < 1000; ms += 7) {
+      const interp = new TrainInterpolator();
+      interp.update([train('TS-01', 165)], 0, false);
+      interp.update([train('TS-01', 157.5)], 1000, false);
+      interp.update([train('TS-01', 150.3)], 1000 + ms, false);
+      const { x, toX } = interp.sample(1000 + ms + interp.windowMs).get('TS-01')!;
+      expect(x).toBe(toX);
+    }
   });
 
   it('freezes displayed x at the target while paused', () => {

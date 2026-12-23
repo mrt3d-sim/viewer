@@ -1,28 +1,26 @@
 import { act } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import { Group, Object3D, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
-import { TRACK_Z } from '../scene/layout';
+import { TRACK_Z, type Track } from '../scene/layout';
+import { createPlaceholderAssets } from '../scene/Placeholders';
+import { Psd, psdLeaves } from '../scene/Psd';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { FakeWebSocket, FakeWebSocketCtor } from '../source/fakeWebSocket';
+import { parseRecording } from '../source/replaySource';
+import { createSiteSource } from '../source/siteSource';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore, type StationStore } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { Trains } from './Trains';
 
-const loop = vi.hoisted(() => ({ frames: [] as ((state: unknown, delta: number) => void)[] }));
-
-vi.mock('@react-three/fiber', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useFrame: (cb: (state: unknown, delta: number) => void) => {
-    loop.frames.push(cb);
-  },
-}));
-
 let reduced = false;
 beforeEach(() => {
   reduced = false;
-  loop.frames = [];
+  vi.useFakeTimers();
+  FakeWebSocket.reset();
   vi.stubGlobal('matchMedia', () => ({
     get matches() {
       return reduced;
@@ -36,6 +34,7 @@ const cleanups: (() => void)[] = [];
 afterEach(() => {
   while (cleanups.length) cleanups.pop()?.();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 /** A car with the assets door convention (README "Door leaves"): eight leaves per side, panels at z ±1.465. */
@@ -68,13 +67,14 @@ function fakeCar(prefix: string): Object3D {
   return car;
 }
 
-function train(id: string, track: 1 | 2, state: Train['state']): Train {
-  return { id, track, state, position_m: 150, load: 0, delay_s: 0 } as Train;
+function train(id: string, track: Track, state: Train['state'], position_m = 150): Train {
+  return { id, track, state, position_m, load: 0, delay_s: 0 } as Train;
 }
 
 interface Mounted {
   root: TestRoot;
   store: StationStore;
+  /** Lets the time pass, with the messages that fall in it, and draws one frame. */
   frame(ms: number): void;
   /** Leaves of a consist that moved: their panels' world z and how far each moved in its own frame. */
   opened(id: string): { z: number; moved: number }[];
@@ -82,11 +82,12 @@ interface Mounted {
 
 async function mount(trains: Train[]): Promise<Mounted> {
   const store = createStationStore();
-  store.receive(makeSnapshot(1, { trains }));
+  if (trains.length > 0) store.receive(makeSnapshot(1, { trains }));
   const root = await mountScene(
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <Trains head={fakeCar('ratangga-head-body')} middle={fakeCar('ratangga-middle')} />
+        <Psd panel={createPlaceholderAssets().props['psd-panel']} />
       </StoreProvider>
     </I18nProvider>,
     [0, 10, 60],
@@ -97,9 +98,8 @@ async function mount(trains: Train[]): Promise<Mounted> {
     root,
     store,
     frame(ms) {
-      act(() => {
-        for (const f of loop.frames) f(root.state, ms / 1000);
-      });
+      act(() => vi.advanceTimersByTime(ms));
+      root.state.advance(performance.now() / 1000);
     },
     opened(id) {
       const consist = root.state.scene.getObjectByName(`consist-${id}`)!;
@@ -176,5 +176,135 @@ describe('train doors', () => {
     m.root.state.camera.position.set(-10, 1.7, -3);
     m.frame(16);
     expect(shown().every(Boolean)).toBe(true);
+  });
+});
+
+const PEAK = readFileSync('public/mock/bhi-weekday-am-peak.ndjson', 'utf8');
+/** A consist this near its stop stands behind screen doors or passes them. */
+const AT_PLATFORM_M = 120;
+
+/** Draws frames and notes when a train moves with a door open, stands at the platform with its doors shut, or has a door that jumps. */
+function watch(m: Mounted) {
+  const seen = { rollsIn: [] as string[], rollsOut: [] as string[], waits: [] as string[], jumps: [] as string[], opened: 0 };
+  const last = new Map<Object3D, { x: number; open: number }>();
+  const leaves = new Map<Object3D, Object3D[]>();
+  const consists = m.root.state.scene.getObjectByName('trains')!;
+  const note = (list: string[], text: string) => {
+    if (list.at(-1) !== text) list.push(text);
+  };
+
+  function openOf(consist: Object3D): number {
+    if (!leaves.has(consist)) leaves.set(consist, consist.getObjectsByProperty('type', 'Object3D').filter((o) => /-door-(left|right)-\d[ab]$/.test(o.name)));
+    return Math.max(...leaves.get(consist)!.map((l) => Math.abs(l.position.x))) / 0.63;
+  }
+
+  return {
+    seen,
+    frames(ms: number, fps = 60): void {
+      for (let t = 0; t < ms; t += 1000 / fps) {
+        m.frame(1000 / fps);
+        const { trains, sim_time } = m.store.getState().station!.snapshot;
+        const behind: Record<Track, number> = { 1: 0, 2: 0 };
+        for (const { id, track, state } of trains) {
+          // `getObjectByName` would go through every part of every car on each frame: half of the time of this test.
+          const consist = consists.children.flatMap((pickable) => pickable.children).find((c) => c.name === `consist-${id}`)!;
+          const now = { x: consist.position.x, open: openOf(consist) };
+          if (Math.abs(now.x) <= AT_PLATFORM_M) behind[track as Track] = Math.max(behind[track as Track], now.open);
+          const before = last.get(consist);
+          last.set(consist, now);
+          if (!before) continue;
+          const boards = state === 'doors_open' || state === 'boarding';
+          if (now.x !== before.x) {
+            if (now.open > 0 || before.open > 0) note(Math.abs(now.x) < Math.abs(before.x) ? seen.rollsIn : seen.rollsOut, `${id} ${sim_time}`);
+          } else if (boards && now.x === 0 && now.open === 0) note(seen.waits, `${id} ${sim_time}`);
+          // The last step of a slide that ends in time is a small one.
+          if (Math.abs(now.open - before.open) > (now.open === 0 ? 0.02 : 0.1)) note(seen.jumps, `${id} ${sim_time}`);
+          if (now.open === 1 && before.open < 1) seen.opened += 1;
+        }
+        for (const track of [1, 2] as const) {
+          const off = Math.max(...psdLeaves[track].map((l) => Math.abs(Math.abs(l.object.position.x - l.closedX) - behind[track])));
+          expect(off, 'every screen door in step with the train behind it, shut without one').toBeLessThan(1e-6);
+        }
+      }
+    },
+  };
+}
+
+describe('doors open when the train stands still and are shut before it moves', () => {
+  it.each([
+    ['the recording', 1],
+    ['the live view', 1],
+    ['the live view', 45],
+    ['the live view', 60],
+  ])('%s at %i×', async (from, rate) => {
+    const m = await mount([]);
+    const { messages, at, length } = parseRecording(PEAK);
+    const source = createSiteSource({
+      store: m.store,
+      url: 'ws://api',
+      replay: from === 'the recording' ? Date.now() / 1000 : 'off',
+      load: () => Promise.resolve(PEAK),
+      WebSocketImpl: FakeWebSocketCtor,
+    });
+    source.start();
+    cleanups.push(() => source.stop());
+    // One message starts the next: with all of them waiting, the fake clock searches a thousand timers on every frame.
+    const send = (i: number): void => {
+      const recorded = messages[i];
+      if (!recorded) return;
+      const message = recorded.clock ? { ...recorded, clock: { ...recorded.clock, multiplier: rate } } : recorded;
+      setTimeout(() => {
+        FakeWebSocket.instances[0]!.message(message);
+        send(i + 1);
+      }, ((at[i]! - (at[i - 1] ?? 0)) * 1000) / rate);
+    };
+    if (from === 'the live view') send(0);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    const ride = watch(m);
+    ride.frames(((length - 1) * 1000) / rate, rate === 1 ? 20 : 60);
+    // TS-11 stands there from the start; ten trains come after it.
+    expect(ride.seen).toEqual({ rollsIn: [], rollsOut: [], waits: [], jumps: [], opened: 11 });
+  }, 60_000);
+
+  it.each<[string, Train[][]]>([
+    ['a stream that comes back when the train has left', [[train('TS-01', 1, 'boarding')], [train('TS-01', 1, 'departing', 190)]]],
+    ['a stream that comes back when the train is gone', [[train('TS-01', 1, 'boarding')], []]],
+    ['a jump to the next train on that track', [[train('TS-01', 1, 'boarding')], [train('TS-02', 1, 'arriving', 190)], [train('TS-02', 1, 'arriving', 182.5)]]],
+    ['a train held outside while the one before it boards', [[train('TS-01', 1, 'boarding')], ...[600, 596, 592].map((x) => [train('TS-01', 1, 'boarding'), train('TS-02', 1, 'approaching', x)])]],
+  ])('%s', async (_case, steps) => {
+    const m = await mount([]);
+    const ride = watch(m);
+    steps.forEach((trains, i) => {
+      act(() => m.store.receive(makeSnapshot(i, { trains })));
+      ride.frames(1000);
+    });
+    expect(ride.seen).toMatchObject({ rollsIn: [], rollsOut: [], waits: [], opened: 1 });
+  });
+
+  it('a train that left and came back while the tab was hidden', async () => {
+    const m = await mount([train('TS-01', 1, 'departing', 160)]);
+    const ride = watch(m);
+    ride.frames(100);
+    // A hidden tab draws nothing, but its messages go on, and React with them.
+    act(() => m.store.receive(makeSnapshot(2, { trains: [] })));
+    act(() => m.store.receive(makeSnapshot(3, { trains: [train('TS-01', 1, 'boarding')] })));
+    act(() => vi.advanceTimersByTime(20_000));
+    ride.frames(3000);
+    expect(ride.seen).toMatchObject({ rollsIn: [], rollsOut: [], waits: [], opened: 1 });
+  });
+
+  it.each([
+    ['reduced motion', false],
+    ['a pause on that message', true],
+  ])('%s', async (_case, paused) => {
+    reduced = !paused;
+    const m = await mount([train('TS-01', 1, 'arriving', 157.5)]);
+    const ride = watch(m);
+    ride.frames(1000);
+    const stops = makeSnapshot(2, { trains: [train('TS-01', 1, 'doors_open')] });
+    act(() => m.store.receive({ ...stops, clock: { ...stops.clock, paused } }));
+    ride.frames(3000);
+    expect(ride.seen).toMatchObject({ rollsIn: [], rollsOut: [], waits: [], opened: 1 });
   });
 });

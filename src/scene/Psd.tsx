@@ -1,11 +1,8 @@
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Object3D } from 'three';
-import { useStationStore } from '../state/StoreProvider';
 import { registerOutline } from './picking';
-import { doorsOpen, placeLeaves, stepDoor, type DoorLeaf } from '../trains/doors';
+import type { DoorLeaf } from '../trains/doors';
 import { PSD_YAW, PSD_Z, psdBayCentres, type Track } from './layout';
-import { useReducedMotion } from './useReducedMotion';
 
 /** Leaf node (slides along its local X, panel frame; slideDistance ±1 m) of one bay. */
 export interface PsdLeaf extends DoorLeaf {
@@ -13,38 +10,11 @@ export interface PsdLeaf extends DoorLeaf {
   bay: number;
 }
 
-/** Door leaves per track for Task 6; filled while <Psd> is mounted. */
+/** Door leaves per track, filled while <Psd> is mounted; <Trains> moves them with the doors of the train behind them. */
 export const psdLeaves: Record<Track, PsdLeaf[]> = { 1: [], 2: [] };
 
 const TRACKS: readonly Track[] = [1, 2];
 const LEAF_NAMES = ['psd-panel-leaf-left', 'psd-panel-leaf-right'];
-
-/** Slides each track's leaves open while its train is doors_open/boarding (constraints "Doors"). */
-function PsdDoors() {
-  const store = useStationStore();
-  const reduced = useReducedMotion();
-  const version = useRef(-1);
-  const open = useRef<Record<Track, boolean>>({ 1: false, 2: false });
-  const fraction = useRef<Record<Track, number>>({ 1: 0, 2: 0 });
-
-  useFrame((_, delta) => {
-    const v = store.getVersion();
-    if (v !== version.current) {
-      version.current = v;
-      const trains = store.getState().station?.snapshot.trains ?? [];
-      for (const track of TRACKS) open.current[track] = doorsOpen(trains, track);
-    }
-    for (const track of TRACKS) {
-      const prev = fraction.current[track];
-      const next = stepDoor(prev, open.current[track], delta * 1000, reduced.current);
-      if (next === prev) continue;
-      fraction.current[track] = next;
-      placeLeaves(psdLeaves[track], next);
-    }
-  });
-
-  return null;
-}
 
 /** 24 psd-panel clones per platform edge (shared geometry/materials) at the PSD bay centres. */
 export function Psd({ panel }: { panel: Object3D }) {
@@ -84,7 +54,6 @@ export function Psd({ panel }: { panel: Object3D }) {
 
   return (
     <group name="psd">
-      <PsdDoors />
       {sides.map((s) => (
         <group key={s.track} name={`psd-track-${s.track}`}>
           {s.bays.map((b, i) => (

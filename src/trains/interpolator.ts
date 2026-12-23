@@ -18,14 +18,16 @@ interface Segment {
 
 export interface TrainSample {
   x: number;
+  /** Where the last message has it: there it stands still. */
+  toX: number;
   track: Track;
 }
 
 const warnedTracks = new Set<number>();
 
 function xAt(s: Segment, nowMs: number): number {
-  if (s.duration <= 0) return s.toX;
-  const f = Math.min(1, Math.max(0, (nowMs - s.start) / s.duration));
+  if (nowMs >= s.start + s.duration) return s.toX;
+  const f = Math.max(0, (nowMs - s.start) / s.duration);
   return s.fromX + (s.toX - s.fromX) * f;
 }
 
@@ -92,7 +94,7 @@ export class TrainInterpolator {
 
   sample(nowMs: number): Map<string, TrainSample> {
     const out = new Map<string, TrainSample>();
-    for (const [id, s] of this.segments) out.set(id, { x: xAt(s, nowMs), track: s.track });
+    for (const [id, s] of this.segments) out.set(id, { x: xAt(s, nowMs), toX: s.toX, track: s.track });
     return out;
   }
 }
