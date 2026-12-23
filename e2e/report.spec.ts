@@ -53,6 +53,13 @@ for (const [viewport, lang, form] of [
         expect(eyeOf(view)).toEqual(rounded(await cameraEye(page)));
         expect(eyeOf(view)).not.toEqual(rounded(before));
       }
+
+      // The context menu by keyboard, for "Copy link".
+      const old = await link.getAttribute('href');
+      await page.keyboard.press('q');
+      await page.waitForTimeout(500);
+      await link.dispatchEvent('contextmenu');
+      expect(await link.getAttribute('href')).not.toBe(old);
     });
   });
 }

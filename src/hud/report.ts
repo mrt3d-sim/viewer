@@ -24,7 +24,8 @@ export function reportUrl({ webUrl, version }: Pick<AppConfig, 'webUrl' | 'versi
   return appUrl(webUrl + (lang === 'id' ? '/masukan/' : '/en/feedback/'), theme, lang, {
     kind: 'looks_wrong',
     app: 'viewer',
-    floor,
+    // Without a scene no floor is on screen.
+    floor: pose && floor,
     // Number drops the zeros at the end, and String writes −0 as 0.
     camera: pose && [...pose.eye, ...pose.target].map((v) => String(Number(v.toFixed(2)))).join(),
     sim_time: snapshot && String(unixTime(snapshot)),

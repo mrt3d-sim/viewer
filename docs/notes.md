@@ -152,7 +152,7 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 - `camera` is eye and target in metres, two decimals; to stand there again: `?testHooks=1` and
   `__viewer.look({ eye: [x, y, z], target: [x, y, z] })` in the console.
 - `sim_time` is the clock of the HUD in Unix seconds. The stream has no date, so the day is the one nearest to when the message was made: today
-  in real time, the day of the recording in a recording.
+  in real time. The peak-hour recording was made at 22:37 on 17 December, so its 06:55 counts as 18 December.
 - `version` is the short hash of the commit: CI gives it to the Docker build as `VITE_VERSION`. A build that was not told says `dev`.
 - What is not known (no scene, no data yet) is left out. The address is written again on every press, so a middle click and Enter have it too.
 
