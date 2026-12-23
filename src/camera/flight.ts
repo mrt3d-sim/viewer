@@ -8,6 +8,8 @@ import {
   PASSAGES,
   RAIL_Y,
   STREET_Y,
+  VOIDS,
+  WELLS,
   inRect,
   type EntranceLetter,
   type Rect,
@@ -54,8 +56,16 @@ function passageOf(x: number, z: number): EntranceLetter | null {
   return null;
 }
 
+/** The room whose escalator or stair the eye is on between two levels, up to where a street view begins. */
+function shaftOf(x: number, y: number, z: number): Room | null {
+  if (y > CONCOURSE_CEILING_Y && y < STREET_EYE_Y[0]) return WELLS.some((r) => inRect(r, x, z)) ? passageOf(x, z) : null;
+  return y > PLATFORM_CEILING_Y && y < CONCOURSE_Y && VOIDS.some((r) => inRect(r, x, z)) ? 'platform' : null;
+}
+
 /** The room the eye is in; null outside, within slabs and walls, and in back-of-house space. */
 export function roomOf({ x, y, z }: Vector3): Room | null {
+  const shaft = shaftOf(x, y, z);
+  if (shaft) return shaft;
   const zone = zoneOf(y);
   if (zone === 'concourse') {
     if (CONCOURSE_PUBLIC.some((r) => inRect(r, x, z))) return 'concourse';

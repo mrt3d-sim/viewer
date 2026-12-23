@@ -136,7 +136,11 @@ describe('inStation', () => {
     ['south end of the platform level', [-255, 1, 0], true],
     ['beyond the north end of the concourse', [70, 9, 0], false],
     ['back of house on the concourse level', [-100, 9, 5], false],
-    ['in the slab', [0, 6, 0], false],
+    ['in the slab', [0, 6, 5], false],
+    ['on the stair to the platform', [0, 6, 0], true],
+    ['on the escalator to the platform', [-31.2, 5.65, -1.4], true],
+    ['on the escalator of Entrance A', [-221, 14.65, -21.06], true],
+    ['beside that escalator, in the ground', [-221, 14.65, -18], false],
     ['in the roof', [0, 14, 0], false],
     ['under the trackbed', [0, -3, 8], false],
   ] as [string, Vec3, boolean][])('%s', (_, eye, inside) => {
@@ -240,10 +244,10 @@ describe('flightPath', () => {
   });
 
   it('gets out of a slab when the user left the camera in one', () => {
-    const path = flightPath({ eye: [0, 5.2, 0], target: [10, 2, 0] }, platform);
+    const path = flightPath({ eye: [0, 5.2, 5], target: [10, 2, 0] }, platform);
     expect(path(1)).toEqual(platform);
     expect(inSlab([path(0.5), path(0.9)])).toEqual([]);
-    const up = sample({ eye: [0, 5.2, 0], target: [10, 2, 0] }, platform).map((p) => p.eye[1]);
+    const up = sample({ eye: [0, 5.2, 5], target: [10, 2, 0] }, platform).map((p) => p.eye[1]);
     expect(Math.max(...up)).toBeCloseTo(SAFE_Y);
   });
 });

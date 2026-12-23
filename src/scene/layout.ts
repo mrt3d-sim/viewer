@@ -419,7 +419,7 @@ export const WELLS: readonly Rect[] = [
   rect(63, 84.6, 19.15, 21.55),
 ];
 /** shell.yaml voids: the ESC-P / STR-P / LFT-1 footprints pierce the concourse floor. */
-const VOIDS: readonly Rect[] = PLATFORM_FACILITY_IDS.map(facilityRect);
+export const VOIDS: readonly Rect[] = PLATFORM_FACILITY_IDS.map(facilityRect);
 
 /** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a floor opening. */
 const RAILING_OUT = 0.15;
