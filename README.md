@@ -29,17 +29,21 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
   quiet, "Lihat jam sibuk" / "See the peak hour" leads back.
 - **Guided tour.** Six steps on the first visit, from the entrance to the platform and round the station; again from "Bantuan" / "Help".
 
-| The whole station, afternoon (light theme) | Street entrance at dusk (dark theme) |
+| Floor switch | Guided tour, first steps |
 |---|---|
-| ![Cutaway overview of the whole station in the light theme with the afternoon sky](docs/media/overview-light.png) | ![Street level at 17:55 in the dark theme: the glass entrance A with its steps and canopy lights under an orange dusk sky](docs/media/entrance-dusk.png) |
+| ![The floor switch at work: a pointer picks the street, the ticket hall, the platform and then the whole station, and the 3D view shows only that floor from above](docs/media/floors.gif) | ![The first steps of the guided tour: a card at the street entrance, then the camera goes down to the platform where a train arrives](docs/media/tour.gif) |
 
-| Platform | Incident (16:30) |
+| The whole station (light theme) | Ticket hall alone (dark theme) |
 |---|---|
-| ![Platform level: escalators and stairs beside the platform screen doors, a train at the platform](docs/media/platform-light.png) | ![Escalator 2 on the platform is out of service: it glows red under a marker, and the alert says so in words](docs/media/incident-light.png) |
+| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks](docs/media/overview-light.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people walking](docs/media/concourse-dark.png) |
 
-<img src="docs/media/phone-light.png" width="260" alt="Phone layout: the red escalator in 3D above a bottom sheet with the platform figures and the track chart">
+| Platform with a train | Incident (07:05) |
+|---|---|
+| ![On the platform: a train stands behind the open platform screen doors](docs/media/platform-light.png) | ![Escalator 2 on the platform is out of service: it glows red under a marker, and the alert says so in words](docs/media/incident-light.png) |
 
-Screenshots show the Indonesian UI (English is one click away in the header).
+<img src="docs/media/phone-light.png" width="260" alt="Phone layout: the platform floor in 3D with the floor switch, above a bottom sheet with the platform figures and the track chart">
+
+All pictures show the peak-hour recording and the Indonesian UI (English is one click away in the header).
 
 ## How fast it loads
 
