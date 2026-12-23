@@ -12,6 +12,7 @@ const WARM = '#FFD9A6';
 const RED = '#FF3B26';
 const GREEN = '#25E06C';
 const KERB = ['#B9B7AE', '#34373A'] as const;
+const LEAVES = ['#4B6A30', '#557538', '#43602B'] as const;
 
 /** A piece of the street in its own place: its parts, its panes, and the floor under each of its lamps. */
 export interface Furnishing {
@@ -95,8 +96,8 @@ export function shelter(): { solid: Solid; glass: Solid } {
   return { solid, glass };
 }
 
-/** Kerb stones two metres long along a closed line, pale and dark in turns as on the traffic islands here. `line`: x, z against the clock from above. */
-export function kerb(s: Solid, line: readonly (readonly [number, number])[], low: number, high: number): void {
+/** Kerb stones two metres long along a closed line, pale and dark in turns as on the traffic islands here. `line`: x, z against the clock from above; `high`: their top at x. */
+export function kerb(s: Solid, line: readonly (readonly [number, number])[], low: number, high: (x: number) => number): void {
   const width = 0.22;
   let n = 0;
   line.forEach((from, i) => {
@@ -106,23 +107,25 @@ export function kerb(s: Solid, line: readonly (readonly [number, number])[], low
     const pieces = Math.max(1, Math.round(length / 2));
     for (let k = 0; k < pieces; k++) {
       const [a, b] = [(k * length) / pieces, ((k + 1) * length) / pieces];
-      const at = (along: number, inwards: number, y: number): P3 => [from[0] + ux * along + uz * inwards, y, from[1] + uz * along - ux * inwards];
+      const at = (along: number, inwards: number, top: boolean): P3 => {
+        const x = from[0] + ux * along + uz * inwards;
+        return [x, top ? high(x) : low, from[1] + uz * along - ux * inwards];
+      };
       const color = KERB[n++ % 2]!;
-      s.quad(at(a, 0, high), at(b, 0, high), at(b, width, high), at(a, width, high), color);
-      s.quad(at(a, 0, low), at(b, 0, low), at(b, 0, high), at(a, 0, high), color);
+      s.quad(at(a, 0, true), at(b, 0, true), at(b, width, true), at(a, width, true), color);
+      s.quad(at(a, 0, false), at(b, 0, false), at(b, 0, true), at(a, 0, true), color);
     }
   });
 }
 
-/** Corners of a box with round ends along x. */
-export function rounded(x0: number, x1: number, half: number): [number, number][] {
-  const steps = 6;
-  const end = (x: number, from: number): [number, number][] =>
-    Array.from({ length: steps + 1 }, (_, i) => {
-      const a = from + (Math.PI * i) / steps;
-      return [x + Math.sin(a) * half, Math.cos(a) * half];
-    });
-  return [...end(x1 - half, 0), ...end(x0 + half, Math.PI)];
+/** A clipped hedge along x between two lines, in pieces of slightly different greens. */
+export function hedge(s: Solid, from: number, to: number, west: (x: number) => number, east: (x: number) => number, y: number, high: number): void {
+  const count = Math.max(1, Math.round((to - from) / 2.4));
+  for (let i = 0; i < count; i++) {
+    const [a, b] = [from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count];
+    const top = y + high * (0.94 + ((i * 0.618) % 1) * 0.12);
+    s.block([[a, top, east(a)], [b, top, east(b)], [b, top, west(b)], [a, top, west(a)]], y, LEAVES[i % 3]!);
+  }
 }
 
 /** The stop in the middle of the road, from x0 to x1 with a ramp down to the crossing at +x: a deck at bus height under a light roof. */

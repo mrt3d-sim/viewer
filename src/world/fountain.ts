@@ -44,7 +44,7 @@ export function island(s: Solid): void {
     const [x, , z] = on(ISLAND, ISLAND.r, -i * 3.75, 0);
     return [x, z];
   });
-  kerb(s, edge, 0, ISLAND_Y + 0.06);
+  kerb(s, edge, 0, () => ISLAND_Y + 0.06);
   ring(s, ISLAND, 0, ISLAND.r - 0.2, 0, ISLAND_Y, 96, '#85827A');
   // Bands in the paving, round the water.
   ring(s, POND, POND.r + 1, POND.r + 2.6, 0, ISLAND_Y + 0.01, 96, '#9E9B91');

@@ -6,8 +6,9 @@ import { GROUND_Y } from '../scene/Ground';
 import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { minuteOf } from '../scene/timeOfDay';
 import street from './street.json';
-import { createStreetObjects, groundAt, lampLevel, walking } from './streetObjects';
-import { corners, ROAD } from './worldGeometry';
+import { createStreetObjects, lampLevel, walking } from './streetObjects';
+import { groundAt, ROAD } from './thamrin';
+import { corners } from './worldGeometry';
 
 const objects = await createStreetObjects(street, false);
 const mesh = (name: string): InstancedMesh => objects.group.getObjectByName(name) as InstancedMesh;
