@@ -7,9 +7,9 @@ The 3D view of MRT3D Sim: a simulated Bundaran HI MRT station in the browser, wi
 Live: **https://3d.mrt3d.didapatria.com**, no account needed. Dashboard: https://dash.mrt3d.didapatria.com. About the project:
 https://mrt3d.didapatria.com/en/.
 
-![MRT3D Sim — simulated Bundaran HI station, 3D view](docs/media/demo-light.gif)
+![MRT3D Sim — simulated Bundaran HI station, 3D view; the train's arrival is sped up 3x](docs/media/demo-light.gif)
 
-*Simulation recording: a train arrives, an escalator goes out of service, and the dashboard alert leads to it in 3D.*
+*Simulation recording: a train arrives (sped up 3x), an escalator goes out of service, and the dashboard alert leads to it in 3D (real time, with cuts).*
 
 ## What it is
 
@@ -29,9 +29,9 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
   quiet, "Lihat jam sibuk" / "See the peak hour" leads back.
 - **Guided tour.** Six steps on the first visit, from the entrance to the platform and round the station; again from "Bantuan" / "Help".
 
-| Floor switch | Guided tour, first steps |
+| Floor switch | Guided tour, first steps (the way to the platform is sped up 1.5x) |
 |---|---|
-| ![The floor switch at work: a pointer picks the street, the ticket hall, the platform and then the whole station, and the 3D view shows only that floor from above](docs/media/floors.gif) | ![The first steps of the guided tour: a card at the street entrance, then the camera goes down to the platform where a train arrives](docs/media/tour.gif) |
+| ![The floor switch at work: a pointer picks the street, the ticket hall, the platform and then the whole station, and the 3D view shows only that floor from above](docs/media/floors.gif) | ![The first steps of the guided tour: a card at the street entrance, then the camera goes down to the platform where a train arrives, sped up 1.5x](docs/media/tour.gif) |
 
 | The whole station (light theme) | Ticket hall alone (dark theme) |
 |---|---|

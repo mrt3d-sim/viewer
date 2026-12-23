@@ -89,8 +89,9 @@ with faint floors, as before.
 A first version, off by default and in no menu: roads, pavements, the round pond and plain blocks from OpenStreetMap round the modelled street
 (`src/world/`). No names, no monument, no facades. Without the flag nothing of it is requested.
 
-- Data: `src/world/street.json`, 25 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. It is mirrored east
-  for west, as our station is. When the station is put right, the file must be made again.
+- Data: `src/world/street.json`, 25 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. In the
+  current station model east and west are swapped on the street and the concourse, and the file follows the model. A fix is planned (option 2C: mirror
+  the shell file by script, without a new bake); the file is made again with it.
 - `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes fade in
   when their shaders are ready (reduced motion: they appear). If the chunk does not come, the street stays as it is without it, and nobody is told.
 - Shown whenever the street is (`getShellView() === 'street'`): at entrances A and B and on the floor "Jalan". Never indoors, on another
@@ -169,12 +170,12 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   are 9 s at 25 fps that loop: beside the rails a train pulls in, then its doors open on the platform at double speed.
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
 - The files in `docs/media` of batch A5 (2026-12-23) do not come from this script: they were made with a script outside the repos, from
-  the peak-hour recording that both apps ship (`?replay=`). `readme` below is older than the redesign and waits for a button that is gone.
+  the peak-hour recording that both apps ship (`?replay=`).
 - `node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]`: the files in `docs/media`, HUD on:
   `demo-light.gif` (800×500: a train arrives and opens its doors, the ESC-P2 alert, the fly-in, the dashboard alert and
   "Lihat di 3D") and the light stills. The GIF plays the recording at 6x; cuts skip simulated time, never reorder it. The
   dashboard is a live build of `../dashboard`, so that the header shows "Masuk". Its services do not exist: the script answers for `auth`,
-  presses "Putar rekaman" and gives it this recording. Build it with
+  presses "Lihat jam sibuk" and gives it this recording. Build it with
   `VITE_AUTH_URL=http://auth.invalid VITE_API_BASE_URL=http://api.invalid pnpm exec vite build`.
 - `node scripts/capture.ts dusk <viewerUrl> <recording.ndjson> [outDir]`: `entrance-dusk.png`, entrance A at 17:55. The
   recording is the command below with `--start 17:50:00 --until 17:56:00`, another output file and no `--script`.
