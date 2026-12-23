@@ -156,11 +156,16 @@ the horizon. The limits are in `src/camera/flight.ts` (`streetAt`, `streetShift`
 
 ## Theme, language and the disclaimer
 
-- Theme default "Ikuti sistem" (`system`); `light`, `dark` and "Ikuti siang/malam simulasi" (`sim`) are stored in
-  `localStorage['theme']`.
-- `?theme=<light|dark|system>&lang=<id|en>` from another app is stored before first paint and removed from the
-  address bar (`history.replaceState`); `focus`, `capture`, `mockRate` and the rest stay; invalid values are
-  ignored. The links to the dashboard and the landing page carry the current values (`sim` sends what shows).
+- Theme default "Ikuti sistem" (`system`); the other choices are `light`, `dark` and "Ikuti siang/malam simulasi" (`sim`).
+- Theme and language hold in every app of the project. A choice in a menu goes into the cookie `mrt3d_prefs`, for
+  example `theme=dark&lang=en`, which all of them read. The links to the dashboard and the landing page also carry
+  `theme=<light|dark|system>&lang=<id|en>`, for browsers that keep no cookies.
+- When the viewer opens, this counts, in this order: `theme` and `lang` in the address (once: they go into the cookie and
+  leave the address bar; `focus`, `capture`, `mockRate` and the rest stay), the cookie, the viewer's own copy in
+  `localStorage`, then the system theme and Bahasa Indonesia. Unknown values are ignored. `public/head.js` does this before
+  first paint.
+- Only the viewer knows `sim`. The cookie may say it, and the other apps skip it. An address cannot: a link sends the theme
+  that shows, and the app it leads to keeps that one for all, so following a link ends `sim`.
 - Tone mapping follows the theme: Khronos PBR Neutral in light, ACES in dark.
 - A theme change cross-fades the page over 200 ms (View Transitions) and lerps the 3D void and the sky tint over
   the same 200 ms with `--ease-standard`; none on first paint or under reduced motion. An OS theme flip while on
