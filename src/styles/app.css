@@ -2994,6 +2994,8 @@ html[data-tour='6'] .cam-views {
     width: min(300px, calc(100vw - 2 * var(--space-3)));
     box-sizing: border-box;
     padding: var(--space-2);
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+    overflow-y: auto;
     display: grid;
     gap: var(--space-1);
     border: var(--hairline) solid var(--grid);
@@ -3037,6 +3039,10 @@ html[data-tour='6'] .cam-views {
     margin-top: var(--space-1);
     width: auto;
     box-shadow: none;
+  }
+
+  .header-tools .a11y-menu {
+    max-height: none;
   }
 }
 
@@ -3327,4 +3333,142 @@ html[data-tour='6'] .cam-views {
   animation: none;
   text-decoration: underline 2px var(--accent);
   text-underline-offset: 3px;
+}
+
+/* The strong focus ring goes inside where the edge of the window or of a scrolling box would cut it off. */
+:is(.panel-body, .panel-row, .sheet-handle, .header-toggle, .world-credit a) {
+  --focus-offset: -4px;
+}
+
+/*
+ * Larger text (VIEW-24). The type scale grows with the root element (a11y.css); here lines and boxes with a fixed height let go of it,
+ * and rows that were one line may take two. The heights of header, bar and disclaimer are measured, so the scene's other parts follow.
+ */
+:root[data-text] body * {
+  line-height: 1.35;
+}
+
+:root[data-text] :is(.header, .disclaimer-bar) {
+  height: auto;
+}
+
+:root[data-text] .header {
+  min-height: 52px;
+  flex-wrap: wrap;
+}
+
+:root[data-text] :is(.panel-tabs, .strip-head, .tour-buttons, .replay-bar) {
+  flex-wrap: wrap;
+}
+
+:root[data-text] .header-control {
+  line-height: 1.2;
+}
+
+:root[data-text] :is(.status-badge, kbd) {
+  height: auto;
+}
+
+/* Two key figures beside each other, and train numbers in one piece. */
+:root[data-text] .panel-body .kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-text] .panel-body .kpi:nth-child(3) {
+  margin-top: var(--space-3);
+  padding-left: 0;
+  border-left: 0;
+}
+
+:root[data-text] .next-row {
+  grid-template-columns: 3.8em 1fr auto;
+}
+
+:root[data-text] .train-row {
+  grid-template-columns: 16px 3.8em 1fr auto 16px;
+}
+
+:root[data-text] .btn-small {
+  height: auto;
+  min-height: 36px;
+}
+
+:root[data-text] .world-credit a {
+  padding: var(--space-1);
+}
+
+@media (width < 900px) {
+  :root[data-text] .clock-sim > .num {
+    font-size: var(--text-md);
+  }
+}
+
+/* As beside the retry button: the row of tools needs the room. */
+@media (width < 720px) {
+  :root[data-text] .station-chip {
+    display: none;
+  }
+}
+
+@media (pointer: coarse), (width < 600px) {
+  :root[data-text] .btn-small {
+    min-height: var(--target-min);
+  }
+}
+
+@media (width >= 600px) and (height >= 510px) {
+  :root[data-text]:has(.world-credit) {
+    --credit-h: calc(2rem + var(--space-2));
+  }
+}
+
+/* A notice and the map credit do not fit beside each other any more. */
+@media (600px <= width < 900px) and (height >= 510px) {
+  :root[data-text]:has(:is(.placeholder-chip, .late-chip)) .world-credit {
+    margin-bottom: 2.5rem;
+  }
+}
+
+/* The map credit stands at the end of the disclaimer bar, which leaves it room. */
+@media (width >= 600px) and (height < 510px) {
+  :root[data-text]:has(.world-credit) .disclaimer-bar {
+    padding-right: 9rem;
+  }
+}
+
+:root[data-text] .disclaimer-bar {
+  min-height: 32px;
+  padding-block: var(--space-1);
+  white-space: normal;
+}
+
+/* The disclaimer is one line from 360 px on. */
+@media (width < 360px) {
+  .disclaimer-bar {
+    height: auto;
+    min-height: 32px;
+    padding-block: var(--space-1);
+    white-space: normal;
+  }
+}
+
+@media (width < 600px) {
+  :root[data-text] .sheet-kpis .status-badge {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+}
+
+/* The sheet must leave the camera's tools free: on a low phone its chart waits until the sheet is pulled up. */
+@media (width < 600px) and (height < 700px) {
+  :root[data-text] .bottom-sheet[data-snap='peek'] .occupancy-strip {
+    display: none;
+  }
+}
+
+/* Under the floor switch there is no room for a notice: it stands beside it. */
+@media (width >= 600px) and ((height < 540px) or ((pointer: coarse) and (height < 645px))) {
+  :root[data-text] :is(.placeholder-chip, .late-chip) {
+    left: calc(var(--space-3) + var(--rail-w) + var(--space-3));
+  }
 }

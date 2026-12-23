@@ -1,4 +1,4 @@
-import { Accessibility, X } from 'lucide-react';
+import { PersonStanding, X } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
 import { appUrl, type AppConfig } from '../config';
 import { useDismiss } from '../hud/Menu';
@@ -67,7 +67,7 @@ export function A11yMenu({ config }: { config: AppConfig }) {
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        <Accessibility size={18} aria-hidden="true" />
+        <PersonStanding size={18} aria-hidden="true" />
         <span className="tool-label" aria-hidden="true">
           {t('a11y.title')}
         </span>
