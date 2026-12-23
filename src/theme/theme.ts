@@ -41,6 +41,8 @@ function media(): MediaQueryList | null {
 }
 
 let pref: ThemePref = readTheme();
+// While this file was on its way, a tab that came to the front may have taken over a newer choice (public/head.js).
+if (pref !== 'sim') applyTheme(pref);
 const listeners = new Set<() => void>();
 
 export function setTheme(next: ThemePref): void {
@@ -50,21 +52,25 @@ export function setTheme(next: ThemePref): void {
   } catch {
     // storage unavailable
   }
-  show(next);
-}
-
-function show(next: ThemePref): void {
   pref = next;
-  crossFade(() => {
-    applyTheme(next);
-    for (const fn of [...listeners]) fn();
-  });
+  crossFade(swap);
 }
 
-/** public/head.js: something else may have been chosen in another tab (decision 588). */
+function swap(): void {
+  applyTheme(pref);
+  for (const fn of [...listeners]) fn();
+}
+
+/**
+ * public/head.js: something else may have been chosen in another tab (decision 588). At once: a cross-fade would swallow the
+ * click that brought this window to the front. `sim` stays until the page loads again: a link to another app puts the light or
+ * dark of the moment into the cookie, and nobody chose that.
+ */
 window.addEventListener('prefs', () => {
   const next = readTheme();
-  if (next !== pref) show(next);
+  if (next === pref || pref === 'sim') return;
+  pref = next;
+  swap();
 });
 
 /**
@@ -82,10 +88,7 @@ export function setSimDay(day: boolean): void {
   if (day === simDay) return;
   simDay = day;
   if (pref !== 'sim') return;
-  crossFade(() => {
-    applyTheme(pref);
-    for (const fn of [...listeners]) fn();
-  });
+  crossFade(swap);
 }
 
 function subscribe(fn: () => void): () => void {

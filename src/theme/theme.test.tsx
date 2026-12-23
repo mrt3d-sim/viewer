@@ -47,6 +47,14 @@ describe('theme', () => {
     // jsdom has no matchMedia: system resolves to light.
     expect(screen.getByText('system/light')).toBeInTheDocument();
   });
+
+  it('starts with a choice that its tab took over while the app was loading', async () => {
+    document.documentElement.dataset['theme'] = 'light';
+    localStorage.setItem('theme', 'dark');
+    vi.resetModules();
+    await import('./theme');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+  });
 });
 
 describe('theme cross-fade (decision 144)', () => {
@@ -69,6 +77,16 @@ describe('theme cross-fade (decision 144)', () => {
     setTheme('dark');
     expect(start).toHaveBeenCalledOnce();
     expect(document.documentElement.dataset['theme']).toBe('dark');
+  });
+
+  it('a choice from another tab comes at once: a transition would swallow the click that brought this window to the front', () => {
+    const start = stub(false);
+    setTheme('system');
+    start.mockClear();
+    localStorage.setItem('theme', 'dark');
+    window.dispatchEvent(new Event('prefs'));
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('switches at once under reduced motion', () => {
@@ -208,11 +226,13 @@ describe('head script (decisions 144 and 580)', () => {
     expect(after(new PageTransitionEvent('pageshow'))).toEqual(['id', 'system']);
     expect(after(new Event('focus'))).toEqual(['en', 'dark']);
     expect(screen.getByText('dark/dark')).toBeInTheDocument();
-    // Simulated day and night shows as light or dark.
-    setCookie('theme=sim&lang=fr');
-    expect(after(new Event('focus'))).toEqual(['en', 'light']);
-    expect(screen.getByText('sim/light')).toBeInTheDocument();
     setCookie('theme=system&lang=id');
     expect(after(new PageTransitionEvent('pageshow', { persisted: true }))).toEqual(['id', 'system']);
+    // Simulated day and night shows as light or dark, and stays when a link to another app has put that into the cookie.
+    setCookie('theme=sim&lang=fr');
+    expect(after(new Event('focus'))).toEqual(['id', 'light']);
+    setCookie('theme=dark&lang=en');
+    expect(after(new Event('focus'))).toEqual(['en', 'light']);
+    expect(screen.getByText('sim/light')).toBeInTheDocument();
   });
 });
