@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readStoredLang } from '../i18n/I18nProvider';
 import { applyTheme, readTheme, setTheme, useTheme } from './theme';
 
 function Probe() {
@@ -168,6 +169,27 @@ describe('head script (decisions 144 and 580)', () => {
     runHeadScript('/?theme=dark&lang=en');
     expect([document.documentElement.dataset['theme'], document.documentElement.lang]).toEqual(['dark', 'en']);
     expect([localStorage.getItem('theme'), localStorage.getItem('lang')]).toEqual(['dark', 'en']);
+  });
+
+  it('?theme=&lang= also count in a browser that keeps nothing at all', () => {
+    vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
+    for (const method of ['getItem', 'setItem'] as const) {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new Error('blocked');
+      });
+    }
+    runHeadScript('/?theme=dark&lang=en');
+    expect([readTheme(), readStoredLang()]).toEqual(['dark', 'en']);
+  });
+
+  it('a choice reaches the other apps, also when this one cannot keep it', () => {
+    runHeadScript('/');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    setTheme('dark');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=dark');
+    setTheme('system');
   });
 
   it('a page that comes back as it was left loads again, only when something else was chosen since', () => {
