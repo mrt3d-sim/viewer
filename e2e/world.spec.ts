@@ -113,12 +113,21 @@ test.describe('the Views menu, one row longer with the streets', () => {
 test.describe('a window where a popup would lie over the credit', () => {
   test.use({ viewport: { width: 900, height: 520 } });
 
-  test('it makes way', async ({ page }) => {
+  test('it makes way when the streets come after it', async ({ page }) => {
+    let letCome!: () => void;
+    const held = new Promise<void>((done) => (letCome = done));
+    await page.route(CHUNK, async (route) => {
+      await held;
+      await route.continue();
+    });
     await open(page);
     const { centre: [x, , z] } = FACILITY_BOXES['LFT-2'];
     await clickScene(page, screenPoint(page, presetPose('street-a', false), [x, 20, z]));
     await expect(popup(page, 'facility:LFT-2')).toHaveAttribute('data-placed', 'true');
-    expect(await touching(page)).toEqual([]);
+    await expect(page.locator(CREDIT)).toHaveCount(0);
+    letCome();
+    await expect(page.locator(CREDIT)).toBeVisible();
+    await expect.poll(() => touching(page)).toEqual([]);
   });
 });
 

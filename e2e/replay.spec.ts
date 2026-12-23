@@ -161,6 +161,7 @@ for (const width of [360, 390]) {
           ),
         );
         expect(cut).toEqual([]);
+        await expect(page.locator('.world-credit')).toBeVisible();
         expect(await touching(page)).toEqual([]);
         await page.screenshot({ path: testInfo.outputPath(`${query}.png`) });
       }
