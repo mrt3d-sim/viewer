@@ -20,8 +20,9 @@ train, a platform or a facility to see its live numbers. Everything comes from a
 connected to a real operator. In the system it is one of two live
 front ends (with the dashboard), fed by the simulator through the api; see the organisation page https://github.com/mrt3d-sim.
 
-- **Street view.** The page opens on the pavement at Entrance A. The street stays while you move the camera, and the eye stays above
-  the ground.
+- **Street view.** The page opens on the pavement at Entrance A. Round it lie the streets of the area, from OpenStreetMap, with
+  plain blocks, trees, lamps that glow after dark, crossings, bus stops and the round pond with its fountain. The street stays while you move
+  the camera, and the eye stays above the ground.
 - **Floor switch.** "Jalan / Concourse / Peron / Semua" (Street / Concourse / Platform / All) shows one floor at a time from above, like
   the floor map of a shopping centre. Page Up and Page Down go one floor up or down.
 - **Peak-hour recording.** The station keeps Jakarta time. When it is quiet or closed, the page opens on a recording of a weekday
@@ -35,22 +36,40 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
 
 | The whole station (light theme) | Ticket hall alone (dark theme) |
 |---|---|
-| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks](docs/media/overview-light.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people walking](docs/media/concourse-dark.png) |
+| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks](docs/media/overview-light-en.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people walking](docs/media/concourse-dark-en.png) |
 
 | Platform with a train | Incident (07:05) |
 |---|---|
-| ![On the platform: a train stands behind the open platform screen doors](docs/media/platform-light.png) | ![Escalator 2 on the platform is out of service: it glows red under a marker, and the alert says so in words](docs/media/incident-light.png) |
+| ![On the platform: a train stands behind the open platform screen doors](docs/media/platform-light-en.png) | ![Escalator 2 on the platform is out of service: it glows red under a marker, and the alert says so in words](docs/media/incident-light-en.png) |
 
-<img src="docs/media/phone-light.png" width="260" alt="Phone layout: the platform floor in 3D with the floor switch, above a bottom sheet with the platform figures and the track chart">
+| Entrance A at 17:55 (dark theme) | On a phone |
+|---|---|
+| ![Street level at 17:55 in the dark theme: the glass entrance A with its canopy lights, a street lamp and trees under an orange dusk sky](docs/media/entrance-dusk.png) | <img src="docs/media/phone-light-en.png" width="260" alt="Phone layout: the platform floor in 3D with the floor switch, above a bottom sheet with the platform figures and the track chart"> |
 
-All pictures show the peak-hour recording and the Indonesian UI (English is one click away in the header).
+<details>
+<summary>The same pictures with the Indonesian UI, the default</summary>
+
+| The whole station (light theme) | Ticket hall alone (dark theme) |
+|---|---|
+| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks, Indonesian UI](docs/media/overview-light.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people walking, Indonesian UI](docs/media/concourse-dark.png) |
+
+| Platform with a train | Incident (07:05) |
+|---|---|
+| ![On the platform: a train stands behind the open platform screen doors, Indonesian UI](docs/media/platform-light.png) | ![Escalator 2 on the platform is out of service: it glows red under a marker, and the alert says so in words, Indonesian UI](docs/media/incident-light.png) |
+
+<img src="docs/media/phone-light.png" width="260" alt="Phone layout: the platform floor in 3D with the floor switch, above a bottom sheet with the platform figures and the track chart, Indonesian UI">
+
+</details>
+
+The GIFs show the Indonesian UI. All of it is the peak-hour recording, but for the entrance at 17:55. Streets: ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ## How fast it loads
 
 | First visit | Desktop, 40 Mbit/s | Phone, throttled 4G |
 |---|---|---|
 | Ready to use after | 1.7 s (was 13.4 s) | 4.7 s (was 22.7 s) |
-| Downloaded in all | 12.5 MB (was 19.3 MB) | 9.5 MB (was 19.3 MB) |
+| Downloaded in all | 12.6 MB (was 19.3 MB) | 9.6 MB (was 19.3 MB) |
 
 The first useful frame needs about 2.4 MB; people and furniture follow. "Was" is before the station was loaded in stages. Measured in December 2026
 in Chrome on a MacBook Air M1 with a local server, medians of three runs. The phone is a phone-sized window on that Mac with a slower line and
