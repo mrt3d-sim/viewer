@@ -12,12 +12,12 @@ export function ReportLink({ config, pose }: { config: AppConfig; pose(): Camera
   const { t, lang } = useI18n();
   const theme = useLinkTheme();
   const store = useStationStore();
-  // Written to the element when it appears and again on every press: a middle click, the context menu and Enter take it from there.
+  // Written to the element when it appears and again on every press: a middle click, the context menu (also by keyboard) and Enter take it from there.
   const aim = (link: HTMLAnchorElement | null) => {
     if (link) link.href = reportUrl(config, theme, lang, { floor: getFloor(), pose: pose(), snapshot: store.getState().station?.snapshot ?? null });
   };
   return (
-    <a ref={aim} className="btn-small" target="_blank" rel="noopener" onPointerDown={(e) => aim(e.currentTarget)} onClick={(e) => aim(e.currentTarget)}>
+    <a ref={aim} className="btn-small" target="_blank" rel="noopener" onPointerDown={(e) => aim(e.currentTarget)} onContextMenu={(e) => aim(e.currentTarget)} onClick={(e) => aim(e.currentTarget)}>
       {t('help.report')}
       <ExternalLink size={14} aria-hidden="true" />
       <span className="sr-only">({t('help.new_tab')})</span>

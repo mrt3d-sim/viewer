@@ -44,6 +44,6 @@ describe('the address of "Laporkan tampilan ini"', () => {
 
   it('leaves out what is not known: no scene, no data yet', () => {
     const { searchParams } = open({ pose: null, snapshot: null });
-    expect([...searchParams.keys()]).toEqual(['theme', 'lang', 'kind', 'app', 'floor', 'version']);
+    expect([...searchParams.keys()]).toEqual(['theme', 'lang', 'kind', 'app', 'version']);
   });
 });
