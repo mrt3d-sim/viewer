@@ -1,12 +1,13 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Floor } from '../scene/floors';
+import { roomOf } from './flight';
 import { FLOOR_VIEW, floorAt, viewAt } from './floorView';
 import { FLY_IN_START, presetPose, PRESETS, type PresetId } from './presets';
 
-const OUTSIDE = { street: false, cutaway: true, flying: false };
-const INSIDE = { street: false, cutaway: false, flying: false };
+const OUTSIDE = { street: false, room: null, cutaway: true, flying: false };
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
+const inside = (id: PresetId) => ({ street: false, room: roomOf(at(id)), cutaway: false, flying: false });
 
 describe('floorAt', () => {
   it.each([
@@ -56,17 +57,17 @@ describe('viewAt', () => {
     // An entrance passage sees the street.
     ['all', 'ent-a', 'concourse', true],
   ] as const)('from %s into the room of %s: solid, and the floor of that room', (chosen, id, floor, outdoors) => {
-    expect(viewAt(chosen, at(id), INSIDE)).toEqual({ floor, shell: 'solid', outdoors });
+    expect(viewAt(chosen, at(id), inside(id))).toEqual({ floor, shell: 'solid', outdoors });
   });
 
   it('over the cut-free platform there is no concourse to go into', () => {
-    expect(viewAt('platform', at('concourse'), INSIDE)).toEqual({ floor: 'platform', shell: 'platform', outdoors: false });
-    expect(viewAt('platform', at('platform'), INSIDE)).toEqual({ floor: 'platform', shell: 'solid', outdoors: false });
+    expect(viewAt('platform', at('concourse'), inside('concourse'))).toEqual({ floor: 'platform', shell: 'platform', outdoors: false });
+    expect(viewAt('platform', at('platform'), inside('platform'))).toEqual({ floor: 'platform', shell: 'solid', outdoors: false });
   });
 
   it('a street view is the street', () => {
     for (const floor of ['all', 'street'] satisfies Floor[]) {
-      expect(viewAt(floor, at('street-a'), { ...INSIDE, street: true })).toEqual({ floor: 'street', shell: 'street', outdoors: true });
+      expect(viewAt(floor, at('street-a'), { ...inside('street-a'), street: true })).toEqual({ floor: 'street', shell: 'street', outdoors: true });
     }
   });
 

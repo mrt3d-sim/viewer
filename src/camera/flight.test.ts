@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Vec3 } from '../scene/layout';
-import { easeInOutCubic, flightPath, FLY_IN_MS, inStation, PRESET_MS, roomOf, streetAt } from './flight';
+import { VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
+import { easeInOutCubic, flightPath, FLY_IN_MS, PRESET_MS, roomOf, shaftOf, streetAt } from './flight';
 import { approach, FLY_IN_START, presetPose, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
 const { overview, concourse, platform } = PRESETS;
@@ -117,7 +117,7 @@ describe('streetAt', () => {
   });
 });
 
-describe('inStation', () => {
+describe('roomOf', () => {
   it.each([
     ['concourse preset', concourse.eye, true],
     ['platform preset', platform.eye, true],
@@ -136,15 +136,30 @@ describe('inStation', () => {
     ['south end of the platform level', [-255, 1, 0], true],
     ['beyond the north end of the concourse', [70, 9, 0], false],
     ['back of house on the concourse level', [-100, 9, 5], false],
-    ['in the slab', [0, 6, 5], false],
-    ['on the stair to the platform', [0, 6, 0], true],
-    ['on the escalator to the platform', [-31.2, 5.65, -1.4], true],
-    ['on the escalator of Entrance A', [-221, 14.65, -21.06], true],
-    ['beside that escalator, in the ground', [-221, 14.65, -18], false],
+    ['in the slab', [0, 6, 0], false],
     ['in the roof', [0, 14, 0], false],
     ['under the trackbed', [0, -3, 8], false],
   ] as [string, Vec3, boolean][])('%s', (_, eye, inside) => {
-    expect(inStation(new Vector3(...eye))).toBe(inside);
+    expect(roomOf(new Vector3(...eye)) !== null).toBe(inside);
+  });
+});
+
+describe('shaftOf', () => {
+  const middle = ({ x, z }: Rect, y: number) => new Vector3((x[0] + x[1]) / 2, y, (z[0] + z[1]) / 2);
+
+  it('every opening of the street leads to the passage of its entrance, from its ceiling up to where a street view begins', () => {
+    for (const y of [12.6, 18.6]) expect(WELLS.map((r) => shaftOf(middle(r, y)))).toEqual(['A', 'B', 'B', 'C', 'D', 'E', 'F']);
+    for (const y of [12.4, 18.7]) expect(WELLS.map((r) => shaftOf(middle(r, y)))).toEqual(WELLS.map(() => null));
+  });
+
+  it('every opening of the concourse leads to the platform, through the whole slab', () => {
+    expect(VOIDS).toHaveLength(6);
+    for (const y of [5, 7.9]) expect(VOIDS.map((r) => shaftOf(middle(r, y)))).toEqual(VOIDS.map(() => 'platform'));
+    for (const y of [4.9, 8]) expect(VOIDS.map((r) => shaftOf(middle(r, y)))).toEqual(VOIDS.map(() => null));
+  });
+
+  it('the ground and the slab beside them lead nowhere', () => {
+    for (const eye of [[-221, 14.65, -20], [0, 6, 5]] as const) expect(shaftOf(new Vector3(...eye))).toBeNull();
   });
 });
 
@@ -171,7 +186,7 @@ describe('flightPath', () => {
 
   it.each(pairs)('%s never stands in a room at a slab height', (_, from, to) => {
     const bad = sample(from, to).filter(({ eye: [x, y, z] }) => {
-      if (!inStation(new Vector3(x, y, z))) return false;
+      if (!roomOf(new Vector3(x, y, z))) return false;
       return (y > 4.95 && y < 8) || (y > 12.5 && y < 18);
     });
     expect(bad).toEqual([]);
@@ -244,10 +259,10 @@ describe('flightPath', () => {
   });
 
   it('gets out of a slab when the user left the camera in one', () => {
-    const path = flightPath({ eye: [0, 5.2, 5], target: [10, 2, 0] }, platform);
+    const path = flightPath({ eye: [0, 5.2, 0], target: [10, 2, 0] }, platform);
     expect(path(1)).toEqual(platform);
     expect(inSlab([path(0.5), path(0.9)])).toEqual([]);
-    const up = sample({ eye: [0, 5.2, 5], target: [10, 2, 0] }, platform).map((p) => p.eye[1]);
+    const up = sample({ eye: [0, 5.2, 0], target: [10, 2, 0] }, platform).map((p) => p.eye[1]);
     expect(Math.max(...up)).toBeCloseTo(SAFE_Y);
   });
 });

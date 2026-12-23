@@ -4,10 +4,11 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cutawayActive, getShellView } from '../scene/cutaway';
 import { getFloor, type Floor } from '../scene/floors';
+import { inRect, VOIDS, WELLS } from '../scene/layout';
 import { CameraRig, type CameraHandle, type CameraRequest } from './CameraRig';
-import { PRESET_MS } from './flight';
-import { NUDGE_MS } from './nudge';
-import { FLY_IN_START, PRESETS, type PresetId } from './presets';
+import { PRESET_MS, shaftOf } from './flight';
+import { framePose, NUDGE_MS } from './nudge';
+import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
 
 const r3f = vi.hoisted(() => ({ frames: new Map<() => void, number>(), state: {} as Record<string, unknown> }));
 
@@ -71,12 +72,13 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
   };
-  const go = (id: PresetId, floor?: Floor) => act(() => view.rerender(ui(true, { id, pose: PRESETS[id], floor, durationMs: PRESET_MS })));
+  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor) => act(() => view.rerender(ui(true, { id, pose, floor, durationMs: PRESET_MS })));
+  const go = (id: PresetId, floor?: Floor) => show(PRESETS[id], id, floor);
   const resize = (next: { width: number; height: number }) => {
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));
   };
-  return { frame, go, camera, resize, commands };
+  return { frame, show, go, camera, resize, commands };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
@@ -131,6 +133,58 @@ describe('CameraRig floor', () => {
     frame();
     expect([getFloor(), getShellView()]).toEqual(shown);
     expect(camera.position.y).toBeCloseTo(y);
+  });
+
+  const ESC_C1 = [-221, 14.65, -21.06];
+  const ESC_P1 = [-31.2, 5.65, -1.4];
+  it.each([
+    // Every pose of a film is a cut.
+    ['a cut onto the escalator of Entrance A', ESC_C1, [], [['concourse', 'solid']]],
+    ['a cut onto the escalator to the platform', ESC_P1, [], [['platform', 'solid']]],
+    ['by hand from the concourse down to the platform', [-31.2, 9, -1.4], [[-31.2, 7, -1.4], ESC_P1, [-31.2, 4.9, -1.4]], [['concourse', 'solid'], ['concourse', 'solid'], ['concourse', 'solid'], ['platform', 'solid']]],
+    ['by hand from the concourse into an opening and back', [0, 9, 0], [[0, 7, 0], [0, 9, 0]], [['concourse', 'solid'], ['concourse', 'solid'], ['concourse', 'solid']]],
+  ] as const)('stays solid on the stairs: %s', (_, [x, y, z], byHand, shown) => {
+    const { frame, show, camera } = mount(true);
+    show({ eye: [x, y, z], target: [x + 5, y - 1, z] }, null);
+    frame();
+    const seen = [camera.position.toArray(), ...byHand].map((eye) => {
+      camera.position.fromArray(eye);
+      frame();
+      return [getFloor(), getShellView()];
+    });
+    expect(seen).toEqual(shown);
+  });
+
+  it.each([true, false])('a train framed from over an opening is seen from above, also when it is chosen again (reduced motion: %s)', (reduced) => {
+    const { frame, show, camera } = mount(reduced);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const pose = framePose([0, 0.7, -6.6], PRESETS['street-a']);
+    expect(shaftOf(new Vector3(...pose.eye))).toBe('platform');
+    for (const ms of [0, 5000]) {
+      show({ ...pose }, null, 'platform');
+      for (const at of [0, PRESET_MS / 2, PRESET_MS, PRESET_MS + 16]) {
+        now.mockReturnValue(ms + at);
+        frame();
+      }
+      expect(camera.position.toArray()).toEqual(pose.eye);
+      expect([getFloor(), getShellView()]).toEqual(['platform', 'platform']);
+    }
+    now.mockRestore();
+  });
+
+  it.each([
+    ['floor-platform', 'platform', [0, 6.7]],
+    ['floor-concourse', 'concourse', [-220.7, 17]],
+  ] as const)('%s seen from above stays open when the eye passes over an opening', (id, floor, [x, y]) => {
+    const { frame, go, camera } = mount(true);
+    go(id);
+    frame();
+    const [opening] = (floor === 'platform' ? VOIDS : WELLS).filter((r) => inRect(r, x, (r.z[0] + r.z[1]) / 2));
+    for (const z of [opening!.z[0] - 1, (opening!.z[0] + opening!.z[1]) / 2, opening!.z[1] + 1]) {
+      camera.position.set(x, y, z);
+      frame();
+      expect([getFloor(), getShellView()], `z ${z}`).toEqual([floor, floor]);
+    }
   });
 
   it('the zoom button stays over the streets too, through the whole move', () => {

@@ -56,16 +56,14 @@ function passageOf(x: number, z: number): EntranceLetter | null {
   return null;
 }
 
-/** The room whose escalator or stair the eye is on between two levels, up to where a street view begins. */
-function shaftOf(x: number, y: number, z: number): Room | null {
+/** The room at the foot of the escalator or stair the eye is on between two levels, up to where a street view begins. */
+export function shaftOf({ x, y, z }: Vector3): Room | null {
   if (y > CONCOURSE_CEILING_Y && y < STREET_EYE_Y[0]) return WELLS.some((r) => inRect(r, x, z)) ? passageOf(x, z) : null;
   return y > PLATFORM_CEILING_Y && y < CONCOURSE_Y && VOIDS.some((r) => inRect(r, x, z)) ? 'platform' : null;
 }
 
 /** The room the eye is in; null outside, within slabs and walls, and in back-of-house space. */
 export function roomOf({ x, y, z }: Vector3): Room | null {
-  const shaft = shaftOf(x, y, z);
-  if (shaft) return shaft;
   const zone = zoneOf(y);
   if (zone === 'concourse') {
     if (CONCOURSE_PUBLIC.some((r) => inRect(r, x, z))) return 'concourse';
@@ -102,11 +100,6 @@ export function streetShift(area: Rect, { eye, target }: CameraPose): Vec3 {
     Math.max(STREET_EYE_Y[0] - eye[1], Math.min(0, SAFE_Y - target[1])),
     MathUtils.clamp(target[2], ...area.z) - target[2],
   ];
-}
-
-/** True in the station's clear rooms, where the solid shell is what to look at; false outside and within slabs and walls. */
-export function inStation(eye: Vector3): boolean {
-  return roomOf(eye) !== null;
 }
 
 /**

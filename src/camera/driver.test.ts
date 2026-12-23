@@ -120,8 +120,10 @@ describe('createCameraDriver', () => {
     it('follows an orbit out of the station and back in', () => {
       land('concourse');
       camera.position.set(-14, 9, 30);
+      frame(5000);
       expect(driver.cutaway).toBe(true);
       camera.position.set(-14, 9, 2);
+      frame(5016);
       expect(driver.cutaway).toBe(false);
     });
 

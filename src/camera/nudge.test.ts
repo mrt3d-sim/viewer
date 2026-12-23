@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_DISTANCE, MIN_DISTANCE } from './driver';
 import { FACILITY_IDS } from '../assets/facilityIds';
 import { FACILITY_BOXES, STREET_Y } from '../scene/layout';
-import { inStation, streetAt } from './flight';
+import { roomOf, streetAt } from './flight';
 import { frameFacility, framePose, PAN_STEP, panPose, rotatePose, zoomPose } from './nudge';
 import type { CameraPose } from './presets';
 
@@ -51,7 +51,7 @@ describe('camera nudges', () => {
     const f = frameFacility(id);
     expect(f.target).toEqual(centre);
     expect(f.eye[1]).toBeGreaterThan(STREET_Y);
-    expect(inStation(new Vector3(...f.eye))).toBe(false);
+    expect(roomOf(new Vector3(...f.eye))).toBeNull();
     expect(streetAt(f), 'the cutaway stays open').toBeNull();
     if (id.startsWith('PSD')) return; // 120 m of screen doors do not fit
     const camera = new PerspectiveCamera(50, 1440 / 900, 0.1, 2000);

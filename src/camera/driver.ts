@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import { flightPath, inStation, STREET_MAX_M, streetAt, streetShift } from './flight';
+import { flightPath, roomOf, shaftOf, STREET_MAX_M, streetAt, streetShift, type Room } from './flight';
 import type { Rect, Vec3 } from '../scene/layout';
 import type { CameraPose } from './presets';
 
@@ -31,12 +31,15 @@ export interface CameraDriver {
   readonly cutaway: boolean;
   /** In a street view. */
   readonly street: boolean;
+  /** The room the eye is in. On the stairs between two levels it is the one it came from, so a view from outside stays open over them. */
+  readonly room: Room | null;
   flyTo(to: CameraPose, durationMs: number): void;
   /** A short straight eased move (toolbar, keys, orbit; 0 ms: at once) within the limits of a move by hand. */
   glide(to: CameraPose, durationMs: number): void;
   /** Where the camera is going: the end of the current move, or where it is. */
   goal(): CameraPose;
-  cut(to: CameraPose): void;
+  /** On the stairs between two levels the view is solid, as in the room at their foot; `outside` leaves it open there, to look at a floor from above. */
+  cut(to: CameraPose, outside?: boolean): void;
   cancel(): void;
   step(now: number): void;
 }
@@ -66,6 +69,7 @@ export function createCameraDriver(camera: Camera, controls: RigControls, onStre
   /** Its last pose, and when a zoom-out was last stopped at its edge. */
   const held = { eye: new Vector3(), target: new Vector3() };
   let stoppedAt: number | null = null;
+  let room: Room | null = null;
   /** Time of the last step. */
   let clock = 0;
 
@@ -102,8 +106,9 @@ export function createCameraDriver(camera: Camera, controls: RigControls, onStre
     );
   }
 
-  /** After every move: begins, keeps or ends the street view. */
+  /** After every move: the room, and begins, keeps or ends the street view. */
   function track(): void {
+    room = roomOf(camera.position) ?? (shaftOf(camera.position) && room);
     const near = camera.position.distanceTo(controls.target) <= STREET_MAX_M;
     street = near && (!flight || flight.solid) ? (street ?? (onStreet() ? streetAt(pose()) : null)) : null;
     if (!street) stoppedAt = null;
@@ -128,11 +133,12 @@ export function createCameraDriver(camera: Camera, controls: RigControls, onStre
 
   const goal = (): CameraPose => flight?.to ?? pose();
 
-  function cut(to: CameraPose): void {
+  function cut(to: CameraPose, outside = false): void {
     flight = null;
     street = null;
     dropMomentum();
     write(to);
+    room = outside ? null : shaftOf(camera.position);
     track();
   }
 
@@ -141,15 +147,18 @@ export function createCameraDriver(camera: Camera, controls: RigControls, onStre
       return flight !== null;
     },
     get cutaway() {
-      return (flight !== null && !flight.solid) || (!street && !inStation(camera.position));
+      return (flight !== null && !flight.solid) || (!street && !room);
     },
     get street() {
       return street !== null;
     },
+    get room() {
+      return room;
+    },
     flyTo(to, durationMs) {
       // Choosing the preset the camera is on is no flight, so the cutaway does not open for it.
       if (isAt(to)) {
-        cut(to);
+        cut(to, true);
         return;
       }
       const from = pose();

@@ -258,7 +258,7 @@ export function CameraRig({
     pendingCut.current = null;
     if (overlay.current) fadeOutFrame(gl.domElement, overlay.current);
     showFloor(to.floor ?? floorAt(to.pose, to.id));
-    driver.current?.cut(to.pose);
+    driver.current?.cut(to.pose, to.floor !== undefined);
   }, AFTER_RENDER_PRIORITY);
 
   return (

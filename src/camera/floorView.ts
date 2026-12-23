@@ -3,7 +3,7 @@ import type { ShellView } from '../scene/cutaway';
 import { FLOORS, type Floor } from '../scene/floors';
 import { BOX_CENTRE_X, BOX_LENGTH, STREET_Y } from '../scene/layout';
 import type { CameraDriver } from './driver';
-import { roomOf, streetAt, type Room } from './flight';
+import { roomOf, shaftOf, streetAt, type Room } from './flight';
 import type { CameraPose, PresetId } from './presets';
 
 /** The view the floor switch flies to. */
@@ -20,7 +20,8 @@ const floorOf = (room: Room): Floor => (room === 'platform' ? 'platform' : 'conc
 export function floorAt(pose: CameraPose, id: PresetId | null = null): Floor {
   const own = id === 'roundabout' ? 'street' : FLOORS.find((f) => FLOOR_VIEW[f] === id);
   if (own) return own;
-  const room = roomOf(new Vector3(...pose.eye));
+  const eye = new Vector3(...pose.eye);
+  const room = roomOf(eye) ?? shaftOf(eye);
   return room ? floorOf(room) : streetAt(pose) ? 'street' : 'all';
 }
 
@@ -37,11 +38,10 @@ export interface FloorView {
 }
 
 /** What to draw from where the camera is, and which floor that is: the one chosen until the eye goes into another. */
-export function viewAt(chosen: Floor, eye: Vector3, { street, cutaway, flying }: Pick<CameraDriver, 'street' | 'cutaway' | 'flying'>): FloorView {
+export function viewAt(chosen: Floor, eye: Vector3, { street, room, cutaway, flying }: Pick<CameraDriver, 'street' | 'room' | 'cutaway' | 'flying'>): FloorView {
   if (street) return { floor: 'street', shell: 'street', outdoors: true };
-  const room = cutaway ? null : roomOf(eye);
   // Seen from above, the platform has no concourse over it to go into.
-  if (room && (chosen !== 'platform' || room === 'platform')) {
+  if (room && !cutaway && (chosen !== 'platform' || room === 'platform')) {
     return { floor: floorOf(room), shell: 'solid', outdoors: room !== 'platform' && room !== 'concourse' };
   }
   if (chosen !== 'street') return { floor: chosen, shell: chosen, outdoors: false };
