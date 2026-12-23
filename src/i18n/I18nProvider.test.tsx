@@ -26,6 +26,7 @@ const setup = (initialLang?: 'id' | 'en') =>
 
 beforeEach(() => {
   localStorage.clear();
+  document.cookie = 'mrt3d_prefs=; path=/; max-age=0';
   document.documentElement.lang = '';
 });
 
@@ -37,12 +38,14 @@ describe('I18nProvider', () => {
     expect(document.documentElement.lang).toBe('id');
   });
 
-  it('switches to en, persists and sets html lang', async () => {
+  it('switches to en, persists for this app and for all, and sets html lang', async () => {
+    document.cookie = 'mrt3d_prefs=theme=sim&lang=id; path=/';
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
     expect(screen.getByTestId('busy')).toHaveTextContent('Busy');
     expect(localStorage.getItem('lang')).toBe('en');
+    expect(document.cookie).toBe('mrt3d_prefs=theme=sim&lang=en');
     expect(document.documentElement.lang).toBe('en');
     expect(document.title).toBe('3D view · Bundaran HI · MRT3D Sim');
   });
