@@ -20,7 +20,7 @@ const SECTIONS = [
   [100, -3.6, 4.3, -16.1, 16.6],
 ] as const;
 /** Where the pavements end, west and east. */
-const WALKS = [-27, 26.5] as const;
+export const WALKS = [-27, 26.5] as const;
 /** People cross here, on the level through the bus station: the middle, and half the gap in the barriers and in the median. */
 export const CROSSING = { x: -189, half: 3 } as const;
 
@@ -51,7 +51,7 @@ function sectionAt(column: 1 | 2 | 3 | 4, x: number): number {
   return MathUtils.mapLinear(x, a[0], b[0], a[column], b[column]);
 }
 const medianAt = (side: Side, x: number): number => sectionAt(side < 0 ? 1 : 2, x);
-const kerbAt = (side: Side, x: number): number => sectionAt(side < 0 ? 3 : 4, x);
+export const kerbAt = (side: Side, x: number): number => sectionAt(side < 0 ? 3 : 4, x);
 
 /** 0 at the ends of the road, 1 where it has its height. */
 const rise = (x: number): number => MathUtils.clamp(Math.min(x - ROAD.x[0], ROAD.x[1] - x) / RAMP_M, 0, 1);

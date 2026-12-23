@@ -56,9 +56,9 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
     glass.put(side.glass, [x, PAVEMENT_Y, z0], turn);
     glowing.push({ at: [x, PAVEMENT_Y + POOL_LIFT, z0], radius: 4.2, pool: true, color: LANTERN_COLOR, power: 0.45 });
   }
-  // Lights for people on both pavements and on the median, each looking over its half of the road; for cars behind the crossing.
-  for (const [out, z0, turn] of [[3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [-3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
-  for (const [out, z0, turn] of [[4.4, -19, 180], [-4.4, 18.2, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, PAVEMENT_Y, z0], turn);
+  // Lights for people on both pavements and on the median, each looking over its half of the road and clear of the way to Entrance A; for cars between the lanes and the cycle lane, behind the crossing.
+  for (const [out, z0, turn] of [[-3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
+  for (const [out, z0, turn] of [[6, -16.6, 180], [-6, 15.8, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
   await nextFrame();
   island(solid);
   return { solid, glass };
