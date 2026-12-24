@@ -1,8 +1,9 @@
 import { gzipSync } from 'node:zlib';
-import { Box2, ShapeUtils, Triangle, Vector2, Vector3, type BufferGeometry } from 'three';
+import { Box2, Color, ShapeUtils, Triangle, Vector2, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { KERB_M } from './furniture';
+import { guideStrip } from './guideStrip';
 import street from './street.json';
 import { busLaneAt, DIVIDER, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
 import { blockGeometry, corners, flatGeometry } from './worldGeometry';
@@ -91,6 +92,11 @@ describe('street.json', () => {
     }
     const corner = street.paving.flatMap((rings) => rings.flatMap(corners));
     for (const [x, z] of [...ISLAND, ...DIVIDER]) expect(Math.min(...corner.map((p) => Math.hypot(p.x - x, -p.y - z))), `${x} ${z}`).toBeLessThan(0.05);
+    // And no corner of the map is forgotten; the island has two more there, where it meets our street.
+    for (const [ours, more] of [[ISLAND, 2], [DIVIDER, 0]] as const) {
+      const shape = street.paving.map(([outline]) => corners(outline!)).find((ring) => ring.some((p) => Math.hypot(p.x - ours[0]![0], -p.y - ours[0]![1]) < 0.05));
+      expect(shape).toHaveLength(ours.length + more);
+    }
   });
 
   it('has crossings that lie on a road from side to side', () => {
@@ -115,6 +121,12 @@ describe('the shapes of the streets', () => {
       else if (position!.getX(i) < -330 || position!.getX(i) > ROAD.x[1]) expect(position!.getY(i)).toBe(0);
     }
     expect(Math.min(...facing(geometry))).toBeGreaterThanOrEqual(0);
+  });
+
+  it('end with the strip for blind people, so that nothing is painted over it', () => {
+    const { color } = flatGeometry(street).attributes;
+    const yellow = new Color('#E3BC55').toArray();
+    for (let i = color!.count - 4 * guideStrip().length; i < color!.count; i++) yellow.forEach((c, k) => expect(color!.getComponent(i, k)).toBeCloseTo(c));
   });
 
   it('cover the street made in code from edge to edge at its heights, and leave every stair and lift open', () => {

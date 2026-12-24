@@ -57,7 +57,7 @@ export function guideStrip(): Rect[] {
 
     // Where people wait to cross, and the way there.
     const wait = kerbAt(side, CROSSING.x) + side * 0.5;
-    lay([CROSSING.x, CROSSING.x], [line, wait]);
+    lay([CROSSING.x, CROSSING.x], [line, wait + side * HALF_M]);
     out.push({ x: [CROSSING.x - 2, CROSSING.x + 2], z: span([wait, wait + side * 0.6]) });
   }
   for (const door of [DOORS_B[0], DOORS_B[2]]) {

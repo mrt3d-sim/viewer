@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { grow, overlaps, WELLS, type Rect } from '../scene/layout';
-import { HOUSE_HULLS } from './entranceHouses';
+import { BLOCK_B, HOUSE_HULLS } from './entranceHouses';
 import { guideStrip } from './guideStrip';
 import street from './street.json';
-import { kerbAt, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
+import { CROSSING, kerbAt, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
 
 const pieces = guideStrip();
 const at = ({ x, z }: Rect): string => `${x.map((v) => v.toFixed(1)).join(' … ')} / ${z.map((v) => v.toFixed(1)).join(' … ')}`;
@@ -42,5 +42,23 @@ describe('the strip that guides blind people', () => {
     expect(spans[0]![0]).toBeCloseTo(ROAD.x[0] + RAMP_M, 0);
     expect(spans.at(-1)![1]).toBeCloseTo(ROAD.x[1] - RAMP_M, 0);
     for (const [i, [from]] of spans.entries()) if (i) expect(from - spans[i - 1]![1]).toBeLessThan(4.5);
+  });
+
+  it('leads to the steps of A, D, E and F and to both stairs of B', () => {
+    const span = (values: number[]): [number, number] => [Math.min(...values), Math.max(...values)];
+    for (const points of HOUSE_HULLS.slice(0, 4)) {
+      const house: Rect = { x: span(points.map(([x]) => x)), z: span(points.map(([, , z]) => z)) };
+      expect(pieces.some((piece) => overlaps(grow(piece, 0.05), house)), at(house)).toBe(true);
+    }
+    expect(pieces.filter(({ x, z }) => x[0] > BLOCK_B.x[0] && z[0] < BLOCK_B.z[1] + 1.6)).toHaveLength(2);
+  });
+
+  it('does not reach out of the place where people wait to cross', () => {
+    const there = pieces.filter(({ x }) => x[0] < CROSSING.x && x[1] > CROSSING.x);
+    expect(there.length).toBeGreaterThan(3);
+    for (const piece of there) {
+      const side = piece.z[0] < 0 ? -1 : 1;
+      expect(Math.min(...piece.z.map((z) => side * (z - kerbAt(side, CROSSING.x)))), at(piece)).toBeGreaterThan(0.49);
+    }
   });
 });
