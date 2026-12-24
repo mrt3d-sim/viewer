@@ -138,13 +138,13 @@ test.describe('reduced motion', () => {
 
   test('one cut from the start pose to the focus, never through the entrance', async ({ page }) => {
     await serveFixture(page, [snapshotAt(AT)]);
-    const stop = await recordFromOpening(page, 'ESC-P2');
+    const stop = await recordFromOpening(page);
     await gotoViewer(page, { focus: 'ESC-P2' });
     await waitScene(page);
     await waitLandedOn(page, 'incident', 'ESC-P2');
     await expect(popup(page, 'facility:ESC-P2')).toBeVisible();
-    const points = await stop();
     const centre = FACILITY_BOXES['ESC-P2'].centre;
+    const points = (await stop()).map((pose) => screenPoint(page, pose, centre));
     const ends = [screenPoint(page, FLY_IN_START, centre), screenPoint(page, PRESETS.incident, centre)];
     for (const p of points) expect(Math.min(...ends.map((e) => distance(p, e))), 'no frame in between').toBeLessThanOrEqual(LANDED_PX);
   });
