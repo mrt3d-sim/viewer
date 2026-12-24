@@ -36,6 +36,8 @@ function mount(alerts: Alert[], now?: () => number, onFly?: (t: SelectionTarget)
   return store;
 }
 
+const toastOf = () => document.querySelector<HTMLElement>('.toast')!;
+
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   vi.useRealTimers();
@@ -44,41 +46,41 @@ afterEach(() => {
 describe('Toasts', () => {
   it('shows a joined alert and re-renders it on the language toggle', () => {
     mount([outage]);
-    const toast = screen.getByRole('status');
+    const toast = toastOf();
     expect(toast.textContent).toContain('Eskalator 2, peron tidak beroperasi');
     expect(toast.textContent).toContain('Peringatan');
     expect(toast.textContent).toContain('07.05.00');
     fireEvent.click(screen.getByText('en'));
-    expect(screen.getByRole('status').textContent).toContain('Escalator 2, platform out of service');
-    expect(screen.getByRole('status').textContent).toContain('Warning');
+    expect(toastOf().textContent).toContain('Escalator 2, platform out of service');
+    expect(toastOf().textContent).toContain('Warning');
   });
 
   it('re-schedules when the expiry timer fires before the clock reaches the expiry', () => {
     vi.useFakeTimers();
     let time = 0;
     mount([{ ...outage, severity: 'info' }], () => time);
-    expect(screen.getByRole('status')).toBeTruthy();
+    expect(toastOf()).toBeTruthy();
 
     time = 5990;
     act(() => {
       vi.advanceTimersByTime(6000);
     });
-    expect(screen.getByRole('status')).toBeTruthy();
+    expect(toastOf()).toBeTruthy();
 
     time = 6000;
     act(() => {
       vi.advanceTimersByTime(10);
     });
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(toastOf()).toBeNull();
   });
 
-  it('uses role alert for critical and marks a cleared toast resolved', () => {
+  it('marks a cleared toast resolved; it leaves speaking to the announcer', () => {
     const store = mount([{ ...outage, severity: 'critical' }]);
-    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(document.querySelector('[role="alert"], [role="status"], [aria-live]')).toBeNull();
     act(() => {
       store.receive(makeDelta(101, { alerts: [{ ...outage, severity: 'critical', cleared_at: '07:12:00' }] }));
     });
-    const toast = screen.getByRole('alert');
+    const toast = toastOf();
     expect(toast.getAttribute('data-cleared')).toBe('true');
     expect(toast.textContent).toContain('Selesai · 07.12.00');
   });
@@ -89,7 +91,7 @@ describe('Toasts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lihat: Eskalator 2, peron tidak beroperasi' }));
     expect(flown).toEqual([{ kind: 'facility', id: 'ESC-P2' }]);
     fireEvent.click(screen.getByRole('button', { name: 'Tutup, simpan di pusat peringatan' }));
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(toastOf()).toBeNull();
     expect(store.getState().station?.alertLog).toHaveLength(1);
   });
 });

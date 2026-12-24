@@ -73,7 +73,7 @@ for (const { name, tilt, use } of [
       await gotoViewer(page);
       await waitScene(page);
       await stopDrawing(page);
-      await goHookView(page, 'street-b', 'STR-C2');
+      await goHookView(page, 'street-b', 'LFT-3');
 
       const stop = await recordStreet(page);
       await tilt(page, 300);

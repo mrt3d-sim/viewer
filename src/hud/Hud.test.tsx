@@ -515,6 +515,23 @@ describe('Hud', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it('the orbit stops when less motion is chosen while it turns', async () => {
+    const commands: unknown[] = [];
+    render(
+      <I18nProvider initialLang="id">
+        <StoreProvider store={createStationStore()}>
+          <SelectionProvider store={createSelectionStore()}>
+            <Hud config={config} {...hudProps({ orbiting: true, command: (c) => commands.push(c) })} />
+          </SelectionProvider>
+        </StoreProvider>
+      </I18nProvider>,
+    );
+    expect(commands).toEqual([]);
+    await act(async () => void (document.documentElement.dataset['motion'] = 'less'));
+    expect(commands).toEqual([{ type: 'orbit', on: false }]);
+    await act(async () => void delete document.documentElement.dataset['motion']);
+  });
+
   it('camera toolbar: grouped tools named with their key, roving tabindex, orbit pressed state', () => {
     const commands: unknown[] = [];
     const picked: string[] = [];

@@ -1,5 +1,6 @@
 import { ChevronRight, CircleCheck, DoorClosed, OctagonX, PanelRightClose, PanelRightOpen, TrainFront, TriangleAlert, WifiOff } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { lessMotion } from '../a11y/motion';
 import { alertText } from '../alerts/alertText';
 import type { FacilityId, Snapshot, Train } from '../contracts/types';
 import { keyAction } from '../hud/keys';
@@ -214,7 +215,7 @@ export function StationPanel({
     if (!el) return;
     revealed.current = reveal;
     if (el === document.activeElement) return;
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el.scrollIntoView({ block: 'nearest', behavior: lessMotion() ? 'auto' : 'smooth' });
     el.dataset['flash'] = 'true';
     // Not cleared on re-run: the effect re-runs as soon as `reveal` resets, and the flash must still end.
     setTimeout(() => delete el.dataset['flash'], FLASH_MS);
@@ -389,7 +390,7 @@ function rowOnTab(tab: Tab, target: SelectionTarget, s: Snapshot | null): boolea
 }
 
 /** DESIGN "Empty / loading / error": what happened, what the viewer does, and "Coba lagi" in place (F14). */
-function StaleNotice({ at, onRetry }: { at: string | null; onRetry?: (() => void) | undefined }) {
+export function StaleNotice({ at, onRetry }: { at: string | null; onRetry?: (() => void) | undefined }) {
   const { t, lang } = useI18n();
   return (
     <div className="panel-stale" role="status">

@@ -100,6 +100,17 @@ describe('createStationFiles', () => {
     await failed;
   });
 
+  it('stop() gives up what is on the way and asks for nothing more', async () => {
+    fetchMock.mockImplementation((_url, { signal }) => new Promise((_resolve, reject) => signal!.addEventListener('abort', () => reject(signal!.reason as Error))));
+    const files = createStationFiles('/assets', false);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    const first = files.get(SHELL);
+    files.stop();
+    await expect(first).rejects.toThrow();
+    await expect(files.get(PLAIN)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('prunes the files of an earlier release only', async () => {
     const old = new URL('/assets/h/shell.ffffffffff.glb', location.href).href;
     store.kept.set(old, new Response('old'));
