@@ -1,6 +1,8 @@
 import { Box3, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PSD_Z } from '../scene/layout';
+import { GROUND_Y } from '../scene/Ground';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PASSAGES, PSD_Z, type Vec3 } from '../scene/layout';
+import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
 import { approach, presetPose, PRESETS, START_VIEW } from './presets';
@@ -76,8 +78,8 @@ describe('crowd keep-clear of preset eyes', () => {
   const platform = [crowdSlots(1), crowdSlots(2)];
   const concourse = [concourseSlots()];
 
-  it('flags a figure 1.43 m ahead of ent-f and one beside the eye', () => {
-    const { eye, target } = PRESETS['ent-f'];
+  it('flags a figure 1.43 m ahead of an eye and one beside it', () => {
+    const [eye, target]: [Vec3, Vec3] = [[56, 9.8, 20], [80, 12.2, 20.35]];
     expect(eyeBlocks(eye, target, eye[0] + 1.43, eye[2] - 0.02)).toBe(true);
     expect(eyeBlocks(eye, target, eye[0], eye[2] + 0.9)).toBe(true);
     expect(eyeBlocks(eye, target, eye[0] + 1.6, eye[2] + 1)).toBe(true);
@@ -104,11 +106,28 @@ describe('approach', () => {
   });
 });
 
-describe('entrance B from the street', () => {
-  /** Of the house (`entranceHouses.ts`). */
-  const roof = new Box3(new Vector3(29.4, 21.3, -45.6), new Vector3(67, 23.6, -25.3));
+describe('entrance B from inside', () => {
+  it.each([['a wide window', 1280, 800], ['an upright phone', 390, 844]])('shows where escalator, lift and stair begin, in %s', (_, width, height) => {
+    const { eye, target } = presetPose('ent-b', height > width);
+    const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
+    camera.position.set(...eye);
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+    for (const { x, z } of PASSAGES.B.slice(2)) {
+      const at = new Vector3((x[0] + x[1]) / 2, CONCOURSE_Y + 0.9, z[1]).project(camera);
+      expect(Math.abs(at.x), `${x}`).toBeLessThan(0.95);
+      // Below that lies the sheet of a phone, or the strip with the trains.
+      expect(at.y, `${x}`).toBeGreaterThan(height > width ? -0.33 : -0.6);
+    }
+  });
+});
 
-  it('looks at the pavement before the steps, not at the roof, however steeply it is tilted', () => {
+describe('entrance B from the street', () => {
+  /** Of the house, over its doors. */
+  const { x, z, top } = BLOCK_B;
+  const roof = new Box3(new Vector3(x[0], GROUND_Y + top - 2.3, z[0]), new Vector3(x[1], GROUND_Y + top, z[1] + 0.3));
+
+  it('looks at the pavement before the ramp, not at the roof, however steeply it is tilted', () => {
     for (const portrait of [false, true]) {
       const { eye, target } = presetPose('street-b', portrait);
       const centre = new Vector3(...target);

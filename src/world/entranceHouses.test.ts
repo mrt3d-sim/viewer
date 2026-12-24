@@ -1,8 +1,8 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, WELLS, type Rect } from '../scene/layout';
+import { CONCOURSE_Y, containsRect, FACILITY_LAYOUT, facilityRect, grow, WELLS, type Rect } from '../scene/layout';
 import { busStation } from './busStation';
-import { entranceHouses } from './entranceHouses';
+import { BLOCK_B, DOORS_B, entranceHouses } from './entranceHouses';
 import { groundAt, MEDIAN_Y, PAVEMENT_Y } from './thamrin';
 
 const FLOOR = 0.8;
@@ -45,16 +45,16 @@ function between(from: Place, to: Place, ...more: Mesh[]): Place[] {
   return new Raycaster(start, way.clone().normalize(), 0, way.length()).intersectObjects([mesh, ...more]).map(({ point }) => point.toArray());
 }
 
-/** From before the house to 1 m behind the top step, as people walk; at B through its door and round the stairwell. */
-const [wellA, stairB, escalatorB, wellC, wellD, wellE, wellF] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
+/** From before the house to 1 m behind the top step, as people walk; at B through the door beside the stairwell and round that. */
+const [wellA, escalatorB, stairB, wellC, wellD, wellE, wellF] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
 const middle = ([from, to]: readonly [number, number]): number => (from + to) / 2;
 const north = ({ x, z }: Rect) => [[x[0] - 8, middle(z)], [x[0] + 1, middle(z)]] as const;
 const south = ({ x, z }: Rect) => [[x[1] + 8, middle(z)], [x[1] - 1, middle(z)]] as const;
-const round = ({ x, z }: Rect, door: number) => [[door, -22], [door, z[0] - 1.5], [middle(x), z[0] - 1.5], [middle(x), z[0] + 1]] as const;
+const round = ({ x, z }: Rect, door: readonly [number, number]) => [[middle(door), -22], [middle(door), z[0] - 1.5], [middle(x), z[0] - 1.5], [middle(x), z[0] + 1]] as const;
 const WAYS: [string, readonly (readonly [x: number, z: number])[]][] = [
   ['A', north(wellA)],
-  ['B to its stair', round(stairB, 39)],
-  ['B to its escalator', round(escalatorB, 58)],
+  ['B to its escalator', round(escalatorB, DOORS_B[0])],
+  ['B to its stair', round(stairB, DOORS_B[2])],
   ['C', north(wellC)],
   ['D', north(wellD)],
   ['E', south(wellE)],
@@ -75,27 +75,51 @@ describe('the houses of the entrances', () => {
   });
 
   it.each(WAYS)('people can walk in at %s and down', (_, way) => {
-    way.slice(1).forEach(([x, z], i) => expect(between([way[i]![0], FLOOR + 1, way[i]![1]], [x, FLOOR + 1, z])).toEqual([]));
+    // A hand rail has bars at 0.55 and 0.95 m.
+    for (const up of [0.55, 0.95, 1.6]) way.slice(1).forEach(([x, z], i) => expect(between([way[i]![0], FLOOR + up, way[i]![1]], [x, FLOOR + up, z]), `${up}`).toEqual([]));
     const [x, z] = way.at(-1)!;
     expect(heights(x, z).filter((y) => y < FLOOR + 2.2)).toEqual([]);
   });
 
-  it('a wheelchair can roll up the ramp of B', () => {
-    const { x: [, side], z: [, end] } = facilityRect('LFT-3');
-    const [x, front] = [side + 2, end + 0.6];
-    expect(between([x, PAVEMENT_Y + 0.2, front + 0.3], [x, FLOOR + 0.2, front - 5.6])).toEqual([]);
+  it('B is one house, 16 m wide like the real one, and behind none of its three doors one steps into a stairwell', () => {
+    expect(BLOCK_B.x[1] - BLOCK_B.x[0]).toBeCloseTo(16.2);
+    for (const well of [escalatorB, stairB]) {
+      expect(containsRect(BLOCK_B as unknown as Rect, grow(well, 1)), `${well.x}`).toBe(true);
+      for (const door of DOORS_B) expect(door[1] < well.x[0] - 0.2 || door[0] > well.x[1] + 0.2, `${door} ${well.x}`).toBe(true);
+    }
+    for (const door of DOORS_B) expect(door[1] - door[0], `${door}`).toBeGreaterThan(2.4);
+  });
+
+  it('the walls of B stand on the ground, also where the pavement has ended', () => {
+    const { x: [x0, x1], z: [back, front] } = BLOCK_B;
+    const under = (from: Place, to: Place): number => between(from, to).length;
+    for (let z = back + 0.5; z < front - 0.6; z += 1) for (const [x, out] of [[x0, -1], [x1, 1]] as const) {
+      const y = groundAt(x + out * 0.1, z) + 0.05;
+      expect(under([x + out, y, z], [x - out, y, z]), `${x} ${z}`).toBeGreaterThan(0);
+    }
+    for (let x = x0 + 0.5; x < x1; x += 1) expect(under([x, groundAt(x, back - 0.4) + 0.05, back - 1.3], [x, groundAt(x, back - 0.4) + 0.05, back + 0.5]), `${x}`).toBeGreaterThan(0);
+  });
+
+  it('a wheelchair can roll up the ramp of B, straight to the door of the lift', () => {
+    const { x, z: [, door] } = facilityRect('LFT-3');
+    const front = BLOCK_B.z[1];
+    for (const side of [-0.45, 0.45]) for (const up of [0.2, 0.55, 0.95]) {
+      const at = middle(x) + side;
+      expect(between([at, PAVEMENT_Y + up, front + 0.3], [at, FLOOR + up, front - 5.6]), `${up}`).toEqual([]);
+      expect(between([at, FLOOR + up, front - 5.6], [at, FLOOR + up, door + 0.05]), `${up}`).toEqual([]);
+    }
   });
 
   it.each([
     ['A', -166.5, -22.4],
-    ['C', -152.8, 0.55],
-    ['D', -90.3, 21.7],
-    ['E', -26.4, 22.2],
-    ['F', 86, 20.3],
-    ['B at its stair', 33.6, -43],
-    ['B at its escalator', 63.2, -42.5],
-    ['B at its lift', 46.6, -27.2],
-    ['the lift between D and E', -57, 22.2],
+    ['C', -153, 0.55],
+    ['D', -86.9, 21.7],
+    ['E', -1.7, 22.2],
+    ['F', 66.5, 20.3],
+    ['B at its escalator', 27.8, -48.5],
+    ['B at its stair', 34.1, -48.5],
+    ['B at its lift', 30.4, -31],
+    ['the lift between D and E', -36.6, 21.6],
   ])('people stand on the floor of %s, with room over their heads', (_, x, z) => {
     const [under, over] = [heights(x, z).filter((y) => y < FLOOR + 0.1), heights(x, z).filter((y) => y > FLOOR + 0.1)];
     expect(Math.max(...under)).toBeCloseTo(FLOOR, 1);

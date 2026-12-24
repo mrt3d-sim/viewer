@@ -21,7 +21,7 @@ describe('groundGeometry', () => {
 
   it('leaves the stairs, escalators and lifts to the street open', () => {
     for (const { x, z } of WELLS) expect(under((x[0] + x[1]) / 2, (z[0] + z[1]) / 2), `${x} ${z}`).toBe(false);
-    expect(under(48.66, -27.15), 'LFT-3').toBe(false);
-    expect(under(-59.24, 22.16), 'LFT-2').toBe(false);
+    expect(under(30.4, -33.5), 'LFT-3').toBe(false);
+    expect(under(-38.8, 21.6), 'LFT-2').toBe(false);
   });
 });

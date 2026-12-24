@@ -68,7 +68,7 @@ for (const { name, tilt, use } of [
       expect(Math.min(...frames.map((f) => f.y)), 'lowest eye').toBeGreaterThan(STREET_Y + 0.5);
     });
 
-    test('at Entrance B the steepest look down still shows the pavement before the steps', async ({ page }) => {
+    test('at Entrance B the steepest look down still shows the pavement before the ramp', async ({ page }) => {
       await installDrawSwitch(page);
       await gotoViewer(page);
       await waitScene(page);
@@ -80,9 +80,9 @@ for (const { name, tilt, use } of [
       const view = () => page.evaluate(() => window.__viewer!.camera());
       await expect.poll(async () => (await view()).dir[1], { message: 'looks straight down' }).toBeLessThan(-0.99);
       const { eye } = await view();
-      // The front of the house stands at z −25.3 (`entranceHouses.ts`), the kerb at −18.4.
+      // The front of the house stands at z −23.8 (`entranceHouses.ts`), the kerb at −18.4.
       expect(eye[2]).toBeLessThan(-18.4);
-      expect(eye[2]).toBeGreaterThan(-25.3);
+      expect(eye[2]).toBeGreaterThan(-23.8);
       expect((await stop()).filter((f) => !f.street).length, 'frames without the street').toBe(0);
     });
   });
