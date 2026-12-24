@@ -73,7 +73,8 @@ monument, which is a work of art and is not copied (decision 603).
 
 Taken on 2026-12-24 from the same source. Each building is a list of parts: the height it starts at and the height it ends at, in metres, then the
 outline as above. Names stand in `landmarks.ts`, as the map has them, as plain text (decision 602). Walls and windows are by eye from public
-photos (`assumption`): tone and rhythm only, no sign and no picture of a facade.
+photos (`assumption`): tone and rhythm only, no sign and no picture of a facade. Two more names stand in `labelPlaces.ts`: the monument's, and
+"Halte Bundaran HI" for the bus station, without the sponsor in its real name (decision 650).
 
 - **Outlines and heights of the map**, way by way: Grand Hyatt 538319724, Wisma Nusantara 120691360, Pullman 120691230, Indonesia-1 851599144 and
   851599145, Kempinski Private Apartment 1340527906, Menara BCA 492250605, Mandarin Oriental 374263985 and 374263986, Deutsche Bank 120691223
@@ -85,7 +86,7 @@ photos (`assumption`): tone and rhythm only, no sign and no picture of a facade.
   parts of the mall below. Four street pictures (Wikimedia Commons 187282817, 187282840, 187282874, 187282888) show the towers farther north.
   The outline "The Plaza" (483368939) is the brown stone front of the mall.
 
-`landmarks.test.ts` checks the named buildings, `labelPlaces.test.ts` where their names stand.
+`landmarks.test.ts` checks the named buildings, `labelPlaces.test.ts` that each name stands on its own, over nothing nearer and never over an entrance.
 `worldGeometry.test.ts` checks the limits: size, heights, and that nothing of the map lies over our street, a stair or a lift.
 `streetObjects.test.ts` checks that nothing stands on a road, in a block, in a stairwell, among the people, before the camera or before the pond;
 `walkToA.test.ts` that the way from the crossing to Entrance A and the ground before the steps of every entrance are free.

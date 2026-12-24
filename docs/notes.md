@@ -92,9 +92,12 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 
 - The buildings a visitor knows stand at their true height with walls of their own (`landmarks.json`, `landmarks.ts`) and carry their names as
   plain text (decision 602): never a logo, a brand colour, a sponsor's name or the picture of a facade. The monument is a work of art and is not
-  copied (decision 603): a plain column stands in the pond, with no figure, and says "Monumen Selamat Datang".
-- `labelPlaces.ts` asks which name stands where for this camera: on the middle of what is in sight of its building, never behind another one, never
-  over a nearer name or under a bar, none farther off than 520 m. `Labels.tsx` asks ten times a second and draws them all in one draw. "Nama gedung" / "Building names" in the
+  copied (decision 603): a plain column stands in the pond, with no figure, and says "Monumen Selamat Datang". The bus station says "Halte Bundaran HI",
+  without the sponsor in its real name.
+- `labelPlaces.ts` says where a name stands for this camera: on a wall of its own building that is in sight, as near to the middle of what shows of it as the rules allow. Behind
+  the plate lies nothing that is nearer than the building, and never the house of an entrance or a lift tower, however far off: there it would read as theirs. A name without
+  such a place does not show, nor one over a nearer name, under a bar or farther off than 520 m, and none at all from inside an entrance or under the bus station. It asks the outlines
+  of the buildings and rough shapes of the rest (`HOUSE_HULLS`, `STATION_BOXES`), never the meshes. `Labels.tsx` asks ten times a second and draws them all in one draw. "Nama gedung" / "Building names" in the
   Views menu switches them off: `localStorage` `building-names` = `on` | `off` (default `on`).
 - A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.
 - Data: `src/world/street.json`, 32 kB (13 kB gzip); source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
