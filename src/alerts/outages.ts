@@ -1,4 +1,4 @@
-import { FACILITY_IDS, type StationFacilityId } from '../assets/facilityIds';
+import { isStationFacility, type StationFacilityId } from '../assets/facilityIds';
 import type { FacilityId, Severity, Snapshot } from '../contracts/types';
 import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PLATFORM_Y, type Vec3 } from '../scene/layout';
 
@@ -11,12 +11,7 @@ export interface Outage {
   severity: Severity;
 }
 
-const STATION_IDS = new Set<string>(FACILITY_IDS);
 const SEVERITIES = new Set<string>(['info', 'warning', 'critical']);
-
-function isStationFacility(id: string): id is StationFacilityId {
-  return STATION_IDS.has(id);
-}
 
 /**
  * Out-of-service station facilities as a stable string ("ESC-P2:warning|LFT-1:critical"), for a store

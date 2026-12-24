@@ -55,7 +55,7 @@ that object instead of the entrance and selects it, as a click on its row in the
 
 - The id is the contract's `FacilityId` or `TrainId`, exact and upper case. A malformed or unknown id is
   ignored: normal start, no message.
-- A train must be in the station data when the loading screen ends; one that has left or comes later is ignored.
+- A train must be in the station data when the loading screen ends; one that has left or comes later is ignored. The text view names the platform for it all the same, and "Tampilkan 3D" then opens at Entrance A.
 - When the data comes after the loading screen, the normal fly-in runs and the first snapshot moves the
   camera to the object, unless the user has chosen a view or an object meanwhile.
 - It is used once per page load. Reduced motion: one cut instead of the flight.
@@ -81,9 +81,10 @@ with faint floors, as before.
 - The cut is one clipping plane for the whole renderer, there from the first frame (`cutPlane` in `src/scene/cutaway.ts`), of which only
   the height changes: y 12.3 on the concourse, 4.9 on the platform, 1000 for no cut. More or fewer planes would compile
   every shader again at the first switch. The stairs are hollow, so a dark face closes them at the cut (`sectionOf`).
-- What opens: `?focus=`, then `?floor=`, then the floor chosen with the switch earlier in this tab (`sessionStorage` `floor`), then Entrance A.
+- What opens (`floorToOpen` in `src/scene/floors.ts`): `?focus=`, then `?floor=`, then the floor chosen with the switch earlier in this tab (`sessionStorage` `floor`), then Entrance A.
   An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
-  A choice is written into a `?floor=` that is in the address, so that a reload and "Tampilkan 3D" open on the floor chosen last.
+  A choice is written into the address when that names a floor or an object, and takes the place of `?focus=`, so that a reload and "Tampilkan 3D" open on the floor chosen last;
+  `replay=off` comes with it then, because the link to an object was what showed real time.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
   closes; in such a low window also while the tour is open.
 
@@ -251,8 +252,8 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
   (preloaded by index.html) and the app's own bundle still load. "Tampilkan 3D" loads the page again. When the 3D view fails, its message
-  offers the same text. Chosen while the station loads, the text names the floor that would have opened (not with
-  `?focus=`: there it names the street).
+  offers the same text. Chosen while the station loads, the text names the floor that would have opened, with `?focus=` that of the object.
+  Chosen later it names the floor in view, however that was reached, and "Tampilkan 3D" opens it again.
 - Announcements (`src/text/whatToSay.ts`): one polite live region, at most one message in 10 s, faults before trains, of the trains the newest event.
   Silent on the loading screen and during the tour; from 10x on only faults. What is there at the start or after a jump of the clock is no news. The
   toasts are no live regions, so nothing is said twice.

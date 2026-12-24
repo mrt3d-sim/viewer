@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cutawayActive, getShellView } from '../scene/cutaway';
-import { getFloor, type Floor } from '../scene/floors';
+import { getFloor, storedFloor, type Floor } from '../scene/floors';
 import { inRect, VOIDS, WELLS } from '../scene/layout';
 import { CameraRig, type CameraHandle, type CameraRequest } from './CameraRig';
 import { PRESET_MS, shaftOf } from './flight';
@@ -73,7 +73,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
   };
-  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor) => act(() => view.rerender(ui(true, { id, pose, floor, durationMs: PRESET_MS })));
+  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor, started = true) => act(() => view.rerender(ui(started, { id, pose, floor, durationMs: PRESET_MS })));
   const go = (id: PresetId, floor?: Floor) => show(PRESETS[id], id, floor);
   const resize = (next: { width: number; height: number }) => {
     r3f.state = { ...r3f.state, size: next };
@@ -161,15 +161,29 @@ describe('CameraRig cutaway', () => {
 
 describe('CameraRig floor', () => {
   it.each([
-    ['before it started: the floor asked for', false, 'platform'],
-    ['after that: the floor in view', true, 'concourse'],
-  ] as const)('what it leaves when it goes %s', (_, started, left) => {
-    const { commands, go, unmount } = mount(false, undefined, false, 'platform');
+    ['before it started: the floor asked for', '?floor=platform', null, 'platform', '?floor=platform'],
+    ['before it started: that of the object asked for', '?focus=ESC-P2', null, 'platform', '?focus=ESC-P2'],
+    ['after that: the floor in view, which the way back opens', '?floor=platform', 'concourse', 'concourse', '?floor=concourse'],
+    ['after that: the floor in view, not that of the object', '?focus=ESC-P2', 'concourse', 'concourse', '?replay=off&floor=concourse'],
+    ['with the object in view: it stays in the address', '?focus=ESC-P2', 'platform', 'platform', '?focus=ESC-P2'],
+  ] as const)('what it leaves when it goes %s', (_, address, view, left, after) => {
+    history.replaceState(null, '', `/${address}`);
+    const { commands, go, unmount } = mount(false, undefined, false, address === '?floor=platform' ? 'platform' : 'street-a');
     expect(getFloor(), 'where it waits').toBe('all');
-    if (started) go('platform');
-    act(() => commands.current!.cut(PRESETS.concourse, 'concourse'));
+    if (view) go('platform');
+    act(() => commands.current!.cut(PRESETS[view ?? 'concourse'], view ?? 'concourse'));
     unmount();
-    expect(getFloor()).toBe(left);
+    expect([getFloor(), location.search]).toEqual([left, after]);
+    sessionStorage.clear();
+    history.replaceState(null, '', '/');
+  });
+
+  it('a view chosen by key under the loading screen is the floor it leaves, and the one the way back opens', () => {
+    const { show, unmount } = mount(false, undefined, false, 'street-a');
+    show(PRESETS.concourse, 'concourse', undefined, false);
+    unmount();
+    expect([getFloor(), storedFloor()]).toEqual(['concourse', 'concourse']);
+    sessionStorage.clear();
   });
 
   it.each([

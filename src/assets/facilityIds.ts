@@ -11,3 +11,7 @@ export const FACILITY_IDS = [
 
 /** The 20 facilities of Bundaran HI, contract 0.2.0 (contract FacilityId is a plain string). */
 export type StationFacilityId = (typeof FACILITY_IDS)[number];
+
+const KNOWN: ReadonlySet<string> = new Set(FACILITY_IDS);
+
+export const isStationFacility = (id: string): id is StationFacilityId => KNOWN.has(id);

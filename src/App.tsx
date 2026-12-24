@@ -25,7 +25,7 @@ import { useDataSource, type SourceControls } from './source/useDataSource';
 import { LoadingScreen, overall } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type SceneState } from './scene/StationCanvas';
-import { floorFor, getFloor, setFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
+import { floorFor, floorToOpen, getFloor, setFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
@@ -64,7 +64,7 @@ const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.in
 /** The floor to open on: the link's, else the one chosen earlier in this tab. */
 const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
 // Opened as text, or where WebGL does not start, there is no camera that sets the floor.
-if (asked) setFloor(asked);
+if (!config.capture) setFloor(floorToOpen());
 /** The capture orbit always goes round the overview (decision 75). */
 const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[asked] : START_VIEW;
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
