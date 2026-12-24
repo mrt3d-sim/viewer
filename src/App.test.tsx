@@ -17,9 +17,11 @@ vi.mock('./splash/LoadingScreen', () => ({ LoadingScreen: () => null }));
 vi.mock('./source/useDataSource', () => ({ useDataSource: () => ({ opened: () => undefined }) }));
 vi.mock('./assets/stationFiles', () => ({ createStationFiles: () => ({}) }));
 
-it('the floor switch waits for the scene: the floors its camera goes through first are not said, and no key counts from them', async () => {
-  history.replaceState(null, '', '/?floor=platform');
-  const { App } = await import('./App');
+// The address is read when the app is loaded.
+history.replaceState(null, '', '/?floor=platform');
+const { App } = await import('./App');
+
+it('the floor switch waits for the scene: the floors its camera goes through first are not said, and no key counts from them', () => {
   render(<App />);
   const said = () => screen.queryByText(/^Lantai: /)?.textContent;
   const pageUp = () => {
