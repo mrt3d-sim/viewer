@@ -109,6 +109,8 @@ for (const [viewport, colorScheme] of [
     });
 
     test('there and back: the address, the label and the dashboard link follow; one source at a time', async ({ page }, testInfo) => {
+      const recordings: string[] = [];
+      page.on('request', (r) => void (r.url().endsWith('.ndjson') && recordings.push(r.url())));
       const api = await open(page, NOON, { replay: 'off' });
       await expect(bar(page)).toContainText('Stasiun sedang sepi');
       await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
@@ -135,9 +137,11 @@ for (const [viewport, colorScheme] of [
       expect(await search(page)).toBe('off');
       expect(await dashboardReplay(page)).toBe('off');
       expect(api.sockets).toHaveLength(2);
+      expect(recordings).toHaveLength(1);
       await page.reload();
-      await waitOpen(page);
+      // The first snapshot decides, long before the station is on screen: whoever wants the recording asks for it then.
       await expect(page.locator('.clock-sim')).toHaveText('12.00.30 WIB');
+      expect(recordings).toHaveLength(1);
     });
   });
 }
