@@ -114,6 +114,20 @@ test.describe('the Views menu, two rows longer with the streets', () => {
     expect(without).toBeGreaterThan((await page.locator('.header').boundingBox())!.height);
     expect(Math.abs((await top({})) - without)).toBeLessThan(4);
   });
+
+  test('with the largest text all of it is between header and disclaimer', async ({ page }) => {
+    await page.context().addCookies([{ name: 'mrt3d_prefs', value: 'text=larger', domain: 'localhost', path: '/' }]);
+    await open(page);
+    for (const [width, height] of [[1024, 640], [1280, 800], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.keyboard.press('v');
+      const { y, height: high } = (await page.locator('.views-menu').boundingBox())!;
+      const free = await page.evaluate(() => [document.querySelector('.header')!.getBoundingClientRect().bottom, document.querySelector('.disclaimer-bar')!.getBoundingClientRect().top] as const);
+      expect(y, `${width}x${height}`).toBeGreaterThanOrEqual(free[0]);
+      expect(y + high, `${width}x${height}`).toBeLessThanOrEqual(free[1]);
+      await page.keyboard.press('Escape');
+    }
+  });
 });
 
 test.describe('a window where a popup would lie over the credit', () => {
