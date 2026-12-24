@@ -44,7 +44,7 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
 
 | Entrance A at 17:55 (dark theme) | On a phone |
 |---|---|
-| ![Street level at 17:55 in the dark theme: the glass entrance A with its canopy lights, a street lamp and trees under an orange dusk sky](docs/media/entrance-dusk.png) | <img src="docs/media/phone-light-en.png" width="260" alt="Phone layout: the platform floor in 3D with the floor switch, above a bottom sheet with the platform figures and the track chart"> |
+| ![Street level at 17:55 in the dark theme: Entrance A with its canopy lights, people on the pavement, cars on the road and palms under an orange dusk sky](docs/media/entrance-dusk.png) | <img src="docs/media/phone-light-en.png" width="260" alt="Phone layout: the platform floor in 3D with the floor switch, above a bottom sheet with the platform figures and the track chart"> |
 
 <details>
 <summary>The same pictures with the Indonesian UI, the default</summary>
