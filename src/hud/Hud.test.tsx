@@ -686,6 +686,14 @@ describe('Hud', () => {
       expect(play).not.toHaveBeenCalled();
     });
 
+    it.each(['', 'less'])('Help says that the cars and buses are decoration, as long as they drive: %s', (motion) => {
+      document.documentElement.dataset['motion'] = motion;
+      render(hud());
+      press('?');
+      const sheet = expect(screen.getByRole('dialog', { name: id['help.title'] }));
+      (motion ? sheet.not : sheet).toHaveTextContent(id['world.traffic']);
+    });
+
     it('is not offered without the streets', () => {
       render(hud({ world: false }, undefined));
       press('v');

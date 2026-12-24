@@ -144,7 +144,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The crossing by Entrance A is one that people on foot switch with a button. Nobody walks in the model, so cars always have green and people wait.
 - Cars and buses drive by (`traffic.ts`): decoration, not data, and generic, without the colours of a brand or an operator. One table has the lanes, on the left of the
   road and in two halves round the pond; `traffic.test.ts` checks that every corner stays on a road and that nobody touches another. Where each is follows from the
-  time alone. A bus stands for ten seconds behind the arch of the bus station that lies farthest ahead; all buses of a lane drive by one formula, and the next one
+  time alone, which is the clock of the page: like the water they go on while the simulation is paused, and they are no faster at 60x. A bus stands for ten seconds behind the arch of the bus station that lies farthest ahead; all buses of a lane drive by one formula, and the next one
   comes more than ten seconds after it has left. Two draws in the material of the rest, with a dark patch on the road under each instead of a shadow (`SHINE.shade`), so
   they come after the road (`renderOrder`). With reduced motion there are none.
 - The water moves by its shaders. With reduced motion it stands still, and so do the jets. It mirrors the sky dome of the hour, not the light panels
@@ -165,7 +165,7 @@ Views menu, key C, or the link, which waits for the end of the loading screen (`
   words need, also in a low window: there the picture gets smaller, never another shape. The angle is that of the picture, so the lens of the canvas is wider and
   shifted (`Cinema.tsx`). The lower bar has the disclaimer and the credit of the map.
 - It is a modal `<dialog>`: the browser makes the rest of the page inert, which the stylesheet also hides, and gives the focus back. The names of the buildings are left out.
-- Light: 17:42 to 18:06, in the picture only (`setPictureMinute` in `timeOfDay.ts`). The clock of the simulation goes on, and trains and crossing lights with it.
+- Light: 17:42 to 18:06, in the picture only (`setPictureMinute` in `timeOfDay.ts`). The clock of the simulation goes on, and the trains with it.
 - `CameraHandle.lend` lends it the camera. However it ends (Esc, a click or tap, leaving the full screen, the last picture, less motion switched on), view, floor, light and
   lens are as before.
 - With less motion it is off: the menu item is disabled, and key, link and a press on the item say why beside the toolbar. `?world=0`, `?capture=1` and `?focus=` leave
