@@ -6,8 +6,8 @@ import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { cinemaPose, MOVE_S } from '../cinema/shot';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y } from '../scene/Ground';
-import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
-import { minuteOf, setPictureMinute, skyAt } from '../scene/timeOfDay';
+import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
+import { minuteOf, setPictureMinute, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { POND } from './fountain';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
@@ -41,6 +41,7 @@ const blocks = [
 ];
 type Block = (typeof blocks)[number];
 const within = ([x, y, z]: readonly [number, number, number], { from, top, ring }: Block): boolean => y > from && y < top && inside(x, z, ring);
+const OPENINGS: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
 /** The views that show the streets. */
 const STREET_VIEWS = ['street-a', 'street-b', 'roundabout', 'floor-street'] as const;
 
@@ -77,6 +78,26 @@ describe('what stands in the streets', () => {
     expect(Math.max(...hits.map((h) => h.point.y))).toBeCloseTo(height);
   });
 
+  it('the sun gets into the passages of the station only through their stairwells and lifts', () => {
+    let blocked = 0;
+    const lit: string[] = [];
+    for (const { x: [x0, x1], z: [z0, z1] } of Object.values(PASSAGES).flat()) {
+      for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) for (const up of [0.1, 3]) {
+        const from = new Vector3(x, CONCOURSE_Y - GROUND_Y + up, z);
+        for (let minute = SUNRISE_MIN; minute <= SUNSET_MIN; minute += 73) {
+          const way = new Vector3(...skyAt(minute).sunDir);
+          const hits: Intersection[] = [];
+          Mesh.prototype.raycast.call(objects.group.children[0] as Mesh, new Raycaster(from, way), hits);
+          const above = from.clone().addScaledVector(way, -from.y / way.y);
+          if (hits.length) blocked++;
+          else if (!OPENINGS.some((r) => inRect(r, above.x, above.z))) lit.push(`${x.toFixed(1)} ${z.toFixed(1)}, ${up} m up, minute ${minute}`);
+        }
+      }
+    }
+    expect(lit).toEqual([]);
+    expect(blocked).toBeGreaterThan(1000);
+  });
+
   it('stays light enough for a phone', async () => {
     const phone = await createStreetObjects(street, true);
     const drawn = (group: typeof objects.group): number =>
@@ -90,14 +111,13 @@ describe('what stands in the streets', () => {
 
   it('nothing stands on a road, in a block, in a stairwell or among the people at the entrance', () => {
     const roads = [...street.road, ...street.busway].map((rings) => rings.map(corners));
-    const openings: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
     for (const name of STANDING) {
       for (const { x, z } of places(name)) {
         const at = `${name} ${x.toFixed(1)} ${z.toFixed(1)}`;
         expect(x > ROAD.x[0] && x < ROAD.x[1] && z > kerbAt(-1, x) - 0.3 && z < kerbAt(1, x) + 0.3, at).toBe(false);
         expect(roads.some(([outline, ...holes]) => inside(x, z, outline!) && !holes.some((h) => inside(x, z, h))), at).toBe(false);
         expect(blocks.some(({ ring }) => inside(x, z, ring)), at).toBe(false);
-        expect(openings.some((r) => inRect(r, x, z)), at).toBe(false);
+        expect(OPENINGS.some((r) => inRect(r, x, z)), at).toBe(false);
         for (const { position } of ENTRANCE_PEOPLE) expect(Math.hypot(position[0] - x, position[2] - z), at).toBeGreaterThan(1);
       }
     }

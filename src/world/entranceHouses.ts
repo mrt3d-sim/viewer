@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
-import { CONCOURSE_Y, facilityRect, PASSAGES, STREET_Y, WELLS, type Rect } from '../scene/layout';
+import { facilityRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
 import type { Furnishing } from './furniture';
 import { placing, SHINE, Solid, type P3 } from './solid';
 import { CROSSING, PAVEMENT_Y } from './thamrin';
@@ -390,10 +390,6 @@ export function entranceHouses(): Furnishing {
     add(all, glassHouse(house), ...at);
     if (!house.panels) add(all, { solid: wayUp(house) }, ...at);
   }
-  // No sun on the walls of its stair and of the flat way below: stone beside them down to the concourse, and a lid over the way.
-  const [w0, w1, end] = [WELL_C.z[0] - 0.3, WELL_C.z[1] + 0.3, PASSAGES.C[1]!.x[1] - 0.2];
-  for (const z of [w0, w1 - 0.16]) all.solid.box([WELL_C.x[0], CONCOURSE_Y - STREET_Y + FLOOR, z], [end, CELLAR, z + 0.16], STONE);
-  all.solid.box([WELL_C.x[1], CELLAR, w0], [end, CELLAR + 0.2, w1], STONE);
   add(all, buildingB());
   add(all, liftTower());
   add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, SHAFT.x[0] - 0.9, middle(SHAFT.z) + 0.9);

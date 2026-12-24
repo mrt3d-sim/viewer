@@ -19,7 +19,7 @@ import { TOKENS } from '../styles/tokens';
 import { castBetween } from './castBetween';
 import { cutawayActive, outdoorsActive } from './cutaway';
 import { getFloor } from './floors';
-import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y } from './layout';
+import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y, type Vec3 } from './layout';
 import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
 import { lightMinute, skyAt, type Sky } from './timeOfDay';
@@ -32,8 +32,8 @@ const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: num
   platform: [RAIL_Y - 1, CONCOURSE_Y - 0.1],
   concourse: [PLATFORM_HEIGHT, STREET_Y],
 };
-/** Outdoors the same shadow light is the sun, its 2048 map centred on the nearer entrance (research 08 D, decision 78). */
-const ENTRANCE_CENTRES = { a: [-155, 18, -22], b: [48, 18, -40] } as const;
+/** Outdoors the same shadow light is the sun, its 2048 map centred on the nearest of these: Entrance A, Entrance B, between D and E (research 08 D, decision 78). What the map does not reach is lit through the ground. */
+const SUN_CENTRES: readonly Vec3[] = [[-155, 18, -22], [48, 18, -40], [-58, 18, 22]];
 const SUN_DISTANCE = 120;
 const SUN_BIAS = -0.0005;
 const SKY_RADIUS = 1500;
@@ -146,7 +146,8 @@ export function Lighting() {
     const outdoors = outdoorsActive();
     const cutaway = cutawayActive();
     const minute = lightMinute(store.getState().station?.snapshot.sim_time);
-    const entrance = camera.position.x < (ENTRANCE_CENTRES.a[0] + ENTRANCE_CENTRES.b[0]) / 2 ? 'a' : 'b';
+    const metres = ([x, , z]: Vec3): number => Math.hypot(camera.position.x - x, camera.position.z - z);
+    const centre = SUN_CENTRES.reduce((best, c) => (metres(c) < metres(best) ? c : best));
     // Decision 138: the overview shows the sky and time of day too; the station inside keeps its own light.
     d.visible = (outdoors || cutaway) && minute !== null;
     if (d.visible) d.position.copy(camera.position);
@@ -156,7 +157,7 @@ export function Lighting() {
     uniforms['lift']!.value = cutaway ? 1 : 0;
     const level = getFloor() === 'concourse' ? 'concourse' : 'platform';
     // With its first frame the renderer makes the shadow map and resets the camera of it.
-    const key = `${outdoors ? entrance : level}:${minute ?? ''}:${light.shadow.map ? '' : 'new'}`;
+    const key = `${outdoors ? centre : level}:${minute ?? ''}:${light.shadow.map ? '' : 'new'}`;
     if (key === applied.current.key) return;
     applied.current.key = key;
     const s: Sky | null = minute === null ? null : skyAt(minute);
@@ -168,9 +169,8 @@ export function Lighting() {
     }
     light.shadow.bias = SUN_BIAS;
     if (outdoors && s) {
-      const c = ENTRANCE_CENTRES[entrance];
-      light.target.position.set(c[0], c[1], c[2]);
-      light.position.set(c[0] + s.sunDir[0] * SUN_DISTANCE, c[1] + s.sunDir[1] * SUN_DISTANCE, c[2] + s.sunDir[2] * SUN_DISTANCE);
+      light.target.position.set(...centre);
+      light.position.set(...s.sunDir).multiplyScalar(SUN_DISTANCE).add(light.target.position);
       light.color.copy(s.sunColor);
       light.intensity = s.sunIntensity;
       light.shadow.camera.far = SUN_DISTANCE * 2;

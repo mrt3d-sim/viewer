@@ -1,5 +1,6 @@
 import { Color, Group, InstancedMesh, MathUtils, MeshStandardMaterial, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Matrix4 } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
+import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
 import { lightMinute, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { nextFrame } from '../scene/warmUp';
@@ -40,6 +41,10 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
   const solid = new Solid();
   const glass = new Solid();
   thamrinSolids(solid);
+  // Without it the sun shines through the ground into the station. It faces down, where the ceilings hide it, and lies a little lower, or the ground would get stripes.
+  const cover = groundGeometry().scale(1, 1, -1).rotateX(-Math.PI / 2).translate(0, -0.5, 0);
+  cover.index!.array.reverse();
+  solid.add(cover, '#000000');
 
   for (const make of [() => busStation(MEDIAN_Y), entranceHouses]) {
     await nextFrame();
