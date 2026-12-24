@@ -112,8 +112,15 @@ export function cutawayActive(): boolean {
   return shellView !== 'solid' && shellView !== 'street';
 }
 
-/** Something on these floors is drawn. Only a cut hides it: elsewhere the solid shell covers it, or shows it through its openings. */
+let underStreet = false;
+/** For the mirrors, which look at the platform once: draws it under the street too. */
+export function drawUnderStreet(on: boolean): void {
+  underStreet = on;
+}
+
+/** Something on these floors is drawn. A cut hides the other floors; the street hides the platform, because its openings show the concourse only. */
 export function drawnOn(floors: readonly Level[]): boolean {
+  if (shellView === 'street' && !underStreet) return floors.some((f) => f !== 'platform');
   return cutOf(shellView) === undefined || floors.some((f) => f === shellView);
 }
 

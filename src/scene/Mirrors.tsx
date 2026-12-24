@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { CubeCamera, HalfFloatType, WebGLCubeRenderTarget, type Material, type MeshStandardMaterial, type Object3D } from 'three';
-import { cutawayActive } from './cutaway';
+import { cutawayActive, drawnOn, drawUnderStreet } from './cutaway';
 
 /**
  * Inside the partition span x 8.37…15.36 (layout PLATFORM_OBSTACLES), at eye height: with the partition hidden
@@ -78,6 +78,7 @@ export function Mirrors({ shell, whole }: { shell: Object3D; whole: boolean }) {
     parts.current = { camera, capture, done: false };
     return () => {
       parts.current = null;
+      drawUnderStreet(false);
       capture.dispose();
       target.dispose();
     };
@@ -86,6 +87,8 @@ export function Mirrors({ shell, whole }: { shell: Object3D; whole: boolean }) {
   useFrame(() => {
     const p = parts.current;
     if (!p || p.done || !whole || cutawayActive()) return;
+    // From the street the platform is not drawn: it is there in the next frame.
+    if (!drawnOn(['platform'])) return drawUnderStreet(true);
     p.capture.capture(scene, () => {
       // The composer turns autoClear off; uncleared, the cube's fresh depth buffer (0) would reject every fragment.
       const autoClear = gl.autoClear;
@@ -97,6 +100,7 @@ export function Mirrors({ shell, whole }: { shell: Object3D; whole: boolean }) {
       }
     });
     p.done = true;
+    drawUnderStreet(false);
   }, CAPTURE_PRIORITY);
 
   return null;

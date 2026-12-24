@@ -325,7 +325,15 @@ describe('one floor under a cut (VIEW-21)', () => {
     expect(seen('concourse')).toEqual(['GATE-1', 'LFT-1']);
     expect(seen('platform')).toEqual(['LFT-1', 'TS-01']);
     expect(seen('street')).toEqual([]);
-    expect(drawnOn(['platform']), 'under the street they are drawn, for the reflections').toBe(true);
+  });
+
+  it('leaves out the platform under the street, but not the concourse, which the stairs show', () => {
+    const drawn = (view: ShellView) => {
+      setShellView(view);
+      return ([['platform'], ['concourse'], ['platform', 'concourse']] as const).map((floors) => drawnOn(floors));
+    };
+    expect(drawn('street')).toEqual([false, true, true]);
+    expect(drawn('solid')).toEqual([true, true, true]);
   });
 
   it('closes the stairs it cuts, over their full width and no farther', () => {
