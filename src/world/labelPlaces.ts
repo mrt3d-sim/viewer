@@ -106,8 +106,12 @@ export function hidden([ex, ey, ez]: Point, [ax, ay, az]: Point): boolean {
   });
 }
 
-/** Of the picture, −1 … 1: names stand between these heights and as far out as this, clear of the header and the bars. */
-const FRAME = { top: 0.6, bottom: -0.55, side: 0.82 } as const;
+/** CSS pixels at the edges of the picture that the bars cover: on a phone they all hang at the top, and the sheet comes from below. */
+const BARS = { wide: { top: 180, bottom: 200, side: 130 }, narrow: { top: 280, bottom: 300, side: 8 } } as const;
+/** Narrower than this it is a phone, as in app.css. */
+const NARROW_PX = 600;
+/** Of a low picture the bars take this share at most: it has names too. */
+const MOST = 0.42;
 /** Names farther off fade out: from … to metres. */
 const FAR_M = [430, 640] as const;
 /** CSS pixels: how high a name is, how far over its place it stands, and the least room between two. */
@@ -128,17 +132,21 @@ const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 export function placeLabels(camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], labels = LABELS): Place[] {
   const m = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(GROUND).elements;
   const eye: Point = [camera.position.x, camera.position.y - GROUND_Y, camera.position.z];
+  const bars = width < NARROW_PX ? BARS.narrow : BARS.wide;
+  const roof = 1 - 2 * Math.min(bars.top / height, MOST);
+  const floor = 2 * Math.min(bars.bottom / height, MOST) - 1;
   const found = labels.map(({ spots: list }, i) => {
+    const side = 1 - (widths[i]! + 2 * bars.side) / width;
     const seen: { at: Point; x: number; y: number }[] = [];
     for (const { x, z, nx, nz, foot, top } of list) {
       if ((eye[0] - x) * nx + (eye[2] - z) * nz <= 0) continue;
       // Up along the wall the place in the picture is (a + b h) / (c + d h).
       const [a, b, c, d] = [m[1]! * x + m[9]! * z + m[13]!, m[5]!, m[3]! * x + m[11]! * z + m[15]!, m[7]!];
-      const high = Math.min(top, (FRAME.top * c - a) / (b - FRAME.top * d));
+      const high = Math.min(top, (roof * c - a) / (b - roof * d));
       const w = c + d * high;
-      if (w <= 0 || high < foot + 1 || (a + b * high) / w < FRAME.bottom) continue;
+      if (w <= 0 || high < foot + 1 || (a + b * high) / w < floor) continue;
       const across = (m[0]! * x + m[4]! * high + m[8]! * z + m[12]!) / w;
-      if (Math.abs(across) > FRAME.side) continue;
+      if (Math.abs(across) > side) continue;
       const at: Point = [x, high, z];
       if (!hidden(eye, at)) seen.push({ at, x: across, y: (a + b * high) / w });
     }

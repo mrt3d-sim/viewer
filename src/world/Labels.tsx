@@ -9,7 +9,7 @@ import { LABEL_PX, LABELS, placeLabels } from './labelPlaces';
 const FONT = '600 13px "Archivo Variable", Archivo, system-ui, sans-serif';
 const PAD_PX = 8;
 /** Only what stands this near before the visitor hides a name: farther off a tree or the building's own wall would cut it. */
-const NEAR_M = 12;
+const NEAR_M = 6;
 /** Pixels of the picture of the names per CSS pixel: sharp on a screen with two. */
 const SCALE = 2;
 

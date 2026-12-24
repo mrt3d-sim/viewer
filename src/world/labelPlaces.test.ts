@@ -45,14 +45,15 @@ describe('the names of the buildings', () => {
     ['street-b', presetPose('street-b', false), DESKTOP, 0],
     ['floor-street', presetPose('floor-street', false), DESKTOP, 4],
     ['roundabout', presetPose('roundabout', false), DESKTOP, 4],
-    ['roundabout on a phone', presetPose('roundabout', true), PHONE, 2],
+    ['roundabout on a phone', presetPose('roundabout', true), PHONE, 1],
+    ['the photo deck on a phone', { eye: DECK[0], target: DECK[1] }, PHONE, 1],
     ['the photo deck', { eye: DECK[0], target: DECK[1] }, DESKTOP, 3],
     ['the crossing', { eye: CROSSING[0], target: CROSSING[1] }, DESKTOP, 1],
   ] as const)('%s: stand in the picture, clear of one another, on walls that are in sight', (_, { eye, target }, size, atLeast) => {
     const shown = names([...eye], [...target], [...size]);
     expect(shown.length, shown.map((s) => s.name).join(', ')).toBeGreaterThanOrEqual(atLeast);
     shown.forEach((s, i) => {
-      expect(Math.abs(s.x), s.name).toBeLessThan(size[0] / 2);
+      expect(Math.abs(s.x) + s.half, s.name).toBeLessThan(size[0] / 2);
       expect(Math.abs(s.y), s.name).toBeLessThan(size[1] / 2);
       expect(wallBetween([eye[0], eye[1] - GROUND_Y, eye[2]], s.at), s.name).toBe(false);
       for (const t of shown.slice(0, i)) expect(Math.abs(s.x - t.x) >= s.half + t.half || Math.abs(s.y - t.y) >= LABEL_PX.height, `${s.name}, ${t.name}`).toBe(true);
