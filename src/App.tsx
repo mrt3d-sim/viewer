@@ -11,6 +11,7 @@ import { approach, FLY_IN_START, presetPose, START_VIEW, type CameraPose, type P
 import { FLOOR_VIEW, floorAt } from './camera/floorView';
 import { viewOf } from './panel/flyTo';
 import { AppBoundary } from './errors/AppBoundary';
+import { logError } from './errors/logError';
 import { SceneBoundary } from './errors/SceneBoundary';
 import { Toasts } from './alerts/Toasts';
 import { Hud } from './hud/Hud';
@@ -41,13 +42,30 @@ import { trainDoorsOpen } from './trains/doors';
 import { WorldCredit } from './world/WorldCredit';
 
 /** The streets round the station. When they do not come, the page is as without them. */
-const World = lazy<ComponentType<{ light: boolean; onShow(shown: boolean): void; onMissing(): void }>>(() =>
+const World = lazy<ComponentType<{ light: boolean; bare: boolean; onShow(shown: boolean): void; onMissing(): void }>>(() =>
   import('./world/World').then((m) => ({ default: m.World }), () => ({ default: NoWorld })),
 );
 function NoWorld({ onMissing }: { onMissing(): void }) {
   useEffect(onMissing, [onMissing]);
   return null;
 }
+
+const loadCinema = () => import('./cinema/Cinema');
+/** The shot at the roundabout, loaded when somebody asks for it. When it does not come, the page stays as it is. */
+const Cinema = lazy<ComponentType<{ streets: boolean; lend: CameraHandle['lend']; onEnd(): void }>>(() =>
+  loadCinema().then(
+    (m) => ({ default: m.Cinema }),
+    (error: unknown) => {
+      logError('cinema', error);
+      return { default: NoCinema };
+    },
+  ),
+);
+function NoCinema({ onEnd }: { onEnd(): void }) {
+  useEffect(onEnd, [onEnd]);
+  return null;
+}
+if (config.cinema) void loadCinema().catch(() => undefined);
 
 const store = createStationStore();
 const selection = createSelectionStore();
@@ -106,6 +124,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   /** The configuration; without the streets when they did not come. */
   const [settings, setSettings] = useState(config);
   const [worldShown, setWorldShown] = useState(false);
+  const [cinema, setCinema] = useState(false);
   const ready = scene !== null;
   const hasData = useStation((s) => s.station !== null);
   const replaying = useStation((s) => s.replay !== null);
@@ -138,6 +157,8 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
   const pose = useCallback(() => commands.current?.pose() ?? null, []);
+  const lend = useCallback<CameraHandle['lend']>((frame) => commands.current?.lend(frame) ?? (() => undefined), []);
+  const endCinema = useCallback(() => setCinema(false), []);
   const onFly = (target: SelectionTarget) => {
     focus.current = null;
     selection.dispatch({ type: 'open', target });
@@ -155,7 +176,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   };
   const flyToFocusLate = useEffectEvent(flyToFocus);
 
-  const tour = useTour(hasData && !loading && !sceneFailed && !config.capture && config.focus === null && asked === null);
+  const tour = useTour(hasData && !loading && !sceneFailed && !config.capture && config.focus === null && asked === null && !config.cinema);
   /** The popup the guided tour opened itself. */
   const example = useRef<SelectionTarget | null>(null);
   const closeExample = () => {
@@ -214,7 +235,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
             {ready ? <PopupTracker /> : null}
             {settings.world && !loading ? (
               <Suspense fallback={null}>
-                <World light={phone} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
+                <World light={phone} bare={cinema} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
               </Suspense>
             ) : null}
             <SelectionOutline />
@@ -245,6 +266,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
         pose={pose}
         onPreset={onPreset}
         onFloor={ready && !sceneFailed ? onFloor : undefined}
+        onCinema={settings.world && ready && !loading && !sceneFailed ? () => setCinema(true) : undefined}
         onFly={onFly}
         onDock={onDock}
         onRetry={retry}
@@ -263,6 +285,11 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
           onStep: onTourStep,
         }}
       />
+      {cinema && settings.world && !sceneFailed ? (
+        <Suspense fallback={null}>
+          <Cinema streets={worldShown} lend={lend} onEnd={endCinema} />
+        </Suspense>
+      ) : null}
       {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
       {config.capture ? null : <Toasts key={String(replaying)} onFly={onFly} />}

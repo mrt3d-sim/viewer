@@ -33,14 +33,14 @@ afterEach(() => {
   setOutdoors(false);
 });
 
-async function mountWorld(onShow: (on: boolean) => void = () => {}): Promise<void> {
+async function mountWorld(onShow: (on: boolean) => void = () => {}, bare = false): Promise<void> {
   root = await mountScene(
     <StoreProvider store={createStationStore()}>
       {STAND_INS.map((name) => (
         <group key={name} name={name} />
       ))}
       <I18nProvider>
-        <World light onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
+        <World light bare={bare} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
       </I18nProvider>
     </StoreProvider>,
     [0, 30, 30],
@@ -86,4 +86,13 @@ it('names the seven best known from the start; the others have a switch of their
   expect(named()).toEqual(all.filter((name) => !known.includes(name)));
   act(() => otherNames.set(false));
   expect(named()).toEqual([]);
+});
+
+it('names nothing in the shot at the roundabout', async () => {
+  const shown = vi.fn();
+  await mountWorld(shown, true);
+  await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
+  asked.names = [];
+  drawn('street', true);
+  expect(asked.names).toEqual([]);
 });

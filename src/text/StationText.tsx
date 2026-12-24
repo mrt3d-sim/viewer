@@ -69,7 +69,7 @@ export function StationText({
       {children}
       {scene ? (
         <p>
-          {t(`text.floor.${floor}`)} {world && floor === 'street' ? t('text.world') : null}
+          {t(`text.floor.${floor}`)} {world && floor === 'street' ? `${t('text.world')} ${t('cinema.about')}` : null}
         </p>
       ) : null}
       {s ? (

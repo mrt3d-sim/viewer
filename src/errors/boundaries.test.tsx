@@ -28,6 +28,7 @@ const config: AppConfig = {
   focus: null,
   floor: null,
   world: false,
+  cinema: false,
   replay: null,
   version: 'dev',
 };

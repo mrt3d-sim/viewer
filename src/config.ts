@@ -22,6 +22,8 @@ export interface AppConfig {
   floor: Floor | null;
   /** The streets round the station from OpenStreetMap; `?world=0` leaves them out. */
   world: boolean;
+  /** `?cinema=1`: plays the shot at the roundabout once the page is open. Not without the streets, and `focus` wins. */
+  cinema: boolean;
   /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at, or real time ('off'). Null: the viewer chooses at the first snapshot. */
   replay: number | 'off' | null;
   /** Short hash of the commit this was built from; 'dev' for a build that was not told. */
@@ -65,6 +67,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
   const mockMode = env['VITE_MOCK_MODE'] === 'true';
   // The capture orbit always starts from the overview (decision 75).
   const focus = capture ? null : parseFocus(search);
+  const world = new URLSearchParams(search).get('world') !== '0';
   return {
     apiBaseUrl,
     wsUrl: nonEmpty(env['VITE_WS_URL'], deriveWsUrl(apiBaseUrl)),
@@ -79,7 +82,8 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     pmFixture: new URLSearchParams(search).get('fixture') === 'pm',
     focus,
     floor: capture || focus ? null : parseFloor(new URLSearchParams(search).get('floor')),
-    world: new URLSearchParams(search).get('world') !== '0',
+    world,
+    cinema: world && !capture && !focus && new URLSearchParams(search).get('cinema') === '1',
     // An object somebody links to is one of the live station.
     replay: capture ? 'off' : (parseReplay(search) ?? (focus ? 'off' : null)),
     version: nonEmpty(env['VITE_VERSION'], 'dev').slice(0, 7),

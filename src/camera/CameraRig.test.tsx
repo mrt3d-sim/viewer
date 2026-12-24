@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview') {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined) {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
@@ -60,7 +60,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
   const commands: { current: CameraHandle | null } = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
-      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={() => undefined} world={world} />
+      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={onOrbit} world={world} />
     </StrictMode>
   );
   const first = { id: asked, pose: PRESETS[asked], durationMs: PRESET_MS };
@@ -96,6 +96,40 @@ describe('CameraRig lens', () => {
     expect(camera.fov).toBeCloseTo(86, 1);
     resize({ width: 1440, height: 900 });
     expect(camera.fov).toBe(50);
+  });
+});
+
+describe('CameraRig lent', () => {
+  it.each(['platform', 'floor-concourse', 'street-a'] as const)('over the streets only the borrower moves it; then "%s" is back: view, floor, cut and lens', (id) => {
+    const onOrbit = vi.fn();
+    const { frame, go, camera, commands } = mount(false, { width: 720, height: 900 }, true, 'overview', onOrbit);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    go(id);
+    frame();
+    now.mockReturnValue(PRESET_MS);
+    frame();
+    frame();
+    commands.current!.run({ type: 'orbit', on: true });
+    const seen = () => [camera.position.toArray(), getFloor(), getShellView(), camera.fov, camera.view?.enabled ?? false];
+    const before = seen();
+    const borrower = vi.fn((lens: PerspectiveCamera) => {
+      lens.position.set(-450, 22, 3);
+      lens.fov = 20;
+      lens.setViewOffset(720, 900, 0, 40, 720, 900);
+    });
+    const giveBack = commands.current!.lend(borrower);
+    expect(onOrbit).toHaveBeenLastCalledWith(false);
+    now.mockReturnValue(PRESET_MS + 5000);
+    frame();
+    frame();
+    expect(borrower).toHaveBeenCalledTimes(2);
+    expect(borrower.mock.lastCall).toEqual([camera, { width: 720, height: 900 }]);
+    expect(seen()).toEqual([[-450, 22, 3], 'street', 'street', 20, true]);
+    giveBack();
+    frame();
+    expect(seen()).toEqual(before);
+    expect(borrower).toHaveBeenCalledTimes(2);
+    now.mockRestore();
   });
 });
 

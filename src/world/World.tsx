@@ -5,7 +5,7 @@ import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
 import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
-import { minuteOf } from '../scene/timeOfDay';
+import { lightMinute } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
@@ -97,7 +97,7 @@ async function build(light: boolean) {
     },
     update(simTime: string | undefined, seconds: number): void {
       objects.update(simTime, seconds);
-      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(simTime) ?? 720);
+      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(lightMinute(simTime) ?? 720);
     },
     dispose(): void {
       for (const part of [fade, storey, windows, flat, blocks, landmarks.geometry, landmarks.material, objects, paint, walls]) part.dispose();
@@ -114,9 +114,9 @@ const STILL_S = 4;
 /**
  * The streets round the station (none with `?world=0`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
  * with the street of the model: outside, and on the stairs and in the passages, from where people look up at it. Never in the hall, in the
- * cutaway or on another floor. `light`: for a phone.
+ * cutaway or on another floor. `light`: for a phone; `bare`: without the names.
  */
-export function World({ light, onShow, onMissing }: { light: boolean; onShow(shown: boolean): void; onMissing(): void }) {
+export function World({ light, bare, onShow, onMissing }: { light: boolean; bare: boolean; onShow(shown: boolean): void; onMissing(): void }) {
   const get = useThree((s) => s.get);
   const store = useStationStore();
   const group = useRef<Group>(null);
@@ -199,7 +199,7 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
           <mesh geometry={parts.flat} material={parts.paint} renderOrder={-0.35} receiveShadow />
           <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
           <primitive object={parts.landmarks} />
-          {names || others ? <Labels known={names} others={others} /> : null}
+          {!bare && (names || others) ? <Labels known={names} others={others} /> : null}
           <primitive object={parts.objects} />
         </>
       ) : null}

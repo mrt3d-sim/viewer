@@ -2,7 +2,7 @@ import type { PresetId } from '../camera/presets';
 import { FLOOR_VIEW } from '../camera/floorView';
 import type { Alert, FacilityId, Snapshot, Train } from '../contracts/types';
 import { alertMessage } from '../alerts/alertText';
-import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS, WORLD_VIEW } from '../hud/views';
+import { ENTRANCE_VIEWS, INSIDE_VIEWS, MAIN_VIEWS, STREET_VIEWS, WORLD_VIEW } from '../hud/views';
 import type { MessageKey, Msg } from '../i18n/message';
 import { FLOORS } from '../scene/floors';
 import { facilityNameMsg } from '../selection/facilities';
@@ -32,7 +32,7 @@ export function viewName(id: PresetId | null): Msg | null {
   const letter = ENTRANCE_VIEWS.find((v) => v.id === id)?.letter;
   if (letter) return { key: 'camera.ent', params: { letter } };
   const floor = FLOORS.find((f) => FLOOR_VIEW[f] === id);
-  const label = [...MAIN_VIEWS, ...DETAIL_VIEWS, WORLD_VIEW].find((v) => v.id === id)?.label ?? (floor && (`floor.${floor}` as const));
+  const label = [...MAIN_VIEWS, ...INSIDE_VIEWS, ...STREET_VIEWS, WORLD_VIEW].find((v) => v.id === id)?.label ?? (floor && (`floor.${floor}` as const));
   if (label) return { key: label };
   return id === 'train-1' || id === 'train-2' ? { key: 'camera.train' } : null;
 }

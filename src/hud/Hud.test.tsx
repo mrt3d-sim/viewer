@@ -34,6 +34,7 @@ const config: AppConfig = {
   focus: null,
   floor: null,
   world: false,
+  cinema: false,
   replay: null,
   version: 'dev',
 };
@@ -586,9 +587,9 @@ describe('Hud', () => {
       id['camera.lift'],
       id['camera.benches'],
       id['camera.scissors'],
+      id['camera.train'],
       id['camera.street_a'],
       id['camera.street_b'],
-      id['camera.train'],
     ]);
     // No snapshot: no train stands at the platform, so "Dalam kereta" is disabled and says why.
     const train = screen.getByRole('menuitemradio', { name: id['camera.train'] });
@@ -618,6 +619,74 @@ describe('Hud', () => {
     mount({ world: true });
     fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
     expect(screen.getByRole('menuitemradio', { name: id['camera.roundabout'] })).toBeInTheDocument();
+  });
+
+  describe('the shot at the roundabout', () => {
+    const play = vi.fn();
+    const hud = (over: Partial<AppConfig> = {}, onCinema: (() => void) | undefined = play) => (
+      <I18nProvider initialLang="id">
+        <StoreProvider store={createStationStore()}>
+          <SelectionProvider store={createSelectionStore()}>
+            <Hud config={{ ...config, world: true, ...over }} {...hudProps({ onCinema })} />
+          </SelectionProvider>
+        </StoreProvider>
+      </I18nProvider>
+    );
+    const press = (key: string) => act(() => void fireEvent.keyDown(window, { key }));
+    const item = () => screen.getByRole('menuitem', { name: id['camera.cinema'] });
+    afterEach(() => {
+      play.mockClear();
+      delete document.documentElement.dataset['motion'];
+    });
+
+    it('plays from the menu, beside the roundabout, and by key', () => {
+      render(hud());
+      press('v');
+      const items: Element[] = Array.from(screen.getByRole('menu').querySelectorAll('[role^="menuitem"]'));
+      expect(items.indexOf(item()) - items.indexOf(screen.getByRole('menuitemradio', { name: id['camera.roundabout'] }))).toBe(1);
+      expect(item()).toHaveAttribute('aria-keyshortcuts', 'C');
+      fireEvent.keyDown(item(), { key: 'Enter' });
+      expect(play).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(screen.getByRole('button', { name: id['camera.views'] }), 'where the focus comes back to').toHaveFocus();
+      press('v');
+      fireEvent.click(item());
+      press('c');
+      expect(play).toHaveBeenCalledTimes(3);
+      press('?');
+      expect(screen.getByRole('dialog', { name: id['help.title'] })).toHaveTextContent(`${id['camera.cinema']}C`);
+    });
+
+    it('its link plays it once, as soon as it can', () => {
+      const { rerender } = render(hud({ cinema: true }, undefined));
+      rerender(hud({ cinema: true }));
+      expect(play).toHaveBeenCalledTimes(1);
+      rerender(hud({ cinema: true }, undefined));
+      rerender(hud({ cinema: true }));
+      expect(play).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['menu', 'key', 'link'])('with less motion it is off and says why: %s', async (way) => {
+      document.documentElement.dataset['motion'] = 'less';
+      render(hud({ cinema: way === 'link' }));
+      if (way === 'menu') {
+        press('v');
+        expect(item()).toHaveAttribute('aria-disabled', 'true');
+        expect(item()).toHaveAccessibleDescription(id['camera.cinema.reduced']);
+        fireEvent.click(item());
+      } else if (way === 'key') press('c');
+      expect(screen.getByText(id['camera.cinema.reduced'])).toHaveAttribute('role', 'status');
+      expect(play).not.toHaveBeenCalled();
+    });
+
+    it('is not offered without the streets', () => {
+      render(hud({ world: false }, undefined));
+      press('v');
+      expect(screen.queryByRole('menuitem', { name: id['camera.cinema'] })).toBeNull();
+      press('c');
+      press('?');
+      expect(screen.getByRole('dialog', { name: id['help.title'] })).not.toHaveTextContent(id['camera.cinema']);
+    });
   });
 
   it('views menu: the best known names are on and the others off; each goes and comes by click and by key on its own, and the browser remembers it', () => {
