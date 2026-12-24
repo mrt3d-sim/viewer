@@ -51,7 +51,8 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
 
   await nextFrame();
   const side = shelter();
-  for (const [x, z0, turn] of [[STOPS[0], -21.3, 0], [STOPS[1], 20.5, 180]] as const) {
+  for (const { x, z: z0 } of STOPS) {
+    const turn = z0 < 0 ? 0 : 180;
     solid.put(side.solid, [x, PAVEMENT_Y, z0], turn);
     glass.put(side.glass, [x, PAVEMENT_Y, z0], turn);
     glowing.push({ at: [x, PAVEMENT_Y + POOL_LIFT, z0], radius: 4.2, pool: true, color: LANTERN_COLOR, power: 0.45 });
