@@ -1,3 +1,4 @@
+import type { Rect } from '../scene/layout';
 import { SHINE, Solid, type P3 } from './solid';
 
 /** Plain things of a street, of no maker and no operator: no name, no logo, no colours of one (batch A7). Metres; the front looks to +x. */
@@ -18,6 +19,11 @@ export interface Furnishing {
   solid: Solid;
   glass: Solid;
   lamps: readonly P3[];
+}
+
+/** The room that something takes, rougher than it is drawn: from the ground of the streets up to `top`. */
+export interface Box extends Rect {
+  top: number;
 }
 
 /** A tall lamp with one arm over the road. */

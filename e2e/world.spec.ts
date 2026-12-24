@@ -99,7 +99,7 @@ test('when the streets do not load, the page is as without them', async ({ page 
   await expect(roundabout(page), 'no view of what is not there').toHaveCount(0);
 });
 
-test.describe('the Views menu, one row longer with the streets', () => {
+test.describe('the Views menu, two rows longer with the streets', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
   test('its top stays where it is without them, clear of the header', async ({ page }) => {
@@ -146,7 +146,7 @@ async function menuEndsAboveBar(page: Page) {
   }
 }
 
-for (const [pointer, height] of [['mouse', 540], ['touch', 645]] as const) {
+for (const [pointer, height] of [['mouse', 578], ['touch', 683]] as const) {
   test.describe(`${pointer}, at the window height where the menu moves to the middle`, () => {
     test.use({ viewport: { width: 1280, height }, hasTouch: pointer === 'touch', isMobile: pointer === 'touch' });
 

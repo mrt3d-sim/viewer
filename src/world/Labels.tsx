@@ -1,10 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import { CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, type PerspectiveCamera } from 'three';
-import { useI18n } from '../i18n/I18nProvider';
+import { useI18n, type Lang } from '../i18n/I18nProvider';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TOKENS } from '../styles/tokens';
-import { LABEL_PX, LABELS, placeLabels, type Place } from './labelPlaces';
+import { LABEL_PX, LABELS, placeLabels, type Label, type Place } from './labelPlaces';
 
 const FONT = '600 13px "Archivo Variable", Archivo, system-ui, sans-serif';
 const PAD_PX = 8;
@@ -42,7 +42,8 @@ const LOOK_S = 0.1;
 const CUT_M = 20;
 
 /** One draw: a plate for each name, always turned to the camera and always of one size. Nearer things hide it. */
-export function createLabels(names: readonly string[]) {
+export function createLabels(labels: readonly Label[], lang: Lang) {
+  const names = labels.map(({ name, en }) => (lang === 'en' && en) || name);
   const canvas = document.createElement('canvas');
   const picture = new CanvasTexture(canvas);
   picture.colorSpace = SRGBColorSpace;
@@ -124,7 +125,7 @@ export function createLabels(names: readonly string[]) {
         look = LOOK_S;
         page.set(width, height);
         const panel = document.querySelector<HTMLElement>('.station-panel[data-expanded="true"]');
-        places = placeLabels(camera, width, height, widths, panel ? width - panel.offsetLeft : 0);
+        places = placeLabels(labels, camera, width, height, widths, panel ? width - panel.offsetLeft : 0, cut ? [] : places);
       }
       places.forEach(({ at, show }, i) => {
         const now = place.getW(i);
@@ -145,12 +146,12 @@ export function createLabels(names: readonly string[]) {
 /** Per second: names come, go and slide along their walls in about a fifth of a second. */
 const PACE = 14;
 
-/** The names of the buildings (decision 602). Part of the streets, so never in a room or on another floor. */
-export function Labels() {
+/** The names of the buildings (decision 602): the best known ones, the others, or both. Part of the streets, so never in a room or on another floor. */
+export function Labels({ known, others }: { known: boolean; others: boolean }) {
   const { lang } = useI18n();
   const { width, height } = useThree((s) => s.size);
   const reduced = useReducedMotion();
-  const labels = useMemo(() => createLabels(LABELS.map(({ name, en }) => (lang === 'en' && en) || name)), [lang]);
+  const labels = useMemo(() => createLabels(LABELS.filter((l) => (l.known ? known : others)), lang), [lang, known, others]);
   useEffect(() => () => labels.dispose(), [labels]);
   useFrame(({ camera }, dt) => {
     if (!labels.mesh.parent?.visible) return;

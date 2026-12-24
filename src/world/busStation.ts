@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { WELLS } from '../scene/layout';
-import type { Furnishing } from './furniture';
+import type { Box, Furnishing } from './furniture';
 import { SHINE, Solid, type P3 } from './solid';
 import { CROSSING, ROAD } from './thamrin';
 
@@ -19,7 +19,7 @@ const RISE = DECK - 0.9 - PLATFORM;
 /** Half the width of the ramps, and the house of Entrance C, to which the way north leads: its near end, floor and walls, as `entranceHouses.ts` builds it. */
 const RAMP = 1.75;
 const WELL_C = WELLS[3]!;
-const TO_C = { x: WELL_C.x[0] - 0.36, y: 0.8 - ROAD.y, west: WELL_C.z[0] - 0.3 - MIDDLE_Z, east: WELL_C.z[1] + 0.15 - MIDDLE_Z };
+const TO_C = { x: WELL_C.x[0] - 0.36, y: 0.8 - ROAD.y, west: WELL_C.z[0] - 0.3 - MIDDLE_Z, east: WELL_C.z[1] + 0.2 - MIDDLE_Z };
 
 /** The edge seen from above: the round nose in the north, the straight side, the bend in the south, the bridge to the round deck. */
 const NOSE = { x: -163, length: 10.53, along: 14 };
@@ -43,8 +43,13 @@ const SHOPS = [
   [-212, -178, 'OWOWOWOWOOOWOGGGGGGGGGG', 'OWOWOWOWOWOWOWOWOWOWOWO'],
 ] as const;
 const SHOP = { half: 5.6, end: 3, wall: 2.8, roof: 3.4 };
-/** Where the decks between the shops lie under a light roof, along the edge. */
+/** So far the roof of a shop reaches out over its walls and over its round ends. */
+const BRIM = { half: 0.15, end: 0.7 };
+/** Where the decks between the shops lie under a light roof, along the edge; how far in its posts stand, how high they and its ridge are, and how far it reaches out over them. */
 const CANOPIES = [[13, 24], [68.5, 79.5], [118.5, 138]] as const;
+const CANOPY = { inset: 1.2, eaves: 3, ridge: 3.8, brim: 0.6 };
+/** Glass and hand rails at the edge of the decks. */
+const RAILING = 1.2;
 
 const SILVER = ['#A0A2A3', '#969899'] as const;
 const BELLY = '#74777A';
@@ -83,6 +88,11 @@ function hull(along: number, up: number): P3 {
   return [x, PLATFORM + Math.sin(turn) * RISE, z];
 }
 
+/** From x to x, as wide on both sides, and up to so many metres over the upper floor. */
+function boxOf(x0: number, x1: number, half: number, high: number): Box {
+  return { x: [x0, x1], z: [MIDDLE_Z - half, MIDDLE_Z + half], top: ROAD.y + DECK + high };
+}
+
 /** How far up the hull a height is. */
 const upAt = (y: number): number => (Math.asin((y - PLATFORM) / RISE) * 2) / Math.PI;
 
@@ -92,6 +102,15 @@ function oval(x0: number, x1: number, half: number, end: number): [x: number, z:
   const east = [...quarter.map((a): [number, number] => [x0 - Math.sin(a) * end, Math.cos(a) * half]), ...[...quarter].reverse().map((a): [number, number] => [x1 + Math.sin(a) * end, Math.cos(a) * half])];
   return [...east, ...[...east].reverse().map(([x, z]): [number, number] => [x, -z])];
 }
+
+export const SHOP_BOXES = SHOPS.map(([x0, x1]) => boxOf(x0 - SHOP.end - BRIM.end, x1 + SHOP.end + BRIM.end, SHOP.half + BRIM.half, SHOP.roof));
+/** The room that it takes: up to the railing of the round deck and of the upper floor, the shops on that, and up to the light roofs between them. Under its edge and in its arches there is air. */
+export const STATION_BOXES: readonly Box[] = [
+  boxOf(POD.x - POD.radius - 1.1 * ROUND, TAIL.x - TAIL.length, POD.radius + 1.1 * ROUND, RAILING),
+  boxOf(TAIL.x - TAIL.length - ROUND, NOSE.x + NOSE.length + ROUND, HALF + ROUND, RAILING),
+  ...SHOP_BOXES,
+  ...CANOPIES.map(([from, to]) => boxOf(edge(to, CANOPY.inset)[0], edge(from, CANOPY.inset)[0], HALF - CANOPY.inset + CANOPY.brim, CANOPY.ridge + 0.02)),
+];
 
 /** Lit as one round face. Seen from its front the points of a row go to the right, the rows upwards. */
 function sheet(...rows: (readonly P3[])[]): BufferGeometry {
@@ -212,7 +231,7 @@ function railing(solid: Solid, glass: Solid, line: readonly P3[]): void {
     solid.box([a[0] - 0.03, a[1], a[2] - 0.03], [a[0] + 0.03, a[1] + 1.1, a[2] + 0.03], STEEL);
     const b = line[i + 1];
     if (!b) return;
-    band(glass, a, b, 0.08, 1.2, CLEAR);
+    band(glass, a, b, 0.08, RAILING, CLEAR);
     band(solid, a, b, 0.5, 0.55, STEEL, 0.05);
     band(solid, a, b, 1, 1.07, STEEL, 0.05);
   });
@@ -242,7 +261,7 @@ function pod(solid: Solid, glass: Solid): void {
 /** A shop with a flat roof that reaches out over its round ends. */
 function shop(solid: Solid, [x0, x1, west, east]: (typeof SHOPS)[number]): void {
   const { half, end, wall, roof } = SHOP;
-  const [out, inner] = [oval(x0, x1, half + 0.15, end + 0.7), oval(x0, x1, half, end)];
+  const [out, inner] = [oval(x0, x1, half + BRIM.half, end + BRIM.end), oval(x0, x1, half, end)];
   out.forEach(([x, z], i) => {
     const [[xb, zb], [xc, zc], [xd, zd]] = [out[(i + 1) % out.length]!, inner[(i + 1) % out.length]!, inner[i]!];
     solid.quad([x, DECK + wall, z], [xb, DECK + wall, zb], [xb, DECK + roof, zb], [x, DECK + roof, z], WHITE);
@@ -275,8 +294,8 @@ function shop(solid: Solid, [x0, x1, west, east]: (typeof SHOPS)[number]): void 
 /** A thin milky roof on white posts between two places along the edge, highest over the middle. */
 function canopy(solid: Solid, lamps: P3[], from: number, to: number): void {
   const bays = Math.round((to - from) / 3);
-  const line = Array.from({ length: bays + 1 }, (_, i) => edge(from + ((to - from) * i) / bays, 1.2));
-  const [eaves, ridge] = [DECK + 3, DECK + 3.8];
+  const line = Array.from({ length: bays + 1 }, (_, i) => edge(from + ((to - from) * i) / bays, CANOPY.inset));
+  const [eaves, ridge] = [DECK + CANOPY.eaves, DECK + CANOPY.ridge];
   line.forEach(([x, z], i) => {
     for (const side of [z, -z]) {
       solid.tube([x, DECK, side], [x, eaves, side], 0.08, 0.08, 5, WHITE);
@@ -287,7 +306,7 @@ function canopy(solid: Solid, lamps: P3[], from: number, to: number): void {
     const [xb, zb] = next;
     for (const side of [1, -1]) {
       band(solid, [x, eaves, side * z], [xb, eaves, side * zb], -0.16, 0, WHITE);
-      const [a, b, c, d]: P3[] = [[xb, eaves - 0.06, side * (zb + 0.6)], [x, eaves - 0.06, side * (z + 0.6)], [x, ridge + 0.02, 0], [xb, ridge + 0.02, 0]];
+      const [a, b, c, d]: P3[] = [[xb, eaves - 0.06, side * (zb + CANOPY.brim)], [x, eaves - 0.06, side * (z + CANOPY.brim)], [x, ridge + 0.02, 0], [xb, ridge + 0.02, 0]];
       for (const face of [[a, b, c, d], [d, c, b, a]] as const) solid.quad(face[0]!, face[1]!, face[2]!, face[3]!, '#C6D0CC');
     }
     solid.add(sheet([[xb, ridge - 0.2, -0.1], [x, ridge - 0.2, -0.1]], [[xb, ridge - 0.2, 0.1], [x, ridge - 0.2, 0.1]]), WARM, SHINE.night);

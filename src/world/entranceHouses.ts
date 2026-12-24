@@ -110,6 +110,11 @@ interface House {
   brim: number;
 }
 
+/** The roof from its front edge to its low end, and how far to both sides it reaches. */
+const roofLine = ({ line, eave, longer }: House): Vector2[] => line.map(([along, high], i) => new Vector2(eave - along - (i > 1 ? longer : 0), PAVEMENT_Y + high));
+const WALL_OUT = 0.04;
+const roofHalf = ({ plinth, brim }: House): number => plinth.z[1] + WALL_OUT + brim;
+
 /** An upright sheet from x0 to x1 (x0 < x1), each with its low and its high end; it shows to +z or to -z. */
 function sheet(s: Solid, [x0, low0, high0]: P3, [x1, low1, high1]: P3, z: number, to: number, color: string): void {
   if (to > 0) s.quad([x0, low0, z], [x1, low1, z], [x1, high1, z], [x0, high0, z], color);
@@ -120,10 +125,11 @@ function sheet(s: Solid, [x0, low0, high0]: P3, [x1, low1, high1]: P3, z: number
  * The glass house of an entrance. Its roof is highest over the way in and bends down to the plinth at the closed end; a planted trough
  * closes over the rest of the stair.
  */
-function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panels, sheet: roof, brim }: House): Furnishing {
+function glassHouse(house: House): Furnishing {
+  const { well, plinth, eave, pillars, panels, sheet: roof } = house;
   const solid = new Solid();
   const glass = new Solid();
-  const line = new SplineCurve(measured.map(([along, high], i) => new Vector2(eave - along - (i > 1 ? longer : 0), PAVEMENT_Y + high))).getPoints(15);
+  const line = new SplineCurve(roofLine(house)).getPoints(15);
   const [front, back] = [line[0]!, line.at(-1)!];
   const under = (x: number): number => {
     const i = Math.max(1, line.findIndex((p) => p.x <= x));
@@ -133,8 +139,8 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
   const half = plinth.z[1];
   const landing = plinth.x[1];
   const pillar = eave - pillars;
-  const wall = half + 0.04;
-  const edge = wall + brim;
+  const wall = half + WALL_OUT;
+  const edge = roofHalf(house);
   const base = PAVEMENT_Y + 0.8;
   // The solid band under the edge of the roof grows from the pillars to the plinth.
   const band = (x: number): number => Math.max(under(x) - 0.28 - 1.5 * ((pillar - x) / (pillar - back.x)) ** 2, base);
@@ -185,11 +191,14 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
   return { solid, glass, lamps: [[landing / 2, FLOOR, 0]] };
 }
 
+/** So far the steps before a house reach out. */
+const STEPS_M = 1;
+
 /** Before a house on the pavement: steps between sloping cheeks of stone with hand rails. */
 function wayUp({ plinth, eave, pillars }: House): Solid {
   const solid = new Solid();
   const half = plinth.z[1];
-  const [pillar, foot] = [eave - pillars, plinth.x[1] + 1];
+  const [pillar, foot] = [eave - pillars, plinth.x[1] + STEPS_M];
   const [low, high] = [PAVEMENT_Y + 0.25, PILLAR_FOOT];
   for (const side of [1, -1]) {
     const [c0, c1] = side > 0 ? [half - 0.3, half + 0.05] : [-half - 0.05, -half + 0.3];
@@ -206,6 +215,11 @@ const add = (to: Furnishing & { lamps: P3[] }, part: Pick<Furnishing, 'solid'> &
   for (const lamp of part.lamps ?? []) to.lamps.push(new Vector3(...lamp).applyMatrix4(there).toArray());
 };
 
+const [WELL_A, STAIR_B, ESCALATOR_B, WELL_C, WELL_D, WELL_E, WELL_F] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
+const LIFT_B = facilityRect('LFT-3');
+/** The block of B: over the lift, and to the turn behind the top steps. */
+const BLOCK_B = { x: [STAIR_B.x[0] - 3, ESCALATOR_B.x[1] + 3], z: [Math.min(STAIR_B.z[0], ESCALATOR_B.z[0]) - 4, LIFT_B.z[1] + 0.6], top: PAVEMENT_Y + 6 } as const;
+
 /**
  * Entrance B: one low block of metal panels round both our stairs and the lift, with three openings to the road (the real one is 16 m wide,
  * our stairs stand farther apart). You go in heading west, pass the stairwell and turn back to its top step; the ramp in the middle leads to the lift.
@@ -213,13 +227,11 @@ const add = (to: Furnishing & { lamps: P3[] }, part: Pick<Furnishing, 'solid'> &
 function buildingB(): Furnishing & { lamps: P3[] } {
   const solid = new Solid();
   const glass = new Solid();
-  const [stair, escalator, lift] = [WELLS[1]!, WELLS[2]!, facilityRect('LFT-3')];
-  const [x0, x1] = [stair.x[0] - 3, escalator.x[1] + 3];
-  // Over the lift, and to the turn behind the top steps.
-  const [front, back] = [lift.z[1] + 0.6, Math.min(stair.z[0], escalator.z[0]) - 4];
+  const [stair, escalator, lift] = [STAIR_B, ESCALATOR_B, LIFT_B];
+  const { x: [x0, x1], z: [back, front], top: high } = BLOCK_B;
   const doors = [[stair.x[1] + 1.2, stair.x[1] + 7.2], [lift.x[0] - 3.2, lift.x[1] + 3.4], [escalator.x[0] - 7.2, escalator.x[0] - 1.2]] as const;
   const [m0, m1] = [doors[1][0] - 1.2, doors[1][1] + 1.2];
-  const [low, high] = [PAVEMENT_Y + 5, PAVEMENT_Y + 6];
+  const low = PAVEMENT_Y + 5;
   const [ceiling, lobby] = [PAVEMENT_Y + 3.75, back + 9];
 
   // Walls: a foot of dark stone, metal panels over it.
@@ -276,13 +288,17 @@ function buildingB(): Furnishing & { lamps: P3[] } {
   return { solid, glass, lamps };
 }
 
+const SHAFT = facilityRect('LFT-2');
+/** The lid of its tower, and the glass canopy over its door: how far each reaches out and where it ends. */
+const LID = { x: [SHAFT.x[0] - 0.52, SHAFT.x[1] + 0.52], z: [middle(SHAFT.z) - 2.07, middle(SHAFT.z) + 2.07], top: PAVEMENT_Y + 6.8 } as const;
+const PORCH = { x: [SHAFT.x[1] + 0.4, SHAFT.x[1] + 2.6], z: [middle(SHAFT.z) - 1.65, middle(SHAFT.z) + 1.65], top: FLOOR + 2.8 } as const;
+
 /** The tower of the lift between D and E: a foot of dark stone, glass, louvres and a flat lid; the door looks north, where a ramp comes up. */
 function liftTower(): Furnishing {
   const solid = new Solid();
   const glass = new Solid();
-  const shaft = facilityRect('LFT-2');
-  const at = middle(shaft.z);
-  const [x0, x1] = [shaft.x[0] - 0.4, shaft.x[1] + 0.4];
+  const at = middle(SHAFT.z);
+  const [x0, x1] = [SHAFT.x[0] - 0.4, SHAFT.x[1] + 0.4];
   const [z0, z1] = [at - 1.95, at + 1.95];
   const [stone, top] = [PAVEMENT_Y + 3, PAVEMENT_Y + 6];
   const door = [at - 0.65, at + 0.65] as const;
@@ -299,9 +315,9 @@ function liftTower(): Furnishing {
   for (const y of [stone, stone + 1.1, stone + 1.9]) for (const x of [x0, x1 - 0.06]) solid.box([x, y, z0], [x + 0.06, y + 0.06, z1], FRAME);
   glass.box([x0 + 0.05, stone, z0 + 0.05], [x1 - 0.05, top, z1 - 0.05], PANE);
   for (let i = 0; i < 4; i++) solid.box([x0 - 0.03, top + i * 0.16, z0 - 0.03], [x1 + 0.03, top + i * 0.16 + 0.1, z1 + 0.03], i % 2 ? SHEET : WHITE);
-  solid.box([x0 - 0.12, top + 0.64, z0 - 0.12], [x1 + 0.12, top + 0.8, z1 + 0.12], WHITE);
+  solid.box([LID.x[0], top + 0.64, LID.z[0]], [LID.x[1], LID.top, LID.z[1]], WHITE);
   // The glass canopy over the door, the landing and the ramp.
-  glass.box([x1, FLOOR + 2.75, z0 + 0.3], [x1 + 2.2, FLOOR + 2.8, z1 - 0.3], PANE);
+  glass.box([PORCH.x[0], FLOOR + 2.75, PORCH.z[0]], [PORCH.x[1], PORCH.top, PORCH.z[1]], PANE);
   for (const z of [z0 + 0.3, at, z1 - 0.36]) solid.box([x1, FLOOR + 2.65, z], [x1 + 2.2, FLOOR + 2.75, z + 0.06], FRAME);
   const [land, foot] = [x1 + 1.3, x1 + 5.2];
   const [r0, r1] = [at - 0.85, at + 0.85];
@@ -331,35 +347,54 @@ function rack(): Solid {
   return solid;
 }
 
+/** The plinth of a stair: as wide as its passage, from there to its way in, and a little farther than the railing at its low end. */
+const plinthOf = (well: Rect, passage: Rect, north: boolean): Rect => ({ x: north ? [passage.x[0], well.x[1] + 0.36] : [well.x[0] - 0.36, passage.x[1]], z: passage.z });
+/** C stands in the median. Its house begins at the tip of the round nose of the bus station, whose glass link comes to here below the nose (`TO_C` in `busStation.ts`). */
+const SOUTH_C = WELL_C.x[0] - 0.36;
+
+/** The glass houses, and where the top step of each is: x, z and how far it is turned. Who comes from the south goes in heading north (A, C, D), who comes from the north heading south (E, F). */
+const HOUSES = ([
+  [WELL_A, plinthOf(WELL_A, PASSAGES.A[1]!, true), true, { eave: 1.8 }],
+  [WELL_D, plinthOf(WELL_D, PASSAGES.D[0]!, true), true, { eave: 1.8 }],
+  [WELL_E, plinthOf(WELL_E, PASSAGES.E[0]!, false), false, { eave: 4.9, longer: 6.6 }],
+  [WELL_F, plinthOf(WELL_F, PASSAGES.F[1]!, false), false, { eave: 3.1, longer: 4.8 }],
+  [WELL_C, { x: [SOUTH_C, WELL_C.x[1] + 0.36], z: [WELL_C.z[0] - 0.3, WELL_C.z[1] + 0.3] }, true, { line: ROOF_C, eave: WELL_C.x[0] - SOUTH_C, longer: 1, pillars: 0, panels: 2.3, sheet: WHITE, brim: 0 }],
+] as [Rect, Rect, boolean, Partial<House>][]).map(([well, plinth, north, form]) => {
+  const [top, side] = [north ? well.x[0] : well.x[1], middle(plinth.z)];
+  const turned = ({ x, z }: Rect): Rect => (north ? { x: [top - x[1], top - x[0]], z: [side - z[1], side - z[0]] } : { x: [x[0] - top, x[1] - top], z: [z[0] - side, z[1] - side] });
+  const house: House = { well: turned(well), plinth: turned(plinth), line: ROOF, eave: 0, pillars: 2.6, panels: 0, sheet: SHEET, longer: 3.6, brim: 0.16, ...form };
+  return { house, at: [top, side, north ? 180 : 0] as const };
+});
+
+/** Panels, a foot of stone and the back wall reach so far out of the block of B at most. */
+const REACH = 0.35;
+
+/** Points round every house with its steps, and round the tower of the lift and the canopy before it; only ramps reach out of them. */
+export const HOUSE_HULLS: readonly (readonly P3[])[] = [
+  ...HOUSES.map(({ house, at: [x, z, turn] }) => {
+    const [low, high] = house.plinth.x;
+    const there = placing(x, 0, z, turn);
+    return [...roofLine(house), new Vector2(low, OVER_RAILING), new Vector2(low, 0), new Vector2(high + STEPS_M, PILLAR_FOOT), new Vector2(high + STEPS_M, 0)].flatMap(({ x: along, y }) =>
+      [-1, 1].map((side) => new Vector3(along, y, side * roofHalf(house)).applyMatrix4(there).toArray()),
+    );
+  }),
+  ...[BLOCK_B, LID, PORCH].map(({ x, z, top }) => [x[0] - REACH, x[1] + REACH].flatMap((a) => [z[0] - REACH, z[1] + REACH].flatMap((b): P3[] => [[a, 0, b], [a, top, b]]))),
+];
+
 /** What stands over the stairs and lifts that the station model leaves open to the sky, and the bicycle racks beside them. */
 export function entranceHouses(): Furnishing {
   const all = { solid: new Solid(), glass: new Solid(), lamps: [] as P3[] };
-  // Who comes from the south goes in heading north (A, C, D), who comes from the north heading south (E, F).
-  const house = (well: Rect, plinth: Rect, north: boolean, form: Partial<House>): void => {
-    const [top, side] = [north ? well.x[0] : well.x[1], middle(plinth.z)];
-    const turned = ({ x, z }: Rect): Rect => (north ? { x: [top - x[1], top - x[0]], z: [side - z[1], side - z[0]] } : { x: [x[0] - top, x[1] - top], z: [z[0] - side, z[1] - side] });
-    const spec: House = { well: turned(well), plinth: turned(plinth), line: ROOF, eave: 0, pillars: 2.6, panels: 0, sheet: SHEET, longer: 3.6, brim: 0.16, ...form };
-    add(all, glassHouse(spec), top, side, north ? 180 : 0);
-    if (!spec.panels) add(all, { solid: wayUp(spec) }, top, side, north ? 180 : 0);
-  };
-  const [wellA, , , wellC, wellD, wellE, wellF] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
-  /** The plinth of a stair: as wide as its passage, from there to its way in, and a little farther than the railing at its low end. */
-  const plinth = (well: Rect, passage: Rect, north: boolean): Rect => ({ x: north ? [passage.x[0], well.x[1] + 0.36] : [well.x[0] - 0.36, passage.x[1]], z: passage.z });
-  house(wellA, plinth(wellA, PASSAGES.A[1]!, true), true, { eave: 1.8 });
-  house(wellD, plinth(wellD, PASSAGES.D[0]!, true), true, { eave: 1.8 });
-  house(wellE, plinth(wellE, PASSAGES.E[0]!, false), false, { eave: 4.9, longer: 6.6 });
-  house(wellF, plinth(wellF, PASSAGES.F[1]!, false), false, { eave: 3.1, longer: 4.8 });
-  // C stands in the median. Its house begins at the tip of the round nose of the bus station, whose glass link comes to here below the nose (`TO_C` in `busStation.ts`).
-  const south = wellC.x[0] - 0.36;
-  house(wellC, { x: [south, wellC.x[1] + 0.36], z: [wellC.z[0] - 0.3, wellC.z[1] + 0.3] }, true, { line: ROOF_C, eave: wellC.x[0] - south, longer: 1, pillars: 0, panels: 2.3, sheet: WHITE, brim: 0 });
+  for (const { house, at } of HOUSES) {
+    add(all, glassHouse(house), ...at);
+    if (!house.panels) add(all, { solid: wayUp(house) }, ...at);
+  }
   // No sun on the walls of its stair and of the flat way below: stone beside them down to the concourse, and a lid over the way.
-  const [w0, w1, end] = [wellC.z[0] - 0.3, wellC.z[1] + 0.3, PASSAGES.C[1]!.x[1] - 0.2];
-  for (const z of [w0, w1 - 0.16]) all.solid.box([wellC.x[0], CONCOURSE_Y - STREET_Y + FLOOR, z], [end, CELLAR, z + 0.16], STONE);
-  all.solid.box([wellC.x[1], CELLAR, w0], [end, CELLAR + 0.2, w1], STONE);
+  const [w0, w1, end] = [WELL_C.z[0] - 0.3, WELL_C.z[1] + 0.3, PASSAGES.C[1]!.x[1] - 0.2];
+  for (const z of [w0, w1 - 0.16]) all.solid.box([WELL_C.x[0], CONCOURSE_Y - STREET_Y + FLOOR, z], [end, CELLAR, z + 0.16], STONE);
+  all.solid.box([WELL_C.x[1], CELLAR, w0], [end, CELLAR + 0.2, w1], STONE);
   add(all, buildingB());
   add(all, liftTower());
-  const lift = facilityRect('LFT-2');
-  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, lift.x[0] - 0.9, middle(lift.z) + 0.9);
+  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, SHAFT.x[0] - 0.9, middle(SHAFT.z) + 0.9);
   add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, CROSSING.x - 5.5, -20.6);
   return all;
 }

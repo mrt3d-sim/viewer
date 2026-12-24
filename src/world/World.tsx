@@ -9,7 +9,7 @@ import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
-import { buildingNames } from '../hud/stored';
+import { buildingNames, otherNames } from '../hud/stored';
 import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
 import street from './street.json';
@@ -123,6 +123,7 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
   const state = useRef({ ready: false, shown: false, whole: false, since: 0, opacity: 0 });
   const reduced = useReducedMotion();
   const names = buildingNames.use();
+  const others = otherNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
 
   const missing = useEffectEvent(onMissing);
@@ -198,7 +199,7 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
           <mesh geometry={parts.flat} material={parts.paint} renderOrder={-0.35} receiveShadow />
           <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
           <primitive object={parts.landmarks} />
-          {names ? <Labels /> : null}
+          {names || others ? <Labels known={names} others={others} /> : null}
           <primitive object={parts.objects} />
         </>
       ) : null}

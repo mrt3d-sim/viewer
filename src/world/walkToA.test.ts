@@ -120,7 +120,9 @@ it('nothing stands before the steps of any entrance', () => {
     const out = new Vector2(1, 0).rotateAround(new Vector2(), (-rotationDeg * Math.PI) / 180).round();
     const houses = PASSAGES[id.slice(-1) as EntranceLetter].filter((house) => WELLS.some((well) => inRect(house, (well.x[0] + well.x[1]) / 2, (well.z[0] + well.z[1]) / 2)));
     return houses.map(({ x, z }) => {
-      const reach = [FIRST_STEP_M, FIRST_STEP_M + APPROACH_M] as const;
+      // The door of C stands before its top step; it has no steps outside.
+      const before = id === 'ENT-C' ? 0 : FIRST_STEP_M;
+      const reach = [before, before + APPROACH_M] as const;
       const [xs, zs] = out.x ? [reach.map((m) => x[out.x > 0 ? 1 : 0] + out.x * m), z] : [x, reach.map((m) => z[out.y > 0 ? 1 : 0] + out.y * m)];
       // To C people come over the floor of the bus station.
       const y = id === 'ENT-C' ? ENTRANCE_Y : groundAt((xs[0]! + xs[1]!) / 2, (zs[0]! + zs[1]!) / 2);
