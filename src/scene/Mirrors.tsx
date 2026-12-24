@@ -59,8 +59,8 @@ export function mirrorCapture(mirrors: Object3D, target: WebGLCubeRenderTarget, 
 
 /**
  * SHELL-mirrors reflect the platform (assets handoff 2026-12-16): one cube capture on the first frame drawn solid
- * (the cutaway would capture ghosts) with the `whole` station there, never again (NFR-01). Until then they show the
- * scene's environment.
+ * (the cutaway would capture ghosts) with the `whole` station there, never again (NFR-01). The street hides the
+ * platform, so from there it asks for it first and takes the next frame. Until then they show the scene's environment.
  */
 export function Mirrors({ shell, whole }: { shell: Object3D; whole: boolean }) {
   const gl = useThree((s) => s.gl);

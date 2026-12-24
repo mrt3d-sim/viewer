@@ -82,7 +82,6 @@ for (const [viewport, colorScheme] of [
         await expect(page.locator('.mode-label:visible')).toHaveText(RECORDING);
         await expect.poll(() => people(page)).toBeGreaterThan(first);
         await expect.poll(() => figures(page, 'entrance')).toBeGreaterThanOrEqual(12);
-        expect(await figures(page, '1')).toBeGreaterThan(0);
         await expect.poll(() => figures(page, 'wheelchair')).toBeGreaterThan(0);
         for (const id of ['TS-15', 'TS-16']) expect(await page.evaluate((t) => window.__viewer!.trainX(t), id), id).toBeCloseTo(0, 1);
         expect(await search(page)).toBeNull();
@@ -92,6 +91,9 @@ for (const [viewport, colorScheme] of [
         await expectOneLineDisclaimer(page.locator('.disclaimer-bar'), 'id');
         await page.waitForTimeout(2600);
         await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
+        // The street hides the platform below it, and its people with it.
+        await page.evaluate(() => window.__viewer!.preset('platform'));
+        await expect.poll(() => figures(page, '1')).toBeGreaterThan(0);
       });
     }
 
