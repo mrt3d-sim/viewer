@@ -8,6 +8,7 @@ const train: SelectionTarget = { kind: 'train', id: 'TS-01' };
 afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  history.replaceState(null, '', '/');
 });
 
 describe('floors', () => {
@@ -58,6 +59,15 @@ describe('the floor of this session', () => {
       expect(storedFloor(), bad).toBeNull();
     }
     expect(parseFloor(null)).toBeNull();
+  });
+
+  it('a link that names a floor names the one chosen since, so a reload opens there; any other address stays as it is', () => {
+    history.replaceState(null, '', '/?world=0');
+    storeFloor('platform');
+    expect(location.search).toBe('?world=0');
+    history.replaceState(null, '', '/?floor=platform&world=0');
+    storeFloor('concourse');
+    expect(location.search).toBe('?floor=concourse&world=0');
   });
 
   it('works without storage', () => {

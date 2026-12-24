@@ -81,6 +81,7 @@ with faint floors, as before.
   every shader again at the first switch. The stairs are hollow, so a dark face closes them at the cut (`sectionOf`).
 - What opens: `?focus=`, then `?floor=`, then the floor chosen with the switch earlier in this tab (`sessionStorage` `floor`), then Entrance A.
   An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
+  A choice is written into a `?floor=` that is in the address, so that a reload and "Tampilkan 3D" open on the floor chosen last.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
   closes; in such a low window also while the tour is open.
 

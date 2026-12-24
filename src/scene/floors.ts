@@ -24,7 +24,13 @@ export function storedFloor(): Floor | null {
   }
 }
 
+/** Kept for this tab, and in an address that names a floor: that one counts first when the page is loaded again. */
 export function storeFloor(floor: Floor): void {
+  const url = new URL(location.href);
+  if (url.searchParams.has('floor')) {
+    url.searchParams.set('floor', floor);
+    history.replaceState(history.state, '', url);
+  }
   try {
     sessionStorage.setItem(KEY, floor);
   } catch {
