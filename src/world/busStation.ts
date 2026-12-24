@@ -83,6 +83,9 @@ function hull(along: number, up: number): P3 {
   return [x, PLATFORM + Math.sin(turn) * RISE, z];
 }
 
+/** How far up the hull a height is. */
+const upAt = (y: number): number => (Math.asin((y - PLATFORM) / RISE) * 2) / Math.PI;
+
 /** Round ends and straight sides from x to x, against the clock from above: along the east side to the north, back along the west. */
 function oval(x0: number, x1: number, half: number, end: number): [x: number, z: number][] {
   const quarter = [90, 72, 54, 36, 18, 0].map((degrees) => (degrees * Math.PI) / 180);
@@ -102,9 +105,13 @@ function sheet(...rows: (readonly P3[])[]): BufferGeometry {
   return geometry;
 }
 
-/** A standing band between two places, to be seen from both sides. */
-function band(solid: Solid, a: P3, b: P3, low: number, high: number, color: string): void {
-  for (const [p, q] of [[a, b], [b, a]] as const) solid.quad([p[0], p[1] + low, p[2]], [q[0], q[1] + low, q[2]], [q[0], q[1] + high, q[2]], [p[0], p[1] + high, p[2]], color);
+/** A standing band between two places, to be seen from both sides; `thick`: from one face to the other. */
+function band(solid: Solid, a: P3, b: P3, low: number, high: number, color: string, thick = 0): void {
+  for (const [p, q] of [[a, b], [b, a]] as const) {
+    const off = thick / 2 / Math.hypot(q[0] - p[0], q[2] - p[2]);
+    const at = ([x, y, z]: P3, up: number): P3 => [x + (p[2] - q[2]) * off, y + up, z + (q[0] - p[0]) * off];
+    solid.quad(at(p, low), at(q, low), at(q, high), at(p, high), color);
+  }
 }
 
 /** Flat along x and of one width: from x, y to x, y, down to `low`. */
@@ -173,6 +180,14 @@ function skin(solid: Solid): void {
   sheets.setAttribute('normal', new Float32BufferAttribute(normal!, 3));
   sheets.setIndex(index!);
   solid.add(sheets, color!, SHINE.metal);
+  // The walls are 0.3 m thick: it shows in the arches.
+  for (const [x0, y0, x1, y1] of SILL) {
+    if (x1 > OPEN[0] || Math.max(y0, y1) === PLATFORM) continue;
+    for (const [side, xa, ya, xb, yb] of [[-1, x0, y0, x1, y1], [1, x1, y1, x0, y0]] as const) {
+      const [a, b] = [hull(side * alongAt(xa), upAt(ya)), hull(side * alongAt(xb), upAt(yb))];
+      solid.quad(a, b, [b[0], b[1], b[2] - side * 0.3], [a[0], a[1], a[2] - side * 0.3], BELLY);
+    }
+  }
 }
 
 /** The round silver edge in pieces, along the deck and the bridge. */
@@ -198,8 +213,8 @@ function railing(solid: Solid, glass: Solid, line: readonly P3[]): void {
     const b = line[i + 1];
     if (!b) return;
     band(glass, a, b, 0.08, 1.2, CLEAR);
-    band(solid, a, b, 0.5, 0.55, STEEL);
-    band(solid, a, b, 1, 1.07, STEEL);
+    band(solid, a, b, 0.5, 0.55, STEEL, 0.05);
+    band(solid, a, b, 1, 1.07, STEEL, 0.05);
   });
 }
 
@@ -220,7 +235,8 @@ function pod(solid: Solid, glass: Solid): void {
   solid.add(sheet(...[-90, -45, 0, 45, 90].map((degrees) => ring(r + ROUND * 1.1 * Math.cos((degrees * Math.PI) / 180), DECK - 0.55 + 0.55 * Math.sin((degrees * Math.PI) / 180)))), SILVER[0]);
   solid.add(sheet(ring(2.2, DECK - 3), ring(r, DECK - 1.1)), BELLY).add(sheet(ring(0.01, DECK - 3), ring(2.2, DECK - 3)), BELLY);
   solid.add(sheet(ring(r, DECK), ring(0.01, DECK)), BOARDS).add(sheet(ring(0.21, -0.2, 12), ring(0.21, DECK - 3, 12)), WHITE);
-  railing(solid, glass, ring(r - 0.1, DECK, 12).slice(1, -1));
+  const x = edge(POD_AT)[0];
+  railing(solid, glass, [[x, DECK, -BRIDGE], ...ring(r - 0.1, DECK, 12).slice(1, -1), [x, DECK, BRIDGE]]);
 }
 
 /** A shop with a flat roof that reaches out over its round ends. */
@@ -291,7 +307,7 @@ function lowerFloor(solid: Solid, glass: Solid, foot: number): void {
   // The way to Entrance C, between the feet of the walls.
   slab(solid, [north - 0.6, 0.01], [north + 0.2, foot], [-RAMP, RAMP], -0.2, PLINTH);
   slab(solid, [north + 0.2, foot], [north + 5, TO_C.y], [-RAMP, RAMP], -0.2, PLINTH);
-  slab(solid, [north + 5, TO_C.y], [TO_C.x, TO_C.y], [-1.95, TO_C.east + 0.1], -0.2, PLINTH);
+  slab(solid, [north + 5, TO_C.y], [OPEN[0], TO_C.y], [-1.95, 1.95], -0.2, PLINTH);
   for (const z of both) slab(solid, [-178, PLATFORM], [OPEN[0], PLATFORM], z < 0 ? [-FOOT, -1.95] : [1.95, FOOT], -0.2, PLINTH);
   for (const z of both) {
     const ramp = z * (RAMP - 0.05);
@@ -310,15 +326,19 @@ function lowerFloor(solid: Solid, glass: Solid, foot: number): void {
   for (const y of [2.7, CEILING - 0.3]) solid.box([-196, y, 0.12], [-193.06, y + 0.12, 1.72], WHITE);
   glass.box([-195.9, 0.8, 0.16], [-193.2, CEILING, 1.68], CLEAR);
   // The escalator goes up to the south. In the middle, behind ribbed walls: the stair, and rooms.
-  slab(solid, [-216.5, CEILING + 1], [-205, PLATFORM], [-1.9, -0.6], PLATFORM, STEEL);
-  for (const [x0, x1, west, east] of [[-228, -217, -0.55, 0.75], [-262, -243, -0.55, 0.55]] as const) slab(solid, [x0, CEILING], [x1, CEILING], [west, east], PLATFORM, BRICK[0]);
+  slab(solid, [-216.5, DECK], [-205, PLATFORM], [-1.9, -0.6], PLATFORM, STEEL);
+  for (const [x0, ribs, west, east] of [[-228, 22, -0.55, 0.75], [-264.5, 26, -0.55, 0.55]] as const) {
+    for (let i = 0; i < ribs; i++) slab(solid, [x0 + i / 2, CEILING], [x0 + (i + 1) / 2, CEILING], [west, east], PLATFORM, BRICK[i % 2]!);
+  }
 
-  // The glass link to Entrance C.
-  const link = [[OPEN[0], -RAMP, RAMP], [-157.5, -1.2, 2.1], [-152, TO_C.west, TO_C.east]] as const;
+  // The glass link to Entrance C; its floor goes on to the house there.
+  const link = [[OPEN[0], -RAMP, RAMP], [-157.5, -1.2, 2.1], [-152, TO_C.west, TO_C.east], [TO_C.x, TO_C.west, TO_C.east]] as const;
   link.forEach(([x, west, east], i) => {
-    for (const z of [west, east]) solid.tube([x, TO_C.y, z], [x, CEILING - 0.7, z], 0.13, 0.13, 8, WHITE);
     const next = link[i + 1];
     if (!next) return;
+    solid.block([[x, TO_C.y, east + 0.15], [next[0], TO_C.y, next[2] + 0.15], [next[0], TO_C.y, next[1] - 0.15], [x, TO_C.y, west - 0.15]], -0.2, PLINTH);
+    for (const z of [west, east]) solid.tube([x, TO_C.y, z], [x, CEILING - 0.7, z], 0.13, 0.13, 8, WHITE);
+    if (i === 2) return;
     for (const k of [1, 2] as const) band(glass, [x, TO_C.y, [west, east][k - 1]!], [next[0], TO_C.y, next[k]], 0, CEILING - TO_C.y - 0.8, CLEAR);
     solid.block([[x, CEILING - 0.6, east], [next[0], CEILING - 0.6, next[2]], [next[0], CEILING - 0.6, next[1]], [x, CEILING - 0.6, west]], CEILING - 0.8, STEEL);
     solid.quad([x, CEILING - 0.8, west], [next[0], CEILING - 0.8, next[1]], [next[0], CEILING - 0.8, next[2]], [x, CEILING - 0.8, east], WHITE);
@@ -338,7 +358,7 @@ export function busStation(ground: number): Furnishing {
   for (const [from, to] of CANOPIES) canopy(solid, lamps, from, to);
 
   // The upper floor and the ceiling under it, the wall that closes the south.
-  const inside = (Math.asin((CEILING - PLATFORM) / RISE) * 2) / Math.PI;
+  const inside = upAt(CEILING);
   for (let i = 0; i < 40; i++) {
     const [a, b] = [(-BEND * (i + 1)) / 40, (-BEND * i) / 40];
     const [[x, z], [x1, z1]] = [edge(a), edge(b)];
@@ -365,6 +385,11 @@ export function busStation(ground: number): Furnishing {
       if (i % 5 === 1) lamps.push([x, 0, z]);
     }
   }
+
+  // The well of the stair, which goes down to the south.
+  const [head, foot, right, left] = [-217, -228, -1.9, 0.75];
+  slab(solid, [foot, DECK + 0.012], [head, DECK + 0.012], [right, left], DECK, '#2B2927');
+  railing(solid, glass, [[head, right], [-222.5, right], [foot, right], [foot, left], [-222.5, left], [head, left]].map(([x, z]) => [x!, DECK, z!]));
 
   // The bridge, with a low white wall under it, and the railings of the open decks.
   const [bridge0, bridge1] = [edge(POD_AT)[0], edge(BEND)[0]];
