@@ -81,7 +81,7 @@ describe('what stands in the streets', () => {
         b.fromBufferAttribute(position!, index.getX(i + 1)).sub(a);
         c.fromBufferAttribute(position!, index.getX(i + 2)).sub(a);
         const area = b.cross(c).length() / 2;
-        if (area > 1e-9 && [0, 1, 2].some((k) => n.fromBufferAttribute(normal!, index.getX(i + k)).length() < 0.9)) without.push(`${name || 'solid'} ${a.toArray().map((v) => v.toFixed(1)).join(' ')}: ${area.toFixed(3)} m2`);
+        if (area > 1e-9 && ![0, 1, 2].every((k) => n.fromBufferAttribute(normal!, index.getX(i + k)).length() > 0.9)) without.push(`${name || 'body or glass'} ${a.toArray().map((v) => v.toFixed(1)).join(' ')}: ${area.toFixed(3)} m2`);
       }
     }
     expect(without).toEqual([]);
