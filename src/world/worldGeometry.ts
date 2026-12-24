@@ -26,7 +26,7 @@ export interface Street {
 }
 
 /** Painted in this order, all at one height. */
-const FLAT = { paving: '#7A7870', green: '#4A6340', road: '#3C3D40', busway: '#8B8A84', water: '#4F7486' } as const;
+const FLAT = { paving: '#55534E', green: '#4A6340', road: '#3C3D40', busway: '#8B8A84', water: '#4F7486' } as const;
 const WALL = new Color('#9C9D9E');
 /** The ground floor, which is darker: its height and shade. */
 const FOOT_M = 4;
@@ -78,8 +78,9 @@ export class Builder {
 const UP = [0, 1, 0] as const;
 const PAINT = '#DEDCD2';
 const CROSSING_M = 4;
-/** On the road round the pond: how far from the middle of the island the lines between the lanes lie (`assumption`). */
-const LANE_LINES = [56.4, 60.2];
+/** On the road round the pond, as distances from the middle of the island: the outer edge of the concrete lane for buses, and the lines between the others (`assumption`). */
+const BUS_RING = 57;
+const LANE_LINES = [60.6, 64.2];
 
 /** White paint on the roads of the map: corners as x and −z. */
 function paint(street: Street): Vector2[][] {
@@ -119,6 +120,8 @@ export function flatGeometry(street: Street): BufferGeometry {
     for (const [i, j, k] of ShapeUtils.triangulateShape(outline!, holes) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
   };
   for (const [layer, colour] of Object.entries(FLAT) as [keyof typeof FLAT, string][]) for (const rings of street[layer]) lay(colour, rings.map(corners), () => 0);
+  const ring = (r: number): Vector2[] => Array.from({ length: 96 }, (_, i) => new Vector2(r, 0).rotateAround(new Vector2(), (i / 48) * Math.PI).add(new Vector2(ISLAND.x, -ISLAND.z)));
+  lay(FLAT.busway, [ring(BUS_RING), ring(ISLAND.r - 1)], () => 0);
   for (const bar of paint(street)) lay(PAINT, [bar], () => 0);
   for (const { color, rings, y } of thamrinFlats()) lay(color, rings, y);
   return b.build(3);

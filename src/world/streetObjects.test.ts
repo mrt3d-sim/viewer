@@ -7,7 +7,7 @@ import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scen
 import { minuteOf } from '../scene/timeOfDay';
 import street from './street.json';
 import { createStreetObjects, lampLevel, walking } from './streetObjects';
-import { groundAt, ROAD } from './thamrin';
+import { CROSSING, ENTRANCE_Y, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
 import { corners } from './worldGeometry';
 
 const objects = await createStreetObjects(street, false);
@@ -53,13 +53,11 @@ describe('what stands in the streets', () => {
   });
 
   it.each([
-    ['our pavement, on the east', -150, 15.3, 0.35],
-    ['our pavement, on the west', -100, -15.3, 0.35],
-    ['before entrance D', -90, 15.3, 0.35],
-    ['before entrance E', -40, 19.5, 0.35],
-    ['before entrance F', 75, 15.3, 0.35],
-    ['the slope between the streets and our road', -265.5, 5, 0.105],
-    ['the median', -100, 0.3, 0.4],
+    ['the kerb of the median', -140, -2.8, MEDIAN_Y],
+    ['the hut in it', -102, -0.4, MEDIAN_Y + 4],
+    ['the barrier of the bus lane in the west', -149.4, -7.05, 0.95],
+    ['the barrier of the bus lane in the east', -149.4, 6.25, 0.95],
+    ['the floor before the stairs of Entrance A', -167, -22.4, ENTRANCE_Y],
     ['the island', -390.5, -43, 0.24],
     ['the rim of the pond', -350.5, 3, 0.66],
   ])('is to be seen from above: %s', (_, x, z, height) => {
@@ -73,21 +71,19 @@ describe('what stands in the streets', () => {
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
     expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(11);
-    expect(drawn(phone.group)).toBeLessThan(140_000);
+    expect(drawn(phone.group)).toBeLessThan(170_000);
     expect(drawn(objects.group)).toBeLessThan(260_000);
     expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);
     phone.dispose();
   });
 
   it('nothing stands on a road, in a block, in a stairwell or among the people at the entrance', () => {
-    const roads = street.road.map((rings) => rings.map(corners));
-    const own: Rect = { x: [...ROAD.x], z: [-ROAD.z, ROAD.z] };
+    const roads = [...street.road, ...street.busway].map((rings) => rings.map(corners));
     const openings: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
     for (const name of STANDING) {
       for (const { x, z } of places(name)) {
         const at = `${name} ${x.toFixed(1)} ${z.toFixed(1)}`;
-        const onMedian = name === 'lamps' && Math.abs(z) < 0.9;
-        expect(inRect(own, x, z) && !onMedian, at).toBe(false);
+        expect(x > ROAD.x[0] && x < ROAD.x[1] && z > kerbAt(-1, x) - 0.3 && z < kerbAt(1, x) + 0.3, at).toBe(false);
         expect(roads.some(([outline, ...holes]) => inside(x, z, outline!) && !holes.some((h) => inside(x, z, h))), at).toBe(false);
         expect(blocks.some(({ ring }) => inside(x, z, ring)), at).toBe(false);
         expect(openings.some((r) => inRect(r, x, z)), at).toBe(false);
@@ -135,7 +131,7 @@ describe('what stands in the streets', () => {
   });
 
   it('stands on what lies under it', () => {
-    expect([groundAt(-189, 0), groundAt(-189, 12), groundAt(-240, -20), groundAt(-300, 12), groundAt(0, 30)]).toEqual([0.2, 0.35, 0.35, 0, 0]);
+    expect([groundAt(CROSSING.x, 0), groundAt(-189, 12), groundAt(-150, 0), groundAt(-240, -20), groundAt(-300, 12), groundAt(0, 30)]).toEqual([ROAD.y, ROAD.y, MEDIAN_Y, PAVEMENT_Y, 0, 0]);
   });
 });
 

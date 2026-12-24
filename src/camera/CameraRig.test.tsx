@@ -135,7 +135,7 @@ describe('CameraRig floor', () => {
     expect(camera.position.y).toBeCloseTo(y);
   });
 
-  const ESC_C1 = [-221, 14.65, -21.06];
+  const ESC_C1 = [-153.8, 14.65, -21.06];
   const ESC_P1 = [-31.2, 5.65, -1.4];
   it.each([
     // Every pose of a film is a cut.
@@ -158,7 +158,7 @@ describe('CameraRig floor', () => {
   it.each([true, false])('a train framed from over an opening is seen from above, also when it is chosen again (reduced motion: %s)', (reduced) => {
     const { frame, show, camera } = mount(reduced);
     const now = vi.spyOn(performance, 'now').mockReturnValue(0);
-    const pose = framePose([0, 0.7, -6.6], PRESETS['street-a']);
+    const pose = framePose([0, 0.7, -6.6], { eye: [-246, 20.5, -16], target: [-232, 18.6, -22.4] });
     expect(shaftOf(new Vector3(...pose.eye))).toBe('platform');
     for (const ms of [0, 5000]) {
       show({ ...pose }, null, 'platform');
@@ -174,7 +174,7 @@ describe('CameraRig floor', () => {
 
   it.each([
     ['floor-platform', 'platform', [0, 6.7]],
-    ['floor-concourse', 'concourse', [-220.7, 17]],
+    ['floor-concourse', 'concourse', [-153.5, 17]],
   ] as const)('%s seen from above stays open when the eye passes over an opening', (id, floor, [x, y]) => {
     const { frame, go, camera } = mount(true);
     go(id);

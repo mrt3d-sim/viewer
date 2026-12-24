@@ -337,7 +337,7 @@ describe('a street view moved by hand', () => {
       driver.glide(to, ms);
       for (let i = 0; i < 20; i++) frame((now += 16));
     };
-    for (let i = 0; i < 5; i++) press(zoomPose(driver.goal(), 1 / 0.8));
+    while (distance() < STREET_MAX_M - 1) press(zoomPose(driver.goal(), 1 / 0.8));
     expect(distance()).toBeCloseTo(STREET_MAX_M, 3);
     expect(driver.cutaway).toBe(false);
     for (let i = 0; i < 24; i++) press(rotatePose(driver.goal(), Math.PI / 12));
@@ -366,7 +366,7 @@ describe('a street view moved by hand', () => {
   });
 
   it('ends with a cut or a flight to another view, also one above the same entrance', () => {
-    const above: CameraPose = { eye: [-240, 30, -19], target: [-221, 13, -22] };
+    const above: CameraPose = { eye: [-172.8, 30, -19], target: [-153.8, 13, -22] };
     driver.cut(PRESETS['street-a']);
     driver.cut(above);
     expect(driver.cutaway).toBe(true);
