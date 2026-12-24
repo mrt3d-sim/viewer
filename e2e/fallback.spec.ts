@@ -21,6 +21,10 @@ for (const viewport of VIEWPORTS_ALL) {
       await setLang(page, lang);
       await gotoViewer(page);
       await waitScene(page);
+      const t = catalog(lang);
+      const summary = page.locator('#station-summary');
+      const floor = t['text.floor']!.split('{')[0]!;
+      await expect(summary).toContainText(floor);
       const logs: string[] = [];
       page.on('console', (m) => {
         if (m.type() === 'error' && m.text().startsWith('[viewer]')) logs.push(m.text());
@@ -35,12 +39,13 @@ for (const viewport of VIEWPORTS_ALL) {
       });
       expect(lost, 'WEBGL_lose_context available').toBe(true);
 
-      const t = catalog(lang);
       const alert = page.locator('.scene-fallback [role="alert"]');
       await expect(alert).toContainText(t['error.scene.title']!);
       await expect(alert.getByRole('button', { name: t['error.reload'] })).toBeInViewport({ ratio: 1 });
       await expect(page.locator('.scene-boundary canvas')).toHaveCount(0);
       await expect(page.locator('.header')).toBeVisible();
+      await expect(summary, 'no floor without a scene').not.toContainText(floor);
+      await expect(page.locator('.floor-switch')).toHaveCount(0);
 
       const chip = page.locator('.disclaimer-bar');
       await expectOneLineDisclaimer(chip, lang);
@@ -61,3 +66,15 @@ for (const viewport of VIEWPORTS_ALL) {
     });
   }
 }
+
+test('WebGL does not start: the text in its place names the floor of the link', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...args: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      return String(args[0]).startsWith('webgl') ? null : original.apply(this, args);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await gotoViewer(page, { floor: 'platform' });
+  await page.getByRole('button', { name: catalog('id')['error.scene.text']! }).click();
+  await expect(page.locator('#station-summary')).toContainText('Lantai yang terlihat: Peron.');
+});

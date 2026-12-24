@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { presetPose } from '../src/camera/presets';
 import { FACILITY_BOXES } from '../src/scene/layout';
-import { cameraEye, clickScene, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, popup, screenPoint, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
+import { cameraEye, catalog, clickScene, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, popup, screenPoint, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
 
 /** The streets round the station; `?world=0` leaves them out. */
 const CHUNK = /\/app\/World-[^/]+\.js$/;
@@ -9,6 +9,9 @@ const CREDIT = '.world-credit a';
 
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
 
+const id = catalog('id');
+/** What the hidden text says of the street. */
+const told = (page: Page): Locator => page.getByText(id['text.floor.street']!);
 const roundabout = (page: Page): Locator => page.getByRole('menuitemradio', { name: 'Bundaran', exact: true });
 
 /** Opens the page and returns the requests for the streets. */
@@ -45,6 +48,7 @@ test('left out: nothing is requested, and no credit shows', async ({ page }) => 
   await drawFrames(page, 5);
   expect(asked).toEqual([]);
   await expect(page.locator(CREDIT)).toHaveCount(0);
+  await expect(told(page)).toHaveText(id['text.floor.street']!);
   await page.getByRole('button', { name: 'Bantuan' }).click();
   await expect(page.getByText('OpenStreetMap')).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -59,6 +63,7 @@ test('with the street and its credit, away on the other floors', async ({ page }
   await expect(credit).toBeInViewport({ ratio: 1 });
   expect(asked).toHaveLength(1);
   await expect(credit).toHaveText('© OpenStreetMap contributors');
+  await expect(told(page)).toHaveText(`${id['text.floor.street']} ${id['text.world']}`);
   await expect(credit).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
   await expect(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
   await expect.poll(() => touching(page)).toEqual([]);
@@ -86,6 +91,7 @@ test('when the streets do not load, the page is as without them', async ({ page 
   await expect.poll(() => asked.length).toBeGreaterThan(0);
   await drawFrames(page, 5);
   await expect(page.locator(CREDIT)).toHaveCount(0);
+  await expect(told(page)).toHaveText(id['text.floor.street']!);
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await page.evaluate(() => window.__viewer!.streetShown())).toBe(true);
   await page.keyboard.press('v');
