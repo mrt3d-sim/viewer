@@ -83,8 +83,8 @@ function hull(along: number, up: number): P3 {
 /** Round ends and straight sides from x to x, against the clock from above: along the east side to the north, back along the west. */
 function oval(x0: number, x1: number, half: number, end: number): [x: number, z: number][] {
   const quarter = [90, 72, 54, 36, 18, 0].map((degrees) => (degrees * Math.PI) / 180);
-  const east = [...quarter.map((a): [number, number] => [x0 - Math.sin(a) * end, Math.cos(a) * half]), ...quarter.toReversed().map((a): [number, number] => [x1 + Math.sin(a) * end, Math.cos(a) * half])];
-  return [...east, ...east.toReversed().map(([x, z]): [number, number] => [x, -z])];
+  const east = [...quarter.map((a): [number, number] => [x0 - Math.sin(a) * end, Math.cos(a) * half]), ...[...quarter].reverse().map((a): [number, number] => [x1 + Math.sin(a) * end, Math.cos(a) * half])];
+  return [...east, ...[...east].reverse().map(([x, z]): [number, number] => [x, -z])];
 }
 
 /** Lit as one round face. Seen from its front the points of a row go to the right, the rows upwards. */
@@ -161,7 +161,7 @@ function skin(solid: Solid): void {
       const clear = near.every(([, y0, , y1]) => low >= Math.max(y0, y1));
       for (const part of clear ? [whole] : near.map(([x0, y0, x1, y1]) => cut(cut(cut(whole, ([x]) => x! - x0), ([x]) => x1 - x!), ([x, y]) => y! - y0 - ((x! - x0) / (x1 - x0)) * (y1 - y0)))) {
         piece(part, 1);
-        if (low < CEILING) piece(part.toReversed(), -1);
+        if (low < CEILING) piece([...part].reverse(), -1);
       }
     }
   }
@@ -348,18 +348,18 @@ export function busStation(ground: number): Furnishing {
     solid.quad([xc, CEILING, zc], [xd, CEILING, zd], [xd, CEILING, -zd], [xc, CEILING, -zc], WHITE);
   }
   const end = Array.from({ length: 9 }, (_, i) => [hull(-BEND, i / 8), hull(BEND, i / 8)]);
-  solid.add(sheet(...end), BELLY).add(sheet(...end.map((row) => row.toReversed())), BELLY);
+  solid.add(sheet(...end), BELLY).add(sheet(...end.map((row) => [...row].reverse())), BELLY);
   // Warm light: diamonds of it along the ceiling, round lamps under the deck in groups of four.
   for (let x = -284; x < -160; x += 2.4) {
     if (x > CROSSING.x - 6 && x < CROSSING.x + 4) continue;
     const z = Math.round((x + 284) / 2.4) % 2 ? 1.2 : -1.2;
-    for (const k of [z, -z]) solid.add(sheet([[x, CEILING - 0.02, k + 0.07], [x + 2.4, CEILING - 0.02, 0.07 - k]].toReversed() as P3[], [[x, CEILING - 0.02, k - 0.07], [x + 2.4, CEILING - 0.02, -k - 0.07]].toReversed() as P3[]), WARM, SHINE.night);
+    for (const k of [z, -z]) solid.add(sheet([[x + 2.4, CEILING - 0.02, 0.07 - k], [x, CEILING - 0.02, k + 0.07]], [[x + 2.4, CEILING - 0.02, -k - 0.07], [x, CEILING - 0.02, k - 0.07]]), WARM, SHINE.night);
   }
   for (let i = 0; i < 40; i++) {
     if (i % 5 === 4) continue;
     for (const side of [-1, 1]) {
       const [x, y, z] = hull(side * (18 + i * 3), 0.82);
-      solid.add(sheet([[x + 0.11, y - 0.02, z + 0.11], [x - 0.11, y - 0.02, z + 0.11]].toReversed() as P3[], [[x + 0.11, y - 0.02, z - 0.11], [x - 0.11, y - 0.02, z - 0.11]].toReversed() as P3[]), WARM, SHINE.night);
+      solid.add(sheet([[x - 0.11, y - 0.02, z + 0.11], [x + 0.11, y - 0.02, z + 0.11]], [[x - 0.11, y - 0.02, z - 0.11], [x + 0.11, y - 0.02, z - 0.11]]), WARM, SHINE.night);
       if (i % 5 === 1) lamps.push([x, 0, z]);
     }
   }
