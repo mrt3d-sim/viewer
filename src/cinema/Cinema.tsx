@@ -70,6 +70,8 @@ export function Cinema({ streets, lend, onEnd }: {
     <dialog
       ref={dialog}
       className="cinema"
+      // A press on the picture would leave the focus on the page behind it, and its keys would work again.
+      tabIndex={-1}
       aria-label={t('cinema.title')}
       aria-describedby={about}
       onClick={onEnd}

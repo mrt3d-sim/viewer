@@ -3562,6 +3562,7 @@ html[data-tour='6'] .cam-views {
   padding: 0;
   border: 0;
   overflow: hidden;
+  outline: none;
   background: none;
   color: #FFFFFF;
 }
@@ -3576,8 +3577,9 @@ html[data-tour='6'] .cam-views {
   place-items: center;
   height: 100%;
   aspect-ratio: 2.39;
-  /* The bars, and black at the sides of a low window. */
+  /* The bars, and black at the sides of a low window; forced colours would take them away. */
   box-shadow: 0 0 0 100vmax #000000;
+  forced-color-adjust: none;
 }
 
 /* As `isPortrait`: a phone or a tablet held upright. */

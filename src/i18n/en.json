@@ -299,6 +299,7 @@
   "camera.roundabout": "Roundabout",
   "camera.cinema": "Play cinematic shot",
   "camera.cinema.reduced": "The cinematic shot is off because of the reduce motion setting",
+  "camera.cinema.missing": "The cinematic shot did not load. Check your internet connection.",
   "cinema.title": "Cinematic shot of the roundabout",
   "cinema.about": "Cinematic shot of the roundabout, 24 seconds: the camera starts close to the fountain, goes round to its south side, then rises and looks north over the bus station. Late afternoon turns into evening, while the clock of the simulation goes on as usual.",
   "cinema.wait": "Preparing the shot…",

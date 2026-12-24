@@ -63,7 +63,7 @@ test('with the street and its credit, away on the other floors', async ({ page }
   await expect(credit).toBeInViewport({ ratio: 1 });
   expect(asked).toHaveLength(1);
   await expect(credit).toHaveText('© OpenStreetMap contributors');
-  await expect(told(page)).toHaveText(`${id['text.floor.street']} ${id['text.world']}`);
+  await expect(told(page)).toHaveText(`${id['text.floor.street']} ${id['text.world']} ${id['cinema.about']}`);
   await expect(credit).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
   await expect(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
   await expect.poll(() => touching(page)).toEqual([]);

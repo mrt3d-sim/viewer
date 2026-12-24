@@ -157,7 +157,7 @@ Views menu, key C, or the link, which waits for the end of the loading screen (`
   lens are as before.
 - With less motion it is off: the menu item is disabled, and key, link and a press on the item say why beside the toolbar. `?world=0`, `?capture=1` and `?focus=` leave
   the link without effect, and without streets it is not offered. With the link the guided tour does not open by itself.
-- Loaded when it is asked for: the first load has only the button.
+- Loaded when it is asked for: the first load has only the button. When it does not come, a note beside the toolbar says so and the page stays as it is.
 
 ## Help: the guided tour and the keyboard shortcuts
 

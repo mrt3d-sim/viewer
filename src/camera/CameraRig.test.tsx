@@ -10,14 +10,14 @@ import { PRESET_MS, shaftOf } from './flight';
 import { framePose, NUDGE_MS } from './nudge';
 import { FLY_IN_START, PRESETS, type CameraPose, type PresetId } from './presets';
 
-const r3f = vi.hoisted(() => ({ frames: new Map<() => void, number>(), state: {} as Record<string, unknown> }));
+const r3f = vi.hoisted(() => ({ frames: new Map<(state?: unknown, dt?: number) => void, number>(), state: {} as Record<string, unknown>, controls: { enabled: true } }));
 
 vi.mock('@react-three/fiber', async (importOriginal) => {
   const { useEffect } = await import('react');
   return {
     ...(await importOriginal<object>()),
     useThree: (select: (s: unknown) => unknown) => select(r3f.state),
-    useFrame: (fn: () => void, priority = 0) =>
+    useFrame: (fn: (state?: unknown, dt?: number) => void, priority = 0) =>
       useEffect(() => {
         r3f.frames.set(fn, priority);
         return () => {
@@ -38,9 +38,10 @@ vi.mock('@react-three/drei', async () => {
         maxDistance: Infinity,
         maxPolarAngle: Math.PI,
         enableDamping: true,
+        enabled: true,
         update() {},
       }));
-      useImperativeHandle(ref, () => controls, [controls]);
+      useImperativeHandle(ref, () => (r3f.controls = controls), [controls]);
       return null;
     },
   };
@@ -52,7 +53,7 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined) {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined, offsetX = 0) {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
@@ -60,14 +61,14 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
   const commands: { current: CameraHandle | null } = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
-      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={onOrbit} world={world} />
+      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={onOrbit} world={world} offsetX={offsetX} />
     </StrictMode>
   );
   const first = { id: asked, pose: PRESETS[asked], durationMs: PRESET_MS };
   const view = render(ui(false, first));
   const frame = () => {
     const ordered = [...r3f.frames].sort((a, b) => a[1] - b[1]);
-    for (const [fn] of ordered.filter(([, priority]) => priority < 1)) fn();
+    for (const [fn] of ordered.filter(([, priority]) => priority < 1)) fn(undefined, 1 / 60);
     const rendered = { eye: camera.position.clone(), cutaway: cutawayActive() };
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
@@ -100,18 +101,23 @@ describe('CameraRig lens', () => {
 });
 
 describe('CameraRig lent', () => {
-  it.each(['platform', 'floor-concourse', 'street-a'] as const)('over the streets only the borrower moves it; then "%s" is back: view, floor, cut and lens', (id) => {
+  it.each([
+    ['platform', 0],
+    ['floor-concourse', 0],
+    // Beside the open panel.
+    ['street-a', 160],
+  ] as const)('over the streets only the borrower moves it; then "%s" is back: view, floor, cut, lens and hand', (id, offsetX) => {
     const onOrbit = vi.fn();
-    const { frame, go, camera, commands } = mount(false, { width: 720, height: 900 }, true, 'overview', onOrbit);
+    const { frame, go, camera, commands } = mount(false, { width: 720, height: 900 }, true, 'overview', onOrbit, offsetX);
     const now = vi.spyOn(performance, 'now').mockReturnValue(0);
     go(id);
     frame();
     now.mockReturnValue(PRESET_MS);
-    frame();
-    frame();
+    for (let i = 0; i < 60; i++) frame();
     commands.current!.run({ type: 'orbit', on: true });
-    const seen = () => [camera.position.toArray(), getFloor(), getShellView(), camera.fov, camera.view?.enabled ?? false];
+    const seen = () => [camera.position.toArray(), getFloor(), getShellView(), camera.fov, camera.view?.enabled ? camera.view.offsetX : 0, r3f.controls.enabled];
     const before = seen();
+    expect(before.slice(4)).toEqual([offsetX, true]);
     const borrower = vi.fn((lens: PerspectiveCamera) => {
       lens.position.set(-450, 22, 3);
       lens.fov = 20;
@@ -124,7 +130,8 @@ describe('CameraRig lent', () => {
     frame();
     expect(borrower).toHaveBeenCalledTimes(2);
     expect(borrower.mock.lastCall).toEqual([camera, { width: 720, height: 900 }]);
-    expect(seen()).toEqual([[-450, 22, 3], 'street', 'street', 20, true]);
+    expect(seen()).toEqual([[-450, 22, 3], 'street', 'street', 20, 0, false]);
+    expect(camera.view).toMatchObject({ enabled: true, offsetY: 40 });
     giveBack();
     frame();
     expect(seen()).toEqual(before);

@@ -1,6 +1,6 @@
 import type { CameraPose } from '../camera/presets';
 
-// No other import: the film tool of the demo videos (../platform/tools/demo-video) loads this file as it is.
+// The one place with the path: the film tool of the demo videos plays the shot in the page.
 
 /** Seconds that the camera moves, and with the still picture at the end. */
 export const MOVE_S = 24;

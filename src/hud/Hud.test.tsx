@@ -622,8 +622,8 @@ describe('Hud', () => {
   });
 
   describe('the shot at the roundabout', () => {
-    const play = vi.fn();
-    const hud = (over: Partial<AppConfig> = {}, onCinema: (() => void) | undefined = play) => (
+    const play = vi.fn(() => Promise.resolve(true));
+    const hud = (over: Partial<AppConfig> = {}, onCinema: typeof play | undefined = play) => (
       <I18nProvider initialLang="id">
         <StoreProvider store={createStationStore()}>
           <SelectionProvider store={createSelectionStore()}>
@@ -664,6 +664,13 @@ describe('Hud', () => {
       rerender(hud({ cinema: true }, undefined));
       rerender(hud({ cinema: true }));
       expect(play).toHaveBeenCalledTimes(1);
+    });
+
+    it('says it when it does not come', async () => {
+      play.mockResolvedValueOnce(false);
+      render(hud());
+      press('c');
+      expect(await screen.findByText(id['camera.cinema.missing'])).toHaveAttribute('role', 'status');
     });
 
     it.each(['menu', 'key', 'link'])('with less motion it is off and says why: %s', async (way) => {

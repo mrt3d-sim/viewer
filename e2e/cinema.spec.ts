@@ -58,13 +58,15 @@ for (const { width, height, shape } of [
 
     test('by its link: the picture between the bars, which hold the disclaimer, the credit and the way out', async ({ page }) => {
       await installDrawSwitch(page, false);
+      // As a person's browser on a first visit: the guided tour would open by itself.
+      await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
       await gotoViewer(page, { cinema: 1 });
       await waitScene(page);
       await plays(page);
       const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
       const picture = await box('.cinema-picture');
       expect(picture.width / picture.height).toBeCloseTo(shape, 1);
-      expect(await box('canvas'), 'the canvas keeps its size').toEqual({ x: 0, y: 0, width, height });
+      expect(await box('canvas[data-engine]'), 'the canvas keeps its size').toEqual({ x: 0, y: 0, width, height });
       for (const text of [page.getByText(DISCLAIMER_ID), page.getByRole('link', { name: id['world.credit']! }), page.getByRole('button', { name: id['cinema.exit']! })]) {
         const own = shot(page).locator(text);
         await expect(own).toBeInViewport({ ratio: 1 });
@@ -79,6 +81,16 @@ for (const { width, height, shape } of [
     });
   });
 }
+
+test('when it does not come: a note says so, and the page stays as it is', async ({ page }) => {
+  await installDrawSwitch(page, false);
+  await page.route(/\/app\/Cinema-[^/]+\.js$/, (route) => route.abort());
+  await openViewer(page);
+  await page.keyboard.press('c');
+  await expect(page.locator('.cam-note')).toHaveText(id['camera.cinema.missing']!);
+  await expect(shot(page)).toHaveCount(0);
+  await expect(page.locator('.header')).toBeVisible();
+});
 
 test.describe('with less motion', () => {
   test.use({ reducedMotion: 'reduce' });

@@ -91,7 +91,7 @@ export function CameraToolbar({
   command(c: CameraCommand): void;
   pose(): CameraPose | null;
   onPreset(p: PresetId): void;
-  onCinema?: (() => void) | undefined;
+  onCinema?: (() => Promise<boolean>) | undefined;
   onTour(): void;
 }) {
   const { t } = useI18n();
@@ -118,7 +118,7 @@ export function CameraToolbar({
   useEffect(() => {
     if (reduced && orbiting) command({ type: 'orbit', on: false });
   }, [reduced, orbiting, command]);
-  /** Why a key did nothing, such as `I` with no incident to show: said for a moment beside the toolbar. */
+  /** Why nothing happened, such as `I` with no incident to show: said for a moment beside the toolbar. */
   const [note, setNote] = useState<MessageKey | null>(null);
   useEffect(() => {
     if (!note) return;
@@ -138,7 +138,7 @@ export function CameraToolbar({
     if (views) viewsButton.current?.focus();
     setViews(false);
     if (reduced) setNote('camera.cinema.reduced');
-    else onCinema();
+    else void onCinema().then((came) => (came ? undefined : setNote('camera.cinema.missing')));
   };
   const linked = useRef(config.cinema);
   const playLinked = useEffectEvent(() => {
