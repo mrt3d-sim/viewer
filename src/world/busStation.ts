@@ -19,7 +19,7 @@ const RISE = DECK - 0.9 - PLATFORM;
 /** Half the width of the ramps, and the house of Entrance C, to which the way north leads: its near end, floor and walls, as `entranceHouses.ts` builds it. */
 const RAMP = 1.75;
 const WELL_C = WELLS[3]!;
-const TO_C = { x: WELL_C.x[0] - 3.9, y: 0.8 - ROAD.y, west: WELL_C.z[0] - 0.3 - MIDDLE_Z, east: WELL_C.z[1] + 0.15 - MIDDLE_Z };
+const TO_C = { x: WELL_C.x[0] - 0.36, y: 0.8 - ROAD.y, west: WELL_C.z[0] - 0.3 - MIDDLE_Z, east: WELL_C.z[1] + 0.15 - MIDDLE_Z };
 
 /** The edge seen from above: the round nose in the north, the straight side, the bend in the south, the bridge to the round deck. */
 const NOSE = { x: -163, length: 10.53, along: 14 };
@@ -331,14 +331,13 @@ function lowerFloor(solid: Solid, glass: Solid, foot: number): void {
     for (let i = 0; i < ribs; i++) slab(solid, [x0 + i / 2, CEILING], [x0 + (i + 1) / 2, CEILING], [west, east], PLATFORM, BRICK[i % 2]!);
   }
 
-  // The glass link to Entrance C; its floor goes on to the house there.
-  const link = [[OPEN[0], -RAMP, RAMP], [-157.5, -1.2, 2.1], [-152, TO_C.west, TO_C.east], [TO_C.x, TO_C.west, TO_C.east]] as const;
+  // The glass link to Entrance C, below the nose in line with the stair; its floor goes on to the house there.
+  const link = [[OPEN[0], -RAMP, RAMP], [TO_C.x - 3.5, TO_C.west, TO_C.east], [TO_C.x, TO_C.west, TO_C.east]] as const;
   link.forEach(([x, west, east], i) => {
     const next = link[i + 1];
     if (!next) return;
     solid.block([[x, TO_C.y, east + 0.15], [next[0], TO_C.y, next[2] + 0.15], [next[0], TO_C.y, next[1] - 0.15], [x, TO_C.y, west - 0.15]], -0.2, PLINTH);
     for (const z of [west, east]) solid.tube([x, TO_C.y, z], [x, CEILING - 0.7, z], 0.13, 0.13, 8, WHITE);
-    if (i === 2) return;
     for (const k of [1, 2] as const) band(glass, [x, TO_C.y, [west, east][k - 1]!], [next[0], TO_C.y, next[k]], 0, CEILING - TO_C.y - 0.8, CLEAR);
     solid.block([[x, CEILING - 0.6, east], [next[0], CEILING - 0.6, next[2]], [next[0], CEILING - 0.6, next[1]], [x, CEILING - 0.6, west]], CEILING - 0.8, STEEL);
     solid.quad([x, CEILING - 0.8, west], [next[0], CEILING - 0.8, next[1]], [next[0], CEILING - 0.8, next[2]], [x, CEILING - 0.8, east], WHITE);

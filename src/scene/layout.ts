@@ -52,7 +52,7 @@ export const PASSAGES: Record<EntranceLetter, readonly Rect[]> = {
     rect(59.08, 67.36, -44.5, -25.83),
     rect(44.52, 52.8, -28.47, -25.83),
   ],
-  C: [rect(-123.8, -110.52, -2.5, 9.7), rect(-145.4, -123.8, -0.65, 1.75)],
+  C: [rect(-123.8, -110.52, -2.5, 9.7), rect(-152.6, -123.8, -0.65, 1.75)],
   D: [rect(-92.4, -64.56, 19.24, 24.24), rect(-64.56, -50.76, 9.7, 24.24)],
   E: [rect(-50.76, -24.0, 19.86, 24.6)],
   F: [rect(55.04, 63.52, 9.7, 18.68), rect(55.04, 87.6, 18.68, 22.01)],
@@ -180,7 +180,7 @@ export interface StreetAnchor {
 export const ENTRANCES: Record<`ENT-${EntranceLetter}`, StreetAnchor> = {
   'ENT-A': { position: [-165.8, STREET_Y, -22.36], rotationDeg: 180 },
   'ENT-B': { position: [63.22, STREET_Y, -42.0], rotationDeg: 90 },
-  'ENT-C': { position: [-146.8, STREET_Y, 0.55], rotationDeg: 180 },
+  'ENT-C': { position: [-154, STREET_Y, 0.55], rotationDeg: 180 },
   'ENT-D': { position: [-89.8, STREET_Y, 21.46], rotationDeg: 180 },
   'ENT-E': { position: [-27, STREET_Y, 22.2], rotationDeg: 0 },
   'ENT-F': { position: [85, STREET_Y, 20.35], rotationDeg: 0 },
@@ -415,7 +415,7 @@ export const WELLS: readonly Rect[] = [
   rect(-164.3, -142.7, -24.46, -20.26),
   rect(32.44, 34.84, -41.6, -20),
   rect(62.42, 64.02, -40.5, -19.5),
-  rect(-145.4, -123.8, -0.65, 1.75),
+  rect(-152.6, -131, -0.65, 1.75),
   rect(-88.3, -67.3, 20.66, 22.26),
   rect(-50.4, -28.8, 20.2, 24.24),
   rect(63, 84.6, 19.15, 21.55),
@@ -451,9 +451,9 @@ export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   ...EXIT_CLEAR_RECTS,
   // shell.yaml facilities: GATE-1/2 footprints (z −4.05..6.15 × 3 m), ESC-C / STR-C / LFT-2..3 plus 0.4 m approach.
   ...CONCOURSE_FACILITY_IDS.map((id) => (FACILITY_LAYOUT[id].kind === 'gate' ? facilityRect(id) : grow(facilityRect(id), 0.4))),
-  // The wells (street escalators and stairs) plus 0.4 m, and the exit of Entrance C's stair, which has no ID.
+  // The wells (street escalators and stairs) plus 0.4 m, and the narrow way to Entrance C's stair, which has no ID.
   ...WELLS.map((r) => grow(r, 0.4)),
-  rect(-123.8, -123.8 + EXIT_CLEAR, -0.65, 1.75),
+  rect(-131, -123.8 + EXIT_CLEAR, -0.65, 1.75),
   // shell.yaml ticket_offices (4.0 × 2.4 m + 0.35 m counter), amenities and retail_units: rooms on the walls.
   rect(-69, -66.25, -1.5, 2.5),
   rect(66.21, 68.96, -4.2, -0.2),

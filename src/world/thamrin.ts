@@ -198,8 +198,8 @@ function medians(): { outline: [number, number][]; soil: boolean }[] {
     { outline: behindKerb(DIVIDER), soil: false },
     { outline: medianLine(south, south + RAMP_M, KERB_M), soil: true },
     { outline: medianLine(south + RAMP_M, GAP[0] - KERB_M, KERB_M), soil: false },
-    { outline: medianLine(GAP[1] + KERB_M, -122, KERB_M), soil: false },
-    { outline: medianLine(-122, north - RAMP_M, KERB_M), soil: true },
+    { outline: medianLine(GAP[1] + KERB_M, -129, KERB_M), soil: false },
+    { outline: medianLine(-129, north - RAMP_M, KERB_M), soil: true },
     { outline: medianLine(north - RAMP_M, north - KERB_M, KERB_M), soil: true },
   ];
 }
@@ -260,7 +260,7 @@ export function thamrinSolids(s: Solid): void {
   kerb(s, [...ISLAND, ...medianLine(south, GAP[0])], -0.05, medianY);
   kerb(s, DIVIDER, -0.05, medianY);
   kerb(s, medianLine(GAP[1], north), -0.05, medianY);
-  for (const [a, b] of [[-120, HUT.x[0] - 0.3], [HUT.x[1] + 0.3, north - RAMP_M]] as const) hedge(s, a, b, (x) => medianAt(-1, x) + 0.35, (x) => medianAt(1, x) - 0.35, MEDIAN_Y, 1);
+  for (const [a, b] of [[-127, HUT.x[0] - 0.3], [HUT.x[1] + 0.3, north - RAMP_M]] as const) hedge(s, a, b, (x) => medianAt(-1, x) + 0.35, (x) => medianAt(1, x) - 0.35, MEDIAN_Y, 1);
   for (const { side, x: [a, b] } of HEDGES) {
     const [near, far] = [side < 0 ? WALKS[0] : WALKS[1], (side < 0 ? WALKS[0] : WALKS[1]) + side * 1.1];
     hedge(s, a, b, () => Math.min(near, far), () => Math.max(near, far), 0, 1.5);
