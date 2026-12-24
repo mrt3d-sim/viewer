@@ -68,6 +68,25 @@ describe('what stands in the streets', () => {
     }
   });
 
+  it('every triangle with an area has a normal: what a shader makes of 0 differs from GPU to GPU, and in software it is black', () => {
+    const normals = (objects.group.children as Mesh<BufferGeometry>[]).filter((m) => m.geometry.index && m.geometry.attributes['normal']);
+    expect(normals.length).toBeGreaterThan(6);
+    const [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+    const without: string[] = [];
+    for (const { name, geometry } of normals) {
+      const { position, normal } = geometry.attributes;
+      const index = geometry.index!;
+      for (let i = 0; i < index.count; i += 3) {
+        a.fromBufferAttribute(position!, index.getX(i));
+        b.fromBufferAttribute(position!, index.getX(i + 1)).sub(a);
+        c.fromBufferAttribute(position!, index.getX(i + 2)).sub(a);
+        const area = b.cross(c).length() / 2;
+        if (area > 1e-9 && [0, 1, 2].some((k) => n.fromBufferAttribute(normal!, index.getX(i + k)).length() < 0.9)) without.push(`${name || 'solid'} ${a.toArray().map((v) => v.toFixed(1)).join(' ')}: ${area.toFixed(3)} m2`);
+      }
+    }
+    expect(without).toEqual([]);
+  });
+
   it.each([
     ['the kerb of the median', -140, -2.8, MEDIAN_Y],
     ['the hut in it', -102, -0.4, MEDIAN_Y + 4],
