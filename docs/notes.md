@@ -116,7 +116,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 
 ## Help: the guided tour and the keyboard shortcuts
 
-`?` or the last button of the camera toolbar opens the help sheet: "Buka tur" / "Open the tour" on top, the shortcuts below.
+`?` or the last button of the camera toolbar opens the help sheet: "Buka tur" / "Open the tour" and "Laporkan tampilan ini" /
+"Report this view" on top, the shortcuts below.
 
 - The tour (`src/tour/`, six steps) opens by itself once per browser, after the first flight: `localStorage` `tour` = `seen`. Not
   with `?focus=` or `?capture=1`, not when the scene failed, not where storage is blocked, and not in a browser driven by a script
@@ -141,6 +142,19 @@ finger, the toolbar or the keys: the eye never goes below 1.15 m over the paveme
 when "Jalan" was chosen before. Looking straight down is allowed; the view at Entrance B looks at the pavement before the steps, not at the
 flat roof, so that steep views show both. Round the modelled street lies a plain ground (`src/scene/Ground.tsx`) that fades into
 the horizon. The limits are in `src/camera/flight.ts` (`streetAt`, `streetShift`), the mode is kept in `src/camera/driver.ts`.
+
+## "Laporkan tampilan ini" / "Report this view"
+
+A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedback/`) in a new tab. Beside `theme` and `lang` it carries
+`kind=looks_wrong&app=viewer&floor=&camera=&sim_time=&version=`; the patterns are those of `FeedbackView` in
+`../platform/contracts/cms/openapi.yaml`. The form shows them and has a button to leave them out.
+
+- `camera` is eye and target in metres, two decimals; to stand there again: `?testHooks=1` and
+  `__viewer.look({ eye: [x, y, z], target: [x, y, z] })` in the console.
+- `sim_time` is the clock of the HUD in Unix seconds. The stream has no date, so the day is the one nearest to when the message was made: today
+  in real time. The peak-hour recording was made at 22:37 on 17 December, so its 06:55 counts as 18 December.
+- `version` is the short hash of the commit: CI gives it to the Docker build as `VITE_VERSION`. A build that was not told says `dev`.
+- What is not known (no scene, no data yet) is left out. The address is written again on every press, so a middle click and Enter have it too.
 
 ## The live control
 
