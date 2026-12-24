@@ -22,6 +22,7 @@ import { getFloor } from './floors';
 import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y, type Vec3 } from './layout';
 import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
+import { shadowWatch } from './shadowWatch';
 import { lightMinute, skyAt, type Sky } from './timeOfDay';
 
 /** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
@@ -97,6 +98,8 @@ export function Lighting() {
   const hemi = useRef<HemisphereLight>(null);
   const dome = useRef<Mesh>(null);
   const applied = useRef({ key: '', dim: 1 });
+  /** The heights in the shadow map; the sun's has all. */
+  const casting = useRef<readonly [low: number, high: number] | null>(null);
   const sky = useMemo(
     () => ({
       geometry: new SphereGeometry(SKY_RADIUS, 32, 16),
@@ -139,6 +142,19 @@ export function Lighting() {
       env.dispose();
     };
   }, [gl, get]);
+
+  // The shadow map is kept until the light or something that throws a shadow has changed. Asked when the renderer has worked out
+  // every place, in each picture that draws the map: the mirrors take theirs without the trains.
+  useEffect(() => {
+    const { scene } = get();
+    const changed = shadowWatch();
+    scene.onBeforeRender = ({ shadowMap }) => {
+      if (shadowMap.autoUpdate && changed(scene, casting.current)) sun.current!.shadow.needsUpdate = true;
+    };
+    return () => {
+      scene.onBeforeRender = () => {};
+    };
+  }, [get]);
 
   useFrame(({ camera, scene }) => {
     const light = sun.current;
@@ -197,7 +213,9 @@ export function Lighting() {
     }
     light.target.updateMatrixWorld();
     light.shadow.camera.updateProjectionMatrix();
-    if (!outdoors) castBetween(light, ...CASTING[level]);
+    casting.current = outdoors ? null : CASTING[level];
+    if (casting.current) castBetween(light, ...casting.current);
+    light.shadow.needsUpdate = true;
   });
 
   return (
@@ -208,6 +226,7 @@ export function Lighting() {
         position={INDOOR.position}
         intensity={INDOOR.intensity}
         castShadow
+        shadow-autoUpdate={false}
         shadow-mapSize={[2048, 2048]}
         shadow-bias={SUN_BIAS}
         shadow-normalBias={0.02}

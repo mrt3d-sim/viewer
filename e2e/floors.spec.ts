@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
+import type { DirectionalLight, Scene } from 'three';
 import { isPortrait } from '../src/camera/fov';
 import { presetPose, PRESETS, START_VIEW, type PresetId } from '../src/camera/presets';
 import { FACILITY_BOXES, type Vec3 } from '../src/scene/layout';
@@ -99,6 +100,33 @@ test('people and things throw shadows on their own floor, and none through it', 
     await page.evaluate((id) => window.__viewer!.preset(id), view);
     await expect.poll(() => page.evaluate((place) => window.__viewer!.casts([...place]), at), { message: view }).toBe(true);
   }
+});
+
+test('the shadows are kept while nothing that throws one changes', async ({ page }) => {
+  // three.js shows each scene to its developer tools, and a light works out the matrices of its shadow each time it draws one.
+  await page.addInitScript(() => {
+    const scenes: unknown[] = [];
+    const tools = new EventTarget();
+    tools.addEventListener('observe', (e) => scenes.push((e as CustomEvent).detail));
+    Object.assign(window, { __THREE_DEVTOOLS__: tools, __scenes: scenes });
+  });
+  await open(page);
+  const drawnIn = (frames: number) =>
+    page.evaluate(async (n) => {
+      const scenes = (window as unknown as { __scenes: Scene[] }).__scenes.filter((s) => s.isScene);
+      const { shadow } = scenes.map((s) => s.getObjectByProperty('isDirectionalLight', true) as DirectionalLight).find(Boolean)!;
+      const own = shadow.updateMatrices;
+      let drawn = 0;
+      shadow.updateMatrices = (...light) => {
+        drawn++;
+        own.apply(shadow, light);
+      };
+      for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame);
+      shadow.updateMatrices = own;
+      return drawn;
+    }, frames);
+  // Once in a simulated minute the sun moves on.
+  await expect.poll(() => drawnIn(20), { message: 'nothing moves at Entrance A' }).toBeLessThan(2);
 });
 
 test('the floor stays while the camera moves, and a click on it goes back to its view', async ({ page }) => {

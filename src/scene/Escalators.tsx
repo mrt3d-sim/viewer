@@ -139,7 +139,8 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
     const dir = path.dir.clone().transformDirection(steps.matrixWorld).transformDirection(toLocal);
     const mesh = new InstancedMesh(step.geometry, step.material, path.count);
     mesh.name = `${name}-steps-instanced`;
-    mesh.castShadow = step.castShadow;
+    // They throw no shadow: they never rest, so the shadows of everything would be drawn again in each frame.
+    mesh.castShadow = false;
     mesh.receiveShadow = step.receiveShadow;
     // The steps move within one pitch of their initial place; culling as a whole would need a refit each frame.
     mesh.frustumCulled = false;
