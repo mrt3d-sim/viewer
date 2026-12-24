@@ -49,16 +49,17 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
   paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
   'ent-a': { eye: [-132.8, 9.6, -21], target: [-153.8, 12, -22] },
-  // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
-  'ent-b': { eye: [31.4, 9.9, -18.3], target: [31, 11.2, -32] },
+  // Entrance B (foot of its ways up z −25.8) from the side: the stair in front, the sign of the lift, the foot of the escalator behind.
+  'ent-b': { eye: [40, 9.9, -18.4], target: [30, 10.6, -26.5] },
   // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
-  'ent-c': { eye: [-119, 9.8, 1.9], target: [-132.5, 11.8, 0.5] },
+  // So near the stair that the sign over the mouth of the link, blank from here, stays out of the picture on the right.
+  'ent-c': { eye: [-122.8, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
   // Entrance D strip, z 19.24…24.24 (5.0 m), from the way in to the foot of ESC-C3 (x −63.9).
   'ent-d': { eye: [-57.2, 10, 20.2], target: [-80.6, 9.3, 21.5] },
   // Between LFT-2's door (x −37.8) and the foot of STR-C3 and ESC-C4 (x −25.7).
   'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-5.3, 11.6, 22.2] },
   // Entrance F: where the way in has turned round the wall, before the foot of the street stair (x 43.5).
-  'ent-f': { eye: [40.8, 9.7, 19.3], target: [52, 11.6, 20.5] },
+  'ent-f': { eye: [40.8, 9.7, 20.35], target: [52, 11.6, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: ESC-P2 from the track 1 side of the platform, its lower landing and outage marker in view.
   incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
@@ -87,7 +88,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'floor-street': { eye: [-268, 60, 14], target: [-150, 18, -8] },
   'floor-concourse': { eye: [-104, 48, -7], target: [-28, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
-  // The three ways up of Entrance B from the side: from the front only the lift fits in.
+  // Further back: nearer, the escalator or the stair falls out of the picture.
   'ent-b': { eye: [43.5, 10.2, -18.6], target: [31, 10.5, -26.5] },
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [15.5, 20.6, -3.5], target: [29.5, 18.8, -21.6] },
