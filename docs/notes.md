@@ -130,7 +130,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
-  colour says what makes a face shine: the night, or the crossing light at "walk" or "wait". A phone gets fewer leaves, bush leaves and jets.
+  colour says what makes a face shine: the night, or a signal that is on. A phone gets fewer leaves, bush leaves and jets.
   Things that throw a shadow have no colour of their own per instance: that would need another shader in the first frame.
 - The entrances have their houses there (`entranceHouses.ts`): A, C, D, E and F the glass house with the curved roof, B one low building, the lift
   between D and E its tower. Forms and sizes measured in free photos (10 to 20 %), places from `scene/layout.ts`. Every stair and lift lies wholly
@@ -140,10 +140,12 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The clock is that of the simulation, in real time and in a replay: the lamps and some windows of the blocks come on slowly between 17:45 and
   18:10 and go out between 05:20 and 05:45 (`lampLevel`). Both shipped recordings are of daytime, so the night shows in real time or with a night
   hour in the simulation. No real light is added, because that would build every shader of the station again.
-- The crossing by Entrance A turns every 90 s of the simulation, 25 s of it for people on foot (`walking`). Nobody walks there, and the cars do not stop for it.
+- The crossing by Entrance A is one that people on foot switch with a button. Nobody walks in the model, so cars always have green and people wait.
 - Cars and buses drive by (`traffic.ts`): decoration, not data, and generic, without the colours of a brand or an operator. One table has the lanes, on the left of the
   road and in two halves round the pond; `traffic.test.ts` checks that every corner stays on a road and that nobody touches another. Where each is follows from the
-  time alone. Two draws in the material of the rest, no shadow and no light of their own. Nobody stops: not at the bus station and not at the crossing. With reduced motion there are none.
+  time alone. A bus stands for ten seconds behind the arch of the bus station that lies farthest ahead; all buses of a lane drive by one formula, and the next one
+  comes more than ten seconds after it has left. Two draws in the material of the rest, with a dark patch on the road under each instead of a shadow (`SHINE.shade`), so
+  they come after the road (`renderOrder`). With reduced motion there are none.
 - The water moves by its shaders. With reduced motion it stands still, and so do the jets. It mirrors the sky dome of the hour, not the light panels
   that everything else in the station mirrors: those made the pond a white sheet from the west.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The

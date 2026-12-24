@@ -1,4 +1,4 @@
-import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Matrix4 } from 'three';
+import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, type BufferGeometry, type Matrix4 } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
@@ -22,20 +22,11 @@ const POOL_LIFT = 0.03;
 /** Where people ask for less motion the water stands still: a moment of it, not an empty basin. */
 const STILL_S = 4;
 
-/** Seconds of a turn of the crossing lights, and how many of them people walk (`assumption`). */
-const TURN_S = 90;
-const WALK_S = 25;
 
 /** 0 by day, 1 at night: the lamps come on round sunset and go out round sunrise, each within 25 minutes (`assumption`). */
 export function lampLevel(minute: number): number {
   const since = (from: number): number => MathUtils.clamp((minute - from) / 25, 0, 1);
   return minute < 720 ? 1 - since(SUNRISE_MIN - 20) : since(SUNSET_MIN - 5);
-}
-
-/** Whether people may walk at this moment of the simulation. */
-export function walking(simTime: string): boolean {
-  const [h, m, s] = simTime.split(':').map(Number) as [number, number, number];
-  return (h * 3600 + m * 60 + s) % TURN_S < WALK_S;
 }
 
 const tuples = (flat: readonly number[], size: number): number[][] => Array.from({ length: flat.length / size }, (_, i) => flat.slice(i * size, i * size + size));
@@ -85,7 +76,7 @@ function instanced(name: string, geometry: BufferGeometry, material: MeshStandar
 export interface StreetObjects {
   group: Group;
   setOpacity(opacity: number): void;
-  /** `simTime` HH:MM:SS sets lamps and crossing lights, `seconds` moves the water and the traffic; null where people ask for less motion. */
+  /** `simTime` HH:MM:SS sets the lamps, `seconds` moves the water and the traffic; null where people ask for less motion. */
   update(simTime: string | undefined, seconds: number | null): void;
   dispose(): void;
 }
@@ -95,8 +86,8 @@ export interface StreetObjects {
  * is one mesh. `light`: for a phone, with fewer leaves and jets.
  */
 export async function createStreetObjects(street: Street, light: boolean): Promise<StreetObjects> {
-  const shine = { value: new Vector3() };
-  const material = solidMaterial(shine);
+  const lit = { value: 0 };
+  const material = solidMaterial(lit);
   const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.1, transparent: true, depthWrite: false });
   const glowing: Glow[] = [];
   const { solid, glass } = await ground(glowing);
@@ -175,10 +166,9 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   }
   for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
   const vehicles = traffic(material, 32, 6);
-  solids.push(...vehicles.meshes);
   const group = new Group();
   group.name = 'street-objects';
-  group.add(...solids, pond.mesh, panes, pond.jets, glow, cover);
+  group.add(...solids, ...vehicles.meshes, pond.mesh, panes, pond.jets, glow, cover);
   for (const mesh of solids) mesh.renderOrder = -0.4;
   pond.mesh.renderOrder = -0.3;
   pond.jets.renderOrder = -0.2;
@@ -187,7 +177,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   for (const mesh of group.children) mesh.raycast = () => {};
 
   const PANE = 0.3;
-  let shown = { simTime: '' as string | undefined, minute: NaN };
+  let shown = NaN;
   return {
     group,
     setOpacity(opacity) {
@@ -199,11 +189,10 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
       pond.time.value = seconds ?? STILL_S;
       vehicles.move(seconds);
       const minute = lightMinute(simTime) ?? 720;
-      if (simTime === shown.simTime && minute === shown.minute) return;
-      shown = { simTime, minute };
+      if (minute === shown) return;
+      shown = minute;
       const night = lampLevel(minute);
-      const walk = simTime !== undefined && walking(simTime);
-      shine.value.set(night * 2.4, walk ? 1.8 : 0, walk ? 0 : 1.8);
+      lit.value = night * 2.4;
       glow.visible = night > 0;
       glow.material.uniforms['night']!.value = night;
       const sky = skyAt(minute);

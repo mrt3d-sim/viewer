@@ -1,9 +1,11 @@
-import { InstancedMesh, Matrix4, Mesh, Vector2, Vector3, type BufferGeometry } from 'three';
+import { InstancedMesh, Matrix4, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import street from './street.json';
+import { ARCHES } from './busStation';
+import { SHINE } from './solid';
 import { createStreetObjects } from './streetObjects';
 import { busLaneAt, DIVIDER, ISLAND, kerbAt, medianAt, ROAD } from './thamrin';
-import { BUS, CAR } from './traffic';
+import { BUS, CAR, STOP_S } from './traffic';
 import { corners } from './worldGeometry';
 
 const { group, update } = await createStreetObjects(street, true);
@@ -76,9 +78,55 @@ describe('the traffic', () => {
     before.forEach((vehicle, i) => {
       const { x, z } = vehicle.corners[0]!;
       const moved = after[i]!.corners[0]!.x - x;
-      // In the ring and at the ends of the lanes the way is another one.
-      if (x > ROAD.x[0] && x < ROAD.x[1]) expect(Math.sign(moved), vehicle.name).toBe(-Math.sign(z));
+      // In the ring and at the ends of the lanes the way is another one, and a bus may stand.
+      if (x > ROAD.x[0] && x < ROAD.x[1] && moved !== 0) expect(Math.sign(moved), vehicle.name).toBe(-Math.sign(z));
     });
+  });
+
+  it('buses stand at the bus station for ten seconds, one after the other', () => {
+    const step = 0.25;
+    const places = Array.from({ length: 1200 }, (_, i) => {
+      update('12:00:00', i * step);
+      return Array.from({ length: buses.count }, (_, k) => {
+        const place = new Matrix4();
+        buses.getMatrixAt(k, place);
+        return new Vector3().setFromMatrixPosition(place);
+      });
+    });
+    for (const lane of [[0, 1, 2], [3, 4, 5]]) {
+      const stops = lane.flatMap((k) => {
+        const still = places.map((now, i) => i > 0 && now[k]!.distanceTo(places[i - 1]![k]!) < 1e-4);
+        const starts = still.flatMap((is, i) => (is && !still[i - 1] ? [i] : []));
+        // Only those that end while we look.
+        return starts.flatMap((from) => {
+          const to = still.indexOf(false, from);
+          return to < 0 || from < 2 ? [] : [{ from: from * step, seconds: (to - from) * step, at: places[from]![k]! }];
+        });
+      }).sort((a, b) => a.from - b.from);
+      expect(stops.length).toBeGreaterThan(3);
+      for (const { seconds, at: { x } } of stops) {
+        expect(Math.abs(seconds - STOP_S), `${seconds} s`).toBeLessThan(0.6);
+        expect(ARCHES.slice(0, 3).some(([from, to]) => x - BUS.long > from && x + BUS.long < to), `behind an arch, ${x}`).toBe(true);
+      }
+      expect(new Set(stops.map(({ at: { x } }) => Math.round(x))).size).toBe(1);
+      stops.slice(1).forEach(({ from }, i) => expect(from - stops[i]!.from, 'the next one comes after it has left').toBeGreaterThan(STOP_S * 2));
+    }
+  });
+
+  it.each([[cars, CAR], [buses, BUS]] as const)('%#: has a soft dark patch under it, and nothing else reaches out of its size', (mesh, half) => {
+    const { position, color } = mesh.geometry.attributes;
+    const corners = Array.from({ length: position!.count }, (_, i) => ({ x: Math.abs(position!.getX(i)), y: position!.getY(i), z: Math.abs(position!.getZ(i)), shade: color!.getW(i) === 1 + SHINE.shade }));
+    const under = corners.filter(({ shade }) => shade);
+    expect(under).toHaveLength(4);
+    for (const { x, y, z } of under) expect([x > half.long, x < half.long + 0.8, y > 0, y < 0.03, z > half.wide, z < half.wide + 0.8]).toEqual([true, true, true, true, true, true]);
+    const body = corners.filter(({ shade }) => !shade);
+    expect(Math.max(...body.map(({ x }) => x))).toBeCloseTo(half.long, 1);
+    expect(Math.max(...body.map(({ z }) => z))).toBeCloseTo(half.wide, 1);
+    expect(Math.min(...body.map(({ y }) => y)), 'stands on the road').toBeCloseTo(0);
+  });
+
+  it('is drawn after the road, which its patch darkens, and after nothing that lies over it', () => {
+    for (const mesh of [cars, buses]) expect([mesh.renderOrder > -0.35, mesh.renderOrder < -0.3]).toEqual([true, true]);
   });
 
   it('is not there where people ask for less motion', () => {
@@ -89,7 +137,7 @@ describe('the traffic', () => {
   });
 
   it('costs two draws and few triangles', () => {
-    const drawn = [cars, buses].map((mesh) => ((mesh as Mesh<BufferGeometry>).geometry.index!.count / 3) * mesh.count);
-    expect(drawn[0]! + drawn[1]!).toBeLessThan(12_000);
+    const drawn = [cars, buses].map((mesh) => (mesh.geometry.index!.count / 3) * mesh.count);
+    expect(drawn[0]! + drawn[1]!).toBeLessThan(20_000);
   });
 });
