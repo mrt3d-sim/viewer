@@ -2,8 +2,11 @@ import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float
 
 export type P3 = readonly [number, number, number];
 
-/** What makes a face shine: nothing, the night, or a crossing light at "walk" or at "wait". Kept in the alpha of its colour. */
-export const SHINE = { no: 0, night: 1, walk: 2, wait: 3 } as const;
+/**
+ * What makes a face shine: nothing, the night, or a crossing light at "walk" or at "wait". Kept in the alpha of its colour.
+ * `metal` is punched metal: its colour holds a place on the wall instead, in diamonds along and up, and how light the wall is there.
+ */
+export const SHINE = { no: 0, night: 1, walk: 2, wait: 3, metal: 4 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
@@ -15,14 +18,16 @@ export class Solid {
   private readonly color: number[] = [];
   private readonly index: number[] = [];
 
-  add(part: BufferGeometry, color: string, shine: Shine = SHINE.no): this {
-    const { r, g, b } = new Color(color);
+  /** `color`: one for the whole part, or three numbers for each of its corners. */
+  add(part: BufferGeometry, color: string | readonly number[], shine: Shine = SHINE.no): this {
+    const own = typeof color === 'string' ? new Color(color).toArray() : color;
     const { position, normal } = part.attributes;
     const first = this.position.length / 3;
     for (let i = 0; i < position!.count; i++) {
       this.position.push(position!.getX(i), position!.getY(i), position!.getZ(i));
       this.normal.push(normal!.getX(i), normal!.getY(i), normal!.getZ(i));
-      this.color.push(r, g, b, 1 + shine);
+      for (let k = 0; k < 3; k++) this.color.push(own[(3 * i + k) % own.length]!);
+      this.color.push(1 + shine);
     }
     for (let i = 0; i < part.index!.count; i++) this.index.push(first + part.index!.getX(i));
     return this;
@@ -95,6 +100,21 @@ export function placing(x: number, y: number, z: number, degrees = 0, scale = 1)
   return new Matrix4().makeRotationY((-degrees * Math.PI) / 180).scale(new Vector3(scale, scale, scale)).setPosition(x, y, z);
 }
 
+/** Diamonds with dark joints: in each a lighter frame round its punched middle, in some of them bright. From afar, where they would flicker, one grey. */
+const PUNCHED = /* glsl */ `
+  vec3 punched(vec3 at) {
+    vec2 cell = vec2(at.x + at.y, at.x - at.y);
+    vec2 off = abs(fract(cell) - 0.5);
+    vec2 size = fwidth(cell);
+    float away = max(off.x, off.y);
+    float soft = max(size.x, size.y);
+    float bright = step(0.62, fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453));
+    float frame = smoothstep(0.2 - soft, 0.2 + soft, away);
+    float joint = smoothstep(0.46 - soft, 0.46 + soft, away);
+    float shade = mix(0.72, 1.08 + bright * 0.4, frame) * (1.0 - 0.6 * joint);
+    return vec3(0.212, 0.224, 0.232) * mix(shade, 0.95, clamp(soft * 2.4 - 0.25, 0.0, 1.0)) * at.z;
+  }`;
+
 /** For everything made of `Solid`. `shine`: how bright the faces are that the night, "walk" and "wait" light up. */
 export function solidMaterial(shine: IUniform<Vector3>): MeshStandardMaterial {
   // Shadows from both sides, as the street model throws them: another kind would need programs of its own, in the first frame.
@@ -102,16 +122,22 @@ export function solidMaterial(shine: IUniform<Vector3>): MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {
     shader.uniforms['shine'] = shine;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', 'uniform vec3 shine;\n#include <common>')
+      .replace('#include <common>', `uniform vec3 shine;\n#include <common>${PUNCHED}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         int lamp = int(vColor.a + 0.5) - 1;
         float lit = lamp == 1 ? shine.x : lamp == 2 ? shine.y : lamp == 3 ? shine.z : 0.0;
-        if (lamp > 1) diffuseColor.rgb *= 0.12;
+        if (lamp == 4) diffuseColor.rgb = punched(vColor.rgb);
+        else if (lamp > 1) diffuseColor.rgb *= 0.12;
         diffuseColor.a = opacity;`,
       )
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * lit;');
+      .replace(
+        '#include <emissivemap_fragment>',
+        `totalEmissiveRadiance += vColor.rgb * lit;
+        // Lamps under the deck light the foot of the walls.
+        if (lamp == 4) totalEmissiveRadiance += diffuseColor.rgb * shine.x * 0.12 * smoothstep(0.65, 1.0, vColor.b);`,
+      );
   };
   return material;
 }

@@ -122,7 +122,7 @@ it('nothing stands before the steps of any entrance', () => {
     return houses.map(({ x, z }) => {
       const reach = [FIRST_STEP_M, FIRST_STEP_M + APPROACH_M] as const;
       const [xs, zs] = out.x ? [reach.map((m) => x[out.x > 0 ? 1 : 0] + out.x * m), z] : [x, reach.map((m) => z[out.y > 0 ? 1 : 0] + out.y * m)];
-      // C has no steps: its floor goes on into the bus station.
+      // To C people come over the floor of the bus station.
       const y = id === 'ENT-C' ? ENTRANCE_Y : groundAt((xs[0]! + xs[1]!) / 2, (zs[0]! + zs[1]!) / 2);
       return [id, ...standingIn(group, new Box3().setFromPoints([0, 1].map((i) => new Vector3(xs[i], y + (i ? 2 : 0.2), zs[i]))))];
     });
