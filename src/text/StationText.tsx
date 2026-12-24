@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useLessMotion } from '../a11y/motion';
 import { alertText } from '../alerts/alertText';
 import type { PresetId } from '../camera/presets';
 import type { AppConfig } from '../config';
@@ -52,6 +53,7 @@ export function StationText({
 }) {
   const { t, lang } = useI18n();
   const floor = useFloor();
+  const less = useLessMotion();
   const { kind, label: mode } = useMode(config);
   const s = useStationThrottled((state) => state.station?.snapshot ?? null, TEXT_MS);
   const camera = scene ? viewName(view) : null;
@@ -69,7 +71,7 @@ export function StationText({
       {children}
       {scene ? (
         <p>
-          {t(`text.floor.${floor}`)} {world && floor === 'street' ? `${t('text.world')} ${t('cinema.about')}` : null}
+          {t(`text.floor.${floor}`)} {world && floor === 'street' ? [t('text.world'), less ? null : t('world.traffic'), t('cinema.about')].filter(Boolean).join(' ') : null}
         </p>
       ) : null}
       {s ? (

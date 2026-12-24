@@ -33,7 +33,7 @@ const POD_AT = BEND + TAIL.x - TAIL.length - POD.x - Math.sqrt(POD.radius ** 2 -
 const alongAt = (x: number): number => NOSE.along + NOSE.x - x;
 
 /** Arches through both walls, from x to x, and the height of their tops: buses stop at the first three, people cross the road through the last. */
-const ARCHES = [[-278, -265, 4.4], [-251, -239, 4.4], [-230, -212, 4.7], [-203, -178, 5]] as const;
+export const ARCHES = [[-278, -265, 4.4], [-251, -239, 4.4], [-230, -212, 4.7], [-203, -178, 5]] as const;
 /** Half an arch, open to Entrance C. */
 const OPEN = [-163, -154] as const;
 

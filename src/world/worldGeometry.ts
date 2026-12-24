@@ -26,6 +26,9 @@ export interface Street {
   zebra: readonly number[];
 }
 
+/** When the roads and all that is flat are drawn: before the vehicles, whose patches darken them. */
+export const ROAD_ORDER = -0.35;
+
 /** Painted in this order, all at one height. */
 const FLAT = { paving: '#55534E', green: '#4A6340', road: '#3C3D40', busway: '#8B8A84', water: '#4F7486' } as const;
 const WALL = new Color('#9C9D9E');
