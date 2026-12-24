@@ -9,9 +9,12 @@ const ASK_MS = 500;
 export const phone = typeof window.matchMedia === 'function' && window.matchMedia('(width < 600px), (pointer: coarse) and (height < 600px)').matches;
 
 export const config = readConfig(import.meta.env as Record<string, string | undefined>, window.location.search);
-export const files = createStationFiles(config.assetsBaseUrl, phone && !config.capture);
-// The texture decoder too: the browser keeps it, and three asks for the same address later.
-void fetch(basisUrl).then((r) => r.arrayBuffer()).catch(() => undefined);
+/** Null when the 3D view shows as text (public/head.js): then nothing of it is asked for. */
+export const files = document.documentElement.dataset['view'] === 'text' && !config.capture ? null : createStationFiles(config.assetsBaseUrl, phone && !config.capture);
+if (files) {
+  // The texture decoder too: the browser keeps it, and three asks for the same address later.
+  void fetch(basisUrl).then((r) => r.arrayBuffer()).catch(() => undefined);
 
-// Starting React and WebGL holds the page for a second and more on a phone. The requests go out before that, so the files come meanwhile.
-await Promise.race([files.asked, new Promise((resolve) => setTimeout(resolve, ASK_MS))]);
+  // Starting React and WebGL holds the page for a second and more on a phone. The requests go out before that, so the files come meanwhile.
+  await Promise.race([files.asked, new Promise((resolve) => setTimeout(resolve, ASK_MS))]);
+}

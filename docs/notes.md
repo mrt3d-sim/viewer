@@ -194,7 +194,25 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   English".
 - Disclaimer (NFR-10): one line in the active language in a 32 px bar on the bottom edge, on every view, on the loading
   screen and below the phone bottom sheet; below 600 px it uses Archivo condensed (`wdth` 75), so it stays one line down
-  to 360 px wide.
+  to 360 px wide. With larger text, and below 360 px, it takes a second line instead of being cut.
+
+## Accessibility
+
+- The panel "Aksesibilitas" (`src/a11y/A11yMenu.tsx`) sets seven keys of the cookie `mrt3d_prefs`, for all apps. `public/head.js` turns each
+  into an attribute of `<html>` before first paint, for contrast and motion also when the system asks; `src/styles/a11y.css` is the copy of
+  `../platform/design/a11y.css`. In a browser without cookies a choice holds until the page is loaded again.
+- `src/a11y/motion.ts` is the one place that knows about less motion: the system setting or `data-motion="less"`.
+- Larger text: the block at the end of `src/styles/app.css`, all of it under `:root[data-text]`, so the normal size stays as it was. Checked from
+  320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the chart in the sheet waits until the sheet is pulled up.
+- The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
+  update a second, no live region.
+- "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
+  (preloaded by index.html) and the app's own bundle still load. "Tampilkan 3D" loads the page again. When the 3D view fails, its message
+  offers the same text.
+- Announcements (`src/text/whatToSay.ts`): one polite live region, at most one message in 10 s, faults before trains, of the trains the newest event.
+  Silent on the loading screen and during the tour; from 10x on only faults. What is there at the start or after a jump of the clock is no news. The
+  toasts are no live regions, so nothing is said twice.
+- Load in words: below 10 % almost empty, below 50 % light, below 85 % busy, else full (`assumption`).
 
 ## Capture
 

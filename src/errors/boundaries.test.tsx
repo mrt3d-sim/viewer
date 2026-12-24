@@ -82,6 +82,19 @@ describe('SceneBoundary', () => {
     expect(tagged(errorSpy)).toBe(1);
   });
 
+  it('offers the station in words', () => {
+    const sharePref = vi.fn();
+    vi.stubGlobal('sharePref', sharePref);
+    render(
+      <Shell>
+        <Boom />
+      </Shell>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: id['error.scene.text'] }));
+    expect(sharePref).toHaveBeenCalledWith('view', 'text');
+    vi.unstubAllGlobals();
+  });
+
   it('fallback follows the language toggle', () => {
     render(
       <Shell>

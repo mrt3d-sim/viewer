@@ -141,8 +141,23 @@ export function Popup({ target }: { target: SelectionTarget }) {
   const selection = useSelectionStore();
   const key = targetKey(target);
   const model = useMemo(() => (snapshot ? modelFor(snapshot, target) : null), [snapshot, target]);
-  const register = useCallback((el: HTMLDivElement | null) => registerPopupElement(key, el), [key]);
+  const anchor = useRef<HTMLDivElement>(null);
+  const register = useCallback(
+    (el: HTMLDivElement | null) => {
+      anchor.current = el;
+      registerPopupElement(key, el);
+    },
+    [key],
+  );
   const onClose = useCallback(() => selection.dispatch({ type: 'close', key }), [selection, key]);
+  // Closed from within, by its button or Esc: the focus goes back to where it was when the popup opened.
+  useLayoutEffect(() => {
+    const from = document.activeElement;
+    const el = anchor.current;
+    return () => {
+      if (el?.contains(document.activeElement) && from instanceof HTMLElement) from.focus({ preventScroll: true });
+    };
+  }, []);
   if (!model) return null;
   return (
     <div className="popup-anchor" ref={register} data-target={key}>

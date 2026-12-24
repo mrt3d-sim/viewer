@@ -184,6 +184,38 @@ test.describe('1280x800', () => {
     await expect(page.locator('.clock-sim')).toHaveText('09.00.00 WIB');
   });
 
+  test('as text only the recording runs too, and a train is announced', async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'mrt3d_prefs', value: 'view=text', url: baseURL! }]);
+    await serve(page, NOON);
+    await gotoViewer(page);
+    await expect(page.locator('.mode-label:visible')).toHaveText(RECORDING);
+    const seen = toSeconds((await page.locator('.clock-sim .num').innerText()).replaceAll('.', ':'));
+    await expect.poll(async () => toSeconds((await page.locator('.clock-sim .num').innerText()).replaceAll('.', ':')) - seen, { message: 'the clock runs' }).toBeGreaterThanOrEqual(3);
+    // TS-15 leaves at 07:24:10; a link to 07:24:00 saves the wait.
+    await gotoViewer(page, { replay: Math.round(Date.now() / 1000) - 29 * 60 });
+    await expect(page.locator('.announcer')).toContainText('Kereta TS-15 berangkat dari jalur 2.', { timeout: 30_000 });
+    await expect(page.locator('canvas')).toHaveCount(0);
+  });
+
+  test('640 px, a laptop at 200 %: the header keeps one row and every button, with the longest label', async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 640, height: 400 });
+    await serve(page, NOON);
+    for (const lang of ['id', 'en'] as const) {
+      await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
+      await gotoViewer(page);
+      await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)['mode.peak']!);
+      for (const size of ['', 'large', 'larger']) {
+        await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
+        const header = await page.evaluate(() => ({
+          height: document.querySelector('.header')!.getBoundingClientRect().height,
+          right: Math.max(...Array.from(document.querySelectorAll('.header :is(a, button)'), (el) => el.getBoundingClientRect().right)),
+        }));
+        expect.soft(header.height, `${lang}, ${size || 'normal'}`).toBeLessThan(60);
+        expect.soft(header.right, `${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(640);
+      }
+    }
+  });
+
   test('a demo at midday stays live', async ({ page }) => {
     await open(page, real({ sim_time: '12:00:00' }, { mode: 'simulated', multiplier: 10 }));
     await expect(page.locator('.mode-label:visible')).toHaveText('Simulasi 10×');

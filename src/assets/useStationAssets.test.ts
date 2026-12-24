@@ -1,6 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { act, renderHook } from '@testing-library/react';
+import { Group } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ASSET_IDS, CROWD_IDS, LATE_IDS, parseManifest } from './manifest';
-import { lateUrls } from './useStationAssets';
+import { createStationFiles } from './stationFiles';
+import { lateUrls, useStationAssets } from './useStationAssets';
+
+const { three } = vi.hoisted(() => ({ three: { gl: { initTexture: () => undefined }, get: () => ({ camera: { position: { x: 0, y: 0, z: 0 } }, scene: { environment: null } }) } }));
+vi.mock('@react-three/fiber', () => ({ useThree: (select: (s: unknown) => unknown) => select(three) }));
+vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: new Group() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
+vi.mock('../scene/warmUp', () => ({ prepare: async () => undefined }));
+vi.mock('./anchors', () => ({ readAnchors: () => ({}) }));
 
 const raw = {
   schemaVersion: 1,
@@ -20,5 +29,40 @@ describe('lateUrls', () => {
 
   it('has no LOD 0 on a phone', () => {
     expect(names(true)).toEqual([...far, 'l.ktx2', ...LATE_IDS.map((id) => `${id}.lod1.glb`)]);
+  });
+});
+
+describe('useStationAssets', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks for no further file once the text has taken the place of the 3D view', async () => {
+    const asked: string[] = [];
+    const answers: (() => void)[] = [];
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (url.endsWith('manifest.json')) return Promise.resolve(new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json' } }));
+      asked.push(url);
+      return new Promise((resolve, reject) => {
+        answers.push(() => resolve(new Response(new Uint8Array([1]))));
+        init?.signal?.addEventListener('abort', () => reject(new Error('given up')));
+      });
+    });
+    const answerAll = () =>
+      act(async () => {
+        for (const answer of answers.splice(0)) answer();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+
+    const files = createStationFiles('/a', false);
+    const loading = { until: 'first', onStep: () => undefined, opened: Promise.resolve(), retry: { current: () => undefined } } as const;
+    const { result, unmount } = renderHook(() => useStationAssets(files, loading));
+    await answerAll();
+    await answerAll();
+    expect(result.current.status, 'the first view stands').toBe('ready');
+    const before = asked.length;
+    expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
+    unmount();
+    files.stop();
+    for (let i = 0; i < 5; i++) await answerAll();
+    expect(asked.slice(before)).toEqual([]);
   });
 });

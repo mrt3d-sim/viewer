@@ -453,7 +453,7 @@ input {
   border: 2px solid var(--surface);
   border-radius: 9px;
   background: var(--crit-signal);
-  color: #fff;
+  color: var(--surface);
   font-size: 11px;
   line-height: 14px;
   font-weight: 700;
@@ -1313,6 +1313,121 @@ kbd {
   font-size: var(--text-xs);
   line-height: 16px;
   font-weight: 600;
+}
+
+/* ---------- text view: the station in words instead of the 3D view, between the header and the disclaimer ---------- */
+.text-view {
+  position: absolute;
+  inset: var(--hud-top-h, 52px) 0 var(--disclaimer-h, 32px);
+  box-sizing: border-box;
+  padding: var(--space-4);
+  overflow-y: auto;
+  background: var(--page);
+}
+
+.text-view > * {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.text-view :is(h1, h2) {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.text-view h1 {
+  margin-top: 0;
+  font-size: var(--text-lg);
+}
+
+.text-view :is(p, ul) {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.text-view ul {
+  padding-left: var(--space-5);
+}
+
+.text-view li + li {
+  margin-top: var(--space-1);
+}
+
+.text-view .btn-small[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.text-view .replay-bar {
+  position: static;
+  margin-bottom: var(--space-4);
+}
+
+.error-panel-text {
+  height: 36px;
+  margin-left: var(--space-2);
+}
+
+/* ---------- accessibility panel: the switches and the row of buttons are those of the help sheet ---------- */
+.menu.a11y-menu {
+  width: 320px;
+  max-width: calc(100vw - 2 * var(--space-3));
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+  padding: var(--space-3) var(--space-4) var(--space-3);
+  overflow-y: auto;
+  cursor: auto;
+}
+
+.a11y-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.a11y-sizes > legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.a11y-sizes > label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  cursor: pointer;
+}
+
+.a11y-sizes input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.shortcut-switch[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.a11y-menu .menu-hint {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  border-top: 0;
+}
+
+.a11y-menu .help-actions {
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: 0;
+}
+
+.a11y-menu .help-actions > a {
+  color: inherit;
 }
 
 /* ---------- recording or real time: one bar at the top of the scene, everything else there goes under it ---------- */
@@ -2659,12 +2774,6 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-@keyframes popup-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
 .popup-header {
   display: flex;
   align-items: center;
@@ -2880,6 +2989,8 @@ html[data-tour='6'] .cam-views {
     width: min(300px, calc(100vw - 2 * var(--space-3)));
     box-sizing: border-box;
     padding: var(--space-2);
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+    overflow-y: auto;
     display: grid;
     gap: var(--space-1);
     border: var(--hairline) solid var(--grid);
@@ -2923,6 +3034,10 @@ html[data-tour='6'] .cam-views {
     margin-top: var(--space-1);
     width: auto;
     box-shadow: none;
+  }
+
+  .header-tools .a11y-menu {
+    max-height: none;
   }
 }
 
@@ -3204,15 +3319,203 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .popup-card,
-  .toast {
-    animation: popup-fade-in var(--dur-slow) linear;
+/* What a movement shows, standing still. The attribute is there too when the system asks for it (public/head.js). */
+:root[data-motion='less'] .panel-row[data-flash='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+:root[data-motion='less'] .popup-row dd[data-changed='true'] {
+  animation: none;
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 3px;
+}
+
+/* The strong focus ring goes inside where the edge of the window or of a scrolling box would cut it off. */
+:is(.panel-body, .panel-row, .sheet-handle, .header-toggle, .world-credit a) {
+  --focus-offset: -4px;
+}
+
+/*
+ * Larger text (VIEW-24). The type scale grows with the root element (a11y.css); here lines and boxes with a fixed height let go of it,
+ * and rows that were one line may take two. The heights of header, bar and disclaimer are measured, so the scene's other parts follow.
+ */
+:root[data-text] body * {
+  line-height: 1.35;
+}
+
+:root[data-text] :is(.header, .disclaimer-bar) {
+  height: auto;
+}
+
+:root[data-text] .header {
+  min-height: 52px;
+  flex-wrap: wrap;
+}
+
+:root[data-text] :is(.panel-tabs, .strip-head, .tour-buttons, .replay-bar) {
+  flex-wrap: wrap;
+}
+
+:root[data-text] .header-control {
+  line-height: 1.2;
+}
+
+:root[data-text] :is(.status-badge, kbd) {
+  height: auto;
+}
+
+/* Two key figures beside each other, and train numbers in one piece. */
+:root[data-text] .panel-body .kpis {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-text] .panel-body .kpi:nth-child(3) {
+  margin-top: var(--space-3);
+  padding-left: 0;
+  border-left: 0;
+}
+
+:root[data-text] .next-row {
+  grid-template-columns: 3.8em 1fr auto;
+}
+
+:root[data-text] .train-row {
+  grid-template-columns: 16px 3.8em 1fr auto 16px;
+}
+
+:root[data-text] .btn-small {
+  height: auto;
+  min-height: 36px;
+}
+
+:root[data-text] .tour-buttons > .btn-small {
+  min-height: var(--target-min);
+}
+
+:root[data-text] .world-credit a {
+  padding: var(--space-1);
+}
+
+@media (width < 900px) {
+  :root[data-text] .clock-sim > .num {
+    font-size: var(--text-md);
+  }
+}
+
+/* As beside the retry button: the row of tools needs the room. */
+@media (width < 720px) {
+  :root[data-text] .station-chip {
+    display: none;
+  }
+}
+
+@media (pointer: coarse), (width < 600px) {
+  .help-actions > .btn-small,
+  .shortcut-head > .sheet-close {
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+  }
+}
+
+/* Five tools and a long mode label ("Rekaman jam sibuk") in 600 px, a laptop at 200 %: closer together, and a second row before anything leaves the window. */
+@media (600px <= width < 760px) {
+  .header {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
   }
 
-  .popup-row dd[data-changed='true'] {
-    animation: none;
-    text-decoration: underline 2px var(--accent);
-    text-underline-offset: 3px;
+  .header:has([data-mode='peak']) .station-chip,
+  .header .mode-chip > svg {
+    display: none;
+  }
+
+  .header-tools {
+    gap: var(--space-1);
+  }
+
+  .header .mode-chip {
+    padding-inline: var(--space-2);
+  }
+
+  .header .mode-label {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+}
+
+@media (pointer: coarse), (width < 600px) {
+  :root[data-text] .btn-small {
+    min-height: var(--target-min);
+  }
+}
+
+@media (width >= 600px) and (height >= 510px) {
+  :root[data-text]:has(.world-credit) {
+    --credit-h: calc(2rem + var(--space-2));
+  }
+}
+
+/* A notice and the map credit do not fit beside each other any more. */
+@media (600px <= width < 900px) and (height >= 510px) {
+  :root[data-text]:has(:is(.placeholder-chip, .late-chip)):has(.world-credit) {
+    --credit-h: calc(4.5rem + var(--space-2));
+  }
+
+  :root[data-text]:has(:is(.placeholder-chip, .late-chip)) .world-credit {
+    margin-bottom: 2.5rem;
+  }
+}
+
+/* The map credit stands at the end of the disclaimer bar, which leaves it room. */
+@media (width >= 600px) and (height < 510px) {
+  :root[data-text]:has(.world-credit) .disclaimer-bar {
+    padding-right: 9rem;
+  }
+}
+
+:root[data-text] .disclaimer-bar {
+  min-height: 32px;
+  padding-block: var(--space-1);
+  white-space: normal;
+}
+
+/* The disclaimer is one line from 360 px on. */
+@media (width < 360px) {
+  .disclaimer-bar {
+    height: auto;
+    min-height: 32px;
+    padding-block: var(--space-1);
+    white-space: normal;
+  }
+}
+
+@media (width < 600px) {
+  :root[data-text] .sheet-kpis .status-badge {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+
+  :root[data-text] .views-grid {
+    grid-template-columns: 1fr;
+  }
+
+  :root[data-text] :is(.views-letters, .shortcut-list > div) {
+    flex-wrap: wrap;
+  }
+}
+
+/* The sheet must leave the camera's tools free: on a low phone its chart waits until the sheet is pulled up. */
+@media (width < 600px) and (height < 700px) {
+  :root[data-text] .bottom-sheet[data-snap='peek'] .occupancy-strip {
+    display: none;
+  }
+}
+
+/* Under the floor switch there is no room for a notice: it stands beside it. */
+@media (width >= 600px) and ((height < 540px) or ((pointer: coarse) and (height < 645px))) {
+  :root[data-text] :is(.placeholder-chip, .late-chip) {
+    left: calc(var(--space-3) + var(--rail-w) + var(--space-3));
   }
 }

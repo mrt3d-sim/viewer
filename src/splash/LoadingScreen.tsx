@@ -1,7 +1,7 @@
 import { DotLottieReact, type DotLottie } from '@lottiefiles/dotlottie-react';
 import { useEffect, useRef, useState } from 'react';
 import type { LoadStep } from '../assets/useStationAssets';
-import { ErrorPanel } from '../errors/ErrorPanel';
+import { AsText, ErrorPanel } from '../errors/ErrorPanel';
 import { DisclaimerBar } from '../hud/DisclaimerBar';
 import { useI18n } from '../i18n/I18nProvider';
 import { useTheme } from '../theme/theme';
@@ -81,7 +81,9 @@ export function LoadingScreen({ step, progress, ready, failed, reducedMotion, on
     <div className="splash" role="region" aria-label={t('splash.loading')} aria-busy={!failed} data-leaving={ready || undefined}>
       <div className="splash-stage">
         {failed ? (
-          <ErrorPanel titleKey="error.load.title" bodyKey="error.load.body" onRetry={onRetry} />
+          <ErrorPanel titleKey="error.load.title" bodyKey="error.load.body" onRetry={onRetry}>
+            <AsText />
+          </ErrorPanel>
         ) : (
           <>
             <div className="splash-player" aria-hidden="true">

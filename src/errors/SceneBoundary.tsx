@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ErrorBoundary } from './ErrorBoundary';
-import { ErrorPanel } from './ErrorPanel';
+import { AsText, ErrorPanel } from './ErrorPanel';
 import { logError } from './logError';
 
 interface Props {
@@ -41,7 +41,9 @@ export function SceneBoundary({ children, onFail }: Props) {
 
   const fallback = (
     <div className="scene-fallback">
-      <ErrorPanel titleKey="error.scene.title" bodyKey="error.scene.body" />
+      <ErrorPanel titleKey="error.scene.title" bodyKey="error.scene.body">
+        <AsText />
+      </ErrorPanel>
     </div>
   );
 
