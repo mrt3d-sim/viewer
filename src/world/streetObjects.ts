@@ -136,7 +136,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   const trees = tuples(street.trees, 2);
   const [near, far] = [trees.filter(byEntrance), trees.filter((t) => !byEntrance(t))];
 
-  const planted: { at: P3; color: string }[] = [
+  const planted: { at: P3; color: string; size?: number }[] = [
     ...islandPlants(),
     ...flowers(),
   ];
@@ -153,7 +153,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     () => instanced('trees-far', roundTree(light ? 80 : 150), material, stand(far, 0.8, 1.25), shade),
     // Higher than the roof of the bus station.
     () => instanced('palms', palm(), material, stand(tuples(street.palms, 2), 1.35, 1.6)),
-    () => instanced('bushes', bush(light ? 16 : 36), material, planted.map(({ at: [x, y, z] }, i) => placing(x, y, z, i * 137, 0.85 + rand() * 0.35)), (i) => tints[i]!),
+    () => instanced('bushes', bush(light ? 16 : 36), material, planted.map(({ at: [x, y, z], size = 1 }, i) => placing(x, y, z, i * 137, size * (0.85 + rand() * 0.35))), (i) => tints[i]!),
   ]) {
     await nextFrame();
     solids.push(next());

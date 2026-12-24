@@ -37,7 +37,7 @@ const ASPHALT = '#3C3D40';
 const CONCRETE = '#8B8A84';
 const CYCLE = '#2F6F4A';
 const PAVING = '#55534E';
-const MEDIAN = '#7D7B74';
+const MEDIAN = '#69665F';
 const SOIL = '#4F4A3E';
 const PAINT = '#DEDCD2';
 const TACTILE = '#E3BC55';
@@ -118,7 +118,8 @@ export function thamrinFlats(): Flat[] {
     const edge = side < 0 ? WALKS[0] : WALKS[1];
     for (const [a, b] of [[south, south + RAMP_M], [south + RAMP_M, north - RAMP_M], [north - RAMP_M, north]] as const) {
       const line = [...pieces(a, b).map(([x]) => x), b].map((x) => new Vector2(x, -kerbs(0.3)(x)));
-      const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] * side > 0 && z[1] * side > 0).map(box);
+      // Cut off at the edge of the pavement: a hole that crosses its outline spoils the triangles of the whole piece.
+      const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] * side > 0 && z[1] * side > 0).map(({ x, z }) => box({ x, z: [Math.max(z[0], WALKS[0]), Math.min(z[1], WALKS[1])] }));
       out.push({ color: PAVING, y: pavementY, rings: [[...line, new Vector2(b, -edge), new Vector2(a, -edge)], ...holes] });
     }
     out.push(...strip(south, north, kerbs(0), kerbs(0.3), STONE, pavementY));
@@ -226,16 +227,6 @@ const HEDGES: readonly { side: Side; x: readonly [number, number] }[] = [
   { side: 1, x: [-246, -148] },
 ];
 
-/** The floor of Entrance A round its stairs. In the station model it is the roof of the whole passage, which reaches into the lanes of this road. */
-function floorOfA(s: Solid): void {
-  const [x0, x1] = WELLS[0]!.x;
-  const [z0, z1] = WELLS[0]!.z;
-  const { x: [south], z: [west, east] } = PASSAGES.A[1]!;
-  for (const [a, b, c, d] of [[south, x0, west, east], [x1, x1 + 0.45, west, east], [x0, x1, west, z0], [x0, x1, z1, east]] as const) {
-    s.block([[a, ENTRANCE_Y, d], [b, ENTRANCE_Y, d], [b, ENTRANCE_Y, c], [a, ENTRANCE_Y, c]], -0.05, '#85837B');
-  }
-}
-
 /** The stone hut without windows in the hedge, north of Entrance C. */
 const HUT = { x: [-106, -99], z: [-1.75, 0.95], high: 4 } as const;
 
@@ -259,26 +250,29 @@ export function thamrinSolids(s: Solid): void {
     const [near, far] = [side < 0 ? WALKS[0] : WALKS[1], (side < 0 ? WALKS[0] : WALKS[1]) + side * 1.1];
     hedge(s, a, b, () => Math.min(near, far), () => Math.max(near, far), 0, 1.5);
   }
-  floorOfA(s);
   const { x, z, high } = HUT;
   s.box([x[0], MEDIAN_Y, z[0]], [x[1], MEDIAN_Y + high - 0.25, z[1]], '#8B8983')
     .box([x[0] - 0.15, MEDIAN_Y + high - 0.25, z[0] - 0.15], [x[1] + 0.15, MEDIAN_Y + high, z[1] + 0.15], '#A3A19A')
     .box([x[0] + 2.6, MEDIAN_Y, z[1]], [x[0] + 4.4, MEDIAN_Y + 2.3, z[1] + 0.03], '#5E6469');
 }
 
-/** Low plants on the island south of the bus station: where each stands, and its colour. */
-export function islandPlants(): { at: P3; color: string }[] {
+/** From one plant of the island to the next, and how much larger than a flower of the pond they are. */
+const PLANT_M = 1.4;
+const PLANT_SIZE = 1.35;
+
+/** Low plants on the island south of the bus station: where each stands, its colour and its size. */
+export function islandPlants(): { at: P3; color: string; size: number }[] {
   const colors = ['#7E8F73', '#6B2F38', '#8B9A45'] as const;
-  const out: { at: P3; color: string }[] = [];
+  const out: { at: P3; color: string; size: number }[] = [];
   const line = [...ISLAND, [ROAD.x[0], medianAt(1, ROAD.x[0])], [ROAD.x[0], medianAt(-1, ROAD.x[0])]] as const;
-  for (let x = -323; x < ROAD.x[0]; x += 1.05) {
+  for (let x = -323; x < ROAD.x[0]; x += PLANT_M) {
     // The two edges of the island at this x; it has no more, its corners go round.
     const edges = line.flatMap(([ax, az], i) => {
       const [bx, bz] = line[(i + 1) % line.length]!;
       return ax > x !== bx > x ? [az + ((bz - az) * (x - ax)) / (bx - ax)] : [];
     });
     const [west, east] = [Math.min(...edges) + 0.7, Math.max(...edges) - 0.7];
-    for (let z = west; z <= east; z += 1.05) out.push({ at: [x, medianY(x), z], color: colors[x < -316 ? 0 : z < -0.4 ? 1 : 2]! });
+    for (let z = west; z <= east; z += PLANT_M) out.push({ at: [x, medianY(x), z], color: colors[x < -316 ? 0 : z < -0.4 ? 1 : 2]!, size: PLANT_SIZE });
   }
   return out;
 }
