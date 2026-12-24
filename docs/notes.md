@@ -86,20 +86,25 @@ with faint floors, as before.
 
 ## The streets round the station
 
-Roads, pavements and plain blocks from OpenStreetMap round the modelled street, and what stands there: the round pond with its
-fountain, trees, lamps, crossings (the one by Entrance A with lights), three bus stops (`src/world/`). No names, no monument, no facades. They bring one
+Roads, pavements and plain blocks from OpenStreetMap round the station, the street over it at its true width with a bus lane a direction,
+and what stands there: the round pond with its fountain, trees, lamps, crossings (the one by Entrance A with lights), bus stops (`src/world/`). No names, no monument, no facades. They bring one
 more view into the Views menu, "Bundaran". `?world=0` leaves them out: then nothing of it is requested.
 
-- Data: `src/world/street.json`, 29 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
+- Data: `src/world/street.json`, 32 kB (13 kB gzip); source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
   those of the station: +x north, +z east.
 - `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes
   are made one piece a frame, so that the opening flight does not stop for them, and fade in when their shaders are ready (reduced motion: they appear).
   If the chunk does not come or a shape cannot be made, the page is as with `?world=0`, also without that view. The console says why, the page does not.
-- Shown whenever the street is (`getShellView() === 'street'`): at entrances A, B and C and on the floor "Jalan". Never indoors, on another
-  floor or in the cutaway.
+- Shown whenever the outdoors is (`outdoorsActive()`): on the floor "Jalan", in the street views, and on the stairs and in the passages of the
+  entrances, from where people look up at it. Never in the hall, on another floor or in the cutaway.
+- The street over the station (`thamrin.ts`) is made in code, not from the data, because it has heights. All its measures come from one table
+  (`SECTIONS`: medians and kerbs along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
+  `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for the time before the
+  streets are there: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
-- Two draws: `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, water, white paint, at one
-  height, so nothing can flicker. Only the crossing by Entrance A lies higher, on the modelled road; there the polygon offset does that job.
+- Two draws: `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
+  paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can
+  flicker. It is drawn after what stands on it: whatever reaches under the ground would show through it otherwise.
   `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a

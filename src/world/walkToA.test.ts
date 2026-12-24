@@ -1,9 +1,10 @@
-import { InstancedMesh, Mesh, MeshStandardMaterial, Raycaster, Vector2, Vector3, type Intersection } from 'three';
+import { Box3, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Triangle, Vector2, Vector3, type Group, type Intersection } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
-import { ENTRANCES, grow, inRect, PASSAGES, type Rect } from '../scene/layout';
+import { ENTRANCES, grow, inRect, PASSAGES, WELLS, type EntranceLetter, type Rect } from '../scene/layout';
 import street from './street.json';
-import { createStreetObjects, groundAt } from './streetObjects';
+import { createStreetObjects } from './streetObjects';
+import { CROSSING, groundAt, kerbAt, ROAD, STOPS } from './thamrin';
 
 /** The tactile strip before the lower step lies this far before the house; the handrails of the steps begin behind it. */
 const FIRST_STEP_M = 1.6;
@@ -45,10 +46,25 @@ function walk(house: Rect, from: Vector2, standing: Rect[]): { way: Vector2[]; m
 const pairs = (flat: readonly number[], size: number): Rect[] =>
   Array.from({ length: flat.length / size }, (_, i) => grow({ x: [flat[i * size]! / 10, flat[i * size]! / 10], z: [flat[i * size + 1]! / 10, flat[i * size + 1]! / 10] }, 0.2));
 
+/** What a figure would run into on the straight way between two places. */
+function inTheWay(group: Group, from: Vector2, to: Vector2): string[] {
+  const along = to.clone().sub(from).normalize();
+  return [0.3, 1, 1.7].flatMap((up) => {
+    const ray = new Raycaster(new Vector3(from.x, groundAt(from.x, from.y) + up, from.y), new Vector3(along.x, 0, along.y), 0, from.distanceTo(to));
+    const hits: Intersection[] = [];
+    for (const mesh of group.children as Mesh[]) {
+      if (!(mesh.material instanceof MeshStandardMaterial)) continue;
+      (mesh instanceof InstancedMesh ? InstancedMesh : Mesh).prototype.raycast.call(mesh as InstancedMesh, ray, hits);
+    }
+    return hits.map((h) => `${h.object.name} ${h.point.toArray().map((v) => v.toFixed(1)).join(' ')}`);
+  });
+}
+
+const { group } = await createStreetObjects(street, true);
+
 /** Before batch A7.2: 52.1 m and three turns, round the house and back. Since then one turn, and 19.0 m with the road at its true width (22.3 m from the kerb of the narrow road before it). */
 describe('the walk from the crossing to Entrance A', () => {
-  const [x, z, , length] = street.zebra as unknown as [number, number, number, number];
-  const kerb = new Vector2(x / 10, (z - length / 2) / 10);
+  const kerb = new Vector2(CROSSING.x, kerbAt(-1, CROSSING.x));
   const house = PASSAGES.A[1]!;
   const standing = [...pairs(street.trees, 2), ...pairs(street.palms, 2), ...pairs(street.lanterns, 2), ...pairs(street.lamps, 3)].filter((r) => Math.hypot(r.x[0] - kerb.x, r.z[0] - kerb.y) < 80);
 
@@ -59,25 +75,64 @@ describe('the walk from the crossing to Entrance A', () => {
     expect(turns).toBe(1);
   });
 
-  it('has nothing standing in it', async () => {
-    const { group, dispose } = await createStreetObjects(street, true);
+  it('has nothing standing in it', () => {
     const { way } = walk(house, kerb, standing);
     way.slice(1).forEach((to, i) => {
       const from = way[i]!;
       const along = to.clone().sub(from).normalize();
+      const across = new Vector2(-along.y, along.x);
       for (const side of [-FIGURE_RADIUS, 0, FIGURE_RADIUS]) {
-        for (const up of [0.3, 1, 1.7]) {
-          const [px, pz] = [from.x + along.x * 0.5 - along.y * side, from.y + along.y * 0.5 + along.x * side];
-          const ray = new Raycaster(new Vector3(px, groundAt(px, pz) + up, pz), new Vector3(along.x, 0, along.y), 0, from.distanceTo(to) - 0.5);
-          const hits: Intersection[] = [];
-          for (const mesh of group.children as Mesh[]) {
-            if (!(mesh.material instanceof MeshStandardMaterial)) continue;
-            (mesh instanceof InstancedMesh ? InstancedMesh : Mesh).prototype.raycast.call(mesh as InstancedMesh, ray, hits);
-          }
-          expect(hits.map((h) => `${h.object.name} ${h.point.toArray().map((v) => v.toFixed(1)).join(' ')}`)).toEqual([]);
-        }
+        const beside = across.clone().multiplyScalar(side);
+        expect(inTheWay(group, from.clone().addScaledVector(along, 0.5).add(beside), to.clone().add(beside))).toEqual([]);
       }
     });
-    dispose();
   });
+});
+
+/** The ground before the steps, as wide as they are: how far people walk straight in. */
+const APPROACH_M = 4;
+
+/** What of the street reaches into a box. */
+function standingIn(group: Group, box: Box3): string[] {
+  const centre = box.getCenter(new Vector3());
+  const [place, foot, face] = [new Matrix4(), new Vector3(), new Triangle()];
+  const reaches = (mesh: Mesh): boolean => {
+    const { index, attributes: { position } } = mesh.geometry;
+    for (let i = 0; i < index!.count; i += 3) {
+      [face.a, face.b, face.c].forEach((corner, k) => corner.fromBufferAttribute(position!, index!.getX(i + k)).applyMatrix4(place));
+      if (box.intersectsTriangle(face)) return true;
+    }
+    return false;
+  };
+  return (group.children as Mesh[]).flatMap((mesh) => {
+    if (!(mesh.material instanceof MeshStandardMaterial)) return [];
+    if (!(mesh instanceof InstancedMesh)) return reaches((place.identity(), mesh)) ? ['the one mesh'] : [];
+    return Array.from({ length: mesh.count }, (_, i) => {
+      mesh.getMatrixAt(i, place);
+      foot.setFromMatrixPosition(place);
+      return foot.distanceTo(centre) < 15 && reaches(mesh) ? `${mesh.name} ${foot.x.toFixed(1)} ${foot.z.toFixed(1)}` : '';
+    }).filter(Boolean);
+  });
+}
+
+it('nothing stands before the steps of any entrance', () => {
+  const found = Object.entries(ENTRANCES).flatMap(([id, { rotationDeg }]) => {
+    const out = new Vector2(1, 0).rotateAround(new Vector2(), (-rotationDeg * Math.PI) / 180).round();
+    const houses = PASSAGES[id.slice(-1) as EntranceLetter].filter((house) => WELLS.some((well) => inRect(house, (well.x[0] + well.x[1]) / 2, (well.z[0] + well.z[1]) / 2)));
+    return houses.map(({ x, z }) => {
+      const reach = [FIRST_STEP_M, FIRST_STEP_M + APPROACH_M] as const;
+      const [xs, zs] = out.x ? [reach.map((m) => x[out.x > 0 ? 1 : 0] + out.x * m), z] : [x, reach.map((m) => z[out.y > 0 ? 1 : 0] + out.y * m)];
+      const y = groundAt((xs[0]! + xs[1]!) / 2, (zs[0]! + zs[1]!) / 2);
+      return [id, ...standingIn(group, new Box3().setFromPoints([0, 1].map((i) => new Vector3(xs[i], y + (i ? 2 : 0.2), zs[i]))))];
+    });
+  });
+  // Entrance B has two.
+  expect(found).toEqual([['ENT-A'], ['ENT-B'], ['ENT-B'], ['ENT-C'], ['ENT-D'], ['ENT-E'], ['ENT-F']]);
+});
+
+it('the crossing is free from kerb to kerb, and so is the way from the side stops to a bus', () => {
+  const [west, east] = [kerbAt(-1, CROSSING.x), kerbAt(1, CROSSING.x)];
+  const ways = { crossing: [[CROSSING.x, 2.6], [west, east]], 'west stop': [[STOPS[0], 3.2], [west, west + 3]], 'east stop': [[STOPS[1], 3.2], [east - 3, east]] } as const;
+  const found = Object.entries(ways).map(([name, [[x, half], [from, to]]]) => [name, ...standingIn(group, new Box3(new Vector3(x - half, ROAD.y + 0.2, from), new Vector3(x + half, ROAD.y + 2, to)))]);
+  expect(found).toEqual([['crossing'], ['west stop'], ['east stop']]);
 });

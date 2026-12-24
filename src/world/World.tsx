@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Group } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
-import { getShellView } from '../scene/cutaway';
+import { outdoorsActive } from '../scene/cutaway';
 import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
@@ -76,7 +76,7 @@ async function build(light: boolean) {
   const blocks = blockGeometry(street, groundFade);
   await nextFrame();
   const objects = await createStreetObjects(street, light);
-  // At one height the later shape wins, so none can flicker. The paint of the crossing lies on the modelled road: there the offset lifts it.
+  // At one height the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in.
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
   return {
@@ -99,18 +99,22 @@ async function build(light: boolean) {
   };
 }
 
+/** Of the station model: what stands in for the street as long as the streets are not there. */
+const STAND_INS = ['SHELL-road', 'SHELL-pavement'] as const;
+
 /** The water stands still where people ask for less motion: a moment of it, not an empty basin. */
 const STILL_S = 4;
 
 /**
  * The streets round the station (none with `?world=0`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
- * only with the street, so never in a room, in the cutaway or on another floor. `light`: for a phone.
+ * with the street of the model: outside, and on the stairs and in the passages, from where people look up at it. Never in the hall, in the
+ * cutaway or on another floor. `light`: for a phone.
  */
 export function World({ light, onShow, onMissing }: { light: boolean; onShow(shown: boolean): void; onMissing(): void }) {
   const get = useThree((s) => s.get);
   const store = useStationStore();
   const group = useRef<Group>(null);
-  const state = useRef({ ready: false, shown: false, since: 0, opacity: 0 });
+  const state = useRef({ ready: false, shown: false, whole: false, since: 0, opacity: 0 });
   const reduced = useReducedMotion();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
 
@@ -146,17 +150,31 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
     };
   }, [get, parts]);
 
-  const show = useEffectEvent(onShow);
-  useEffect(() => () => show(false), []);
+  /** The streets show whole, so nothing of the model may show through them. */
+  const setWhole = (whole: boolean): void => {
+    if (whole === state.current.whole) return;
+    state.current.whole = whole;
+    for (const name of STAND_INS) {
+      const part = get().scene.getObjectByName(name);
+      if (part) part.visible = !whole;
+    }
+  };
+
+  const away = useEffectEvent(() => {
+    setWhole(false);
+    onShow(false);
+  });
+  useEffect(() => away, []);
 
   useFrame(() => {
     const s = state.current;
-    const shown = parts !== null && s.ready && getShellView() === 'street';
+    const shown = parts !== null && s.ready && outdoorsActive();
     if (shown !== s.shown) {
       s.shown = shown;
       group.current!.visible = shown;
       onShow(shown);
     }
+    setWhole(shown && s.opacity === 1);
     if (!shown) return;
     const now = performance.now();
     parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? STILL_S : (now / 1000) % 3600);
@@ -170,7 +188,7 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
     <group ref={group} name="world" position={[0, GROUND_Y, 0]} visible={false}>
       {parts ? (
         <>
-          <mesh geometry={parts.flat} material={parts.paint} renderOrder={-1} receiveShadow />
+          <mesh geometry={parts.flat} material={parts.paint} renderOrder={-0.35} receiveShadow />
           <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
           <primitive object={parts.objects} />
         </>

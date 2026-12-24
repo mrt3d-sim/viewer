@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
 import { ISLAND } from './fountain';
+import { thamrinFlats } from './thamrin';
 
 /** Corners of a closed line as x, z in tenths of a metre; each pair after the first is the step from the corner before. */
 type Ring = readonly number[];
@@ -9,6 +10,7 @@ export interface Street {
   /** Flat shapes, each an outline and its holes. */
   paving: readonly (readonly Ring[])[];
   road: readonly (readonly Ring[])[];
+  busway: readonly (readonly Ring[])[];
   green: readonly (readonly Ring[])[];
   water: readonly (readonly Ring[])[];
   /** Height in metres, then the outline. */
@@ -24,7 +26,7 @@ export interface Street {
 }
 
 /** Painted in this order, all at one height. */
-const FLAT = { paving: '#85837A', green: '#4A6340', road: '#3C3D40', water: '#4F7486' } as const;
+const FLAT = { paving: '#55534E', green: '#4A6340', road: '#3C3D40', busway: '#8B8A84', water: '#4F7486' } as const;
 const WALL = new Color('#9C9D9E');
 /** The ground floor, which is darker: its height and shade. */
 const FOOT_M = 4;
@@ -75,21 +77,19 @@ class Builder {
 
 const UP = [0, 1, 0] as const;
 const PAINT = '#DEDCD2';
-/** The road of the station model: its ends, half its width, and how much higher it lies than the streets round it. */
-export const ROAD = { x: [-262, 150], z: 10, y: 0.2 } as const;
 const CROSSING_M = 4;
-/** On the road round the pond: how far from the middle of the island the lines between the lanes lie (`assumption`). */
-const LANE_LINES = [56.4, 60.2];
+/** On the road round the pond, as distances from the middle of the island: the outer edge of the concrete lane for buses, and the lines between the others (`assumption`). */
+const BUS_RING = 57;
+const LANE_LINES = [60.6, 64.2];
 
-/** White paint: corners as x and −z, and height. */
-function paint(street: Street): { corners: Vector2[]; y: number }[] {
-  const out: { corners: Vector2[]; y: number }[] = [];
+/** White paint on the roads of the map: corners as x and −z. */
+function paint(street: Street): Vector2[][] {
+  const out: Vector2[][] = [];
   const bar = (x: number, z: number, degrees: number, length: number, width: number): void => {
     const a = (degrees * Math.PI) / 180;
     const [ux, uz] = [Math.cos(a), Math.sin(a)];
     const at = (l: number, w: number): Vector2 => new Vector2(x + ux * l - uz * w, -(z + uz * l + ux * w));
-    const y = x > ROAD.x[0] && x < ROAD.x[1] && Math.abs(z) < ROAD.z ? ROAD.y : 0;
-    out.push({ corners: [at(-length / 2, -width / 2), at(length / 2, -width / 2), at(length / 2, width / 2), at(-length / 2, width / 2)], y });
+    out.push([at(-length / 2, -width / 2), at(length / 2, -width / 2), at(length / 2, width / 2), at(-length / 2, width / 2)]);
   };
   for (let i = 0; i < street.zebra.length; i += 4) {
     const [x, z, turn, length] = [street.zebra[i]! / 10, street.zebra[i + 1]! / 10, street.zebra[i + 2]!, street.zebra[i + 3]! / 10];
@@ -100,9 +100,6 @@ function paint(street: Street): { corners: Vector2[]; y: number }[] {
       bar(x + Math.cos(a) * along, z + Math.sin(a) * along, turn + 90, CROSSING_M, 0.5);
     }
   }
-  // Where cars wait at the lights.
-  bar(-194.2, -6.4, 90, 6, 0.35);
-  bar(-183.8, 5.3, 90, 8, 0.35);
   for (const r of LANE_LINES) {
     const dashes = Math.round((2 * Math.PI * r) / 9);
     for (let i = 0; i < dashes; i++) {
@@ -116,22 +113,17 @@ function paint(street: Street): { corners: Vector2[]; y: number }[] {
 /** Roads, pavements, green, water and the paint on the roads: texture coordinates in metres, as the ground has them. */
 export function flatGeometry(street: Street): BufferGeometry {
   const b = new Builder();
-  for (const [layer, colour] of Object.entries(FLAT) as [keyof typeof FLAT, string][]) {
+  const lay = (colour: string, [outline, ...holes]: Vector2[][], y: (x: number) => number): void => {
     const c = new Color(colour).toArray();
-    for (const [outline, ...holes] of street[layer]) {
-      const rings = [outline!, ...holes].map(corners);
-      const first = b.position.length / 3;
-      for (const p of rings.flat()) b.vertex(p, 0, UP, c, p.x, p.y);
-      for (const [i, j, k] of ShapeUtils.triangulateShape(rings[0]!, rings.slice(1)) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
-    }
-  }
-  const white = new Color(PAINT).toArray();
-  for (const { corners: bar, y } of paint(street)) {
     const first = b.position.length / 3;
-    for (const p of bar) b.vertex(p, y, UP, white, p.x, p.y);
-    if (ShapeUtils.isClockWise(bar)) b.index.push(first, first + 2, first + 1, first, first + 3, first + 2);
-    else b.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
-  }
+    for (const p of [outline!, ...holes].flat()) b.vertex(p, y(p.x), UP, c, p.x, p.y);
+    for (const [i, j, k] of ShapeUtils.triangulateShape(outline!, holes) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
+  };
+  for (const [layer, colour] of Object.entries(FLAT) as [keyof typeof FLAT, string][]) for (const rings of street[layer]) lay(colour, rings.map(corners), () => 0);
+  const ring = (r: number): Vector2[] => Array.from({ length: 96 }, (_, i) => new Vector2(r, 0).rotateAround(new Vector2(), (i / 48) * Math.PI).add(new Vector2(ISLAND.x, -ISLAND.z)));
+  lay(FLAT.busway, [ring(BUS_RING), ring(ISLAND.r - 1)], () => 0);
+  for (const bar of paint(street)) lay(PAINT, [bar], () => 0);
+  for (const { color, rings, y } of thamrinFlats()) lay(color, rings, y);
   return b.build(3);
 }
 
