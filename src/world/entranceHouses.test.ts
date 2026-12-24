@@ -1,8 +1,9 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, WELLS, type Rect } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, PASSAGES, STREET_Y, WELLS, type Rect } from '../scene/layout';
+import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
-import { groundAt, PAVEMENT_Y } from './thamrin';
+import { groundAt, MEDIAN_Y, PAVEMENT_Y } from './thamrin';
 
 const FLOOR = 0.8;
 const { solid, glass, lamps } = entranceHouses();
@@ -39,9 +40,9 @@ const grid = ({ x: [x0, x1], z: [z0, z1] }: Rect, step = 0.5): [number, number][
 type Place = readonly [x: number, y: number, z: number];
 const mesh = new Mesh(parts, new MeshBasicMaterial({ side: DoubleSide }));
 /** What stands between two places. */
-function between(from: Place, to: Place): Place[] {
+function between(from: Place, to: Place, ...more: Mesh[]): Place[] {
   const [start, way] = [new Vector3(...from), new Vector3(...to).sub(new Vector3(...from))];
-  return new Raycaster(start, way.clone().normalize(), 0, way.length()).intersectObject(mesh).map(({ point }) => point.toArray());
+  return new Raycaster(start, way.clone().normalize(), 0, way.length()).intersectObjects([mesh, ...more]).map(({ point }) => point.toArray());
 }
 
 /** From before the house to 1 m behind the top step, as people walk; at B through its door and round the stairwell. */
@@ -79,6 +80,12 @@ describe('the houses of the entrances', () => {
     expect(heights(x, z).filter((y) => y < FLOOR + 2.2)).toEqual([]);
   });
 
+  it('no sun reaches the flat way to the stair of C, below the road', () => {
+    const [x0, x1, z] = [wellC.x[1] + 0.1, PASSAGES.C[1]!.x[1] - 0.3, middle(wellC.z)];
+    const inside = CONCOURSE_Y - STREET_Y + FLOOR + 2;
+    for (const x of [x0, middle([x0, x1]), x1]) for (const [dy, dz] of [[1, 0], [0.4, 1], [0.4, -1]] as const) expect(between([x, inside, z], [x, inside + dy * 12, z + dz * 12]).length, `${x} ${dy} ${dz}`).toBeGreaterThan(0);
+  });
+
   it('a wheelchair can roll up the ramp of B', () => {
     const { x: [, side], z: [, end] } = facilityRect('LFT-3');
     const [x, front] = [side + 2, end + 0.6];
@@ -87,8 +94,7 @@ describe('the houses of the entrances', () => {
 
   it.each([
     ['A', -166.5, -22.4],
-    ['C', -146.4, 0.55],
-    ['C at the bus station', -151, 0.55],
+    ['C', -152.8, 0.55],
     ['D', -90.3, 21.7],
     ['E', -26.4, 22.2],
     ['F', 86, 20.3],
@@ -100,6 +106,13 @@ describe('the houses of the entrances', () => {
     const [under, over] = [heights(x, z).filter((y) => y < FLOOR + 0.1), heights(x, z).filter((y) => y > FLOOR + 0.1)];
     expect(Math.max(...under)).toBeCloseTo(FLOOR, 1);
     expect(Math.min(...over)).toBeGreaterThan(FLOOR + 2.3);
+  });
+
+  it('the floor of the bus station goes on to the top step of C', () => {
+    const station = new Mesh(busStation(MEDIAN_Y).solid.geometry(), mesh.material);
+    const floor = (x: number, z: number): number | undefined => between([x, FLOOR + 1, z], [x, FLOOR - 1, z], station)[0]?.[1];
+    const way = Array.from({ length: 48 }, (_, i) => wellC.x[0] - 0.05 - i / 4);
+    expect(way.filter((x) => [-0.4, 1.3].some((z) => Math.abs((floor(x, z) ?? -1) - FLOOR) > 0.02))).toEqual([]);
   });
 
   it('keeps clear of the lanes and lights only floors', () => {

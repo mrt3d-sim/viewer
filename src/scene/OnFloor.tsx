@@ -4,7 +4,7 @@ import type { Group } from 'three';
 import { drawnOn } from './cutaway';
 import type { Level } from './floors';
 
-/** Things that a cut to another floor takes away. */
+/** Things that a cut to another floor takes away; the street takes those of the platform. */
 export function OnFloor({ floors, children }: { floors: readonly Level[]; children: ReactNode }) {
   const ref = useRef<Group>(null);
   useFrame(() => {

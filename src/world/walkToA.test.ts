@@ -124,7 +124,8 @@ it('nothing stands before the steps of any entrance', () => {
       const [xs, zs] = out.x ? [reach.map((m) => x[out.x > 0 ? 1 : 0] + out.x * m), z] : [x, reach.map((m) => z[out.y > 0 ? 1 : 0] + out.y * m)];
       // To C people come over the floor of the bus station.
       const y = id === 'ENT-C' ? ENTRANCE_Y : groundAt((xs[0]! + xs[1]!) / 2, (zs[0]! + zs[1]!) / 2);
-      return [id, ...standingIn(group, new Box3().setFromPoints([0, 1].map((i) => new Vector3(xs[i], y + (i ? 2 : 0.2), zs[i]))))];
+      // A pillar in line with the edge of the steps touches the box and does not stand in the way.
+      return [id, ...standingIn(group, new Box3().setFromPoints([0, 1].map((i) => new Vector3(xs[i], y + (i ? 2 : 0.2), zs[i]))).expandByScalar(-1e-3))];
     });
   });
   // Entrance B has two.

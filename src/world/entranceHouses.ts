@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
-import { facilityRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
+import { CONCOURSE_Y, facilityRect, PASSAGES, STREET_Y, WELLS, type Rect } from '../scene/layout';
 import type { Furnishing } from './furniture';
 import { placing, SHINE, Solid, type P3 } from './solid';
 import { CROSSING, PAVEMENT_Y } from './thamrin';
@@ -142,8 +142,6 @@ function glassHouse(house: House): Furnishing {
   const wall = half + WALL_OUT;
   const edge = roofHalf(house);
   const base = PAVEMENT_Y + 0.8;
-  // At C the bus station lays its floor to 3.9 m from the top step (`TO_C` in `busStation.ts`).
-  const level = panels ? 3.9 : landing;
   // The solid band under the edge of the roof grows from the pillars to the plinth.
   const band = (x: number): number => Math.max(under(x) - 0.28 - 1.5 * ((pillar - x) / (pillar - back.x)) ** 2, base);
 
@@ -181,18 +179,16 @@ function glassHouse(house: House): Furnishing {
     // Slim posts in pairs.
     const [t0, t1] = between(half - 0.03, half + 0.03);
     let x = pillar - (panels ? panels + 0.4 : 2.2);
-    for (; band(x) - base > 0.5; x -= 2.2) for (const dx of [0, 0.34]) post(solid, [x + dx - 0.03, base, t0], [x + dx + 0.03, band(x + dx), t1], FRAME);
+    for (; x > back.x && band(x) - base > 0.5; x -= 2.2) for (const dx of [0, 0.34]) post(solid, [x + dx - 0.03, base, t0], [x + dx + 0.03, band(x + dx), t1], FRAME);
     // A flat bar runs through them to the last pair.
     solid.box([x + 2.2, base + 0.95, t0], [pillar - (panels || 0.36), base + 1, t1], FRAME);
   }
-  floor(solid, { x: [back.x, level], z: plinth.z }, [{ x: [back.x, 0], z: well.z }]);
-  const inner = half - 0.12;
-  if (panels) solid.block([[level, FLOOR - 0.012, inner], [landing, FLOOR - 0.012, inner], [landing, FLOOR - 0.012, -inner], [level, FLOOR - 0.012, -inner]], WELL_TOP, PAVING);
+  floor(solid, { x: [back.x, landing], z: plinth.z }, [{ x: [back.x, 0], z: well.z }]);
   trough(solid, { x: [plinth.x[0], back.x + 0.02], z: [-wall, wall] }, base);
   solid.quad([back.x + 0.03, WELL_TOP, half - 0.12], [back.x + 0.03, WELL_TOP, -half + 0.12], [back.x + 0.03, OVER_RAILING, -half + 0.12], [back.x + 0.03, OVER_RAILING, half - 0.12], SOFFIT);
   solid.quad([well.x[0], WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[1]], [well.x[0], WELL_TOP - 0.01, well.z[1]], WHITE);
   for (let x = eave - 1.4; under(x) > PAVEMENT_Y + 4.3; x -= 2.6) for (const z of half < 2 ? [0] : [-1.1, 1.1]) solid.box([x - 0.14, under(x - 0.07) - 0.05, z - 0.6], [x, under(x - 0.07) + 0.05, z + 0.6], LIGHT, SHINE.night);
-  return { solid, glass, lamps: [[level / 2, FLOOR, 0]] };
+  return { solid, glass, lamps: [[landing / 2, FLOOR, 0]] };
 }
 
 /** So far the steps before a house reach out. */
@@ -353,8 +349,8 @@ function rack(): Solid {
 
 /** The plinth of a stair: as wide as its passage, from there to its way in, and a little farther than the railing at its low end. */
 const plinthOf = (well: Rect, passage: Rect, north: boolean): Rect => ({ x: north ? [passage.x[0], well.x[1] + 0.36] : [well.x[0] - 0.36, passage.x[1]], z: passage.z });
-/** C stands in the median, where the bus station ends. */
-const SOUTH_C = -152;
+/** C stands in the median. Its house begins at the tip of the round nose of the bus station, whose glass link comes to here below the nose (`TO_C` in `busStation.ts`). */
+const SOUTH_C = WELL_C.x[0] - 0.36;
 
 /** The glass houses, and where the top step of each is: x, z and how far it is turned. Who comes from the south goes in heading north (A, C, D), who comes from the north heading south (E, F). */
 const HOUSES = ([
@@ -362,7 +358,7 @@ const HOUSES = ([
   [WELL_D, plinthOf(WELL_D, PASSAGES.D[0]!, true), true, { eave: 1.8 }],
   [WELL_E, plinthOf(WELL_E, PASSAGES.E[0]!, false), false, { eave: 4.9, longer: 6.6 }],
   [WELL_F, plinthOf(WELL_F, PASSAGES.F[1]!, false), false, { eave: 3.1, longer: 4.8 }],
-  [WELL_C, { x: [SOUTH_C, WELL_C.x[1] + 0.36], z: [WELL_C.z[0] - 0.3, WELL_C.z[1] + 0.3] }, true, { line: ROOF_C, eave: WELL_C.x[0] - SOUTH_C, pillars: 0, panels: 2.3, sheet: WHITE, brim: 0 }],
+  [WELL_C, { x: [SOUTH_C, WELL_C.x[1] + 0.36], z: [WELL_C.z[0] - 0.3, WELL_C.z[1] + 0.3] }, true, { line: ROOF_C, eave: WELL_C.x[0] - SOUTH_C, longer: 1, pillars: 0, panels: 2.3, sheet: WHITE, brim: 0 }],
 ] as [Rect, Rect, boolean, Partial<House>][]).map(([well, plinth, north, form]) => {
   const [top, side] = [north ? well.x[0] : well.x[1], middle(plinth.z)];
   const turned = ({ x, z }: Rect): Rect => (north ? { x: [top - x[1], top - x[0]], z: [side - z[1], side - z[0]] } : { x: [x[0] - top, x[1] - top], z: [z[0] - side, z[1] - side] });
@@ -392,6 +388,10 @@ export function entranceHouses(): Furnishing {
     add(all, glassHouse(house), ...at);
     if (!house.panels) add(all, { solid: wayUp(house) }, ...at);
   }
+  // No sun on the walls of its stair and of the flat way below: stone beside them down to the concourse, and a lid over the way.
+  const [w0, w1, end] = [WELL_C.z[0] - 0.3, WELL_C.z[1] + 0.3, PASSAGES.C[1]!.x[1] - 0.2];
+  for (const z of [w0, w1 - 0.16]) all.solid.box([WELL_C.x[0], CONCOURSE_Y - STREET_Y + FLOOR, z], [end, CELLAR, z + 0.16], STONE);
+  all.solid.box([WELL_C.x[1], CELLAR, w0], [end, CELLAR + 0.2, w1], STONE);
   add(all, buildingB());
   add(all, liftTower());
   add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, SHAFT.x[0] - 0.9, middle(SHAFT.z) + 0.9);
