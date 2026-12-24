@@ -3,6 +3,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { useShortcutsOn } from './shortcuts';
+import { buildingNames } from './stored';
 import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS, WORLD_VIEW } from './views';
 
 const INCIDENT_KEY = 'I';
@@ -30,11 +31,12 @@ export function ViewsMenu({
 }) {
   const { t } = useI18n();
   const keysOn = useShortcutsOn();
+  const names = buildingNames.use();
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const items = root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])');
-    const checked = root.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    const checked = root.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
     (checked ?? items?.[0])?.focus();
   }, []);
 
@@ -101,6 +103,24 @@ export function ViewsMenu({
         {item(train ?? 'train-1', t('camera.train'), undefined, undefined, train === null)}
       </div>
       {train === null ? <p className="menu-hint views-hint">{t('camera.train.none')}</p> : null}
+      {world ? (
+        <div
+          role="menuitemcheckbox"
+          aria-checked={names}
+          tabIndex={-1}
+          className="menu-item views-item views-names"
+          onClick={() => buildingNames.set(!names)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              buildingNames.set(!names);
+            }
+          }}
+        >
+          {t('world.names')}
+          <span className="switch-track" aria-hidden="true" />
+        </div>
+      ) : null}
       <hr />
       <div
         role="menuitem"

@@ -1,0 +1,152 @@
+import { MathUtils, Matrix4, type PerspectiveCamera, type Vector2 } from 'three';
+import { GROUND_Y } from '../scene/Ground';
+import { COLUMN, POND } from './fountain';
+import { LANDMARKS, LANDMARK_PARTS } from './landmarks';
+import street from './street.json';
+import { corners } from './worldGeometry';
+
+/** A place on a wall where a name can stand: metres, over the ground of the streets, and the way the wall looks. */
+interface Spot {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  foot: number;
+  top: number;
+}
+
+export interface Label {
+  name: string;
+  en?: string | undefined;
+  spots: readonly Spot[];
+}
+
+const SPOT_M = 6;
+
+function spots(outline: readonly Vector2[], foot: number, top: number): Spot[] {
+  return outline.flatMap((a, i) => {
+    const b = outline[(i + 1) % outline.length]!;
+    const length = a.distanceTo(b);
+    const n = Math.max(1, Math.round(length / SPOT_M));
+    const [nx, nz] = [(b.y - a.y) / length, (b.x - a.x) / length];
+    return Array.from({ length: n }, (_, k) => {
+      const at = a.clone().lerp(b, (k + 0.5) / n);
+      // A little before the wall.
+      return { x: at.x + nx * 0.6, z: -at.y + nz * 0.6, nx, nz, foot, top };
+    });
+  });
+}
+
+/** The column stands for the monument, which is a work of art and is not copied (decision 603). */
+const MONUMENT: Label = {
+  name: 'Monumen Selamat Datang',
+  en: 'Selamat Datang Monument',
+  spots: Array.from({ length: 12 }, (_, i) => {
+    const [nx, nz] = [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)];
+    return { x: POND.x + nx * (COLUMN.r + 0.3), z: POND.z + nz * (COLUMN.r + 0.3), nx, nz, foot: 0, top: COLUMN.top };
+  }),
+};
+
+/** Every name, on the tallest parts of its building. */
+export const LABELS: readonly Label[] = [
+  ...Object.entries(LANDMARKS).flatMap(([id, { name, en }]) => {
+    if (!name) return [];
+    const parts = LANDMARK_PARTS.filter((p) => p.id === id);
+    const top = Math.max(...parts.map((p) => p.top));
+    const foot = Math.min(...parts.map((p) => p.from));
+    return [{ name, en, spots: parts.filter((p) => p.top > top * 0.9).flatMap((p) => spots(p.outline, foot, p.top)) }];
+  }),
+  MONUMENT,
+];
+
+interface Prism {
+  outline: readonly Vector2[];
+  from: number;
+  top: number;
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** All that can hide a name, with a circle round it. */
+const PRISMS: readonly Prism[] = [...LANDMARK_PARTS, ...street.blocks.map(([top, ...ring]) => ({ outline: corners(ring), from: 0, top: top! }))].map(({ outline, from, top }) => {
+  const [x, y] = [outline.reduce((sum, p) => sum + p.x, 0) / outline.length, outline.reduce((sum, p) => sum + p.y, 0) / outline.length];
+  return { outline, from, top, x, y, r: Math.max(...outline.map((p) => Math.hypot(p.x - x, p.y - y))) };
+});
+
+type Point = readonly [x: number, y: number, z: number];
+
+/** Whether a building stands between two places outside of all of them; heights over the ground of the streets. */
+export function hidden([ex, ey, ez]: Point, [ax, ay, az]: Point): boolean {
+  const [dx, dy] = [ax - ex, -(az - ez)];
+  const length2 = dx * dx + dy * dy || 1e-9;
+  return PRISMS.some(({ outline, from, top, x, y, r }) => {
+    if (from >= Math.max(ey, ay) || top <= Math.min(ey, ay)) return false;
+    const k = MathUtils.clamp(((x - ex) * dx + (y + ez) * dy) / length2, 0, 1);
+    if ((ex + dx * k - x) ** 2 + (-ez + dy * k - y) ** 2 > r * r) return false;
+    return outline.some((a, i) => {
+      const b = outline[(i + 1) % outline.length]!;
+      const [ux, uy] = [b.x - a.x, b.y - a.y];
+      const cross = dx * uy - dy * ux;
+      if (cross === 0) return false;
+      const [wx, wy] = [a.x - ex, a.y + ez];
+      const t = (wx * uy - wy * ux) / cross;
+      const s = (wx * dy - wy * dx) / cross;
+      const height = ey + (ay - ey) * t;
+      return t > 0 && t < 1 && s >= 0 && s <= 1 && height > from && height < top;
+    });
+  });
+}
+
+/** Of the picture, −1 … 1: names stand between these heights and as far out as this, clear of the header and the bars. */
+const FRAME = { top: 0.6, bottom: -0.55, side: 0.82 } as const;
+/** Names farther off fade out: from … to metres. */
+const FAR_M = [430, 640] as const;
+/** CSS pixels: how high a name is, how far over its place it stands, and the least room between two. */
+export const LABEL_PX = { height: 24, lift: 6, gap: 6 } as const;
+
+export interface Place {
+  at: Point;
+  /** 0 … 1; 0 where it is out of the picture, behind a building or under a nearer name. */
+  show: number;
+}
+
+const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
+
+/**
+ * Where each name stands for this camera: on the middle of what is to be seen of its building, at its roof or, when that is over the
+ * picture, as high as the picture goes. `widths` and the size of the picture in CSS pixels.
+ */
+export function placeLabels(camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], labels = LABELS): Place[] {
+  const m = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(GROUND).elements;
+  const eye: Point = [camera.position.x, camera.position.y - GROUND_Y, camera.position.z];
+  const found = labels.map(({ spots: list }, i) => {
+    const seen: { at: Point; x: number; y: number }[] = [];
+    for (const { x, z, nx, nz, foot, top } of list) {
+      if ((eye[0] - x) * nx + (eye[2] - z) * nz <= 0) continue;
+      // Up along the wall the place in the picture is (a + b h) / (c + d h).
+      const [a, b, c, d] = [m[1]! * x + m[9]! * z + m[13]!, m[5]!, m[3]! * x + m[11]! * z + m[15]!, m[7]!];
+      const high = Math.min(top, (FRAME.top * c - a) / (b - FRAME.top * d));
+      const w = c + d * high;
+      if (w <= 0 || high < foot + 1 || (a + b * high) / w < FRAME.bottom) continue;
+      const across = (m[0]! * x + m[4]! * high + m[8]! * z + m[12]!) / w;
+      if (Math.abs(across) > FRAME.side) continue;
+      const at: Point = [x, high, z];
+      if (!hidden(eye, at)) seen.push({ at, x: across, y: (a + b * high) / w });
+    }
+    if (!seen.length) return null;
+    const middle = (Math.min(...seen.map((s) => s.x)) + Math.max(...seen.map((s) => s.x))) / 2;
+    const best = seen.reduce((p, q) => (Math.abs(q.x - middle) < Math.abs(p.x - middle) ? q : p));
+    return { ...best, i, metres: Math.hypot(best.at[0] - eye[0], best.at[1] - eye[1], best.at[2] - eye[2]) };
+  });
+  const places: Place[] = labels.map((_, i) => ({ at: found[i]?.at ?? [0, 0, 0], show: 0 }));
+  const taken: { x: number; y: number; half: number }[] = [];
+  for (const f of found.filter((p) => p !== null).sort((p, q) => p.metres - q.metres)) {
+    const box = { x: (f.x * width) / 2, y: (f.y * height) / 2, half: widths[f.i]! / 2 };
+    const show = 1 - MathUtils.smoothstep(f.metres, ...FAR_M);
+    if (show === 0 || taken.some((t) => Math.abs(t.x - box.x) < t.half + box.half + LABEL_PX.gap && Math.abs(t.y - box.y) < LABEL_PX.height + LABEL_PX.gap)) continue;
+    taken.push(box);
+    places[f.i]!.show = show;
+  }
+  return places;
+}
