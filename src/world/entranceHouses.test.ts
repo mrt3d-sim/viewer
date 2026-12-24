@@ -115,6 +115,16 @@ describe('the houses of the entrances', () => {
     expect(Math.min(...over)).toBeGreaterThan(FLOOR + 2.3);
   });
 
+  it('the canopy of the lift between D and E is as wide as its tower and hangs high over the way in', () => {
+    const { x: [, door], z } = facilityRect('LFT-2');
+    const panes = new Mesh(glass.geometry(), mesh.material);
+    for (const [x, at] of grid({ x: [door + 0.5, door + 2.7], z: [middle(z) - 1.9, middle(z) + 1.9] })) {
+      const [first] = between([x, FLOOR + 1.3, at], [x, FLOOR + 9, at], panes);
+      expect(first?.[1], `${x} ${at}`).toBeGreaterThan(PAVEMENT_Y + 3.7);
+      expect(first?.[1], `${x} ${at}`).toBeLessThan(PAVEMENT_Y + 4.6);
+    }
+  });
+
   it('the floor of the bus station goes on to the top step of C', () => {
     const station = new Mesh(busStation(MEDIAN_Y).solid.geometry(), mesh.material);
     const floor = (x: number, z: number): number | undefined => between([x, FLOOR + 1, z], [x, FLOOR - 1, z], station)[0]?.[1];

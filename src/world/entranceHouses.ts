@@ -282,7 +282,7 @@ function buildingB(): Furnishing & { lamps: P3[] } {
 const SHAFT = facilityRect('LFT-2');
 /** The lid of its tower, and the glass canopy over its door: how far each reaches out and where it ends. */
 const LID = { x: [SHAFT.x[0] - 0.52, SHAFT.x[1] + 0.52], z: [middle(SHAFT.z) - 2.07, middle(SHAFT.z) + 2.07], top: PAVEMENT_Y + 6.8 } as const;
-const PORCH = { x: [SHAFT.x[1] + 0.4, SHAFT.x[1] + 2.6], z: [middle(SHAFT.z) - 1.65, middle(SHAFT.z) + 1.65], top: FLOOR + 2.8 } as const;
+const PORCH = { x: [SHAFT.x[1] + 0.4, SHAFT.x[1] + 2.8], z: [middle(SHAFT.z) - 1.95, middle(SHAFT.z) + 1.95], top: PAVEMENT_Y + 4.55 } as const;
 
 /** The tower of the lift between D and E: a foot of dark stone, glass, louvres and a flat lid; the door looks north, where a ramp comes up. */
 function liftTower(): Furnishing {
@@ -307,9 +307,20 @@ function liftTower(): Furnishing {
   glass.box([x0 + 0.05, stone, z0 + 0.05], [x1 - 0.05, top, z1 - 0.05], PANE);
   for (let i = 0; i < 4; i++) solid.box([x0 - 0.03, top + i * 0.16, z0 - 0.03], [x1 + 0.03, top + i * 0.16 + 0.1, z1 + 0.03], i % 2 ? SHEET : WHITE);
   solid.box([LID.x[0], top + 0.64, LID.z[0]], [LID.x[1], LID.top, LID.z[1]], WHITE);
-  // The glass canopy over the door, the landing and the ramp.
-  glass.box([PORCH.x[0], FLOOR + 2.75, PORCH.z[0]], [PORCH.x[1], PORCH.top, PORCH.z[1]], PANE);
-  for (const z of [z0 + 0.3, at, z1 - 0.36]) solid.box([x1, FLOOR + 2.65, z], [x1 + 2.2, FLOOR + 2.75, z + 0.06], FRAME);
+  // The canopy over the door, the landing and the ramp: panes in a white frame on three arms, which are deep at the wall, and a strip lamp under it.
+  const { x: [, out], top: high } = PORCH;
+  const [root, edge] = [high - 0.42, high - 0.14];
+  solid.box([out - 0.1, edge, z0], [out, high, z1], WHITE);
+  for (const z of [z0, at - 0.05, z1 - 0.1]) {
+    const far = z + 0.1;
+    solid
+      .quad([x1, root, far], [out - 0.1, edge, far], [out - 0.1, high, far], [x1, high, far], WHITE)
+      .quad([out - 0.1, edge, z], [x1, root, z], [x1, high, z], [out - 0.1, high, z], WHITE)
+      .quad([x1, root, z], [out - 0.1, edge, z], [out - 0.1, edge, far], [x1, root, far], WHITE)
+      .quad([x1, high, far], [out - 0.1, high, far], [out - 0.1, high, z], [x1, high, z], WHITE);
+  }
+  glass.box([x1, high - 0.08, z0 + 0.1], [out - 0.1, high - 0.05, z1 - 0.1], PANE);
+  solid.box([x1 + 1, edge - 0.1, at - 0.7], [x1 + 1.08, edge - 0.03, at + 0.7], LIGHT, SHINE.night);
   const [land, foot] = [x1 + 1.3, x1 + 5.2];
   const [r0, r1] = [at - 0.85, at + 0.85];
   solid.box([x1, WELL_TOP, r0], [land, FLOOR, r1], STONE).block([[land, FLOOR, r1], [foot, PAVEMENT_Y + 0.01, r1], [foot, PAVEMENT_Y + 0.01, r0], [land, FLOOR, r0]], WELL_TOP, STONE);
