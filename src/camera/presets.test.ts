@@ -105,8 +105,8 @@ describe('approach', () => {
 });
 
 describe('entrance B from the street', () => {
-  /** Of the south portal (assets dist/shell.glb SHELL-entrance-B). */
-  const roof = new Box3(new Vector3(29.19, 21.2, -44.75), new Vector3(38.01, 22.75, -37.5));
+  /** Of the house (`entranceHouses.ts`). */
+  const roof = new Box3(new Vector3(29.4, 21.3, -45.6), new Vector3(67, 23.6, -25.3));
 
   it('looks at the pavement before the steps, not at the roof, however steeply it is tilted', () => {
     for (const portrait of [false, true]) {

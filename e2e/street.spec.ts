@@ -80,9 +80,9 @@ for (const { name, tilt, use } of [
       const view = () => page.evaluate(() => window.__viewer!.camera());
       await expect.poll(async () => (await view()).dir[1], { message: 'looks straight down' }).toBeLessThan(-0.99);
       const { eye } = await view();
-      // SHELL-entrance-B: the flat roofs end at z −44.75, the pavement at −52.
-      expect(eye[2]).toBeLessThan(-45);
-      expect(eye[2]).toBeGreaterThan(-52);
+      // The front of the house stands at z −25.3 (`entranceHouses.ts`), the kerb at −18.4.
+      expect(eye[2]).toBeLessThan(-18.4);
+      expect(eye[2]).toBeGreaterThan(-25.3);
       expect((await stop()).filter((f) => !f.street).length, 'frames without the street').toBe(0);
     });
   });
