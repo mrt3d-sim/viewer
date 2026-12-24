@@ -1,6 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
 import { ISLAND } from './fountain';
-import { thamrinFlats } from './thamrin';
+import { guideStrip } from './guideStrip';
+import { box, PAVEMENT_Y, thamrinFlats } from './thamrin';
 
 /** Corners of a closed line as x, z in tenths of a metre; each pair after the first is the step from the corner before. */
 type Ring = readonly number[];
@@ -77,6 +78,7 @@ export class Builder {
 
 const UP = [0, 1, 0] as const;
 const PAINT = '#DEDCD2';
+const TACTILE = '#E3BC55';
 const CROSSING_M = 4;
 /** On the road round the pond, as distances from the middle of the island: the outer edge of the concrete lane for buses, and the lines between the others (`assumption`). */
 const BUS_RING = 57;
@@ -124,6 +126,7 @@ export function flatGeometry(street: Street): BufferGeometry {
   lay(FLAT.busway, [ring(BUS_RING), ring(ISLAND.r - 1)], () => 0);
   for (const bar of paint(street)) lay(PAINT, [bar], () => 0);
   for (const { color, rings, y } of thamrinFlats()) lay(color, rings, y);
+  for (const piece of guideStrip()) lay(TACTILE, [box(piece)], () => PAVEMENT_Y);
   return b.build(3);
 }
 
