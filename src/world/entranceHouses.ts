@@ -12,8 +12,6 @@ const OVER_RAILING = 1.95;
 
 const STONE = '#3F4042';
 const STEP = '#77767A';
-/** The floor of the bus station at Entrance C. */
-const PLATFORM = 1.3;
 const PAVING = '#8E8D89';
 const FRAME = '#C9CCCC';
 const RAIL = '#A9AEB2';
@@ -101,7 +99,7 @@ interface House {
   /** How far the roof reaches out before the top step, and how far behind its edge the pillars at the way in stand. */
   eave: number;
   pillars: number;
-  /** Of the glass next to the way in, how many metres are closed panels: there the floor goes up to that of the bus station. */
+  /** Of the glass next to the way in, how many metres are closed panels. */
   panels: number;
   sheet: string;
   /** How far the roof reaches over the walls: that of C may not hang over the bus lane. */
@@ -134,6 +132,8 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
   const wall = half + 0.04;
   const edge = wall + brim;
   const base = PAVEMENT_Y + 0.8;
+  // At C the bus station lays its floor to 3.9 m from the top step (`TO_C` in `busStation.ts`).
+  const level = panels ? 3.9 : landing;
   // The solid band under the edge of the roof grows from the pillars to the plinth.
   const band = (x: number): number => Math.max(under(x) - 0.28 - 1.5 * ((pillar - x) / (pillar - back.x)) ** 2, base);
 
@@ -170,31 +170,13 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
     const [t0, t1] = between(half - 0.03, half + 0.03);
     for (let x = pillar - (panels ? panels + 0.4 : 2.2); band(x) - base > 0.5; x -= 2.2) for (const dx of [0, 0.34]) post(solid, [x + dx - 0.03, base, t0], [x + dx + 0.03, band(x + dx), t1], FRAME);
   }
-  const level = panels ? 2 : landing;
   floor(solid, { x: [back.x, level], z: plinth.z }, [{ x: [back.x, 0], z: well.z }]);
-  if (panels) solid.block([[level, FLOOR, half], [landing, PLATFORM, half], [landing, PLATFORM, -half], [level, FLOOR, -half]], WELL_TOP, PAVING);
+  if (panels) solid.block([[level, FLOOR - 0.012, half], [landing, FLOOR - 0.012, half], [landing, FLOOR - 0.012, -half], [level, FLOOR - 0.012, -half]], WELL_TOP, PAVING);
   trough(solid, { x: [plinth.x[0], back.x + 0.02], z: [-wall, wall] }, base);
-  solid.quad([back.x + 0.03, WELL_TOP, half - 0.12], [back.x + 0.03, WELL_TOP, -half + 0.12], [back.x + 0.03, OVER_RAILING, -half + 0.12], [back.x + 0.03, OVER_RAILING, half - 0.12], STONE);
+  solid.quad([back.x + 0.03, WELL_TOP, half - 0.12], [back.x + 0.03, WELL_TOP, -half + 0.12], [back.x + 0.03, OVER_RAILING, -half + 0.12], [back.x + 0.03, OVER_RAILING, half - 0.12], SOFFIT);
   solid.quad([well.x[0], WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[1]], [well.x[0], WELL_TOP - 0.01, well.z[1]], WHITE);
   for (let x = eave - 1.4; under(x) > PAVEMENT_Y + 4.3; x -= 2.6) for (const z of [-half / 2, half / 2]) solid.box([x - 1.3, under(x - 0.65) - 0.05, z - 0.07], [x, under(x - 0.65) + 0.05, z + 0.07], LIGHT, SHINE.night);
   return { solid, glass, lamps: [[level / 2, FLOOR, 0]] };
-}
-
-/** Between the bus station, whose platform ends at x -152, and the house of C: glass in white frames, on the platform and as wide as it. */
-function link(): Furnishing {
-  const solid = new Solid();
-  const glass = new Solid();
-  const [x0, x1, z0, z1, top] = [-155.2, -152, -2.56, 1.76, PLATFORM + 3.6];
-  for (const z of [z0, z1]) {
-    for (const x of [x0, (x0 + x1) / 2, x1 - 0.1]) post(solid, [x, PLATFORM, z - 0.05], [x + 0.1, top, z + 0.05], FRAME);
-    for (const y of [1.05, 2.2]) solid.box([x0, PLATFORM + y, z - 0.03], [x1, PLATFORM + y + 0.06, z + 0.03], FRAME);
-    glass.box([x0, PLATFORM + 0.1, z - 0.01], [x1, top, z + 0.01], PANE);
-  }
-  // The house of C is narrower: a pane closes the rest in the north.
-  glass.box([x1 - 0.06, PLATFORM + 0.1, z0], [x1 - 0.04, top, -1], PANE);
-  solid.box([x0 - 0.2, top, z0 - 0.15], [x1, top + 0.14, z1 + 0.15], WHITE);
-  solid.box([x0 + 0.8, top - 0.05, -0.5], [x1 - 0.6, top + 0.02, -0.3], LIGHT, SHINE.night);
-  return { solid, glass, lamps: [[middle([x0, x1]), PLATFORM, -0.4]] };
 }
 
 /** Before a house on the pavement: steps between sloping cheeks of stone with hand rails. */
@@ -363,7 +345,6 @@ export function entranceHouses(): Furnishing {
   // C stands in the median, where the bus station ends.
   const south = -152;
   house(wellC, { x: [south, wellC.x[1] + 0.36], z: [wellC.z[0] - 0.3, wellC.z[1] + 0.3] }, true, { line: ROOF_C, eave: wellC.x[0] - south, pillars: 0, panels: 2.3, sheet: WHITE, brim: 0 });
-  add(all, link());
   add(all, buildingB());
   add(all, liftTower());
   const lift = facilityRect('LFT-2');

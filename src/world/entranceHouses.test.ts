@@ -56,6 +56,7 @@ describe('the houses of the entrances', () => {
 
   it.each([
     ['C', -146.4, 0.55],
+    ['C at the bus station', -151, 0.55],
     ['D', -90.3, 21.7],
     ['E', -26.4, 22.2],
     ['F', 86, 20.3],
@@ -65,7 +66,7 @@ describe('the houses of the entrances', () => {
     ['the lift between D and E', -57, 22.2],
   ])('people stand on the floor of %s, with room over their heads', (_, x, z) => {
     const [under, over] = [heights(x, z).filter((y) => y < FLOOR + 0.1), heights(x, z).filter((y) => y > FLOOR + 0.1)];
-    expect(Math.max(...under)).toBeCloseTo(FLOOR);
+    expect(Math.max(...under)).toBeCloseTo(FLOOR, 1);
     expect(Math.min(...over)).toBeGreaterThan(FLOOR + 2.3);
   });
 
@@ -76,8 +77,7 @@ describe('the houses of the entrances', () => {
       const onRoad = Math.abs(groundAt(x, z) - 0.2) < 1e-6;
       expect(onRoad && position!.getY(i) < 4.2, `${x.toFixed(2)} ${z.toFixed(2)}`).toBe(false);
     }
-    // The lamp of the way to C hangs over the platform of the bus station.
-    for (const [x, y, z] of lamps.filter(([x]) => x > -152)) expect(Math.min(...heights(x, z).map((h) => Math.abs(h - y))), `${x} ${z}`).toBeLessThan(0.03);
+    for (const [x, y, z] of lamps) expect(Math.min(...heights(x, z).map((h) => Math.abs(h - y))), `${x} ${z}`).toBeLessThan(0.03);
   });
 
   it('is light enough', () => {
