@@ -2,7 +2,8 @@ import { BufferGeometry, Float32BufferAttribute, Matrix3, Mesh, Vector3, type Ma
 
 /**
  * One mesh for each material of `roots`, as they stand and as far as they show. For small things that never move: there the
- * draw calls cost more than the triangles. The new geometries belong to the caller; texture coordinates are left out.
+ * draw calls cost more than the triangles. The new geometries belong to the caller; texture coordinates are left out. Glass is
+ * then one thing, no longer drawn from far to near: that shows as soon as its panes differ in colour.
  */
 export function mergeParts(roots: readonly Object3D[]): Mesh[] {
   const merged = new Map<Material, { first: Mesh; position: number[]; normal: number[]; index: number[] }>();
