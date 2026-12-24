@@ -48,6 +48,14 @@ describe('the bus station', () => {
     expect(within([ROAD.x[0], 4.2, z0], [-150, 8, z1])).toBeGreaterThan(100);
   });
 
+  it.each([
+    ['west', -6.2],
+    ['east', 5.4],
+  ])('has a railing or a wall along the whole edge of the upper floor in the %s', (_, z) => {
+    const open = Array.from({ length: 117 }, (_, i) => i - 281).filter((x) => !within([x, 8.2, z - 0.5], [x + 0.1, 8.7, z + 0.5]));
+    expect(open).toEqual([]);
+  });
+
   it('has no lamp that looks up', () => {
     const { color, normal } = parts[0]!.attributes;
     const lit = Array.from({ length: color!.count }, (_, i) => i).filter((i) => Math.round(color!.getW(i)) === 1 + SHINE.night);

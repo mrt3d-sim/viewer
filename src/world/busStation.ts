@@ -375,11 +375,12 @@ export function busStation(ground: number): Furnishing {
     solid.quad([bridge1 + 3, y0, z0], [bridge0, y0, z0], [bridge0, y1, z1], [bridge1 + 3, y1, z1], BELLY);
   });
   solid.tube([-296, 0, 0], [-296, DECK - 2, 0], 0.18, 0.18, 12, WHITE).box([-299.5, -0.3, -1.45], [-291, 2.1, 1.45], '#D3D2CC');
-  const [north, middle0, middle1, south] = [alongAt(-174.5), alongAt(-215.5), alongAt(-230.5), alongAt(-267.5)];
-  railing(solid, glass, alongEdge(-north, north, 0.3));
+  // They reach the straight walls of the shops, past their round ends.
+  const [[south, middle0], [middle1, north]] = SHOPS;
+  railing(solid, glass, alongEdge(-alongAt(north), alongAt(north), 0.3));
   for (const side of [-1, 1]) {
-    railing(solid, glass, alongEdge(side * middle0, side * middle1, 0.3));
-    railing(solid, glass, [...alongEdge(side * south, side * BEND, 0.3), ...alongEdge(side * BEND, side * POD_AT, 0).slice(1)]);
+    railing(solid, glass, alongEdge(side * alongAt(middle1), side * alongAt(middle0), 0.3));
+    railing(solid, glass, [...alongEdge(side * alongAt(south), side * BEND, 0.3), ...alongEdge(side * BEND, side * POD_AT, 0).slice(1)]);
   }
 
   const place = (part: Solid): Solid => new Solid().put(part, [0, ROAD.y, MIDDLE_Z]);
