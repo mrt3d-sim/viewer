@@ -10,6 +10,7 @@ import { createStationStore, type ConnectionStatus } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { Clock } from './Clock';
 import { Hud } from './Hud';
+import { storedSwitch } from './stored';
 import { setTheme } from '../theme/theme';
 import { ModePopoverProvider } from './ModePopover';
 import { createSelectionStore } from '../selection/selection';
@@ -594,10 +595,26 @@ describe('Hud', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
     expect(screen.queryByRole('menuitemradio', { name: id['camera.roundabout'] })).toBeNull();
+    expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
     cleanup();
     mount({ world: true });
     fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
     expect(screen.getByRole('menuitemradio', { name: id['camera.roundabout'] })).toBeInTheDocument();
+  });
+
+  it('views menu: the names of the buildings go and come back by click and by key, and the browser remembers it', () => {
+    mount({ world: true });
+    fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
+    const names = screen.getByRole('menuitemcheckbox', { name: id['world.names'] });
+    expect(names).toBeChecked();
+    fireEvent.click(names);
+    expect(names).not.toBeChecked();
+    expect(storedSwitch('building-names').get(), 'as after a reload').toBe(false);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'End' });
+    expect(names).toHaveFocus();
+    fireEvent.keyDown(names, { key: ' ' });
+    expect(names).toBeChecked();
+    expect(storedSwitch('building-names').get()).toBe(true);
   });
 
   it('keys drive the camera and open the views menu and the help sheet, never while typing', () => {

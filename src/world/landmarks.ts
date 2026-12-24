@@ -51,7 +51,7 @@ export const LANDMARKS: Record<LandmarkId, Landmark> = {
   'tower-east': { looks: [{ wall: '#E9E8E4', glass: '#5A6066', bay: 3, storey: 4.93, open: [1, 0.48] }] },
   pertamina: { name: 'Pertamina Training & Consulting', looks: [{ wall: '#E4E3DF', glass: '#1F4A7A', bay: 2.6, storey: 3.5, open: [0.94, 0.9], end: [5] }] },
   sinarmas: { name: 'Bank Sinarmas', looks: [{ wall: '#CFD4D8', glass: '#8FA6B8', bay: 3, storey: 2.1, open: [1, 0.46] }] },
-  'plaza-bii-2': { name: 'Plaza BII 2', looks: [{ wall: '#C4CACB', glass: '#8E9FA8', bay: 3, storey: 3.5, open: [0.84, 0.66] }] },
+  'sinarmas-land-plaza': { name: 'Sinarmas Land Plaza', looks: [{ wall: '#C4CACB', glass: '#8E9FA8', bay: 3, storey: 3.5, open: [0.84, 0.66] }] },
   'japanese-embassy': { name: 'Kedutaan Besar Jepang', en: 'Embassy of Japan', looks: [{ wall: '#A39A8E', glass: '#3B3835', bay: 9, storey: 3.5, open: [0.6, 0.42], end: [4] }] },
   'indonesia-1': { name: 'Indonesia-1', looks: [NET, BARE, NET, BARE] },
   kempinski: { name: 'Hotel Indonesia Kempinski', looks: [{ wall: '#DAD5C6', glass: '#565A54', bay: 4, storey: 3.5, open: [1, 0.55], end: [5, 200, '#A08B70'] }] },

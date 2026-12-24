@@ -8,7 +8,8 @@ import { LABEL_PX, LABELS, placeLabels } from './labelPlaces';
 
 const FONT = '600 13px "Archivo Variable", Archivo, system-ui, sans-serif';
 const PAD_PX = 8;
-const NEAR_M = 30;
+/** Only what stands this near before the visitor hides a name: farther off a tree or the building's own wall would cut it. */
+const NEAR_M = 12;
 /** Pixels of the picture of the names per CSS pixel: sharp on a screen with two. */
 const SCALE = 2;
 
@@ -69,7 +70,7 @@ function createLabels(names: readonly string[]) {
         vAt = vec2(uv.x * size.x / widest, 1.0 - (size.y + 1.0 - uv.y) / count);
         vec4 seen = modelViewMatrix * vec4(place.xyz, 1.0);
         gl_Position = projectionMatrix * seen;
-        // What stands near by hides it: a roof, a tree. Whether a building does was asked before: half a name says nothing.
+        // What stands right before the eye hides it, such as a roof. Whether a building does was asked before: half a name says nothing.
         vec4 nearer = projectionMatrix * vec4(seen.xyz * min(0.95, ${NEAR_M.toFixed(1)} / length(seen.xyz)), 1.0);
         gl_Position.z = nearer.z / nearer.w * gl_Position.w;
         gl_Position.xy += vec2(position.x * size.x, position.y * ${LABEL_PX.height.toFixed(1)} + ${LABEL_PX.lift.toFixed(1)}) * 2.0 / page * gl_Position.w;

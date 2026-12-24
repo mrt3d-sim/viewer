@@ -76,7 +76,7 @@ const PRISMS: readonly Prism[] = [...LANDMARK_PARTS, ...street.blocks.map(([top,
 
 type Point = readonly [x: number, y: number, z: number];
 
-/** Whether a building stands between two places outside of all of them; heights over the ground of the streets. */
+/** Whether a building stands between an eye outside of all of them and a place, or round that place; heights over the ground of the streets. */
 export function hidden([ex, ey, ez]: Point, [ax, ay, az]: Point): boolean {
   const [dx, dy] = [ax - ex, -(az - ez)];
   const length2 = dx * dx + dy * dy || 1e-9;
@@ -84,7 +84,8 @@ export function hidden([ex, ey, ez]: Point, [ax, ay, az]: Point): boolean {
     if (from >= Math.max(ey, ay) || top <= Math.min(ey, ay)) return false;
     const k = MathUtils.clamp(((x - ex) * dx + (y + ez) * dy) / length2, 0, 1);
     if ((ex + dx * k - x) ** 2 + (-ez + dy * k - y) ** 2 > r * r) return false;
-    return outline.some((a, i) => {
+    let round = false;
+    const wall = outline.some((a, i) => {
       const b = outline[(i + 1) % outline.length]!;
       const [ux, uy] = [b.x - a.x, b.y - a.y];
       const cross = dx * uy - dy * ux;
@@ -92,9 +93,16 @@ export function hidden([ex, ey, ez]: Point, [ax, ay, az]: Point): boolean {
       const [wx, wy] = [a.x - ex, a.y + ez];
       const t = (wx * uy - wy * ux) / cross;
       const s = (wx * dy - wy * dx) / cross;
-      const height = ey + (ay - ey) * t;
-      return t > 0 && t < 1 && s >= 0 && s <= 1 && height > from && height < top;
+      if (t <= 0 || s < 0 || s >= 1) return false;
+      if (t < 1) {
+        const height = ey + (ay - ey) * t;
+        return height > from && height < top;
+      }
+      // An odd number of walls beyond the place: it lies within them.
+      round = !round;
+      return false;
     });
+    return wall || (round && ay > from && ay < top);
   });
 }
 

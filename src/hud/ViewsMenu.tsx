@@ -1,4 +1,4 @@
-import { OctagonX } from 'lucide-react';
+import { OctagonX, Square, SquareCheck } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
@@ -101,26 +101,26 @@ export function ViewsMenu({
       <div role="group" aria-label={t('camera.group.detail')} className="views-grid">
         {(world ? [...DETAIL_VIEWS, WORLD_VIEW] : DETAIL_VIEWS).map((v) => item(v.id, t(v.label)))}
         {item(train ?? 'train-1', t('camera.train'), undefined, undefined, train === null)}
+        {world ? (
+          <div
+            role="menuitemcheckbox"
+            aria-checked={names}
+            tabIndex={-1}
+            className="menu-item views-item views-names"
+            onClick={() => buildingNames.set(!names)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                buildingNames.set(!names);
+              }
+            }}
+          >
+            <span>{t('world.names')}</span>
+            {names ? <SquareCheck size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
+          </div>
+        ) : null}
       </div>
       {train === null ? <p className="menu-hint views-hint">{t('camera.train.none')}</p> : null}
-      {world ? (
-        <div
-          role="menuitemcheckbox"
-          aria-checked={names}
-          tabIndex={-1}
-          className="menu-item views-item views-names"
-          onClick={() => buildingNames.set(!names)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              buildingNames.set(!names);
-            }
-          }}
-        >
-          {t('world.names')}
-          <span className="switch-track" aria-hidden="true" />
-        </div>
-      ) : null}
       <hr />
       <div
         role="menuitem"
