@@ -29,6 +29,7 @@ const config: AppConfig = {
   floor: null,
   world: false,
   replay: null,
+  version: 'dev',
 };
 
 function Boom(): never {
@@ -36,7 +37,7 @@ function Boom(): never {
 }
 
 const TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
-const HUD_PROPS = { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: TOUR } as const;
+const HUD_PROPS = { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, pose: () => null, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: TOUR } as const;
 
 function Shell({ children, onFail }: { children: React.ReactNode; onFail?: () => void }) {
   return (

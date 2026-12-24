@@ -117,6 +117,8 @@
   "camera.orbit.reduced": "Orbit sinematik nonaktif karena pengaturan kurangi gerakan",
   "help.title": "Bantuan",
   "keys.title": "Pintasan keyboard",
+  "help.report": "Laporkan tampilan ini",
+  "help.new_tab": "tab baru",
   "help.close": "Tutup bantuan",
   "keys.single": "Pintasan satu tombol",
   "keys.single.hint": "Huruf, angka, dan tanda baca. Esc, Tab, panah, dan Enter selalu berfungsi.",

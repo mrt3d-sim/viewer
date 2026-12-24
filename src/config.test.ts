@@ -19,7 +19,14 @@ describe('readConfig', () => {
       floor: null,
       world: true,
       replay: null,
+      version: 'dev',
     });
+  });
+
+  it('knows the commit it was built from by its short hash', () => {
+    expect(readConfig({ VITE_VERSION: 'a5b397524da8b0ab2ad5c69c5ac5ae24f7b0df31' }, '').version).toBe('a5b3975');
+    // An argument that the Docker build was not given is empty.
+    expect(readConfig({ VITE_VERSION: '' }, '').version).toBe('dev');
   });
 
   it('derives wss url from https api base', () => {
@@ -33,6 +40,7 @@ describe('readConfig', () => {
   it('reads web and dashboard urls', () => {
     const cfg = readConfig({ VITE_WEB_URL: 'http://w', VITE_DASHBOARD_URL: 'http://d' }, '');
     expect(cfg.webUrl).toBe('http://w');
+    expect(readConfig({ VITE_WEB_URL: 'http://w/' }, '').webUrl).toBe('http://w');
     expect(cfg.dashboardUrl).toBe('http://d');
   });
 

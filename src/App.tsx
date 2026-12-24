@@ -110,6 +110,7 @@ function Shell() {
     onPreset(FLOOR_VIEW[floor]);
   };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
+  const pose = useCallback(() => commands.current?.pose() ?? null, []);
   const onFly = (target: SelectionTarget) => {
     focus.current = null;
     selection.dispatch({ type: 'open', target });
@@ -208,6 +209,7 @@ function Shell() {
         current={shot.id}
         orbiting={orbiting}
         command={command}
+        pose={pose}
         onPreset={onPreset}
         onFloor={sceneFailed ? undefined : onFloor}
         onFly={onFly}

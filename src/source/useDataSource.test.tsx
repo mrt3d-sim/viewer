@@ -21,6 +21,7 @@ const base: AppConfig = {
   floor: null,
   world: false,
   replay: null,
+  version: 'dev',
 };
 
 function Probe({ config, store }: { config: AppConfig; store: ReturnType<typeof createStationStore> }) {

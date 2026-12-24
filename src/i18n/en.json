@@ -117,6 +117,8 @@
   "camera.orbit.reduced": "Cinematic orbit is off because of the reduce motion setting",
   "help.title": "Help",
   "keys.title": "Keyboard shortcuts",
+  "help.report": "Report this view",
+  "help.new_tab": "new tab",
   "help.close": "Close help",
   "keys.single": "Single-key shortcuts",
   "keys.single.hint": "Letters, digits and punctuation. Esc, Tab, arrows and Enter always work.",

@@ -35,12 +35,13 @@ const config: AppConfig = {
   floor: null,
   world: false,
   replay: null,
+  version: 'dev',
 };
 
 const NO_TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
 
 function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {
-  return { current: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: NO_TOUR, ...over };
+  return { current: 'overview', orbiting: false, command: () => undefined, pose: () => null, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: NO_TOUR, ...over };
 }
 
 const OPERATOR = { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null } as unknown as SessionUser;

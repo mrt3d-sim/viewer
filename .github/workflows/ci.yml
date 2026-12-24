@@ -155,6 +155,7 @@ jobs:
             VITE_WEB_URL=https://base-domain.invalid
             VITE_AUTH_URL=https://auth.base-domain.invalid
             VITE_MOCK_MODE=false
+            VITE_VERSION=${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             io.github.mrt3d-sim.assets.revision=${{ steps.assets.outputs.commit }}
