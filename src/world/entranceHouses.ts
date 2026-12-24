@@ -173,7 +173,7 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
     // Slim posts in pairs.
     const [t0, t1] = between(half - 0.03, half + 0.03);
     let x = pillar - (panels ? panels + 0.4 : 2.2);
-    for (; band(x) - base > 0.5; x -= 2.2) for (const dx of [0, 0.34]) post(solid, [x + dx - 0.03, base, t0], [x + dx + 0.03, band(x + dx), t1], FRAME);
+    for (; x > back.x && band(x) - base > 0.5; x -= 2.2) for (const dx of [0, 0.34]) post(solid, [x + dx - 0.03, base, t0], [x + dx + 0.03, band(x + dx), t1], FRAME);
     // A flat bar runs through them to the last pair.
     solid.box([x + 2.2, base + 0.95, t0], [pillar - (panels || 0.36), base + 1, t1], FRAME);
   }
@@ -349,9 +349,9 @@ export function entranceHouses(): Furnishing {
   house(wellD, plinth(wellD, PASSAGES.D[0]!, true), true, { eave: 1.8 });
   house(wellE, plinth(wellE, PASSAGES.E[0]!, false), false, { eave: 4.9, longer: 6.6 });
   house(wellF, plinth(wellF, PASSAGES.F[1]!, false), false, { eave: 3.1, longer: 4.8 });
-  // C stands in the median. Its roof begins in the round nose of the bus station, whose floor comes to 3.9 m from the top step (`TO_C` in `busStation.ts`).
-  const south = wellC.x[0] - 3.9;
-  house(wellC, { x: [south, wellC.x[1] + 0.36], z: [wellC.z[0] - 0.3, wellC.z[1] + 0.3] }, true, { line: ROOF_C, eave: wellC.x[0] - south, pillars: 0, panels: 2.3, sheet: WHITE, brim: 0 });
+  // C stands in the median. Its house begins at the tip of the round nose of the bus station, whose glass link comes to here below the nose (`TO_C` in `busStation.ts`).
+  const south = wellC.x[0] - 0.36;
+  house(wellC, { x: [south, wellC.x[1] + 0.36], z: [wellC.z[0] - 0.3, wellC.z[1] + 0.3] }, true, { line: ROOF_C, eave: wellC.x[0] - south, longer: 1, pillars: 0, panels: 2.3, sheet: WHITE, brim: 0 });
   // No sun on the walls of its stair and of the flat way below: stone beside them down to the concourse, and a lid over the way.
   const [w0, w1, end] = [wellC.z[0] - 0.3, wellC.z[1] + 0.3, PASSAGES.C[1]!.x[1] - 0.2];
   for (const z of [w0, w1 - 0.16]) all.solid.box([wellC.x[0], CONCOURSE_Y - STREET_Y + FLOOR, z], [end, CELLAR, z + 0.16], STONE);
