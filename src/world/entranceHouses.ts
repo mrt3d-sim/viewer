@@ -6,7 +6,7 @@ import { CROSSING, PAVEMENT_Y } from './thamrin';
 
 /** Over the ground of the streets: the floor of an entrance, and the upper end of the walls round a stairwell in the station file. */
 const FLOOR = 0.8;
-const WELL_TOP = 0.15;
+const WELL_TOP = 0.2;
 /** Over the railing that the station file puts round every stairwell. */
 const OVER_RAILING = 1.95;
 
@@ -163,7 +163,8 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
     solid.box([back.x, WELL_TOP, s0], [Math.max(pillar, landing), base, s1], STONE);
     if (panels) {
       const [q0, q1] = between(half - 0.1, wall);
-      solid.box([pillar - panels, base, q0], [pillar, PILLAR_FOOT, q1], STONE).box([pillar - panels, PILLAR_FOOT, q0], [pillar - 0.36, under(pillar - panels), q1 - side * 0.01], PANEL);
+      const [r0, r1] = between(half - 0.1, wall - 0.01);
+      solid.box([pillar - panels, base, q0], [pillar, PILLAR_FOOT, q1], STONE).box([pillar - panels, PILLAR_FOOT, r0], [pillar - 0.36, under(pillar - panels), r1], PANEL);
     }
     // Slim posts in pairs.
     const [t0, t1] = between(half - 0.03, half + 0.03);
@@ -237,21 +238,29 @@ function buildingB(): Furnishing & { lamps: P3[] } {
   const wall = (a0: number, a1: number, c0: number, c1: number, top: number): void => {
     solid.box([a0 - 0.03, WELL_TOP, c0 - 0.03], [a1 + 0.03, PAVEMENT_Y + 1.15, c1 + 0.03], STONE).box([a0, PAVEMENT_Y + 1.15, c0], [a1, top, c1], CLADDING[0]);
   };
+  /** The front in panels, as wide as one real panel or a little less, in two tones. */
+  const panels = (a: number, b: number, y0: number, y1: number, z: number, row: number): void => {
+    const n = Math.ceil((b - a) / 2.4);
+    const at = (i: number): number => a + ((b - a) * i) / n;
+    for (let i = 0; i < n; i++) solid.quad([at(i), y0, z], [at(i + 1), y0, z], [at(i + 1), y1, z], [at(i), y1, z], CLADDING[(i + row) % 2]!);
+  };
   const ends = [x0, ...doors.flat(), x1];
-  for (let i = 0; i < ends.length; i += 2) wall(ends[i]!, ends[i + 1]!, front - 0.5, front, ceiling);
+  for (let i = 0; i < ends.length; i += 2) {
+    const [a, b] = [ends[i]!, ends[i + 1]!];
+    wall(a, b, front - 0.5, front, ceiling);
+    panels(a, b, PAVEMENT_Y + 1.15, PAVEMENT_Y + 2.45, front + 0.02, 0);
+    panels(a, b, PAVEMENT_Y + 2.45, ceiling, front + 0.02, 1);
+  }
   wall(x0, x0 + 0.3, back, front - 0.5, ceiling);
   wall(x1 - 0.3, x1, back, front - 0.5, ceiling);
   wall(x0, x1, back - 0.3, back, ceiling);
   for (const x of [m0, m1]) wall(x - 0.1, x + 0.1, back, front - 0.5, ceiling);
   wall(m0, m1, lobby - 0.2, lobby, ceiling);
-  // Over them the block, higher in the middle; its front in panels.
+  // Over them the block, higher in the middle.
   solid.box([x0, ceiling, back - 0.3], [x1, low, front], CLADDING[1]).box([m0, ceiling, lobby], [m1, high, front + 0.25], CLADDING[0]);
-  const panel = (a: number, b: number, top: number, z: number, n: number): void => {
-    for (let i = 0; i < n; i++) solid.quad([a + ((b - a) * i) / n, ceiling, z], [a + ((b - a) * (i + 1)) / n, ceiling, z], [a + ((b - a) * (i + 1)) / n, top, z], [a + ((b - a) * i) / n, top, z], CLADDING[i % 2]!);
-  };
-  panel(x0, m0, low, front + 0.02, 6);
-  panel(m0, m1, high, front + 0.27, 5);
-  panel(m1, x1, low, front + 0.02, 6);
+  panels(x0, m0, ceiling, low, front + 0.02, 0);
+  panels(m0, m1, ceiling, high, front + 0.27, 0);
+  panels(m1, x1, ceiling, low, front + 0.02, 1);
   solid.quad([x0, ceiling - 0.02, back], [x1, ceiling - 0.02, back], [x1, ceiling - 0.02, front], [x0, ceiling - 0.02, front], SOFFIT);
   const light = (x: number, z: number): Solid => solid.add(new CircleGeometry(0.17, 10).rotateX(Math.PI / 2).translate(x, ceiling - 0.03, z), LIGHT, SHINE.night);
   for (const [a, b] of doors) for (let x = a + 0.8; x < b; x += 1.55) for (const z of [front - 1, front - 3.4]) light(x, z);
@@ -262,7 +271,7 @@ function buildingB(): Furnishing & { lamps: P3[] } {
   floor(solid, { x: [x0, x1], z: [back, front] }, [stair, escalator, lift, ramp].map(({ x, z }) => ({ x, z: [z[0], Math.min(z[1], front)] })));
   solid.block([[ramp.x[0], PAVEMENT_Y + 0.01, front], [ramp.x[1], PAVEMENT_Y + 0.01, front], [ramp.x[1], FLOOR, ramp.z[0]], [ramp.x[0], FLOOR, ramp.z[0]]], WELL_TOP, PAVING);
   for (const x of [ramp.x[0] + 0.12, ramp.x[1] - 0.12]) rail(solid, [x, FLOOR, ramp.z[0]], [x, PAVEMENT_Y, front], 4);
-  solid.box([doors[1][0], WELL_TOP, front - 0.02], [ramp.x[0], FLOOR, front], STONE);
+  solid.box([doors[1][0], WELL_TOP, front - 0.02], [ramp.x[0], FLOOR - 0.01, front], STONE);
   rail(solid, [doors[1][0], FLOOR, front - 0.1], [ramp.x[0], FLOOR, front - 0.1], 5);
   const lamps: P3[] = [];
   for (const [a, b] of [doors[0], doors[2]]) {
@@ -273,7 +282,7 @@ function buildingB(): Furnishing & { lamps: P3[] } {
 
   // Between it and the road the low ends of both stairs lie under planted troughs.
   for (const { x: [a, b], z: [, end] } of [stair, escalator]) {
-    trough(solid, { x: [a - 0.4, b + 0.4], z: [front, end + 0.4] }, 1.05);
+    trough(solid, { x: [a - 0.4, b + 0.4], z: [front + 0.02, end + 0.4] }, 1.05);
     solid.quad([a, WELL_TOP - 0.01, front], [b, WELL_TOP - 0.01, front], [b, WELL_TOP - 0.01, end], [a, WELL_TOP - 0.01, end], WHITE);
   }
   return { solid, glass, lamps };

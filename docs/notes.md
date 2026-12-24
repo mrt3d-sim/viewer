@@ -105,6 +105,11 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
   colour says what makes a face shine: the night, or the crossing light at "walk" or "wait". A phone gets fewer leaves, bush leaves and jets.
   Things that throw a shadow have no colour of their own per instance: that would need another shader in the first frame.
+- The entrances have their houses there (`entranceHouses.ts`): C, D, E and F the glass house with the curved roof, B one low building, the lift
+  between D and E its tower. Forms and sizes measured in free photos (10 to 20 %), places from `scene/layout.ts`. Every stair and lift lies wholly
+  under a roof; `entranceHouses.test.ts` checks it. `assumption`, until the station is baked with stairs of the real length: the stairwells of the
+  station file are 21 to 22 m long under real roofs of 14 m, so the roofs are 3.6 to 6.6 m longer and a stone trough with a hedge closes over the low
+  end of each stair; B is 38 m wide instead of 16, because our two stairs stand 30 m apart.
 - The clock is that of the simulation, in real time and in a replay: the lamps and some windows of the blocks come on slowly between 17:45 and
   18:10 and go out between 05:20 and 05:45 (`lampLevel`). Both shipped recordings are of daytime, so the night shows in real time or with a night
   hour in the simulation. No real light is added, because that would build every shader of the station again.
