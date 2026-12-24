@@ -1372,6 +1372,9 @@ kbd {
 
 .text-view .replay-bar {
   position: static;
+}
+
+.text-view :is(.replay-bar, .panel-stale) {
   margin-bottom: var(--space-4);
 }
 
