@@ -124,6 +124,14 @@ function climb(eye: Vec3, side: number): Vector3[] {
   ];
 }
 
+/** Over the road, this far from its middle, no building stands (streetObjects.test.ts). */
+const ROAD_Z = 24;
+
+/** The place over the road that an eye beside it goes to first: a straight line from there leads through buildings. */
+function toRoad([x, y, z]: Vec3): Vector3[] {
+  return y < STREET_Y || Math.abs(z) <= ROAD_Z ? [] : [new Vector3(x, Math.max(y, SAFE_Y), Math.sign(z) * ROAD_Z)];
+}
+
 function roundedPath(waypoints: Vector3[]): Curve<Vector3> {
   const points = waypoints.filter((p, i) => i === 0 || !p.equals(waypoints[i - 1]!));
   const path = new CurvePath<Vector3>();
@@ -144,7 +152,8 @@ function roundedPath(waypoints: Vector3[]): Curve<Vector3> {
 }
 
 /**
- * Eased pose at t in [0, 1]. A flight within one room, or above the street, is straight. Otherwise it leaves
+ * Eased pose at t in [0, 1]. A flight within one room, or above the street, is straight, but one from or to a street view
+ * beside the road goes over the road. Otherwise it leaves
  * its room (sideways out of the box, or up out of a passage), crosses at SAFE_Y, then comes down the same way
  * into the other, so it never passes through a floor, ceiling or wall of a room it is in.
  */
@@ -152,12 +161,14 @@ export function flightPath(from: CameraPose, to: CameraPose): (t: number) => Cam
   const a = new Vector3(...from.eye);
   const b = new Vector3(...to.eye);
   const room = roomOf(a);
-  const straight = room !== null ? room === roomOf(b) : zoneOf(a.y) === 'above' && zoneOf(b.y) === 'above';
+  const streets = (streetAt(from) ?? streetAt(to)) !== null && a.distanceTo(b) > STREET_MAX_M;
+  const [off, on] = streets ? [toRoad(from.eye), toRoad(to.eye)] : [[], []];
+  const straight = !off.length && !on.length && (room !== null ? room === roomOf(b) : zoneOf(a.y) === 'above' && zoneOf(b.y) === 'above');
   const side = b.z < 0 ? -1 : 1;
   const curve =
     straight || a.equals(b)
       ? new LineCurve3(a, b)
-      : roundedPath([...climb(from.eye, side), ...climb(to.eye, side).reverse()]);
+      : roundedPath([...climb(from.eye, side), ...off, ...on, ...climb(to.eye, side).reverse()]);
   const targetFrom = new Vector3(...from.target);
   const targetTo = new Vector3(...to.target);
 

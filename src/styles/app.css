@@ -1110,6 +1110,15 @@ kbd {
   color: var(--text-muted);
 }
 
+/* A choice, not the view one is at. */
+.views-names[aria-checked='true'] {
+  font-weight: inherit;
+}
+
+.views-names[aria-checked='true']:not(:hover, :focus-visible) {
+  background: none;
+}
+
 .views-letters {
   display: flex;
   gap: var(--space-1);

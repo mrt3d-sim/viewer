@@ -40,7 +40,7 @@ describe('presets', () => {
   it('holds the layout v2 report and owner review v2 poses', () => {
     expect(PRESETS).toEqual({
       overview: { eye: [-150, 60, -55], target: [-56.8, 6, 0] },
-      'floor-street': { eye: [-250, 60, -60], target: [-150, 18, -5] },
+      'floor-street': { eye: [-262, 60, 22], target: [-150, 18, -5] },
       'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
       'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
       concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
@@ -57,8 +57,8 @@ describe('presets', () => {
       benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
       lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
       'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
-      'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
-      roundabout: { eye: [-464, 43, 17], target: [-378, 18, -2] },
+      'street-b': { eye: [28, 20.5, -5], target: [42, 18.8, -23] },
+      roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
       'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
       'arrival-1': { eye: [70, 1.9, -5.8], target: [40, 1.6, -3.6] },

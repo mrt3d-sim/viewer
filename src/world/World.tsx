@@ -9,6 +9,9 @@ import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
+import { buildingNames } from '../hud/stored';
+import { Labels } from './Labels';
+import { landmarks as makeLandmarks } from './landmarks';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { blockGeometry, flatGeometry } from './worldGeometry';
@@ -75,6 +78,8 @@ async function build(light: boolean) {
   await nextFrame();
   const blocks = blockGeometry(street, groundFade);
   await nextFrame();
+  const landmarks = makeLandmarks(windows, groundFade);
+  await nextFrame();
   const objects = await createStreetObjects(street, light);
   // At one height the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in.
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
@@ -84,23 +89,24 @@ async function build(light: boolean) {
     blocks,
     paint,
     walls,
+    landmarks,
     objects: objects.group,
     setOpacity(opacity: number): void {
-      paint.opacity = walls.opacity = opacity;
+      paint.opacity = walls.opacity = landmarks.material.opacity = opacity;
       objects.setOpacity(opacity);
     },
     update(simTime: string | undefined, seconds: number): void {
       objects.update(simTime, seconds);
-      walls.emissiveIntensity = 0.6 * lampLevel(minuteOf(simTime) ?? 720);
+      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(simTime) ?? 720);
     },
     dispose(): void {
-      for (const part of [fade, storey, windows, flat, blocks, objects, paint, walls]) part.dispose();
+      for (const part of [fade, storey, windows, flat, blocks, landmarks.geometry, landmarks.material, objects, paint, walls]) part.dispose();
     },
   };
 }
 
-/** Of the station model: what stands in for the street as long as the streets are not there. */
-const STAND_INS = ['SHELL-road', 'SHELL-pavement'] as const;
+/** Of the station model: what stands in for the street and the houses of the entrances as long as the streets are not there. */
+const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'] as const;
 
 /** The water stands still where people ask for less motion: a moment of it, not an empty basin. */
 const STILL_S = 4;
@@ -116,6 +122,7 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
   const group = useRef<Group>(null);
   const state = useRef({ ready: false, shown: false, whole: false, since: 0, opacity: 0 });
   const reduced = useReducedMotion();
+  const names = buildingNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
 
   const missing = useEffectEvent(onMissing);
@@ -190,6 +197,8 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
         <>
           <mesh geometry={parts.flat} material={parts.paint} renderOrder={-0.35} receiveShadow />
           <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
+          <primitive object={parts.landmarks} />
+          {names ? <Labels /> : null}
           <primitive object={parts.objects} />
         </>
       ) : null}
