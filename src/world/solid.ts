@@ -130,11 +130,11 @@ export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
         '#include <color_fragment>',
         `#include <color_fragment>
         int lamp = int(vColor.a + 0.5) - 1;
-        float lit = lamp == 1 ? night : lamp == 3 ? 1.8 : 0.0;
-        if (lamp == 4) diffuseColor.rgb = punched(vColor.rgb);
-        else if (lamp > 1) diffuseColor.rgb *= 0.12;
+        float lit = lamp == ${SHINE.night} ? night : lamp == ${SHINE.on} ? 1.8 : 0.0;
+        if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
+        else if (lamp > ${SHINE.night}) diffuseColor.rgb *= 0.12;
         diffuseColor.a = opacity;
-        if (lamp == 5) {
+        if (lamp == ${SHINE.shade}) {
           vec2 off = pow(abs(vColor.rg * 2.0 - 1.0), vec2(3.0));
           diffuseColor = vec4(vec3(0.0), opacity * 0.62 * (1.0 - smoothstep(0.35, 1.0, off.x + off.y)));
         }`,
@@ -143,7 +143,7 @@ export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
         '#include <emissivemap_fragment>',
         `totalEmissiveRadiance += vColor.rgb * lit;
         // Lamps under the deck light the foot of the walls.
-        if (lamp == 4) totalEmissiveRadiance += diffuseColor.rgb * night * 0.12 * smoothstep(0.65, 1.0, vColor.b);`,
+        if (lamp == ${SHINE.metal}) totalEmissiveRadiance += diffuseColor.rgb * night * 0.12 * smoothstep(0.65, 1.0, vColor.b);`,
       );
   };
   return material;

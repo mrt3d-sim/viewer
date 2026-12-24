@@ -1,4 +1,4 @@
-import { InstancedMesh, Matrix4, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector3, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { InstancedMesh, Matrix4, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector3, type ShaderMaterial, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { rotatePose } from '../camera/nudge';
@@ -105,6 +105,12 @@ describe('what stands in the streets', () => {
       }
     }
     expect(lit).toEqual([]);
+  });
+
+  it('the water counts in seconds of one hour, for its shader', () => {
+    const jets = objects.group.children.find((m) => 'time' in ((m as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms ?? {})) as Mesh<BufferGeometry, ShaderMaterial>;
+    objects.update('12:00:00', 3605);
+    expect(jets.material.uniforms['time']!.value).toBe(5);
   });
 
   it('stays light enough for a phone', async () => {

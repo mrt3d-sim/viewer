@@ -22,7 +22,6 @@ const POOL_LIFT = 0.03;
 /** Where people ask for less motion the water stands still: a moment of it, not an empty basin. */
 const STILL_S = 4;
 
-
 /** 0 by day, 1 at night: the lamps come on round sunset and go out round sunrise, each within 25 minutes (`assumption`). */
 export function lampLevel(minute: number): number {
   const since = (from: number): number => MathUtils.clamp((minute - from) / 25, 0, 1);
@@ -165,7 +164,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     solids.push(next());
   }
   for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
-  const vehicles = traffic(material, 32, 6);
+  await nextFrame();
+  const vehicles = traffic(material);
   const group = new Group();
   group.name = 'street-objects';
   group.add(...solids, ...vehicles.meshes, pond.mesh, panes, pond.jets, glow, cover);
@@ -186,7 +186,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
       for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
     },
     update(simTime, seconds) {
-      pond.time.value = seconds ?? STILL_S;
+      // For the shader, whose numbers get coarse when they are large.
+      pond.time.value = (seconds ?? STILL_S) % 3600;
       vehicles.move(seconds);
       const minute = lightMinute(simTime) ?? 720;
       if (minute === shown) return;

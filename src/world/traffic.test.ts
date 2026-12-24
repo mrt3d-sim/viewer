@@ -1,12 +1,14 @@
 import { InstancedMesh, Matrix4, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { presetPose } from '../camera/presets';
+import { GROUND_Y } from '../scene/Ground';
 import street from './street.json';
 import { ARCHES } from './busStation';
 import { SHINE } from './solid';
 import { createStreetObjects } from './streetObjects';
 import { busLaneAt, DIVIDER, ISLAND, kerbAt, medianAt, ROAD } from './thamrin';
 import { BUS, CAR, STOP_S } from './traffic';
-import { corners } from './worldGeometry';
+import { corners, ROAD_ORDER } from './worldGeometry';
 
 const { group, update } = await createStreetObjects(street, true);
 const cars = group.getObjectByName('cars') as InstancedMesh;
@@ -15,23 +17,28 @@ const buses = group.getObjectByName('buses') as InstancedMesh;
 interface Vehicle {
   name: string;
   half: typeof CAR | typeof BUS;
+  high: number;
   /** Its corners on the ground. */
   corners: Vector3[];
   /** From the streets to its own place. */
   own: Matrix4;
 }
 
-/** In a bend the corners of a long bus swing this far over the edge of its lane. */
+const [CAR_TOP, BUS_TOP] = [cars, buses].map(({ geometry }) => {
+  geometry.computeBoundingBox();
+  return geometry.boundingBox!.max.y;
+}) as [number, number];
+/** In a bend the corners of a long bus swing this far over the edge of its lane; those of a car never do. */
 const SWING = 0.3;
 
 function at(seconds: number): Vehicle[] {
   update('12:00:00', seconds);
-  return ([[cars, CAR], [buses, BUS]] as const).flatMap(([mesh, half]) =>
+  return ([[cars, CAR, CAR_TOP, 0], [buses, BUS, BUS_TOP, SWING]] as const).flatMap(([mesh, half, high, swing]) =>
     Array.from({ length: mesh.count }, (_, i) => {
       const place = new Matrix4();
       mesh.getMatrixAt(i, place);
       const own = place.clone().invert();
-      return { name: `${mesh.name} ${i} at ${seconds} s`, half, own, corners: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, z]) => new Vector3(x! * (half.long - SWING), 0, z! * (half.wide - SWING)).applyMatrix4(place)) };
+      return { name: `${mesh.name} ${i} at ${seconds} s`, half, high, own, corners: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, z]) => new Vector3(x! * (half.long - swing), 0, z! * (half.wide - swing)).applyMatrix4(place)) };
     }),
   );
 }
@@ -71,6 +78,41 @@ describe('the traffic', () => {
       })).map((b) => `${a.name}: ${b.name}`));
     });
     expect(touching).toEqual([]);
+  });
+
+  it.each(['street-a', 'street-b', 'roundabout', 'floor-street'] as const)('nobody comes nearer than a metre to the eye of "%s"', (id) => {
+    const eyes = [false, true].map((portrait) => presetPose(id, portrait).eye).map(([x, y, z]) => new Vector3(x, y - GROUND_Y, z));
+    const near = TIMES.flatMap((t) => at(t).filter(({ half, high, own }) => eyes.some((eye) => {
+      const { x, y, z } = eye.clone().applyMatrix4(own);
+      return Math.abs(x) < half.long + 1 && y < high + 1 && Math.abs(z) < half.wide + 1;
+    })).map(({ name }) => name));
+    expect(near).toEqual([]);
+  });
+
+  it('everybody drives evenly and forwards: no jump from one frame to the next, and a bus slows down before it stands', () => {
+    const step = 1 / 60;
+    for (const [mesh, usual] of [[cars, 11.8], [buses, 9.3]] as const) {
+      const places = mesh.instanceMatrix.array;
+      const last = Array.from({ length: mesh.count }, () => ({ x: NaN, z: NaN, speed: NaN }));
+      let [fastest, slowest, jump, ahead] = [0, Infinity, 0, 1];
+      for (let t = 0; t < 125; t += step) {
+        update('12:00:00', t);
+        last.forEach((was, i) => {
+          const [fx, fz, x, z] = [0, 2, 12, 14].map((k) => places[i * 16 + k]!) as [number, number, number, number];
+          const [dx, dz] = [x - was.x, z - was.z];
+          // At the ends of a lane, far off, they come in and go out.
+          const speed = Math.hypot(fx, fz) > 0.999 ? Math.hypot(dx, dz) / step : NaN;
+          if (speed > 0) [fastest, slowest] = [Math.max(fastest, speed), Math.min(slowest, speed)];
+          if (Math.abs(speed - was.speed) > jump) jump = Math.abs(speed - was.speed);
+          if (speed > 1) ahead = Math.min(ahead, (dx * fx + dz * fz) / (speed * step));
+          Object.assign(was, { x, z, speed });
+        });
+      }
+      expect(fastest, mesh.name).toBeLessThan(usual);
+      if (mesh === cars) expect(slowest).toBeGreaterThan(9.7);
+      expect(jump, `${mesh.name}, metres a second`).toBeLessThan(0.3);
+      expect(ahead, mesh.name).toBeGreaterThan(0.99);
+    }
   });
 
   it('keeps to the left', () => {
@@ -126,7 +168,7 @@ describe('the traffic', () => {
   });
 
   it('is drawn after the road, which its patch darkens, and after nothing that lies over it', () => {
-    for (const mesh of [cars, buses]) expect([mesh.renderOrder > -0.35, mesh.renderOrder < -0.3]).toEqual([true, true]);
+    for (const mesh of [cars, buses]) expect([mesh.renderOrder > ROAD_ORDER, mesh.renderOrder < -0.3]).toEqual([true, true]);
   });
 
   it('is not there where people ask for less motion', () => {

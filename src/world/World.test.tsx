@@ -11,8 +11,8 @@ import { LABELS, type Label } from './labelPlaces';
 import { World } from './World';
 
 vi.mock('../scene/warmUp', () => ({ nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
-vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update() {}, dispose() {} }) }));
-const asked = vi.hoisted(() => ({ names: [] as string[] }));
+vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update: (_: string, seconds: number | null) => (asked.seconds = seconds), dispose() {} }) }));
+const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null }));
 vi.mock('./labelPlaces', async (original) => ({
   ...(await original<typeof import('./labelPlaces')>()),
   placeLabels(labels: readonly Label[]) {
@@ -29,6 +29,7 @@ afterEach(() => {
   root = undefined;
   buildingNames.set(true);
   otherNames.set(false);
+  delete document.documentElement.dataset['motion'];
   setShellView('solid');
   setOutdoors(false);
 });
@@ -68,6 +69,20 @@ it('one street at a time: the streets wherever people see the outdoors, the one 
   expect(drawn('solid', true), 'back on the stairs').toEqual([true, 0]);
   expect(drawn('all', false), 'in the cutaway').toEqual([false, STAND_INS.length]);
   expect(shown).toEqual([true, false, true, false]);
+});
+
+it('tells the water and the vehicles the seconds since the page was opened, after an hour too; with less motion none', async () => {
+  await mountWorld();
+  await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(3_605_000);
+  drawn('street', true);
+  clock.mockRestore();
+  expect(asked.seconds).toBe(3605);
+  root!.unmount();
+  document.documentElement.dataset['motion'] = 'less';
+  await mountWorld();
+  await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
+  expect(asked.seconds).toBeNull();
 });
 
 it('names the seven best known from the start; the others have a switch of their own', async () => {

@@ -14,7 +14,7 @@ import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
-import { blockGeometry, flatGeometry } from './worldGeometry';
+import { blockGeometry, flatGeometry, ROAD_ORDER } from './worldGeometry';
 
 /** DESIGN `--dur-slow` is for the page; a street that comes in needs longer (assumption, by eye). */
 const FADE_MS = 600;
@@ -182,7 +182,7 @@ export function World({ light, bare, onShow, onMissing }: { light: boolean; bare
     setWhole(shown && s.opacity === 1);
     if (!shown) return;
     const now = performance.now();
-    parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? null : (now / 1000) % 3600);
+    parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? null : now / 1000);
     if (s.opacity === 1) return;
     s.since ||= now;
     s.opacity = reduced.current ? 1 : Math.min(1, (now - s.since) / FADE_MS);
@@ -193,7 +193,7 @@ export function World({ light, bare, onShow, onMissing }: { light: boolean; bare
     <group ref={group} name="world" position={[0, GROUND_Y, 0]} visible={false}>
       {parts ? (
         <>
-          <mesh geometry={parts.flat} material={parts.paint} renderOrder={-0.35} receiveShadow />
+          <mesh geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
           <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
           <primitive object={parts.landmarks} />
           {!bare && (names || others) ? <Labels known={names} others={others} /> : null}
