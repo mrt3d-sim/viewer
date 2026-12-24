@@ -161,12 +161,15 @@ test('text only: the station in words, without a file of the 3D view and without
 
   await prefer(page, 'view=text');
   await serveFixture(page, [snapshotAt('07:06:00')]);
-  await gotoViewer(page, { floor: 'concourse' });
+  // "Lihat di 3D" of the dashboard: the text names the floor of the object, until one is chosen.
+  await gotoViewer(page, { focus: 'GATE-1' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stasiun Bundaran HI dalam teks');
+  await expect(page.locator('#station-summary')).toContainText('Lantai yang terlihat: Concourse.');
   await expect(page.getByRole('listitem').filter({ hasText: 'Kereta TS-12, jalur 1' })).toBeVisible();
   await expect(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: id['floor.platform']!, exact: true }).click();
   await expect(page.locator('#station-summary')).toContainText('Lantai yang terlihat: Peron.');
+  expect(new URL(page.url()).searchParams.get('focus')).toBeNull();
   await expectNoViolations(page);
   await expect(page.locator('canvas')).toHaveCount(0);
   expect(files).toEqual([]);

@@ -1,11 +1,11 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree, type Size } from '@react-three/fiber';
-import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { MOUSE, TOUCH, Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
 import { setOutdoors, setShellView } from '../scene/cutaway';
-import { getFloor, setFloor, type Floor } from '../scene/floors';
+import { floorToOpen, getFloor, setFloor, storeFloor, type Floor } from '../scene/floors';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
 import { STREET_EYE_Y } from './flight';
@@ -233,9 +233,12 @@ export function CameraRig({
     }
   }, [started, request, reduced, stopOrbit, showFloor]);
 
-  // Unmounted before it started: the text view comes instead and names the floor asked for, not one it was put on under the loading screen.
+  // The text view comes instead. Before the start it names the floor asked for, not the one the camera waits on under the loading screen; later the one in view,
+  // however that was reached, and "Tampilkan 3D" opens it again.
+  const [first] = useState(request);
   const leave = useEffectEvent(() => {
-    if (!started) setFloor(request.floor ?? floorAt(request.pose, request.id));
+    if (!started) setFloor(request === first ? floorToOpen() : (request.floor ?? floorAt(request.pose, request.id)));
+    else if (getFloor() !== floorToOpen()) storeFloor(getFloor());
   });
   useEffect(() => leave, []);
 
