@@ -94,7 +94,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   plain text (decision 602): never a logo, a brand colour, a sponsor's name or the picture of a facade. The monument is a work of art and is not
   copied (decision 603): a plain column stands in the pond, with no figure, and says "Monumen Selamat Datang".
 - `labelPlaces.ts` asks which name stands where for this camera: on the middle of what is in sight of its building, never behind another one, never
-  over a nearer name, fading out between 430 and 640 m. `Labels.tsx` draws them all in one draw. "Nama gedung" / "Building names" in the
+  over a nearer name or under a bar, none farther off than 520 m. `Labels.tsx` asks ten times a second and draws them all in one draw. "Nama gedung" / "Building names" in the
   Views menu switches them off: `localStorage` `building-names` = `on` | `off` (default `on`).
 - A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.
 - Data: `src/world/street.json`, 32 kB (13 kB gzip); source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are

@@ -81,7 +81,7 @@ photos (`assumption`): tone and rhythm only, no sign and no picture of a facade.
 - **Outlines of the map, heights from its number of storeys** (`assumption`): Plaza Indonesia 538319726, Plaza Bank Index 120691348, Pertamina
   120691386, Bank Sinarmas 120691311, Sinarmas Land Plaza 120691249 (named by node 4245864705, the way has the old name), Embassy of Japan
   120691326, Hotel Indonesia Kempinski 120691276, Grand Indonesia 120691243.
-- **The Plaza and Keraton: heights of the map, place and outline an `assumption`**, within about 15 m. The outlines with their names in the map are
+- **The Plaza and Keraton: heights of the map, place and outline an `assumption`**, within about 10 m. The outlines with their names in the map are
   parts of the mall below. Four street pictures (Wikimedia Commons 187282817, 187282840, 187282874, 187282888) show the towers farther north.
   The outline "The Plaza" (483368939) is the brown stone front of the mall.
 

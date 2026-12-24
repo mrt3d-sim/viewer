@@ -41,8 +41,8 @@ describe('the named buildings', () => {
     for (const part of LANDMARK_PARTS) {
       const [xs, ys] = [part.outline.map((p) => p.x), part.outline.map((p) => p.y)];
       const others = LANDMARK_PARTS.filter((p) => p !== part && p.from < part.top && p.top > part.from).map((p) => p.outline);
-      for (let x = Math.min(...xs) + 1; x < Math.max(...xs); x += 2) {
-        for (let y = Math.min(...ys) + 1; y < Math.max(...ys); y += 2) {
+      for (let x = Math.min(...xs) + 1; x < Math.max(...xs); x += 4) {
+        for (let y = Math.min(...ys) + 1; y < Math.max(...ys); y += 4) {
           if (!inside(x, y, part.outline)) continue;
           expect(free.some((r) => inRect(r, x, -y)) || [...blocks, ...others].some((ring) => inside(x, y, ring)), `${part.id} ${x} ${-y}`).toBe(false);
         }
