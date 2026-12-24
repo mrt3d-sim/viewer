@@ -70,12 +70,23 @@ describe('the floor of this session', () => {
     expect(location.search).toBe('?floor=concourse&world=0');
   });
 
+  const blocked = (): never => {
+    throw new DOMException('blocked', 'SecurityError');
+  };
+
   it('works without storage', () => {
-    const blocked = (): never => {
-      throw new DOMException('blocked', 'SecurityError');
-    };
     vi.stubGlobal('sessionStorage', { getItem: blocked, setItem: blocked, clear: () => undefined });
+    history.replaceState(null, '', '/?floor=platform');
     expect(storedFloor()).toBeNull();
     expect(() => storeFloor('street' satisfies Floor)).not.toThrow();
+    expect(location.search).toBe('?floor=street');
+  });
+
+  it('works when the browser refuses the address', () => {
+    history.replaceState(null, '', '/?floor=platform');
+    const refused = vi.spyOn(history, 'replaceState').mockImplementation(blocked);
+    expect(() => storeFloor('street')).not.toThrow();
+    refused.mockRestore();
+    expect(storedFloor()).toBe('street');
   });
 });

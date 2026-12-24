@@ -29,7 +29,11 @@ export function storeFloor(floor: Floor): void {
   const url = new URL(location.href);
   if (url.searchParams.has('floor')) {
     url.searchParams.set('floor', floor);
-    history.replaceState(history.state, '', url);
+    try {
+      history.replaceState(history.state, '', url);
+    } catch {
+      // WebKit takes 100 in ten seconds; a held key makes more
+    }
   }
   try {
     sessionStorage.setItem(KEY, floor);
