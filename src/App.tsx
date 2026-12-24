@@ -57,8 +57,8 @@ const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.in
 
 /** The floor to open on: the link's, else the one chosen earlier in this tab. */
 const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
-// Opened as text, there is no camera that sets the floor.
-if (!files && asked) setFloor(asked);
+// Opened as text, or where WebGL does not start, there is no camera that sets the floor.
+if (asked) setFloor(asked);
 /** The capture orbit always goes round the overview (decision 75). */
 const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[asked] : START_VIEW;
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
@@ -210,7 +210,8 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
               offsetX={config.capture ? 0 : shift.x}
               offsetY={config.capture ? 0 : shift.y}
             />
-            <PopupTracker />
+            {/* It looks up only once what the popups keep clear of, and the floor switch is part of that. */}
+            {ready ? <PopupTracker /> : null}
             {settings.world && !loading ? (
               <Suspense fallback={null}>
                 <World light={phone} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
@@ -230,7 +231,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
         {config.capture ? null : (
           <div className="sr-only">
-            <StationText config={config} view={shot.id} />
+            <StationText config={config} view={shot.id} scene={!loading && !sceneFailed} world={worldShown} />
           </div>
         )}
       </main>
@@ -243,7 +244,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
         command={command}
         pose={pose}
         onPreset={onPreset}
-        onFloor={sceneFailed ? undefined : onFloor}
+        onFloor={ready && !sceneFailed ? onFloor : undefined}
         onFly={onFly}
         onDock={onDock}
         onRetry={retry}

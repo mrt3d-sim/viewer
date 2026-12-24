@@ -36,7 +36,7 @@ export function Hud({
   /** Where the camera is; null without a scene. */
   pose(): CameraPose | null;
   onPreset(p: PresetId): void;
-  /** None without a scene. */
+  /** None after the scene has failed or before it is ready: under the loading screen its camera goes through every floor. */
   onFloor?: ((floor: Floor) => void) | undefined;
   onFly(target: SelectionTarget): void;
   onDock?: (x: number, y: number) => void;
