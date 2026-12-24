@@ -78,15 +78,21 @@ function bench(s: Solid, x: number, z: number, length: number): void {
   for (const dx of [-0.4, 0.4]) s.box([x + dx * length - 0.04, 0, z - 0.2], [x + dx * length + 0.04, BENCH_Y - 0.04, z + 0.2], DARK);
 }
 
+/** Round the middle of a shelter, over the pavement. */
+export const SHELTER_ROOF = { x: [-3.5, 3.5], y: [2.6, 2.86], z: [-0.95, 0.95] } as const;
+/** The board of its sign, on a post beside the roof. */
+export const SHELTER_SIGN = { x: [-4.45, -4.35], y: [2.3, 2.92], z: [0.22, 0.88] } as const;
+
 /** Of a side stop: a flat roof on posts at the back, a bench, a plain board. Its long side lies along x, the open one looks to +z. */
 export function shelter(): { solid: Solid; glass: Solid } {
   const solid = new Solid();
   const glass = new Solid();
   const half = 3.2;
+  const { x: [x0, x1], y: [low, high], z: [z0, z1] } = SHELTER_ROOF;
   for (const x of [-half, -half / 3, half / 3, half]) solid.box([x - 0.05, 0, -0.75], [x + 0.05, 2.62, -0.65], DARK);
   solid
-    .block([[-half - 0.3, 2.74, 0.95], [half + 0.3, 2.74, 0.95], [half + 0.3, 2.86, -0.95], [-half - 0.3, 2.86, -0.95]], 2.6, ROOF)
-    .quad([-half - 0.3, 2.6, -0.95], [half + 0.3, 2.6, -0.95], [half + 0.3, 2.6, 0.95], [-half - 0.3, 2.6, 0.95], ROOF)
+    .block([[x0, 2.74, z1], [x1, 2.74, z1], [x1, high, z0], [x0, high, z0]], low, ROOF)
+    .quad([x0, low, z0], [x1, low, z0], [x1, low, z1], [x0, low, z1], ROOF)
     .box([-half + 0.3, 2.57, 0.1], [half - 0.3, 2.6, 0.24], WARM, SHINE.night);
   for (const x of [-half * (2 / 3), 0, half * (2 / 3)]) glass.box([x - half / 3 + 0.08, 0.35, -0.715], [x + half / 3 - 0.08, 2.25, -0.695], '#A9C3C6');
   bench(solid, -0.5, -0.3, 3.8);

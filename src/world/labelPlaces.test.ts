@@ -1,4 +1,4 @@
-import { Box3, Frustum, Matrix4, PerspectiveCamera, Ray, Vector3, type BufferGeometry } from 'three';
+import { Box3, BoxGeometry, Frustum, Matrix4, PerspectiveCamera, Ray, Vector3, type BufferGeometry, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { fovFor } from '../camera/fov';
 import { ORBIT_MS, rotatePose } from '../camera/nudge';
@@ -7,11 +7,14 @@ import { GROUND_Y } from '../scene/Ground';
 import { busStation } from './busStation';
 import { entranceHouses, HOUSE_HULLS } from './entranceHouses';
 import { COLUMN, island, POND } from './fountain';
+import { SHELTER_ROOF, SHELTER_SIGN } from './furniture';
+import { NEAR_M } from './Labels';
 import { hidden, LABEL_PX, LABELS, placeLabels, type Place } from './labelPlaces';
 import { LANDMARK_PARTS, LANDMARKS, landmarkGeometry } from './landmarks';
 import { Solid } from './solid';
 import street from './street.json';
-import { CROSSING, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
+import { createStreetObjects } from './streetObjects';
+import { CROSSING, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS } from './thamrin';
 import { blockGeometry } from './worldGeometry';
 
 type Point = [number, number, number];
@@ -23,6 +26,7 @@ const PHONE: [number, number] = [390, 844];
 const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 const BLOCK = 'a plain block';
 const HOUSE = 'the house of an entrance or a lift tower';
+const STOP = 'the roof or the sign of a side stop';
 /** What is drawn, each thing with the id of its name, in pieces of 40 triangles: a ray asks only those whose box it meets. */
 const DRAWN = (() => {
   const houses = entranceHouses();
@@ -35,6 +39,13 @@ const DRAWN = (() => {
     ...[houses.solid, houses.glass].map((s): [string, BufferGeometry] => [HOUSE, s.geometry()]),
     ...[station.solid, station.glass].map((s): [string, BufferGeometry] => ['bus-station', s.geometry()]),
     ['monument', pond.geometry()],
+    ...STOPS.flatMap(({ x, z }) =>
+      [SHELTER_ROOF, SHELTER_SIGN].map((part): [string, BufferGeometry] => {
+        const sides = [part.x, part.y, part.z] as const;
+        const [a, h, b] = sides.map(([from, to]) => (from + to) / 2) as Point;
+        return [STOP, new BoxGeometry(...sides.map(([from, to]) => to - from)).translate(x - Math.sign(z) * a, PAVEMENT_Y + h, z - Math.sign(z) * b)];
+      }),
+    ),
   ];
   return all.flatMap(([owner, { attributes, index }]) => {
     const corners = Array.from(index!.array, (i) => new Vector3().fromBufferAttribute(attributes['position']!, i));
@@ -101,6 +112,7 @@ const STANDS: [string, Point][] = [
     [`west pavement, x ${x}`, [x, GROUND_Y + PAVEMENT_Y + EYE_M, -22.5]],
     [`east pavement, x ${x}`, [x, GROUND_Y + PAVEMENT_Y + EYE_M, 22]],
   ]),
+  ...([[-192.5, 21.5], [-230.5, -21.3]] as const).map(([x, z]): [string, Point] => [`by the sign of a side stop, x ${x}`, [x, GROUND_Y + PAVEMENT_Y + EYE_M, z]]),
   ...every(-16, 16, 8).map((z): [string, Point] => [`crossing, z ${z}`, [CROSSING.x, GROUND_Y + ROAD.y + EYE_M, z]]),
   ...every(-280, -200, 20).map((x): [string, Point] => [`platform of the bus station, x ${x}`, [x, GROUND_Y + ROAD.y + 1.1 + EYE_M, -0.4]]),
   ...every(-300, -160, 10).map((x): [string, Point] => [`upper floor of the bus station, x ${x}`, [x, GROUND_Y + ROAD.y + 7.7 + EYE_M, -0.4]]),
@@ -163,7 +175,7 @@ describe('the names of the buildings', () => {
     });
   });
 
-  it('stand on their own building, over nothing that is nearer and never over an entrance, from wherever people look', () => {
+  it('stand on their own building, over nothing that is nearer and never over an entrance or a side stop, from wherever people look', () => {
     const wrong: string[] = [];
     for (const { view, size, eye, target, shown } of VIEWS.filter((v) => v.shown.length)) {
       const camera = cameraAt(eye, target, size);
@@ -182,7 +194,7 @@ describe('the names of the buildings', () => {
           for (const up of [0.5, LABEL_PX.height / 2, LABEL_PX.height - 0.5]) {
             const way = through(right * (half - 0.5), LABEL_PX.lift + up);
             const metres = new Vector3(...at).sub(from).dot(ahead) / way.dot(ahead);
-            for (const { owner, metres: near } of met(from, way, drawn)) if (owner !== id && (owner === HOUSE || near < metres - 0.01)) faults.add(`lies over ${owner}`);
+            for (const { owner, metres: near } of met(from, way, drawn)) if (owner !== id && (owner === HOUSE || owner === STOP || near < metres - 0.01)) faults.add(`lies over ${owner}`);
           }
         }
         if (faults.size) wrong.push(`${view}, ${size[0]} px wide: ${name} ${[...faults].join(', ')}`);
@@ -190,6 +202,42 @@ describe('the names of the buildings', () => {
     }
     expect(wrong).toEqual([]);
     expect(VIEWS.flatMap((v) => v.shown).length).toBeGreaterThan(3000);
+  });
+
+  it('are cut by no leaf of a tree or a palm, as the page draws them on a computer and on a phone', async () => {
+    const plants = new Map<number, { corners: Vector3[]; box: Box3; at: Vector3; back: Matrix4; size: number }[]>();
+    for (const [width] of [DESKTOP, PHONE]) {
+      const { group } = await createStreetObjects(street, width === PHONE[0]);
+      const all = ['trees', 'trees-far', 'palms'].flatMap((name) => {
+        const mesh = group.getObjectByName(name) as InstancedMesh<BufferGeometry>;
+        const { attributes, index } = mesh.geometry;
+        const corners = Array.from(index!.array, (k) => new Vector3().fromBufferAttribute(attributes['position']!, k));
+        return Array.from({ length: mesh.count }, (_, k) => {
+          const place = new Matrix4();
+          mesh.getMatrixAt(k, place);
+          return { corners, box: new Box3().setFromPoints(corners), at: new Vector3().setFromMatrixPosition(place), back: place.clone().invert(), size: place.getMaxScaleOnAxis() };
+        });
+      });
+      plants.set(width, all);
+    }
+    const cut: string[] = [];
+    let asked = 0;
+    for (const { view, size, eye, target, shown } of VIEWS) {
+      const from = new Vector3(eye[0], eye[1] - GROUND_Y, eye[2]);
+      const near = plants.get(size[0])!.filter(({ at }) => at.distanceTo(from) < 15);
+      if (!near.length) continue;
+      const camera = cameraAt(eye, target, size);
+      for (const { name, x, y, half } of shown) {
+        const ways = every(-1, 1, 0.25).flatMap((k) => [1, LABEL_PX.height / 2, LABEL_PX.height - 1].map((up) => new Vector3((2 * (x + k * half)) / size[0], (2 * (y + LABEL_PX.lift + up)) / size[1], 0.5).unproject(camera).sub(camera.position).normalize()));
+        asked++;
+        for (const { corners, box, back, size: scale } of near) {
+          const own = from.clone().applyMatrix4(back);
+          if (ways.some((way) => met(own, way.clone().transformDirection(back), [{ owner: 'leaves', corners, box }]).some(({ metres }) => metres * scale < NEAR_M))) cut.push(`${view}, ${size[0]} px wide: ${name}`);
+        }
+      }
+    }
+    expect(asked).toBeGreaterThan(1000);
+    expect(cut).toEqual([]);
   });
 
   it('name the bus station over its roof, never on a ceiling under it', () => {
