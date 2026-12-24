@@ -1,10 +1,12 @@
 import { InstancedMesh, Matrix4, Mesh, Raycaster, ShaderLib, Vector3, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
+import { flightPath } from '../camera/flight';
 import { rotatePose } from '../camera/nudge';
-import { presetPose } from '../camera/presets';
+import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { GROUND_Y } from '../scene/Ground';
 import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { minuteOf } from '../scene/timeOfDay';
+import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { createStreetObjects, lampLevel, walking } from './streetObjects';
 import { CROSSING, ENTRANCE_Y, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
@@ -30,7 +32,14 @@ const inside = (x: number, z: number, ring: { x: number; y: number }[]): boolean
     const b = ring[(i + 1) % ring.length]!;
     return a.y > -z !== b.y > -z && x < ((b.x - a.x) * (-z - a.y)) / (b.y - a.y) + a.x ? !odd : odd;
   }, false);
-const blocks = street.blocks.map(([height, ...ring]) => ({ top: GROUND_Y + height!, ring: corners(ring) }));
+const blocks = [
+  ...street.blocks.map(([height, ...ring]) => ({ from: GROUND_Y, top: GROUND_Y + height!, ring: corners(ring) })),
+  ...LANDMARK_PARTS.map(({ from, top, outline }) => ({ from: GROUND_Y + from, top: GROUND_Y + top, ring: outline })),
+];
+type Block = (typeof blocks)[number];
+const within = ([x, y, z]: readonly [number, number, number], { from, top, ring }: Block): boolean => y > from && y < top && inside(x, z, ring);
+/** The views that show the streets. */
+const STREET_VIEWS = ['street-a', 'street-b', 'roundabout', 'floor-street'] as const;
 
 describe('what stands in the streets', () => {
   it('faces outwards: each side that is drawn is the one that is lit', () => {
@@ -110,22 +119,39 @@ describe('what stands in the streets', () => {
     }
   });
 
-  it.each(['street-a', 'street-b', 'roundabout'] as const)('no block stands between the camera and what "%s" shows', (id) => {
+  it.each(STREET_VIEWS)('no building stands between the camera and what "%s" shows', (id) => {
     for (const portrait of [false, true]) {
       const { eye, target } = presetPose(id, portrait);
       for (let k = 0; k <= 1; k += 0.01) {
         const [x, y, z] = eye.map((v, i) => target[i]! + (v - target[i]!) * k) as [number, number, number];
-        expect(blocks.some(({ top, ring }) => y < top && inside(x, z, ring)), `${portrait ? 'phone' : 'desktop'} ${x.toFixed(0)} ${z.toFixed(0)}`).toBe(false);
+        expect(blocks.some((b) => within([x, y, z], b)), `${portrait ? 'phone' : 'desktop'} ${x.toFixed(0)} ${z.toFixed(0)}`).toBe(false);
       }
     }
   });
 
-  it('a turn round the pond passes through no block', () => {
+  it.each(STREET_VIEWS)('no flight to or from "%s" passes through a building', (id) => {
+    for (const portrait of [false, true]) {
+      for (const other of Object.keys(PRESETS) as PresetId[]) {
+        const ends = [presetPose(id, portrait), presetPose(other, portrait)] as const;
+        // The overview, which shows no buildings, stands in one: from within its walls are not drawn.
+        const solid = blocks.filter((b) => !within(ends[1].eye, b));
+        for (const [from, to] of [ends, [ends[1], ends[0]]] as const) {
+          const path = flightPath(from, to);
+          for (let t = 0; t <= 1; t += 0.005) {
+            const { eye } = path(t);
+            expect(solid.some((b) => within(eye, b)), `${portrait ? 'phone' : 'desktop'} ${other} ${eye.map(Math.round).join(' ')}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('a turn round the pond passes through no building', () => {
     for (const portrait of [false, true]) {
       const { eye, target } = presetPose('roundabout', portrait);
       for (let degrees = 0; degrees < 360; degrees++) {
-        const [x, y, z] = rotatePose({ eye, target }, (degrees * Math.PI) / 180).eye;
-        expect(blocks.some(({ top, ring }) => y < top && inside(x, z, ring)), `${portrait ? 'phone' : 'desktop'} ${degrees}`).toBe(false);
+        const at = rotatePose({ eye, target }, (degrees * Math.PI) / 180).eye;
+        expect(blocks.some((b) => within(at, b)), `${portrait ? 'phone' : 'desktop'} ${degrees}`).toBe(false);
       }
     }
   });
