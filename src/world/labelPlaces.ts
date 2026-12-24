@@ -4,9 +4,10 @@ import { inRect } from '../scene/layout';
 import { SHOP_BOXES, STATION_BOXES } from './busStation';
 import { HOUSE_HULLS } from './entranceHouses';
 import { COLUMN, POND } from './fountain';
-import type { Box } from './furniture';
+import { SHELTER_ROOF, type Box } from './furniture';
 import { LANDMARKS, LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
+import { PAVEMENT_Y, STOPS } from './thamrin';
 import { corners } from './worldGeometry';
 
 type Point = readonly [x: number, y: number, z: number];
@@ -42,7 +43,11 @@ const pillar = (r: number): Prism => prism(Array.from({ length: 12 }, (_, i) => 
 const BUILDINGS: readonly Prism[] = [...LANDMARK_PARTS.map((p) => prism(p.outline, p.from, p.top, p.id)), ...street.blocks.map(([top, ...ring]) => prism(corners(ring), 0, top!))];
 const WALLS: readonly Prism[] = [...BUILDINGS, ...STATION_BOXES.map(rough)];
 /** Over these no name lies but their own, however far off they are: it would read as theirs. */
-const APART: readonly Pick<Prism, 'id' | 'box'>[] = [...HOUSE_HULLS.map((box) => ({ box })), pillar(COLUMN.r)];
+const APART: readonly Pick<Prism, 'id' | 'box'>[] = [
+  ...HOUSE_HULLS.map((box) => ({ box })),
+  ...STOPS.map(({ x, z }) => ({ box: SHELTER_ROOF.x.flatMap((a) => SHELTER_ROOF.y.flatMap((h) => SHELTER_ROOF.z.map((b): Point => [x + a, PAVEMENT_Y + h, z + b]))) })),
+  pillar(COLUMN.r),
+];
 
 /** A place on a wall where a name can stand: metres, over the ground of the streets, and the way the wall looks. */
 interface Spot {
@@ -184,7 +189,7 @@ const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 
 /**
  * Where each name stands for this camera: on the middle of what is to be seen of its building, at its roof or, when that is over the
- * picture, as high as the picture goes; from there to the side until nothing nearer lies behind it, and no house of an entrance at all.
+ * picture, as high as the picture goes; from there to the side until nothing nearer lies behind it, and no house of an entrance or roof of a side stop at all.
  * In CSS pixels: the size of the picture, `widths`, and how much of it an open panel covers on the right. `last`: the places of the look before.
  */
 export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], panel = 0, last: readonly Place[] = []): Place[] {
@@ -208,7 +213,7 @@ export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera,
   const [axes, lens] = [camera.matrixWorld.elements, camera.projectionMatrix.elements];
   const under = (2 * LABEL_PX.under) / height;
   const gap = (2 * LABEL_PX.gap) / width;
-  /** Whether the plate of a name lies over nothing nearer than its building, and over no house of an entrance at all. */
+  /** Whether the plate of a name lies over nothing nearer than its building, and over none of what stands apart at all. */
   const free = (id: string, px: number, { at, x, y, w }: Stand): boolean => {
     const half = px / width;
     const plate: Piece = { left: x - half - gap, right: x + half + gap, low: y - under, high: y + (2 * (LABEL_PX.lift + LABEL_PX.height)) / height };

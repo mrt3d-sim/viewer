@@ -1,5 +1,6 @@
 import { ENTRANCES, grow, inRect, WELLS, type Rect } from '../scene/layout';
 import { BLOCK_B, DOORS_B, HOUSE_HULLS } from './entranceHouses';
+import { SHELTER_ROOF } from './furniture';
 import type { P3 } from './solid';
 import { CROSSING, kerbAt, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
 
@@ -17,7 +18,7 @@ const around = (points: readonly P3[]): Rect => ({ x: span(points.map(([x]) => x
 const STANDING: readonly Rect[] = [
   ...HOUSE_HULLS.map(around),
   ...WELLS.map((well) => grow(well, 0.4)),
-  ...STOPS.map(({ x, z }): Rect => ({ x: [x - 3.5, x + 3.5], z: [z - 0.95, z + 0.95] })),
+  ...STOPS.map(({ x, z }): Rect => ({ x: [x + SHELTER_ROOF.x[0], x + SHELTER_ROOF.x[1]], z: [z + SHELTER_ROOF.z[0], z + SHELTER_ROOF.z[1]] })),
 ];
 
 /** The strip that guides blind people along both pavements, in straight pieces: round what stands in its way, and to the steps of the entrances. */

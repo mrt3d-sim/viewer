@@ -101,7 +101,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   best known (`known` in `landmarks.ts`, the monument and the bus station; `building-names`, default `on`) and "Nama gedung lain" / "Other building names" for the rest
   (`other-building-names`, default `off`).
 - `labelPlaces.ts` says where a name stands for this camera: on a wall of its own building that is in sight, as near to the middle of what shows of it as the rules allow. Behind
-  the plate lies nothing that is nearer than the building, and never the house of an entrance or a lift tower, however far off: there it would read as theirs. A name without
+  the plate lies nothing that is nearer than the building, and never the house of an entrance, a lift tower or the roof of a side stop, however far off: there it would read as theirs. A name without
   such a place does not show, nor one over a nearer name, under a bar or farther off than 520 m, and none at all from inside an entrance or under the bus station. It asks the outlines
   of the buildings and rough shapes of the rest (`HOUSE_HULLS`, `STATION_BOXES`), never the meshes. `Labels.tsx` asks ten times a second and draws them all in one draw.
 - A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.

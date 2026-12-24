@@ -8,8 +8,8 @@ import { LABEL_PX, LABELS, placeLabels, type Label, type Place } from './labelPl
 
 const FONT = '600 13px "Archivo Variable", Archivo, system-ui, sans-serif';
 const PAD_PX = 8;
-/** Metres: only what is this near to the eye hides a name, such as a roof. Farther off, leaves or the building's own wall would cut it. */
-export const NEAR_M = 3;
+/** Metres: only what is this near to the eye hides a name. Farther off, leaves or the building's own wall would cut it. */
+export const NEAR_M = 1.5;
 /** Pixels of the picture of the names per CSS pixel: sharp on a screen with two. */
 const SCALE = 2;
 
