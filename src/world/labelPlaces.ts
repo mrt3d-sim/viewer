@@ -163,6 +163,8 @@ const FAR_M = 520;
 export const LABEL_PX = { height: 24, lift: 6, under: 12, gap: 6 } as const;
 /** CSS pixels from one look at what lies behind a name to the next. */
 const LOOK_PX = 24;
+/** So much nearer to the middle, in halves of the picture, another place must be to take a name away from the one where it stands. */
+const HOLD = 0.3;
 
 export interface Place {
   at: Point;
@@ -183,9 +185,9 @@ const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 /**
  * Where each name stands for this camera: on the middle of what is to be seen of its building, at its roof or, when that is over the
  * picture, as high as the picture goes; from there to the side until nothing nearer lies behind it, and no house of an entrance at all.
- * In CSS pixels: the size of the picture, `widths`, and how much of it an open panel covers on the right.
+ * In CSS pixels: the size of the picture, `widths`, and how much of it an open panel covers on the right. `last`: the places of the look before.
  */
-export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], panel = 0): Place[] {
+export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], panel = 0, last: readonly Place[] = []): Place[] {
   const m = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(GROUND).elements;
   const eye: Point = [camera.position.x, camera.position.y - GROUND_Y, camera.position.z];
   const bars = (width < NARROW_PX ? BARS.narrow : BARS.wide).map(({ top, bottom, left, right }) => ({
@@ -250,7 +252,10 @@ export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera,
     }
     if (!seen.length) return null;
     const middle = (Math.min(...seen.map((s) => s.x)) + Math.max(...seen.map((s) => s.x))) / 2;
-    const best = seen.sort((p, q) => Math.abs(p.x - middle) - Math.abs(q.x - middle)).find((stand) => free(id, widths[i]!, stand));
+    const kept = last[i]?.show ? last[i]!.at : null;
+    // Of two places as good as each other each would have the name in turns.
+    const far = ({ at, x }: Stand): number => Math.abs(x - middle) - (at[0] === kept?.[0] && at[2] === kept[2] ? HOLD : 0);
+    const best = seen.sort((p, q) => far(p) - far(q)).find((stand) => free(id, widths[i]!, stand));
     return best ? { ...best, i, metres: Math.hypot(best.at[0] - eye[0], best.at[1] - eye[1], best.at[2] - eye[2]) } : null;
   });
   const places: Place[] = labels.map((_, i) => ({ at: found[i]?.at ?? [0, 0, 0], show: 0 }));

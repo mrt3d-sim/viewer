@@ -1,12 +1,13 @@
 import { Box3, Frustum, Matrix4, PerspectiveCamera, Ray, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { fovFor } from '../camera/fov';
+import { ORBIT_MS, rotatePose } from '../camera/nudge';
 import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { GROUND_Y } from '../scene/Ground';
 import { busStation } from './busStation';
 import { entranceHouses, HOUSE_HULLS } from './entranceHouses';
 import { COLUMN, island, POND } from './fountain';
-import { hidden, LABEL_PX, LABELS, placeLabels } from './labelPlaces';
+import { hidden, LABEL_PX, LABELS, placeLabels, type Place } from './labelPlaces';
 import { LANDMARK_PARTS, LANDMARKS, landmarkGeometry } from './landmarks';
 import { Solid } from './solid';
 import street from './street.json';
@@ -118,6 +119,23 @@ const VIEWS = ([[DESKTOP, false], [PHONE, true]] as const)
   .map((v) => ({ ...v, shown: names(v.eye, v.target, v.size) }));
 
 describe('the names of the buildings', () => {
+  it('do not jump to and fro while the page turns by itself', () => {
+    const start = presetPose('street-a', false);
+    let last: Place[] = [];
+    // Ten looks a second, the first four seconds.
+    const looks = every(0, 40, 1).map((i) => {
+      const { eye, target } = rotatePose(start, ((i * 100) / ORBIT_MS) * 2 * Math.PI);
+      last = placeLabels(LABELS, cameraAt(eye, target, DESKTOP), ...DESKTOP, WIDTHS, 0, last);
+      return last.map(({ at, show }) => (show ? `${at[0]} ${at[2]}` : ''));
+    });
+    const back = LABELS.filter((_, i) => {
+      const places = looks.map((look) => look[i]!).filter((place) => place).filter((place, k, all) => place !== all[k - 1]);
+      return new Set(places).size < places.length;
+    });
+    expect(looks.at(-1)!.some(Boolean)).toBe(true);
+    expect(back.map(({ name }) => name)).toEqual([]);
+  });
+
   it.each([
     ['street-a', presetPose('street-a', false), DESKTOP, 1],
     ['street-b', presetPose('street-b', false), DESKTOP, 1],

@@ -125,7 +125,7 @@ export function createLabels(labels: readonly Label[], lang: Lang) {
         look = LOOK_S;
         page.set(width, height);
         const panel = document.querySelector<HTMLElement>('.station-panel[data-expanded="true"]');
-        places = placeLabels(labels, camera, width, height, widths, panel ? width - panel.offsetLeft : 0);
+        places = placeLabels(labels, camera, width, height, widths, panel ? width - panel.offsetLeft : 0, cut ? [] : places);
       }
       places.forEach(({ at, show }, i) => {
         const now = place.getW(i);
