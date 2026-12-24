@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isStationFacility } from '../assets/facilityIds';
 import type { FacilityType } from '../contracts/types';
 import { facilityMeta } from '../selection/facilities';
 import type { SelectionTarget } from '../selection/selection';
@@ -34,7 +35,7 @@ export function storeFloor(floor: Floor): void {
   const url = new URL(location.href);
   if (url.searchParams.has('floor') || url.searchParams.has('focus')) {
     // The link to an object is what shows real time (config.ts); without it the page could change to the recording.
-    if (url.searchParams.has('focus') && !url.searchParams.has('replay')) url.searchParams.set('replay', 'off');
+    if (parseFocus(url.searchParams.get('focus')) && !url.searchParams.has('replay')) url.searchParams.set('replay', 'off');
     url.searchParams.delete('focus');
     url.searchParams.set('floor', floor);
     try {
@@ -86,7 +87,7 @@ const BETWEEN_FLOORS: ReadonlySet<FacilityType> = new Set(['escalator', 'stair',
 /** The floors something can be seen on, its own (lower) one first; none for an id this station does not have. */
 export function floorsOf(target: SelectionTarget): readonly Level[] {
   if (target.kind !== 'facility') return ['platform'];
-  const meta = facilityMeta(target.id);
+  const meta = isStationFacility(target.id) ? facilityMeta(target.id) : null;
   if (!meta) return [];
   return BETWEEN_FLOORS.has(meta.type) ? [meta.level, UPSTAIRS[meta.level]] : [meta.level];
 }
