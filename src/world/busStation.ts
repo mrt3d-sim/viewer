@@ -180,7 +180,7 @@ function rim(solid: Solid): void {
   const pieces = Math.round((2 * POD_AT) / 2.4);
   const step = (2 * POD_AT) / pieces;
   for (let i = 0; i < pieces; i++) {
-    const rows = [-100, -55, -10, 35, 80].map((degrees) => {
+    const rows = [-100, -50, 0, 50, 100].map((degrees) => {
       const a = (degrees * Math.PI) / 180;
       return [(i + 1) * step - POD_AT, i * step - POD_AT].map((along): P3 => {
         const [x, z] = edge(along, -ROUND * Math.cos(a));
@@ -309,9 +309,9 @@ function lowerFloor(solid: Solid, glass: Solid, foot: number): void {
   for (const x of [-196, -193.2]) for (const z of [0.1, 1.6]) solid.box([x, 0, z], [x + 0.14, CEILING, z + 0.14], WHITE);
   for (const y of [2.7, CEILING - 0.3]) solid.box([-196, y, 0.12], [-193.06, y + 0.12, 1.72], WHITE);
   glass.box([-195.9, 0.8, 0.16], [-193.2, CEILING, 1.68], CLEAR);
-  // The escalator goes up to the south. Behind ribbed walls: the stair beside it, and rooms.
+  // The escalator goes up to the south. In the middle, behind ribbed walls: the stair, and rooms.
   slab(solid, [-216.5, CEILING + 1], [-205, PLATFORM], [-1.9, -0.6], PLATFORM, STEEL);
-  for (const [x0, x1, west, east] of [[-228, -213, 0, 1.6], [-262, -243, -0.55, 0.55]] as const) slab(solid, [x0, CEILING], [x1, CEILING], [west, east], PLATFORM, BRICK[0]);
+  for (const [x0, x1, west, east] of [[-228, -217, -0.55, 0.75], [-262, -243, -0.55, 0.55]] as const) slab(solid, [x0, CEILING], [x1, CEILING], [west, east], PLATFORM, BRICK[0]);
 
   // The glass link to Entrance C.
   const link = [[OPEN[0], -RAMP, RAMP], [-157.5, -1.2, 2.1], [-152, TO_C.west, TO_C.east]] as const;
@@ -361,7 +361,7 @@ export function busStation(ground: number): Furnishing {
     if (i % 5 === 4) continue;
     for (const side of [-1, 1]) {
       const [x, y, z] = hull(side * (18 + i * 3), 0.82);
-      solid.add(sheet([[x - 0.11, y - 0.07, z + 0.11], [x + 0.11, y - 0.07, z + 0.11]], [[x - 0.11, y - 0.07, z - 0.11], [x + 0.11, y - 0.07, z - 0.11]]), WARM, SHINE.night);
+      solid.add(sheet([[x - 0.11, y - 0.07, z - 0.11], [x + 0.11, y - 0.07, z - 0.11]], [[x - 0.11, y - 0.07, z + 0.11], [x + 0.11, y - 0.07, z + 0.11]]), WARM, SHINE.night);
       if (i % 5 === 1) lamps.push([x, 0, z]);
     }
   }

@@ -1,6 +1,7 @@
 import { Box3, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { busStation } from './busStation';
+import { SHINE } from './solid';
 import { CROSSING, MEDIAN_Y, ROAD } from './thamrin';
 
 const station = busStation(MEDIAN_Y);
@@ -45,6 +46,13 @@ describe('the bus station', () => {
   ])('reaches out over the bus lane in the %s, but not below 4.2 m', (_, z0, z1) => {
     expect(within([ROAD.x[0], 0.05, z0], [-150, 4.2, z1])).toBe(0);
     expect(within([ROAD.x[0], 4.2, z0], [-150, 8, z1])).toBeGreaterThan(100);
+  });
+
+  it('has no lamp that looks up', () => {
+    const { color, normal } = parts[0]!.attributes;
+    const lit = Array.from({ length: color!.count }, (_, i) => i).filter((i) => Math.round(color!.getW(i)) === 1 + SHINE.night);
+    expect(lit.length).toBeGreaterThan(300);
+    expect(lit.filter((i) => normal!.getY(i) > 0.01)).toEqual([]);
   });
 
   it('stays light', () => {

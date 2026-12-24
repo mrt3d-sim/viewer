@@ -106,13 +106,13 @@ const PUNCHED = /* glsl */ `
     vec2 cell = vec2(at.x + at.y, at.x - at.y);
     vec2 off = abs(fract(cell) - 0.5);
     vec2 size = fwidth(cell);
-    float out_ = max(off.x, off.y);
+    float away = max(off.x, off.y);
     float soft = max(size.x, size.y);
     float bright = step(0.62, fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453));
-    float frame = smoothstep(0.2 - soft, 0.2 + soft, out_);
-    float joint = smoothstep(0.46 - soft, 0.46 + soft, out_);
-    float shade = mix(0.72, 1.1 + bright * 0.5, frame) * (1.0 - 0.6 * joint);
-    return vec3(0.225, 0.226, 0.224) * mix(shade, 0.95, clamp(soft * 1.6 - 0.3, 0.0, 1.0)) * at.z;
+    float frame = smoothstep(0.2 - soft, 0.2 + soft, away);
+    float joint = smoothstep(0.46 - soft, 0.46 + soft, away);
+    float shade = mix(0.72, 1.08 + bright * 0.4, frame) * (1.0 - 0.6 * joint);
+    return vec3(0.212, 0.224, 0.232) * mix(shade, 0.95, clamp(soft * 2.4 - 0.25, 0.0, 1.0)) * at.z;
   }`;
 
 /** For everything made of `Solid`. `shine`: how bright the faces are that the night, "walk" and "wait" light up. */
@@ -132,7 +132,12 @@ export function solidMaterial(shine: IUniform<Vector3>): MeshStandardMaterial {
         else if (lamp > 1) diffuseColor.rgb *= 0.12;
         diffuseColor.a = opacity;`,
       )
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * lit;');
+      .replace(
+        '#include <emissivemap_fragment>',
+        `totalEmissiveRadiance += vColor.rgb * lit;
+        // Lamps under the deck light the foot of the walls.
+        if (lamp == 4) totalEmissiveRadiance += diffuseColor.rgb * shine.x * 0.55 * smoothstep(0.65, 1.0, vColor.b);`,
+      );
   };
   return material;
 }
