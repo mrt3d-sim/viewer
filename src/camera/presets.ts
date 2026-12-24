@@ -66,9 +66,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
   // Entrance A as you walk to it: over the crossing, then right. Entrance B from the road, where its doors are: the target lies before
-  // the ramp, not under the flat roof, so that a view tilted down over it shows the ramp and the pavement too.
+  // the ramp, not under the flat roof, so that a view tilted down over it shows the ramp and the pavement too. The eye is between the bus lane and the cars.
   'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
-  'street-b': { eye: [17, 20.4, -5], target: [30, 18.8, -21.5] },
+  'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },
   // The pond and its fountain from the south, with the street to Entrance A behind it: offered only while the streets round the station
   // are there. Less than 87 m from its target on the level, so that a turn round the pond passes through no building.
   roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
@@ -90,7 +90,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   // The three ways up of Entrance B from the side: from the front only the lift fits in.
   'ent-b': { eye: [43.5, 10.2, -18.6], target: [31, 10.5, -26.5] },
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
-  'street-b': { eye: [15.5, 20.6, -3.5], target: [29.5, 18.8, -21.6] },
+  'street-b': { eye: [12.5, 20.6, -6.2], target: [29.5, 18.8, -21.6] },
   roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
   'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },
   'arrival-2': { eye: [74, 2.6, 6.6], target: [40, 0, 4.2] },
