@@ -25,8 +25,8 @@ export const WALKS = [-27, 26.5] as const;
 export const CROSSING = { x: -189, half: 3 } as const;
 
 /** From the edge of the median outwards: the bus lane, the barriers that close it off, the line beside them. */
-const BUS_LANE_M = 3.9;
-const BARRIER = { x: [-285, 95], out: BUS_LANE_M + 0.25, piece: 1.2, high: 0.75 } as const;
+export const BUS_LANE = 3.9;
+const BARRIER = { x: [-285, 95], out: BUS_LANE + 0.25, piece: 1.2, high: 0.75 } as const;
 /** From the kerb inwards: the cycle lane, the planters that close it off. */
 const CYCLE_LANE_M = 1.6;
 const PLANTERS = { x: [-246, 50], in: CYCLE_LANE_M + 0.2, piece: 3 } as const;
@@ -53,7 +53,7 @@ function sectionAt(column: 1 | 2 | 3 | 4, x: number): number {
   const [a, b] = [SECTIONS.at(i - 1)!, SECTIONS.at(i)!];
   return MathUtils.mapLinear(x, a[0], b[0], a[column], b[column]);
 }
-const medianAt = (side: Side, x: number): number => sectionAt(side < 0 ? 1 : 2, x);
+export const medianAt = (side: Side, x: number): number => sectionAt(side < 0 ? 1 : 2, x);
 export const kerbAt = (side: Side, x: number): number => sectionAt(side < 0 ? 3 : 4, x);
 
 /** 0 at the ends of the road, 1 where it has its height. */
@@ -115,7 +115,7 @@ export function thamrinFlats(): Flat[] {
     const median = (add: number) => (x: number): number => medianAt(side, x) + side * add;
     const kerbs = (add: number) => (x: number): number => kerbAt(side, x) + side * add;
     out.push(...strip(south, north, median(0), kerbs(0), ASPHALT, roadY));
-    out.push(...strip(south, north, median(0), median(BUS_LANE_M), CONCRETE, roadY));
+    out.push(...strip(south, north, median(0), median(BUS_LANE), CONCRETE, roadY));
     out.push(...strip(south, north, kerbs(-CYCLE_LANE_M), kerbs(0), CYCLE, roadY));
 
     const edge = side < 0 ? WALKS[0] : WALKS[1];
@@ -136,8 +136,8 @@ export function thamrinFlats(): Flat[] {
     bar([CROSSING.x - 0.15, CROSSING.x + 0.15], side < 0 ? [guide, wait] : [wait, guide], TACTILE, pavementY);
 
     // Paint: beside the barriers and the cycle lane, between three lanes, before the lights.
-    const [inner, outer] = [median(BUS_LANE_M + 0.75), kerbs(-CYCLE_LANE_M - 0.45)];
-    for (const x of without(BARRIER.x, [GAP])) out.push(...strip(...x, median(BUS_LANE_M + 0.65), inner, PAINT, roadY));
+    const [inner, outer] = [median(BUS_LANE + 0.75), kerbs(-CYCLE_LANE_M - 0.45)];
+    for (const x of without(BARRIER.x, [GAP])) out.push(...strip(...x, median(BUS_LANE + 0.65), inner, PAINT, roadY));
     out.push(...strip(south + RAMP_M, north - RAMP_M, kerbs(-CYCLE_LANE_M), kerbs(-CYCLE_LANE_M + 0.12), PAINT, roadY));
     for (let x = south + 8; x < north - 8; x += 8) {
       if (x + 3 > GAP[0] - 3 && x < GAP[1] + 3) continue;
@@ -168,10 +168,10 @@ export function thamrinFlats(): Flat[] {
 }
 
 /** South of the road the median widens to the island where the two directions part (its corners are the map's). */
-const ISLAND: readonly [number, number][] = [[-302, -3.1], [-313.3, -5.8], [-322.8, -10.4], [-323.6, -9.8], [-323.2, -0.6], [-324.2, 11.8], [-323.4, 12.5], [-317.8, 8.9], [-308.5, 3.9], [-301.7, 2.4]];
+export const ISLAND: readonly [number, number][] = [[-302, -3.1], [-313.3, -5.8], [-322.8, -10.4], [-323.6, -9.8], [-323.2, -0.6], [-324.2, 11.8], [-323.4, 12.5], [-317.8, 8.9], [-308.5, 3.9], [-301.7, 2.4]];
 
 /** Beside it, between the bus lane and the other lanes to the south (the map's too). */
-const DIVIDER: readonly [number, number][] = [[-296.4, 7.4], [-297.1, 6.4], [-301, 6.4], [-307.6, 8], [-316.1, 12.8], [-325.9, 19.1], [-328, 21.1], [-327.6, 23], [-310.9, 13.2], [-301.8, 8.9]];
+export const DIVIDER: readonly [number, number][] = [[-296.4, 7.4], [-297.1, 6.4], [-301, 6.4], [-307.6, 8], [-316.1, 12.8], [-325.9, 19.1], [-328, 21.1], [-327.6, 23], [-310.9, 13.2], [-301.8, 8.9]];
 
 /** Between two places: against the clock from above. `less`: so much narrower on both sides. */
 function medianLine(from: number, to: number, less = 0): [number, number][] {

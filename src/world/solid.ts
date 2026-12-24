@@ -121,6 +121,8 @@ export function solidMaterial(shine: IUniform<Vector3>): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, shadowSide: DoubleSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['shine'] = shine;
+    // The tint of a car is that of its paint: its lamps stay as bright as they are.
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5) vColor = color;\n#endif');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `uniform vec3 shine;\n#include <common>${PUNCHED}`)
       .replace(

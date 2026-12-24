@@ -10,12 +10,15 @@ import { carSignal, lantern, roadLamp, shelter, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { placing, Solid, solidMaterial, type P3 } from './solid';
 import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
+import { traffic } from './traffic';
 import { bush, palm, roundTree } from './trees';
 import type { Street } from './worldGeometry';
 
 const LAMP_COLOR = '#FFC37A';
 const LANTERN_COLOR = '#FFD9A6';
 const POOL_LIFT = 0.03;
+/** Where people ask for less motion the water stands still: a moment of it, not an empty basin. */
+const STILL_S = 4;
 
 /** Seconds of a turn of the crossing lights, and how many of them people walk (`assumption`). */
 const TURN_S = 90;
@@ -79,8 +82,8 @@ function instanced(name: string, geometry: BufferGeometry, material: MeshStandar
 export interface StreetObjects {
   group: Group;
   setOpacity(opacity: number): void;
-  /** `simTime` HH:MM:SS sets lamps and crossing lights, `seconds` moves the water: the same value leaves it still. */
-  update(simTime: string | undefined, seconds: number): void;
+  /** `simTime` HH:MM:SS sets lamps and crossing lights, `seconds` moves the water and the traffic; null where people ask for less motion. */
+  update(simTime: string | undefined, seconds: number | null): void;
   dispose(): void;
 }
 
@@ -165,6 +168,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     solids.push(next());
   }
   for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
+  const vehicles = traffic(material, 32, 6);
+  solids.push(...vehicles.meshes);
   const group = new Group();
   group.name = 'street-objects';
   group.add(...solids, pond.mesh, panes, pond.jets, glow);
@@ -185,7 +190,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
       for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
     },
     update(simTime, seconds) {
-      pond.time.value = seconds;
+      pond.time.value = seconds ?? STILL_S;
+      vehicles.move(seconds);
       const minute = lightMinute(simTime) ?? 720;
       if (simTime === shown.simTime && minute === shown.minute) return;
       shown = { simTime, minute };

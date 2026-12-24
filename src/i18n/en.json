@@ -309,6 +309,7 @@
   "world.credit": "© OpenStreetMap contributors",
   "world.names": "Building names",
   "world.names.others": "Other building names",
+  "world.traffic": "The cars and buses that drive by are decoration, not data.",
   "world.source": "Where the lamps, the traffic lights and some of the trees stand is an assumption. The streets, building blocks, trees and bus stops round the station are simplified from map data",
   "tour.open": "Open the tour",
   "tour.step": "Step {n} of {of}",

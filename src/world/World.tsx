@@ -95,7 +95,7 @@ async function build(light: boolean) {
       paint.opacity = walls.opacity = landmarks.material.opacity = opacity;
       objects.setOpacity(opacity);
     },
-    update(simTime: string | undefined, seconds: number): void {
+    update(simTime: string | undefined, seconds: number | null): void {
       objects.update(simTime, seconds);
       walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(lightMinute(simTime) ?? 720);
     },
@@ -107,9 +107,6 @@ async function build(light: boolean) {
 
 /** Of the station model: what stands in for the street and the houses of the entrances as long as the streets are not there. */
 const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'] as const;
-
-/** The water stands still where people ask for less motion: a moment of it, not an empty basin. */
-const STILL_S = 4;
 
 /**
  * The streets round the station (none with `?world=0`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
@@ -185,7 +182,7 @@ export function World({ light, bare, onShow, onMissing }: { light: boolean; bare
     setWhole(shown && s.opacity === 1);
     if (!shown) return;
     const now = performance.now();
-    parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? STILL_S : (now / 1000) % 3600);
+    parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? null : (now / 1000) % 3600);
     if (s.opacity === 1) return;
     s.since ||= now;
     s.opacity = reduced.current ? 1 : Math.min(1, (now - s.since) / FADE_MS);
