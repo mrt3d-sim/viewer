@@ -115,7 +115,7 @@
   "text.view": "Tampilan yang dipilih: {view}.",
   "text.floor.street": "Jalan: trotoar di kedua sisi jalan raya, dengan pintu masuk A dan B di satu sisi, D, E, dan F di seberangnya, dan C di median jalan.",
   "text.world": "Di sekitarnya ada halte bus, Halte Bundaran HI yang berujung di pintu masuk C, dan bundaran dengan kolam air mancur.",
-  "text.floor.concourse": "Concourse: satu lantai di bawah jalan. Di sini ada dua deret gerbang tiket, area berbayar, dan lorong ke pintu masuk A sampai F.",
+  "text.floor.concourse": "Concourse: satu lantai di bawah jalan. Di sini ada dua deret gerbang tiket, area berbayar, dan lorong ke pintu masuk A sampai F. Di depan tangga pintu masuk C ada tiga gerbang tiket untuk halte bus.",
   "text.floor.platform": "Peron: lantai paling bawah. Satu peron di tengah, jalur 1 di satu sisi dan jalur 2 di sisi lain, dengan pintu peron di kedua sisi. Eskalator, tangga, dan lift naik ke concourse.",
   "text.floor.all": "Seluruh stasiun dari atas dengan atap terbuka: concourse, peron di bawahnya, dan lorong ke semua pintu masuk.",
   "text.trains": "Kereta sekarang",

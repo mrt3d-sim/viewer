@@ -1,7 +1,7 @@
 import { Box3, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PSD_Z, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PASSAGES, PSD_Z, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -106,12 +106,28 @@ describe('approach', () => {
   });
 });
 
+describe('entrance B from inside', () => {
+  it.each([['a wide window', 1280, 800], ['an upright phone', 390, 844]])('shows where escalator, lift and stair begin, in %s', (_, width, height) => {
+    const { eye, target } = presetPose('ent-b', height > width);
+    const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
+    camera.position.set(...eye);
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+    for (const { x, z } of PASSAGES.B.slice(2)) {
+      const at = new Vector3((x[0] + x[1]) / 2, CONCOURSE_Y + 0.9, z[1]).project(camera);
+      expect(Math.abs(at.x), `${x}`).toBeLessThan(0.95);
+      // Below that lies the sheet of a phone, or the strip with the trains.
+      expect(at.y, `${x}`).toBeGreaterThan(height > width ? -0.33 : -0.6);
+    }
+  });
+});
+
 describe('entrance B from the street', () => {
   /** Of the house, over its doors. */
   const { x, z, top } = BLOCK_B;
   const roof = new Box3(new Vector3(x[0], GROUND_Y + top - 2.3, z[0]), new Vector3(x[1], GROUND_Y + top, z[1] + 0.3));
 
-  it('looks at the pavement before the steps, not at the roof, however steeply it is tilted', () => {
+  it('looks at the pavement before the ramp, not at the roof, however steeply it is tilted', () => {
     for (const portrait of [false, true]) {
       const { eye, target } = presetPose('street-b', portrait);
       const centre = new Vector3(...target);
