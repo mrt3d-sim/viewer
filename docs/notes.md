@@ -134,10 +134,30 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   18:10 and go out between 05:20 and 05:45 (`lampLevel`). Both shipped recordings are of daytime, so the night shows in real time or with a night
   hour in the simulation. No real light is added, because that would build every shader of the station again.
 - The crossing by Entrance A turns every 90 s of the simulation, 25 s of it for people on foot (`walking`). Nobody walks and no car drives there.
-- The water moves by its shaders. With reduced motion it stands still, and so do the jets.
+- The water moves by its shaders. With reduced motion it stands still, and so do the jets. It mirrors the sky dome of the hour, not the light panels
+  that everything else in the station mirrors: those made the pond a white sheet from the west.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The
   licence asks for it: do not hide it, and keep it in every picture that shows them. On a phone it stands between the toolbar and the
   floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it.
+
+## The shot at the roundabout: `?cinema=1`
+
+A short film-like shot, 24 s of camera and 2 s at rest, that plays when somebody asks for it: "Putar sinematik" / "Play cinematic shot" beside "Bundaran" in the
+Views menu, key C, or the link, which waits for the end of the loading screen (`src/cinema/`). The view "Bundaran" and the plain orbit are something else and stay.
+
+- `shot.ts` has the whole path, `cinemaPose(seconds, upright)`, and the light, `cinemaMinute(seconds)`. It imports nothing, and there is no second copy: the film tool of
+  the demo videos plays this same shot. Change the path only with its tests: they keep it smooth, over the ground, ten metres from every building and without a
+  lamp post right before the lens. It is no full circle, because towards the south and the east there is little to see.
+- The picture is 2.39:1 between black bars, 4:5 on a window held upright. The bars lie over the canvas, which keeps its size (decision 532). They are as high as their
+  words need, also in a low window: there the picture gets smaller, never another shape. The angle is that of the picture, so the lens of the canvas is wider and
+  shifted (`Cinema.tsx`). The lower bar has the disclaimer and the credit of the map.
+- It is a modal `<dialog>`: the browser makes the rest of the page inert, which the stylesheet also hides, and gives the focus back. The names of the buildings are left out.
+- Light: 17:42 to 18:06, in the picture only (`setPictureMinute` in `timeOfDay.ts`). The clock of the simulation goes on, and trains and crossing lights with it.
+- `CameraHandle.lend` lends it the camera. However it ends (Esc, a click or tap, leaving the full screen, the last picture, less motion switched on), view, floor, light and
+  lens are as before.
+- With less motion it is off: the menu item is disabled, and key, link and a press on the item say why beside the toolbar. `?world=0`, `?capture=1` and `?focus=` leave
+  the link without effect, and without streets it is not offered. With the link the guided tour does not open by itself.
+- Loaded when it is asked for: the first load has only the button. When it does not come, a note beside the toolbar says so and the page stays as it is.
 
 ## Help: the guided tour and the keyboard shortcuts
 
@@ -145,7 +165,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 "Report this view" on top, the shortcuts below.
 
 - The tour (`src/tour/`, six steps) opens by itself once per browser, after the first flight: `localStorage` `tour` = `seen`. Not
-  with `?focus=` or `?capture=1`, not when the scene failed, not where storage is blocked, and not in a browser driven by a script
+  with `?focus=`, `?cinema=1` or `?capture=1`, not when the scene failed, not where storage is blocked, and not in a browser driven by a script
   (`navigator.webdriver`), so tests, `scripts/capture.ts` and the video never see it. To see it again as a first visit, delete that key.
 - `App.tsx` flies the camera per step through the same functions as the Views menu and the station panel. Step 2
   stands over the rails, 10 m past the place where the train stops (`arrival-1` / `arrival-2`, in no menu), on the track of the

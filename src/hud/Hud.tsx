@@ -22,6 +22,7 @@ export function Hud({
   pose,
   onPreset,
   onFloor,
+  onCinema,
   onFly,
   onDock,
   onRetry,
@@ -38,6 +39,8 @@ export function Hud({
   onPreset(p: PresetId): void;
   /** None after the scene has failed or before it is ready: under the loading screen its camera goes through every floor. */
   onFloor?: ((floor: Floor) => void) | undefined;
+  /** Plays the shot at the roundabout and says whether it came; none until it can. */
+  onCinema?: (() => Promise<boolean>) | undefined;
   onFly(target: SelectionTarget): void;
   onDock?: (x: number, y: number) => void;
   onRetry?: () => void;
@@ -56,7 +59,7 @@ export function Hud({
         <ReplayBar config={config} onLive={onLive} onPeak={onPeak} />
         {tour.open ? <Tour onStep={tour.onStep} onClose={tour.close} /> : null}
         {onFloor ? <FloorSwitch onFloor={onFloor} /> : null}
-        <CameraToolbar config={config} current={current} orbiting={orbiting} command={command} pose={pose} onPreset={onPreset} onTour={tour.start} />
+        <CameraToolbar config={config} current={current} orbiting={orbiting} command={command} pose={pose} onPreset={onPreset} onCinema={onCinema} onTour={tour.start} />
         {phone ? null : <OccupancyStrip />}
         <StationPanel config={config} onFly={onFly} onRetry={onRetry} {...(onDock ? { onDock } : {})} />
       </div>

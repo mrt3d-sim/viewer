@@ -20,6 +20,7 @@ const base: AppConfig = {
   focus: null,
   floor: null,
   world: false,
+  cinema: false,
   replay: null,
   version: 'dev',
 };

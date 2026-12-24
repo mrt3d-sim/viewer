@@ -1,5 +1,5 @@
 import { OrbitControls } from '@react-three/drei';
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useThree, type Size } from '@react-three/fiber';
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import { MOUSE, TOUCH, Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
@@ -36,6 +36,8 @@ export interface CameraHandle {
   /** Puts the camera there at once: the views drawn under the loading screen. */
   cut(pose: CameraPose, floor: Floor): void;
   pose(): CameraPose | null;
+  /** Lends the camera over the streets: until it is given back only `frame` moves it, once a frame. What comes back puts view, floor and lens as they were. */
+  lend(frame: (lens: PerspectiveCamera, size: Size) => void): () => void;
 }
 
 /** Capture mode (decision 75): one deterministic orbit turn after the fly-in, then `<html data-capture="done">`. */
@@ -105,6 +107,7 @@ export function CameraRig({
   const orbit = useRef<{ from: CameraPose; at: number | null; turnMs: number; once: boolean } | null>(null);
   /** The fly-in has landed (capture starts its orbit there). */
   const flown = useRef({ was: false, landed: false });
+  const borrower = useRef<Parameters<CameraHandle['lend']>[0]>(null);
   const onOrbitRef = useRef(onOrbit);
   useEffect(() => {
     onOrbitRef.current = onOrbit;
@@ -121,6 +124,29 @@ export function CameraRig({
     street.current.was = false;
   }, []);
 
+  /** The view offset currently applied, eased toward the goal per frame (a lens change, not a camera move). */
+  const shift = useRef({ x: 0, y: 0 });
+  const shiftGoal = useRef({ x: offsetX, y: offsetY });
+  useEffect(() => {
+    shiftGoal.current = { x: offsetX, y: offsetY };
+  }, [offsetX, offsetY]);
+  const applyShift = useCallback(
+    (lens: PerspectiveCamera, px: { x: number; y: number }) => {
+      const { width, height } = get().size;
+      shift.current = px;
+      if (Math.abs(px.x) < 0.5 && Math.abs(px.y) < 0.5) lens.clearViewOffset();
+      else lens.setViewOffset(width, height, px.x, px.y, width, height);
+    },
+    [get],
+  );
+  const setLens = useCallback(() => {
+    const { camera: lens, size } = get() as { camera: PerspectiveCamera; size: Size };
+    lens.fov = fovFor(size.width, size.height);
+    applyShift(lens, shift.current);
+    lens.updateProjectionMatrix();
+  }, [get, applyShift]);
+  useLayoutEffect(setLens, [setLens, camera, width, height]);
+
   useImperativeHandle(
     commands,
     () => ({
@@ -128,6 +154,25 @@ export function CameraRig({
       cut: (pose: CameraPose, floor: Floor) => {
         showFloor(floor);
         driver.current?.cut(pose);
+      },
+      lend: (frame) => {
+        const d = driver.current;
+        const hand = controls.current;
+        if (!d || !hand) return () => undefined;
+        stopOrbit();
+        const back = { pose: d.goal(), floor: getFloor(), outside: d.room === null };
+        borrower.current = frame;
+        hand.enabled = false;
+        setFloor('street');
+        setShellView('street');
+        setOutdoors(true);
+        return () => {
+          borrower.current = null;
+          hand.enabled = true;
+          setLens();
+          showFloor(back.floor);
+          d.cut(back.pose, back.outside);
+        };
       },
       run: (c: CameraCommand) => {
       const d = driver.current;
@@ -151,7 +196,7 @@ export function CameraRig({
       d.glide(raisePose(next, lift(world, new Vector3(...next.eye))), reduced.current ? 0 : NUDGE_MS);
       },
     }),
-    [reduced, stopOrbit, showFloor, world],
+    [reduced, stopOrbit, showFloor, setLens, world],
   );
 
   useLayoutEffect(() => {
@@ -163,32 +208,10 @@ export function CameraRig({
 
   useEffect(() => trackPointerTravel(gl.domElement), [gl]);
 
-  /** The view offset currently applied, eased toward the goal per frame (a lens change, not a camera move). */
-  const shift = useRef({ x: 0, y: 0 });
-  const shiftGoal = useRef({ x: offsetX, y: offsetY });
-  useEffect(() => {
-    shiftGoal.current = { x: offsetX, y: offsetY };
-  }, [offsetX, offsetY]);
-  const applyShift = useCallback(
-    (lens: PerspectiveCamera, px: { x: number; y: number }) => {
-      shift.current = px;
-      if (Math.abs(px.x) < 0.5 && Math.abs(px.y) < 0.5) lens.clearViewOffset();
-      else lens.setViewOffset(width, height, px.x, px.y, width, height);
-    },
-    [width, height],
-  );
-
-  useLayoutEffect(() => {
-    const lens = get().camera as PerspectiveCamera;
-    lens.fov = fovFor(width, height);
-    applyShift(lens, shift.current);
-    lens.updateProjectionMatrix();
-  }, [get, camera, width, height, applyShift]);
-
   useFrame((_, dt) => {
     const goal = shiftGoal.current;
     const cur = shift.current;
-    if (cur === goal) return;
+    if (cur === goal || borrower.current) return;
     const lens = get().camera as PerspectiveCamera;
     const k = reduced.current ? 1 : 1 - Math.exp(-dt * 12);
     const near = Math.abs(goal.x - cur.x) < 0.5 && Math.abs(goal.y - cur.y) < 0.5;
@@ -219,6 +242,7 @@ export function CameraRig({
   useFrame(() => {
     const d = driver.current;
     if (!d) return;
+    if (borrower.current) return borrower.current(get().camera as PerspectiveCamera, get().size);
     if (d.flying && reduced.current) {
       d.cancel();
       pendingCut.current = destination.current;

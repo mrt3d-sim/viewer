@@ -4,9 +4,10 @@ import type { PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { useShortcutsOn } from './shortcuts';
 import { buildingNames, otherNames } from './stored';
-import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS, WORLD_VIEW } from './views';
+import { ENTRANCE_VIEWS, INSIDE_VIEWS, MAIN_VIEWS, STREET_VIEWS, WORLD_VIEW } from './views';
 
 const INCIDENT_KEY = 'I';
+const CINEMA_KEY = 'C';
 
 function NamesItem({ choice, label }: { choice: typeof buildingNames; label: string }) {
   const on = choice.use();
@@ -31,8 +32,8 @@ function NamesItem({ choice, label }: { choice: typeof buildingNames; label: str
 }
 
 /**
- * Grouped views menu (DESIGN "Views menu"): Utama 1–4, Pintu masuk A–F, Detail with "Dalam kereta", "Ke insiden aktif". All items are one
- * arrow-key ring in reading order; the current view is checked and choosing it again flies back to it.
+ * Grouped views menu (DESIGN "Views menu"): Utama 1–4, Pintu masuk A–F, Detail with "Dalam kereta" and "Putar sinematik", "Ke insiden aktif".
+ * All items are one arrow-key ring in reading order; the current view is checked and choosing it again flies back to it.
  */
 export function ViewsMenu({
   id,
@@ -40,7 +41,9 @@ export function ViewsMenu({
   incident,
   train,
   world,
+  reduced,
   onPick,
+  onCinema,
 }: {
   id: string;
   current: PresetId | null;
@@ -49,7 +52,10 @@ export function ViewsMenu({
   train: PresetId | null;
   /** With the streets round the station there is a roundabout to see. */
   world: boolean;
+  /** Less motion: the cinematic shot is off, and choosing it says so. */
+  reduced: boolean;
   onPick(view: PresetId): void;
+  onCinema(): void;
 }) {
   const { t } = useI18n();
   const keysOn = useShortcutsOn();
@@ -120,10 +126,30 @@ export function ViewsMenu({
         {t('camera.group.detail')}
       </h3>
       <div role="group" aria-label={t('camera.group.detail')} className="views-grid">
-        {(world ? [...DETAIL_VIEWS, WORLD_VIEW] : DETAIL_VIEWS).map((v) => item(v.id, t(v.label)))}
+        {INSIDE_VIEWS.map((v) => item(v.id, t(v.label)))}
         {item(train ?? 'train-1', t('camera.train'), undefined, undefined, train === null)}
+        {STREET_VIEWS.map((v) => item(v.id, t(v.label)))}
         {world ? (
           <>
+            {item(WORLD_VIEW.id, t(WORLD_VIEW.label))}
+            <div
+              role="menuitem"
+              aria-disabled={reduced || undefined}
+              aria-keyshortcuts={keysOn ? CINEMA_KEY : undefined}
+              tabIndex={-1}
+              className="menu-item views-item views-cinema"
+              title={reduced ? t('camera.cinema.reduced') : undefined}
+              onClick={onCinema}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onCinema();
+                }
+              }}
+            >
+              <span>{t('camera.cinema')}</span>
+              {keysOn ? <kbd aria-hidden="true">{CINEMA_KEY}</kbd> : null}
+            </div>
             <NamesItem choice={buildingNames} label={t('world.names')} />
             <NamesItem choice={otherNames} label={t('world.names.others')} />
           </>

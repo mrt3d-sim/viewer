@@ -1,7 +1,7 @@
 import { Color, Group, InstancedMesh, MathUtils, MeshStandardMaterial, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Matrix4 } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { ENTRANCES } from '../scene/layout';
-import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
+import { lightMinute, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { nextFrame } from '../scene/warmUp';
 import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
@@ -176,7 +176,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   for (const mesh of group.children) mesh.raycast = () => {};
 
   const PANE = 0.3;
-  let shown: string | undefined = '';
+  let shown = { simTime: '' as string | undefined, minute: NaN };
   return {
     group,
     setOpacity(opacity) {
@@ -186,16 +186,18 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     },
     update(simTime, seconds) {
       pond.time.value = seconds;
-      if (simTime === shown) return;
-      shown = simTime;
-      const minute = minuteOf(simTime) ?? 720;
+      const minute = lightMinute(simTime) ?? 720;
+      if (simTime === shown.simTime && minute === shown.minute) return;
+      shown = { simTime, minute };
       const night = lampLevel(minute);
       const walk = simTime !== undefined && walking(simTime);
       shine.value.set(night * 2.4, walk ? 1.8 : 0, walk ? 0 : 1.8);
       glow.visible = night > 0;
       glow.material.uniforms['night']!.value = night;
-      const day = skyAt(minute).env;
-      pond.light.value.setRGB(0.92, 0.97, 1).multiplyScalar(Math.max(day, night * 0.5));
+      const sky = skyAt(minute);
+      pond.light.value.setRGB(0.92, 0.97, 1).multiplyScalar(Math.max(sky.env, night * 0.5));
+      pond.zenith.value.copy(sky.zenith);
+      pond.horizon.value.copy(sky.horizon);
     },
     dispose() {
       for (const mesh of group.children as Mesh<BufferGeometry, MeshStandardMaterial | ShaderMaterial>[]) {

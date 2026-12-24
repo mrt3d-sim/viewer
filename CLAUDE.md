@@ -98,6 +98,8 @@ Owned (PRD `../platform/docs/PRD.md`):
   (`src/hud/report.ts`)
 - VIEW-24 accessibility panel, the 3D view in words (beside it, or instead of it), announcements (`src/a11y/`, `src/text/`;
   docs/notes.md "Accessibility"). Ask `lessMotion()`, never the media query; what the scene newly shows is worth a line of text too
+- VIEW-25 cinematic shot at the roundabout on request: menu, key C, `?cinema=1` (`src/cinema/`; docs/notes.md "The shot at the roundabout").
+  Its path is only in `shot.ts`; the film tool of `platform` plays the same
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,

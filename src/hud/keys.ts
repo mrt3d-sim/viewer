@@ -4,6 +4,7 @@ import { shortcutsOn } from './shortcuts';
 export type KeyAction =
   | CameraCommand
   | { type: 'orbit-toggle' }
+  | { type: 'cinema' }
   | { type: 'reset' }
   | { type: 'view'; n: 1 | 2 | 3 | 4 }
   | { type: 'views-menu' }
@@ -58,6 +59,8 @@ export function keyAction(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' |
       return { type: 'reset' };
     case 'o':
       return { type: 'orbit-toggle' };
+    case 'c':
+      return { type: 'cinema' };
     case '1':
     case '2':
     case '3':

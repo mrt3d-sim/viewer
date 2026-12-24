@@ -12,10 +12,13 @@ export const MAIN_VIEWS: { id: PresetId; label: MessageKey }[] = [
   { id: 'paid', label: 'camera.paid' },
 ];
 export const ENTRANCE_VIEWS = ['A', 'B', 'C', 'D', 'E', 'F'].map((l) => ({ id: `ent-${l.toLowerCase()}` as PresetId, letter: l }));
-export const DETAIL_VIEWS: { id: PresetId; label: MessageKey }[] = [
+/** Detail, in and round the station. */
+export const INSIDE_VIEWS: { id: PresetId; label: MessageKey }[] = [
   { id: 'lift', label: 'camera.lift' },
   { id: 'benches', label: 'camera.benches' },
   { id: 'scissors', label: 'camera.scissors' },
+];
+export const STREET_VIEWS: { id: PresetId; label: MessageKey }[] = [
   { id: 'street-a', label: 'camera.street_a' },
   { id: 'street-b', label: 'camera.street_b' },
 ];

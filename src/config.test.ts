@@ -18,6 +18,7 @@ describe('readConfig', () => {
       focus: null,
       floor: null,
       world: true,
+      cinema: false,
       replay: null,
       version: 'dev',
     });
@@ -66,6 +67,11 @@ describe('readConfig', () => {
   it('shows the streets round the station unless asked not to', () => {
     expect(readConfig({}, '?world=0').world).toBe(false);
     for (const search of ['?world=1', '?world=', '?world=false']) expect(readConfig({}, search).world, search).toBe(true);
+  });
+
+  it('plays the shot at the roundabout for its link, unless an object is asked for or there are no streets', () => {
+    expect(readConfig({}, '?cinema=1').cinema).toBe(true);
+    for (const search of ['', '?cinema=', '?cinema=0', '?cinema=1&world=0', '?cinema=1&focus=ESC-P2', '?cinema=1&capture=1']) expect(readConfig({}, search).cinema, search).toBe(false);
   });
 
   it('enables test hooks from query', () => {

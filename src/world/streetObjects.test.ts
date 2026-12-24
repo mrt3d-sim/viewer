@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { rotatePose } from '../camera/nudge';
 import { presetPose, PRESETS, type PresetId } from '../camera/presets';
+import { cinemaPose, MOVE_S } from '../cinema/shot';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y } from '../scene/Ground';
 import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
-import { minuteOf } from '../scene/timeOfDay';
+import { minuteOf, setPictureMinute, skyAt } from '../scene/timeOfDay';
 import { POND } from './fountain';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
@@ -171,6 +172,26 @@ describe('what stands in the streets', () => {
     }
   });
 
+  it('the shot at the roundabout keeps clear of the ground, of every building and of what would stand right before the lens', () => {
+    for (let t = 0; t <= MOVE_S; t += 0.1) {
+      const { eye, target } = cinemaPose(t, false);
+      const [x, y, z] = eye;
+      const at = `second ${t.toFixed(1)}`;
+      expect(y, at).toBeGreaterThan(groundAt(x, z) + GROUND_Y + 4);
+      // Low enough to go through a wall, or within ten metres of one.
+      const near = Array.from({ length: 8 }, (_, i): [number, number, number] => [x + 10 * Math.cos((i * Math.PI) / 4), y, z + 10 * Math.sin((i * Math.PI) / 4)]);
+      expect(blocks.some((b) => [eye, ...near].some((place) => within(place, b))), at).toBe(false);
+      const [dx, dz] = [target[0] - x, target[2] - z].map((d) => d / Math.hypot(target[0] - x, target[2] - z)) as [number, number];
+      for (const name of STANDING) {
+        for (const place of places(name)) {
+          const ahead = (place.x - x) * dx + (place.z - z) * dz;
+          const beside = Math.abs((place.x - x) * dz - (place.z - z) * dx);
+          expect(ahead > 0 && ahead < 8 && beside < ahead, `${at}: ${name} ${place.x.toFixed(1)} ${place.z.toFixed(1)}`).toBe(false);
+        }
+      }
+    }
+  });
+
   it('stands on what lies under it', () => {
     expect([groundAt(CROSSING.x, 0), groundAt(-189, 12), groundAt(-150, 0), groundAt(-240, -20), groundAt(-300, 12), groundAt(0, 30)]).toEqual([ROAD.y, ROAD.y, MEDIAN_Y, PAVEMENT_Y, 0, 0]);
   });
@@ -199,6 +220,24 @@ describe('the clock', () => {
 
   it('people and cars take turns at the crossing', () => {
     expect([walking('07:00:00'), walking('07:00:24'), walking('07:00:25'), walking('07:01:29'), walking('07:01:30')]).toEqual([true, true, false, false, true]);
+  });
+
+  it('the pond mirrors the sky of the hour, not the room that lights the station', () => {
+    const pond = objects.group.children.find((m) => ((m as Mesh).material as MeshStandardMaterial).roughness === 0.28) as Mesh<BufferGeometry, MeshStandardMaterial>;
+    const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
+    pond.material.onBeforeCompile(shader, {} as WebGLRenderer);
+    const order = ['uniform vec3 horizon;', 'varying vec2 vAt;', 'float foam = ', 'vec2 bent = ', '#include <lights_fragment_maps>', 'radiance = mix(horizon, zenith'].map((line) => shader.fragmentShader.indexOf(line));
+    expect(order, 'a place three has renamed').toEqual([...order].sort((a, b) => a - b));
+    expect(order).not.toContain(-1);
+    for (const time of ['12:00:00', '17:50:00']) {
+      objects.update(time, 0);
+      const sky = skyAt(minuteOf(time)!);
+      expect([shader.uniforms['zenith']!.value, shader.uniforms['horizon']!.value], time).toEqual([sky.zenith, sky.horizon]);
+    }
+    setPictureMinute(1080.5);
+    objects.update('17:50:00', 0);
+    setPictureMinute(null);
+    expect(shader.uniforms['horizon']!.value, 'the light of the picture, at the same time').toEqual(skyAt(1080.5).horizon);
   });
 
   it('lights the lamps at night, and one crossing light at a time', () => {

@@ -22,7 +22,7 @@ import { getFloor } from './floors';
 import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y } from './layout';
 import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
-import { minuteOf, skyAt, type Sky } from './timeOfDay';
+import { lightMinute, skyAt, type Sky } from './timeOfDay';
 
 /** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
 const SHADOW_EXTENT = 80;
@@ -145,7 +145,7 @@ export function Lighting() {
     if (!light || !h || !d) return;
     const outdoors = outdoorsActive();
     const cutaway = cutawayActive();
-    const minute = minuteOf(store.getState().station?.snapshot.sim_time);
+    const minute = lightMinute(store.getState().station?.snapshot.sim_time);
     const entrance = camera.position.x < (ENTRANCE_CENTRES.a[0] + ENTRANCE_CENTRES.b[0]) / 2 ? 'a' : 'b';
     // Decision 138: the overview shows the sky and time of day too; the station inside keeps its own light.
     d.visible = (outdoors || cutaway) && minute !== null;

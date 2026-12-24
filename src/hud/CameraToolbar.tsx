@@ -1,5 +1,5 @@
 import { CircleHelp, Home, LayoutGrid, Minus, Orbit, Plus, RotateCcw, RotateCw, X, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useLessMotion } from '../a11y/motion';
 import type { CameraCommand } from '../camera/nudge';
 import type { CameraPose, PresetId } from '../camera/presets';
@@ -62,6 +62,7 @@ const SHORTCUTS: [MessageKey, string[]][] = [
   ['keys.reset', ['0']],
   ['keys.orbit', ['O']],
   ['keys.views', ['1', '–', '4', 'V']],
+  ['camera.cinema', ['C']],
   ['keys.incident', ['I']],
   ['keys.floor', ['Page Up', 'Page Down']],
   ['keys.panel', [']']],
@@ -80,6 +81,7 @@ export function CameraToolbar({
   command,
   pose,
   onPreset,
+  onCinema,
   onTour,
 }: {
   config: AppConfig;
@@ -89,6 +91,7 @@ export function CameraToolbar({
   command(c: CameraCommand): void;
   pose(): CameraPose | null;
   onPreset(p: PresetId): void;
+  onCinema?: (() => Promise<boolean>) | undefined;
   onTour(): void;
 }) {
   const { t } = useI18n();
@@ -115,13 +118,13 @@ export function CameraToolbar({
   useEffect(() => {
     if (reduced && orbiting) command({ type: 'orbit', on: false });
   }, [reduced, orbiting, command]);
-  /** `I` with no incident to show: said for a moment beside the toolbar instead of doing nothing. */
-  const [noIncident, setNoIncident] = useState(false);
+  /** Why nothing happened, such as `I` with no incident to show: said for a moment beside the toolbar. */
+  const [note, setNote] = useState<MessageKey | null>(null);
   useEffect(() => {
-    if (!noIncident) return;
-    const timer = setTimeout(() => setNoIncident(false), NOTE_MS);
+    if (!note) return;
+    const timer = setTimeout(() => setNote(null), NOTE_MS);
     return () => clearTimeout(timer);
-  }, [noIncident]);
+  }, [note]);
 
   const pick = (p: PresetId) => {
     setViews(false);
@@ -129,9 +132,27 @@ export function CameraToolbar({
     onPreset(p);
   };
 
-  const latest = useRef({ command, onPreset, incident, orbiting, reduced });
+  /** By menu, key or link. */
+  const play = () => {
+    if (!onCinema) return;
+    if (views) viewsButton.current?.focus();
+    setViews(false);
+    if (reduced) setNote('camera.cinema.reduced');
+    else void onCinema().then((came) => (came ? undefined : setNote('camera.cinema.missing')));
+  };
+  const linked = useRef(config.cinema);
+  const playLinked = useEffectEvent(() => {
+    if (linked.current) play();
+    linked.current = false;
+  });
+  const playable = onCinema !== undefined;
   useEffect(() => {
-    latest.current = { command, onPreset, incident, orbiting, reduced };
+    if (playable) playLinked();
+  }, [playable]);
+
+  const latest = useRef({ command, onPreset, incident, orbiting, reduced, play });
+  useEffect(() => {
+    latest.current = { command, onPreset, incident, orbiting, reduced, play };
   });
 
   useEffect(() => {
@@ -148,9 +169,11 @@ export function CameraToolbar({
           return l.onPreset(MAIN_VIEWS[a.n - 1]!.id);
         case 'incident':
           setViews(false);
-          return l.incident ? l.onPreset(l.incident) : setNoIncident(true);
+          return l.incident ? l.onPreset(l.incident) : setNote('camera.to_incident.none');
         case 'orbit-toggle':
           return l.command({ type: 'orbit', on: !l.orbiting });
+        case 'cinema':
+          return l.play();
         case 'views-menu':
           return setViews((o) => !o);
         case 'shortcuts':
@@ -219,7 +242,7 @@ export function CameraToolbar({
               menu={{ open: views, controls: viewsId }}
               onClick={() => setViews((o) => !o)}
             />
-            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} train={train} world={world} onPick={pick} /> : null}
+            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} train={train} world={world} reduced={reduced} onPick={pick} onCinema={play} /> : null}
           </div>
         </div>
         <div className="cam-group">
@@ -237,7 +260,7 @@ export function CameraToolbar({
         </div>
       </div>
       <p className="cam-note" role="status">
-        {noIncident ? t('camera.to_incident.none') : null}
+        {note ? t(note) : null}
       </p>
       {sheet ? (
         <div className="menu shortcut-sheet" role="dialog" id={sheetId} ref={sheetRoot} aria-labelledby={`${sheetId}-title`}>
@@ -273,7 +296,7 @@ export function CameraToolbar({
             {t('keys.single.hint')}
           </p>
           <dl className="shortcut-list" data-off={!keysOn}>
-            {SHORTCUTS.map(([label, keys]) => (
+            {SHORTCUTS.filter(([label]) => world || label !== 'camera.cinema').map(([label, keys]) => (
               <div key={label}>
                 <dt>{t(label)}</dt>
                 <dd>

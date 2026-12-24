@@ -24,6 +24,7 @@ describe('keyAction', () => {
     ['d', { type: 'pan', x: 1, z: 0 }],
     ['0', { type: 'reset' }],
     ['o', { type: 'orbit-toggle' }],
+    ['C', { type: 'cinema' }],
     ['3', { type: 'view', n: 3 }],
     ['v', { type: 'views-menu' }],
     ['i', { type: 'incident' }],
@@ -61,7 +62,7 @@ describe('keyAction', () => {
     it('no character key acts, at once and stored; arrows still do', () => {
       setShortcuts(false);
       expect(localStorage.getItem('shortcuts')).toBe('off');
-      for (const key of ['+', '=', '-', '_', '−', 'q', 'E', 'w', 'a', 's', 'd', '0', 'o', '1', '2', '3', '4', 'v', 'i', '?', ']', '/']) {
+      for (const key of ['+', '=', '-', '_', '−', 'q', 'E', 'w', 'a', 's', 'd', '0', 'o', 'c', '1', '2', '3', '4', 'v', 'i', '?', ']', '/']) {
         expect(keyAction(ev(key)), key).toBeNull();
       }
       expect(keyAction(ev('ArrowLeft'))).toEqual({ type: 'pan', x: -1, z: 0 });
