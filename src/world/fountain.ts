@@ -16,8 +16,8 @@ const FLOWERS = ['#A83A62', '#4E6B32', '#C27A2A', '#4E6B32', '#B0402F', '#C9A544
 export const ISLAND_Y = 0.24;
 const WATER_Y = 0.42;
 const RIM_Y = 0.66;
-/** The plain column in the middle of the pond: its top over the ground and its radius at the foot (`assumption`). */
-export const COLUMN = { top: 24, r: 1.25 } as const;
+/** The plain column in the middle of the pond: its top over the ground, and its radius at the foot and at the top (`assumption`). */
+export const COLUMN = { top: 24, r: 1.25, tip: 1.05 } as const;
 
 const on = (centre: { x: number; z: number }, r: number, degrees: number, y: number): P3 => {
   const a = (degrees * Math.PI) / 180;
@@ -56,7 +56,7 @@ export function island(s: Solid): void {
   }
   ring(s, POND, 0, 4.6, 0, WATER_Y + 0.4, 40, PALE);
   ring(s, POND, 0, 2.9, 0, WATER_Y + 0.8, 40, '#BDBBB3');
-  s.tube([POND.x, WATER_Y + 0.8, POND.z], [POND.x, COLUMN.top, POND.z], COLUMN.r, COLUMN.r * 0.84, 20, PALE);
+  s.tube([POND.x, WATER_Y + 0.8, POND.z], [POND.x, COLUMN.top, POND.z], COLUMN.r, COLUMN.tip, 20, PALE);
 }
 
 /** The flowers in the beds: where each bush stands, and its colour. */
