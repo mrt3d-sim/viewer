@@ -11,7 +11,7 @@ const WARM = '#FFD9A6';
 const RED = '#FF3B26';
 const GREEN = '#25E06C';
 const KERB = ['#B9B7AE', '#34373A'] as const;
-const LEAVES = ['#4B6A30', '#557538', '#43602B'] as const;
+const LEAVES = ['#4A6731', '#506E35', '#46632E'] as const;
 
 /** A piece of the street in its own place: its parts, its panes, and the floor under each of its lamps. */
 export interface Furnishing {
@@ -122,7 +122,7 @@ export function hedge(s: Solid, from: number, to: number, west: (x: number) => n
   const count = Math.max(1, Math.round((to - from) / 2.4));
   for (let i = 0; i < count; i++) {
     const [a, b] = [from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count];
-    const top = y + high * (0.94 + ((i * 0.618) % 1) * 0.12);
+    const top = y + high * (0.98 + ((i * 0.618) % 1) * 0.04);
     s.block([[a, top, east(a)], [b, top, east(b)], [b, top, west(b)], [a, top, west(a)]], y, LEAVES[i % 3]!);
   }
 }

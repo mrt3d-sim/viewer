@@ -3,19 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { ENTRANCE_IDS, FACILITY_IDS, layoutAnchors, readAnchors } from './anchors';
 
 const POSITIONS: Record<string, [number, number, number]> = {
-  'ESC-C1': [-221, 8, -21.06], 'ESC-C2': [63.22, 8, -30], 'ESC-C3': [-97, 8, 21.46], 'ESC-C4': [-39.3, 8, 21],
+  'ESC-C1': [-153.8, 8, -21.06], 'ESC-C2': [63.22, 8, -30], 'ESC-C3': [-77.8, 8, 21.46], 'ESC-C4': [-39.3, 8, 21],
   'ESC-P1': [-31.16, 0, -1.4], 'ESC-P2': [-3.38, 0, -1.4],
-  'STR-C1': [-220.7, 8, -23.26], 'STR-C2': [33.64, 8, -30.8], 'STR-C3': [-39.6, 8, 23.04], 'STR-C4': [73.8, 8, 20.35],
+  'STR-C1': [-153.5, 8, -23.26], 'STR-C2': [33.64, 8, -30.8], 'STR-C3': [-39.6, 8, 23.04], 'STR-C4': [73.8, 8, 20.35],
   'STR-P1': [-30.96, 0, 1], 'STR-P2': [-3.18, 0, 1], 'STR-P3': [32.67, 0, 0],
   'LFT-1': [19.36, 0, 0], 'LFT-2': [-59.24, 8, 22.16], 'LFT-3': [48.66, 8, -27.15],
   'GATE-1': [-44.3, 8, 1.05], 'GATE-2': [45.6, 8, 1.05], 'PSD-1': [0, 0, -5], 'PSD-2': [0, 0, 5],
-  'ENT-A': [-233, 18, -22.36], 'ENT-B': [63.22, 18, -42], 'ENT-C': [-180.16, 18, 33.5],
-  'ENT-D': [-109, 18, 21.46], 'ENT-E': [-27, 18, 22.2], 'ENT-F': [85, 18, 20.35],
+  'ENT-A': [-165.8, 18, -22.36], 'ENT-B': [63.22, 18, -42], 'ENT-C': [-146.8, 18, 0.55],
+  'ENT-D': [-89.8, 18, 21.46], 'ENT-E': [-27, 18, 22.2], 'ENT-F': [85, 18, 20.35],
 };
 /** Turns of dist/shell.glb about +Y, in degrees. */
 const TURNS: Record<string, number> = {
   'ESC-C1': 180, 'ESC-C2': 90, 'ESC-C3': 180, 'STR-C1': 180, 'STR-C2': 90, 'LFT-1': -90, 'LFT-2': 180, 'LFT-3': -90, 'GATE-1': -90, 'GATE-2': -90,
-  'ENT-A': 180, 'ENT-B': 90, 'ENT-C': -90, 'ENT-D': 180,
+  'ENT-A': 180, 'ENT-B': 90, 'ENT-C': 180, 'ENT-D': 180,
 };
 const ALL_IDS = [...FACILITY_IDS, ...ENTRANCE_IDS];
 
