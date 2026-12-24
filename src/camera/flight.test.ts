@@ -57,7 +57,7 @@ describe('presets', () => {
       benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
       lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
       'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
-      'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
+      'street-b': { eye: [28, 20.5, -5], target: [42, 18.8, -23] },
       roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
       'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },

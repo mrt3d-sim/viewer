@@ -10,7 +10,7 @@ import { World } from './World';
 vi.mock('../scene/warmUp', () => ({ nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
 vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update() {}, dispose() {} }) }));
 
-const STAND_INS = ['SHELL-road', 'SHELL-pavement'];
+const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'];
 
 let root: TestRoot | undefined;
 afterEach(() => {
@@ -43,12 +43,12 @@ it('one street at a time: the streets wherever people see the outdoors, the one 
     [0, 30, 30],
     [0, 0, 0],
   );
-  expect(drawn('street', true), 'before they are made').toEqual([false, 2]);
-  await vi.waitFor(() => expect(drawn('street', true), 'coming in').toEqual([true, 2]), { timeout: 5000, interval: 5 });
+  expect(drawn('street', true), 'before they are made').toEqual([false, STAND_INS.length]);
+  await vi.waitFor(() => expect(drawn('street', true), 'coming in').toEqual([true, STAND_INS.length]), { timeout: 5000, interval: 5 });
   await vi.waitFor(() => expect(drawn('street', true), 'on the pavement').toEqual([true, 0]), { timeout: 5000 });
   expect(drawn('solid', true), 'on the stairs of an entrance').toEqual([true, 0]);
-  expect(drawn('solid', false), 'in the hall').toEqual([false, 2]);
+  expect(drawn('solid', false), 'in the hall').toEqual([false, STAND_INS.length]);
   expect(drawn('solid', true), 'back on the stairs').toEqual([true, 0]);
-  expect(drawn('all', false), 'in the cutaway').toEqual([false, 2]);
+  expect(drawn('all', false), 'in the cutaway').toEqual([false, STAND_INS.length]);
   expect(shown).toEqual([true, false, true, false]);
 });

@@ -105,8 +105,8 @@ async function build(light: boolean) {
   };
 }
 
-/** Of the station model: what stands in for the street as long as the streets are not there. */
-const STAND_INS = ['SHELL-road', 'SHELL-pavement'] as const;
+/** Of the station model: what stands in for the street and the houses of the entrances as long as the streets are not there. */
+const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'] as const;
 
 /** The water stands still where people ask for less motion: a moment of it, not an empty basin. */
 const STILL_S = 4;
