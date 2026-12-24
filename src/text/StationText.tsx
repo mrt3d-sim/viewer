@@ -35,12 +35,26 @@ function TrainLine({ train }: { train: Train }) {
  * The 3D view in words (VIEW-24), from the state the scene draws: for screen readers beside the picture, and instead of it in the text
  * view. No live region: what changes is said by Announcer.
  */
-export function StationText({ config, view = null, children }: { config: AppConfig; view?: PresetId | null; children?: ReactNode }) {
+export function StationText({
+  config,
+  view = null,
+  scene = true,
+  world = config.world,
+  children,
+}: {
+  config: AppConfig;
+  view?: PresetId | null;
+  /** False while it loads and after it failed: then no floor and no view is in sight. */
+  scene?: boolean;
+  /** The streets round the station are there. */
+  world?: boolean;
+  children?: ReactNode;
+}) {
   const { t, lang } = useI18n();
   const floor = useFloor();
   const { kind, label: mode } = useMode(config);
   const s = useStationThrottled((state) => state.station?.snapshot ?? null, TEXT_MS);
-  const camera = viewName(view);
+  const camera = scene ? viewName(view) : null;
   const now = s ? seconds(s.sim_time) : 0;
   const down = s?.facilities.filter((f) => f.status === 'out_of_service') ?? [];
   return (
@@ -50,10 +64,14 @@ export function StationText({ config, view = null, children }: { config: AppConf
       </h1>
       <p id={SUMMARY_ID}>
         {s ? t('text.now', { time: formatHm(s.sim_time, lang), day: t(`daytype.${s.clock.day_type}`), mode }) : kind === 'disconnected' ? `${mode}.` : t('panel.loading')}{' '}
-        {t('text.floor', { floor: t(`floor.${floor}`) })} {camera ? t('text.view', { view: resolveMsg(t, camera) }) : null}
+        {scene ? t('text.floor', { floor: t(`floor.${floor}`) }) : null} {camera ? t('text.view', { view: resolveMsg(t, camera) }) : null}
       </p>
       {children}
-      <p>{t(`text.floor.${floor}`)}</p>
+      {scene ? (
+        <p>
+          {t(`text.floor.${floor}`)} {world && floor === 'street' ? t('text.world') : null}
+        </p>
+      ) : null}
       {s ? (
         <>
           <h2>{t('text.trains')}</h2>

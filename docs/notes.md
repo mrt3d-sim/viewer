@@ -218,7 +218,7 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 - Larger text: the block at the end of `src/styles/app.css`, all of it under `:root[data-text]`, so the normal size stays as it was. Checked from
   320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the chart in the sheet waits until the sheet is pulled up.
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
-  update a second, no live region.
+  update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
   (preloaded by index.html) and the app's own bundle still load. "Tampilkan 3D" loads the page again. When the 3D view fails, its message
   offers the same text. Chosen while the station loads, the text names the floor that would have opened.

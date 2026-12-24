@@ -1,4 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, resetChoices } from '../a11y/choices';
 import { readConfig } from '../config';
@@ -92,6 +93,21 @@ describe('the 3D view in words', () => {
     const [a, b] = DAY.trains!;
     mount({ sim_time: '23:57:00', trains: [{ ...a!, scheduled_departure: '00:03:00' }, { ...b!, scheduled_departure: '23:58:00' }] });
     expect(under('Kereta sekarang')).toEqual([expect.stringContaining('TS-12'), expect.stringContaining('TS-13')]);
+  });
+
+  it('says only what is there: the streets when they show, a floor and a view when the scene does', () => {
+    act(() => setFloor('street'));
+    const words = (props: Partial<ComponentProps<typeof StationText>>) => {
+      mount(DAY, <StationText config={config} view="ent-a" {...props} />);
+      return screen.getAllByRole('region').at(-1)!.textContent;
+    };
+    expect(words({})).toMatch(/Jalan: trotoar .* bundaran dengan kolam air mancur\./);
+    for (const props of [{ world: false }, { config: readConfig({ VITE_MOCK_MODE: 'true' }, '?world=0') }]) {
+      expect(words(props)).toMatch(/Jalan: trotoar (?!.*bundaran dengan)/);
+    }
+    act(() => setFloor('concourse'));
+    expect(words({ world: true }), 'they show in the passages too').not.toContain('bundaran dengan');
+    expect(words({ scene: false })).toMatch(/^Stasiun Bundaran HI dalam teks ?Pukul 07\.06 WIB\. Hari kerja\. Rekaman\. *Kereta sekarang/);
   });
 
   it('the text view says that the connection is lost, also to a screen reader', () => {

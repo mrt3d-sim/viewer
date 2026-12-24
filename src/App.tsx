@@ -230,7 +230,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
         {config.capture ? null : (
           <div className="sr-only">
-            <StationText config={config} view={shot.id} />
+            <StationText config={config} view={shot.id} scene={!loading && !sceneFailed} world={worldShown} />
           </div>
         )}
       </main>
