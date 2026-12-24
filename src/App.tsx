@@ -57,8 +57,8 @@ const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.in
 
 /** The floor to open on: the link's, else the one chosen earlier in this tab. */
 const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
-// Opened as text, there is no camera that sets the floor.
-if (!files && asked) setFloor(asked);
+// Opened as text, or where WebGL does not start, there is no camera that sets the floor.
+if (asked) setFloor(asked);
 /** The capture orbit always goes round the overview (decision 75). */
 const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[asked] : START_VIEW;
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */

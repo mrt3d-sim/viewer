@@ -78,7 +78,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));
   };
-  return { frame, show, go, camera, resize, commands };
+  return { frame, show, go, camera, resize, commands, unmount: view.unmount };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
@@ -119,6 +119,14 @@ describe('CameraRig cutaway', () => {
 });
 
 describe('CameraRig floor', () => {
+  it('unmounted before it started, it leaves the floor asked for, not the one it was put on last', () => {
+    const { commands, unmount } = mount(false);
+    act(() => commands.current!.cut(PRESETS.platform, 'platform'));
+    expect(getFloor()).toBe('platform');
+    unmount();
+    expect(getFloor()).toBe('all');
+  });
+
   it.each([
     ['beside the station it stays over the streets round it', true, [-385, 5, 10], ['street', 'street'], 18.7],
     ['without those streets it leaves the floor, as ever', false, [-385, 5, 10], ['all', 'all'], 5],

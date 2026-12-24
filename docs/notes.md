@@ -221,7 +221,7 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   update a second, no live region.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
   (preloaded by index.html) and the app's own bundle still load. "Tampilkan 3D" loads the page again. When the 3D view fails, its message
-  offers the same text.
+  offers the same text. Chosen while the station loads, the text names the floor that would have opened.
 - Announcements (`src/text/whatToSay.ts`): one polite live region, at most one message in 10 s, faults before trains, of the trains the newest event.
   Silent on the loading screen and during the tour; from 10x on only faults. What is there at the start or after a jump of the clock is no news. The
   toasts are no live regions, so nothing is said twice.
