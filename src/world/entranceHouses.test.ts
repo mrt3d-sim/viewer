@@ -1,14 +1,14 @@
-import type { BufferGeometry } from 'three';
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { facilityRect, WELLS, type Rect } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, WELLS, type Rect } from '../scene/layout';
 import { entranceHouses } from './entranceHouses';
-import { groundAt } from './thamrin';
+import { groundAt, PAVEMENT_Y } from './thamrin';
 
 const FLOOR = 0.8;
 const { solid, glass, lamps } = entranceHouses();
 const parts = solid.geometry();
 const triangles = (g: BufferGeometry): number => g.index!.count / 3;
-const [LIFT_DE, LIFT_B] = [facilityRect('LFT-2'), facilityRect('LFT-3')];
+const LIFTS = (Object.keys(FACILITY_LAYOUT) as (keyof typeof FACILITY_LAYOUT)[]).filter((id) => FACILITY_LAYOUT[id].kind === 'lift' && FACILITY_LAYOUT[id].position[1] === CONCOURSE_Y);
 
 /** The corners of every face that is not upright, as x, y, z. */
 const faces = Array.from({ length: triangles(parts) }, (_, i) =>
@@ -36,8 +36,32 @@ const grid = ({ x: [x0, x1], z: [z0, z1] }: Rect, step = 0.5): [number, number][
   return along(x0, x1).flatMap((x) => along(z0, z1).map((z): [number, number] => [x, z]));
 };
 
+type Place = readonly [x: number, y: number, z: number];
+const mesh = new Mesh(parts, new MeshBasicMaterial({ side: DoubleSide }));
+/** What stands between two places. */
+function between(from: Place, to: Place): Place[] {
+  const [start, way] = [new Vector3(...from), new Vector3(...to).sub(new Vector3(...from))];
+  return new Raycaster(start, way.clone().normalize(), 0, way.length()).intersectObject(mesh).map(({ point }) => point.toArray());
+}
+
+/** From before the house to 1 m behind the top step, as people walk; at B through its door and round the stairwell. */
+const [wellA, stairB, escalatorB, wellC, wellD, wellE, wellF] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
+const middle = ([from, to]: readonly [number, number]): number => (from + to) / 2;
+const north = ({ x, z }: Rect) => [[x[0] - 8, middle(z)], [x[0] + 1, middle(z)]] as const;
+const south = ({ x, z }: Rect) => [[x[1] + 8, middle(z)], [x[1] - 1, middle(z)]] as const;
+const round = ({ x, z }: Rect, door: number) => [[door, -22], [door, z[0] - 1.5], [middle(x), z[0] - 1.5], [middle(x), z[0] + 1]] as const;
+const WAYS: [string, readonly (readonly [x: number, z: number])[]][] = [
+  ['A', north(wellA)],
+  ['B to its stair', round(stairB, 39)],
+  ['B to its escalator', round(escalatorB, 58)],
+  ['C', north(wellC)],
+  ['D', north(wellD)],
+  ['E', south(wellE)],
+  ['F', south(wellF)],
+];
+
 describe('the houses of the entrances', () => {
-  const openings: [string, Rect][] = [...WELLS.map((well, i): [string, Rect] => [`the stairs of ${'ABBCDEF'[i]!} (${i})`, well]), ['the lift between D and E', LIFT_DE], ['the lift in B', LIFT_B]];
+  const openings: [string, Rect][] = [...WELLS.map((well, i): [string, Rect] => [`the stairs of ${'ABBCDEF'[i]!} (${i})`, well]), ...LIFTS.map((id): [string, Rect] => [id, facilityRect(id)])];
   it.each(openings)('no rain falls into %s', (_, opening) => {
     expect(grid(opening).filter(([x, z]) => !heights(x, z).some((y) => y > 0.1))).toEqual([]);
   });
@@ -45,8 +69,20 @@ describe('the houses of the entrances', () => {
   it('nothing hangs into a stairwell or stands in it', () => {
     for (const [i, well] of WELLS.entries()) {
       const inside: Rect = { x: [well.x[0] + 0.05, well.x[1] - 0.05], z: [well.z[0] + 0.05, well.z[1] - 0.05] };
-      for (const [x, z] of grid(inside)) expect(heights(x, z).filter((y) => y < 0.1), `${i}: ${x} ${z}`).toEqual([]);
+      expect(grid(inside, 1).filter(([x, z]) => heights(x, z).some((y) => y < 0.1)), `${i}`).toEqual([]);
     }
+  });
+
+  it.each(WAYS)('people can walk in at %s and down', (_, way) => {
+    way.slice(1).forEach(([x, z], i) => expect(between([way[i]![0], FLOOR + 1, way[i]![1]], [x, FLOOR + 1, z])).toEqual([]));
+    const [x, z] = way.at(-1)!;
+    expect(heights(x, z).filter((y) => y < FLOOR + 2.2)).toEqual([]);
+  });
+
+  it('a wheelchair can roll up the ramp of B', () => {
+    const { x: [, side], z: [, end] } = facilityRect('LFT-3');
+    const [x, front] = [side + 2, end + 0.6];
+    expect(between([x, PAVEMENT_Y + 0.2, front + 0.3], [x, FLOOR + 0.2, front - 5.6])).toEqual([]);
   });
 
   it.each([

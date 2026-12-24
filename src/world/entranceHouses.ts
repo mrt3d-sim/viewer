@@ -7,8 +7,8 @@ import { CROSSING, PAVEMENT_Y } from './thamrin';
 /** Over the ground of the streets: the floor of an entrance, and the upper end of the walls round a stairwell in the station file. */
 const FLOOR = 0.8;
 const WELL_TOP = 0.2;
-/** So deep the stone goes: down to the ceilings of the passages. */
-const CELLAR = -5.5;
+/** So deep the stone goes: not quite down to the ceilings of the passages, which begin at -4.7. */
+const CELLAR = -4.6;
 /** Over the railing that the station file puts round every stairwell. */
 const OVER_RAILING = 1.95;
 
@@ -52,7 +52,9 @@ function floor(s: Solid, { x: [x0, x1], z: [z0, z1] }: Rect, holes: readonly Rec
   });
   for (const { x: [a, b], z: [c, d] } of holes) {
     s.quad([a, WELL_TOP, d], [a, WELL_TOP, c], [a, FLOOR, c], [a, FLOOR, d], WHITE).quad([b, WELL_TOP, c], [b, WELL_TOP, d], [b, FLOOR, d], [b, FLOOR, c], WHITE);
-    s.quad([a, WELL_TOP, c], [b, WELL_TOP, c], [b, FLOOR, c], [a, FLOOR, c], WHITE).quad([b, WELL_TOP, d], [a, WELL_TOP, d], [a, FLOOR, d], [b, FLOOR, d], WHITE);
+    s.quad([a, WELL_TOP, c], [b, WELL_TOP, c], [b, FLOOR, c], [a, FLOOR, c], WHITE);
+    // A hole that reaches the edge of the floor is open there: the ramp of B comes in.
+    if (d < z1) s.quad([b, WELL_TOP, d], [a, WELL_TOP, d], [a, FLOOR, d], [b, FLOOR, d], WHITE);
   }
 }
 
@@ -70,7 +72,7 @@ function steps(z0: number, z1: number): Solid {
   return new Solid()
     .box([0, WELL_TOP, z0], [0.7, PAVEMENT_Y + 0.15, z1], STEP)
     .box([0, PAVEMENT_Y + 0.15, z0], [0.35, PAVEMENT_Y + 0.3, z1], STEP)
-    .box([1, PAVEMENT_Y, z0], [1.6, PAVEMENT_Y + 0.012, z1], TACTILE)
+    .box([1, PAVEMENT_Y, z0], [1.6, PAVEMENT_Y + 0.05, z1], TACTILE)
     .box([-0.9, FLOOR, z0 + 0.1], [-0.3, FLOOR + 0.012, z1 - 0.1], TACTILE)
     .quad([0, PAVEMENT_Y + 0.3, z1], [0, PAVEMENT_Y + 0.3, z0], [0, FLOOR, z0], [0, FLOOR, z1], STEP);
 }
@@ -172,14 +174,18 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
     }
     // Slim posts in pairs.
     const [t0, t1] = between(half - 0.03, half + 0.03);
-    for (let x = pillar - (panels ? panels + 0.4 : 2.2); band(x) - base > 0.5; x -= 2.2) for (const dx of [0, 0.34]) post(solid, [x + dx - 0.03, base, t0], [x + dx + 0.03, band(x + dx), t1], FRAME);
+    let x = pillar - (panels ? panels + 0.4 : 2.2);
+    for (; band(x) - base > 0.5; x -= 2.2) for (const dx of [0, 0.34]) post(solid, [x + dx - 0.03, base, t0], [x + dx + 0.03, band(x + dx), t1], FRAME);
+    // A flat bar runs through them to the last pair.
+    solid.box([x + 2.2, base + 0.95, t0], [pillar - (panels || 0.36), base + 1, t1], FRAME);
   }
   floor(solid, { x: [back.x, level], z: plinth.z }, [{ x: [back.x, 0], z: well.z }]);
-  if (panels) solid.block([[level, FLOOR - 0.012, half], [landing, FLOOR - 0.012, half], [landing, FLOOR - 0.012, -half], [level, FLOOR - 0.012, -half]], WELL_TOP, PAVING);
+  const inner = half - 0.12;
+  if (panels) solid.block([[level, FLOOR - 0.012, inner], [landing, FLOOR - 0.012, inner], [landing, FLOOR - 0.012, -inner], [level, FLOOR - 0.012, -inner]], WELL_TOP, PAVING);
   trough(solid, { x: [plinth.x[0], back.x + 0.02], z: [-wall, wall] }, base);
   solid.quad([back.x + 0.03, WELL_TOP, half - 0.12], [back.x + 0.03, WELL_TOP, -half + 0.12], [back.x + 0.03, OVER_RAILING, -half + 0.12], [back.x + 0.03, OVER_RAILING, half - 0.12], SOFFIT);
   solid.quad([well.x[0], WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[1]], [well.x[0], WELL_TOP - 0.01, well.z[1]], WHITE);
-  for (let x = eave - 1.4; under(x) > PAVEMENT_Y + 4.3; x -= 2.6) for (const z of [-half / 2, half / 2]) solid.box([x - 1.3, under(x - 0.65) - 0.05, z - 0.07], [x, under(x - 0.65) + 0.05, z + 0.07], LIGHT, SHINE.night);
+  for (let x = eave - 1.4; under(x) > PAVEMENT_Y + 4.3; x -= 2.6) for (const z of half < 2 ? [0] : [-1.1, 1.1]) solid.box([x - 0.14, under(x - 0.07) - 0.05, z - 0.6], [x, under(x - 0.07) + 0.05, z + 0.6], LIGHT, SHINE.night);
   return { solid, glass, lamps: [[level / 2, FLOOR, 0]] };
 }
 
@@ -301,7 +307,7 @@ function liftTower(): Furnishing {
   // The glass canopy over the door, the landing and the ramp.
   glass.box([x1, FLOOR + 2.75, z0 + 0.3], [x1 + 2.2, FLOOR + 2.8, z1 - 0.3], PANE);
   for (const z of [z0 + 0.3, at, z1 - 0.36]) solid.box([x1, FLOOR + 2.65, z], [x1 + 2.2, FLOOR + 2.75, z + 0.06], FRAME);
-  const [land, foot] = [x1 + 1.7, x1 + 6];
+  const [land, foot] = [x1 + 1.3, x1 + 5.2];
   const [r0, r1] = [at - 0.85, at + 0.85];
   solid.box([x1, WELL_TOP, r0], [land, FLOOR, r1], STONE).block([[land, FLOOR, r1], [foot, PAVEMENT_Y + 0.01, r1], [foot, PAVEMENT_Y + 0.01, r0], [land, FLOOR, r0]], WELL_TOP, STONE);
   for (const z of [r0 + 0.06, r1 - 0.06]) {
