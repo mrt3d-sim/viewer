@@ -118,7 +118,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for the time before the
   streets are there: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
-  out from the houses, stairwells and shelters, so nothing is to be changed when one of them moves.
+  out from the houses, the lift between D and E with its ramp and bicycle rack, and the shelters, so nothing is to be changed when one of them moves.
 - The sun gets into the station only through the stairwells and lifts: a copy of the ground, half a metre lower, throws its shadow and is never drawn itself
   (`cover` in `streetObjects.ts`). The ground cannot, or it would get stripes; the shell throws none at all. The cover comes with the streets: with `?world=0`, and
   until they have loaded, the sun still shines in. Its map has to hold the passages and the ground over them also when the sun is low (`SUN_DISTANCE` in `Lighting.tsx`).

@@ -1,5 +1,5 @@
 import { ENTRANCES, grow, inRect, type Rect } from '../scene/layout';
-import { BLOCK_B, DOORS_B, HOUSE_HULLS } from './entranceHouses';
+import { AT_LIFT, BLOCK_B, DOORS_B, HOUSE_HULLS } from './entranceHouses';
 import { SHELTER_ROOF } from './furniture';
 import type { P3 } from './solid';
 import { CROSSING, kerbAt, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
@@ -14,9 +14,10 @@ const BESIDE_M = 0.9;
 const span = (values: number[]): [number, number] => [Math.min(...values), Math.max(...values)];
 const around = (points: readonly P3[]): Rect => ({ x: span(points.map(([x]) => x)), z: span(points.map(([, , z]) => z)) });
 
-/** What stands on the pavements: the houses of the entrances, the shelters of the stops. */
+/** What stands on the pavements: the houses of the entrances, the lift between D and E with its ramp and its bicycle rack, the shelters of the stops. */
 const STANDING: readonly Rect[] = [
   ...HOUSE_HULLS.map(around),
+  AT_LIFT,
   ...STOPS.map(({ x, z }): Rect => ({ x: [x + SHELTER_ROOF.x[0], x + SHELTER_ROOF.x[1]], z: [z + SHELTER_ROOF.z[0], z + SHELTER_ROOF.z[1]] })),
 ];
 

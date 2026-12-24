@@ -75,7 +75,8 @@ describe('the houses of the entrances', () => {
   });
 
   it.each(WAYS)('people can walk in at %s and down', (_, way) => {
-    way.slice(1).forEach(([x, z], i) => expect(between([way[i]![0], FLOOR + 1, way[i]![1]], [x, FLOOR + 1, z])).toEqual([]));
+    // A hand rail has bars at 0.55 and 0.95 m.
+    for (const up of [0.55, 0.95, 1.6]) way.slice(1).forEach(([x, z], i) => expect(between([way[i]![0], FLOOR + up, way[i]![1]], [x, FLOOR + up, z]), `${up}`).toEqual([]));
     const [x, z] = way.at(-1)!;
     expect(heights(x, z).filter((y) => y < FLOOR + 2.2)).toEqual([]);
   });
@@ -89,13 +90,23 @@ describe('the houses of the entrances', () => {
     for (const door of DOORS_B) expect(door[1] - door[0], `${door}`).toBeGreaterThan(2.4);
   });
 
+  it('the walls of B stand on the ground, also where the pavement has ended', () => {
+    const { x: [x0, x1], z: [back, front] } = BLOCK_B;
+    const under = (from: Place, to: Place): number => between(from, to).length;
+    for (let z = back + 0.5; z < front - 0.6; z += 1) for (const [x, out] of [[x0, -1], [x1, 1]] as const) {
+      const y = groundAt(x + out * 0.1, z) + 0.05;
+      expect(under([x + out, y, z], [x - out, y, z]), `${x} ${z}`).toBeGreaterThan(0);
+    }
+    for (let x = x0 + 0.5; x < x1; x += 1) expect(under([x, groundAt(x, back - 0.4) + 0.05, back - 1.3], [x, groundAt(x, back - 0.4) + 0.05, back + 0.5]), `${x}`).toBeGreaterThan(0);
+  });
+
   it('a wheelchair can roll up the ramp of B, straight to the door of the lift', () => {
     const { x, z: [, door] } = facilityRect('LFT-3');
     const front = BLOCK_B.z[1];
-    for (const side of [-0.45, 0.45]) {
+    for (const side of [-0.45, 0.45]) for (const up of [0.2, 0.55, 0.95]) {
       const at = middle(x) + side;
-      expect(between([at, PAVEMENT_Y + 0.2, front + 0.3], [at, FLOOR + 0.2, front - 5.6])).toEqual([]);
-      expect(between([at, FLOOR + 0.2, front - 5.6], [at, FLOOR + 0.2, door + 0.05])).toEqual([]);
+      expect(between([at, PAVEMENT_Y + up, front + 0.3], [at, FLOOR + up, front - 5.6]), `${up}`).toEqual([]);
+      expect(between([at, FLOOR + up, front - 5.6], [at, FLOOR + up, door + 0.05]), `${up}`).toEqual([]);
     }
   });
 

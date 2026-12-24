@@ -1,9 +1,10 @@
+import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { grow, overlaps, WELLS, type Rect } from '../scene/layout';
-import { BLOCK_B, DOORS_B, HOUSE_HULLS } from './entranceHouses';
+import { BLOCK_B, DOORS_B, entranceHouses, HOUSE_HULLS } from './entranceHouses';
 import { guideStrip } from './guideStrip';
 import street from './street.json';
-import { CROSSING, kerbAt, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
+import { CROSSING, kerbAt, PAVEMENT_Y, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
 
 const pieces = guideStrip();
 const at = ({ x, z }: Rect): string => `${x.map((v) => v.toFixed(1)).join(' … ')} / ${z.map((v) => v.toFixed(1)).join(' … ')}`;
@@ -26,6 +27,14 @@ describe('the strip that guides blind people', () => {
       for (const x of piece.x) for (const z of piece.z) expect(side * z > side * kerbAt(side, x) + 0.3 && z > WALKS[0] + 0.5 && z < WALKS[1] - 0.5, at(piece)).toBe(true);
       expect(things.filter(([, thing]) => overlaps(thing, piece)).map(([name]) => name), at(piece)).toEqual([]);
     }
+  });
+
+  it('crosses no ramp, no hand rail and no bicycle rack', () => {
+    const { index, attributes } = entranceHouses().solid.geometry();
+    const faces = Array.from({ length: index!.count / 3 }, (_, i) => new Box3().setFromPoints([0, 1, 2].map((k) => new Vector3().fromBufferAttribute(attributes.position!, index!.getX(i * 3 + k)))));
+    // The plates before the steps are part of the way, and under a roof one walks through.
+    const inTheWay = faces.filter(({ min, max }) => max.y > PAVEMENT_Y + 0.06 && min.y < PAVEMENT_Y + 2.1);
+    for (const piece of pieces) expect(inTheWay.filter(({ min, max }) => overlaps({ x: [min.x, max.x], z: [min.z, max.z] }, piece)).map(({ min, max }) => [...min, ...max].map((v) => +v.toFixed(1)).join(' ')), at(piece)).toEqual([]);
   });
 
   it.each([['west', -1], ['east', 1]] as const)('goes from end to end in the %s, without a gap', (_, side) => {

@@ -235,7 +235,7 @@ function buildingB(): Furnishing & { lamps: P3[] } {
 
   // Walls: a foot of dark stone, metal panels over it.
   const wall = (a0: number, a1: number, c0: number, c1: number): void => {
-    solid.box([a0 - 0.03, WELL_TOP, c0 - 0.03], [a1 + 0.03, PAVEMENT_Y + 1.15, c1 + 0.03], STONE).box([a0, PAVEMENT_Y + 1.15, c0], [a1, ceiling, c1], CLADDING[0]);
+    solid.box([a0 - 0.03, 0, c0 - 0.03], [a1 + 0.03, PAVEMENT_Y + 1.15, c1 + 0.03], STONE).box([a0, PAVEMENT_Y + 1.15, c0], [a1, ceiling, c1], CLADDING[0]);
   };
   /** The front in panels, as wide as one real panel or a little less, in two tones. */
   const panels = (a: number, b: number, y0: number, y1: number, z: number, row: number): void => {
@@ -284,6 +284,9 @@ const SHAFT = facilityRect('LFT-2');
 const LID = { x: [SHAFT.x[0] - 0.52, SHAFT.x[1] + 0.52], z: [middle(SHAFT.z) - 2.07, middle(SHAFT.z) + 2.07], top: PAVEMENT_Y + 6.8 } as const;
 const PORCH = { x: [SHAFT.x[1] + 0.4, SHAFT.x[1] + 2.6], z: [middle(SHAFT.z) - 1.65, middle(SHAFT.z) + 1.65], top: FLOOR + 2.8 } as const;
 
+/** How far the ramp comes out from the tower. */
+const RAMP_LIFT_M = 5.2;
+
 /** The tower of the lift between D and E: a foot of dark stone, glass, louvres and a flat lid; the door looks north, where a ramp comes up. */
 function liftTower(): Furnishing {
   const solid = new Solid();
@@ -310,7 +313,7 @@ function liftTower(): Furnishing {
   // The glass canopy over the door, the landing and the ramp.
   glass.box([PORCH.x[0], FLOOR + 2.75, PORCH.z[0]], [PORCH.x[1], PORCH.top, PORCH.z[1]], PANE);
   for (const z of [z0 + 0.3, at, z1 - 0.36]) solid.box([x1, FLOOR + 2.65, z], [x1 + 2.2, FLOOR + 2.75, z + 0.06], FRAME);
-  const [land, foot] = [x1 + 1.3, x1 + 5.2];
+  const [land, foot] = [x1 + 1.3, x1 + RAMP_LIFT_M];
   const [r0, r1] = [at - 0.85, at + 0.85];
   solid.box([x1, WELL_TOP, r0], [land, FLOOR, r1], STONE).block([[land, FLOOR, r1], [foot, PAVEMENT_Y + 0.01, r1], [foot, PAVEMENT_Y + 0.01, r0], [land, FLOOR, r0]], WELL_TOP, STONE);
   for (const z of [r0 + 0.06, r1 - 0.06]) {
@@ -320,21 +323,27 @@ function liftTower(): Furnishing {
   return { solid, glass, lamps: [[x1 + 0.9, FLOOR, at]] };
 }
 
+const [HUB, ARCH, PITCH] = [0.35, 0.78, 0.9];
+const RACK_M = 2 * ARCH + 4 * PITCH;
+/** Where the rack beside the lift between D and E begins. */
+const RACK_LIFT = { x: SHAFT.x[0] - 0.9, z: middle(SHAFT.z) + 0.9 } as const;
+/** The pavement that this rack, the tower and its ramp take. */
+export const AT_LIFT: Rect = { x: [RACK_LIFT.x - RACK_M, SHAFT.x[1] + 0.4 + RAMP_LIFT_M], z: [middle(SHAFT.z) - 1.95, middle(SHAFT.z) + 1.95] };
+
 /** A rack for bicycles: one tube bent into a wave from the hub of one wheel to that of another; it begins at 0 and goes to -x. */
 function rack(): Solid {
   const solid = new Solid();
-  const [hub, arch, pitch] = [0.35, 0.78, 0.9];
-  const wave: [number, number][] = [[hub, hub]];
+  const wave: [number, number][] = [[HUB, HUB]];
   for (let i = 0; i < 5; i++) {
-    const x = arch + i * pitch;
+    const x = ARCH + i * PITCH;
     if (i > 0) wave.push([x - 0.24, 0.4]);
     wave.push([x - 0.2, 0.88], [x, 1.06], [x + 0.2, 0.88]);
-    if (i < 4) wave.push([x + 0.24, 0.4], [x + pitch / 2, 0.12]);
+    if (i < 4) wave.push([x + 0.24, 0.4], [x + PITCH / 2, 0.12]);
   }
-  const end = 2 * arch + 4 * pitch - hub;
-  wave.push([end, hub]);
+  const end = RACK_M - HUB;
+  wave.push([end, HUB]);
   solid.add(new TubeGeometry(new CatmullRomCurve3(wave.map(([x, y]) => new Vector3(-x, y, 0))), 44, 0.04, 3), BLUE);
-  for (const x of [hub, end]) solid.add(new TorusGeometry(0.3, 0.05, 3, 11).translate(-x, hub, 0), WHITE);
+  for (const x of [HUB, end]) solid.add(new TorusGeometry(0.3, 0.05, 3, 11).translate(-x, HUB, 0), WHITE);
   return solid;
 }
 
@@ -360,7 +369,7 @@ const HOUSES = ([
 /** Panels, a foot of stone and the back wall reach so far out of the block of B at most. */
 const REACH = 0.35;
 
-/** Points round every house with its steps, and round the tower of the lift and the canopy before it; only ramps reach out of them. */
+/** Points round every house with its steps, and round the tower of the lift and the canopy before it; only ramps and bicycle racks reach out of them. */
 export const HOUSE_HULLS: readonly (readonly P3[])[] = [
   ...HOUSES.map(({ house, at: [x, z, turn] }) => {
     const [low, high] = house.plinth.x;
@@ -381,7 +390,7 @@ export function entranceHouses(): Furnishing {
   }
   add(all, buildingB());
   add(all, liftTower());
-  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, SHAFT.x[0] - 0.9, middle(SHAFT.z) + 0.9);
+  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, RACK_LIFT.x, RACK_LIFT.z);
   add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, CROSSING.x - 5.5, -20.6);
   return all;
 }
