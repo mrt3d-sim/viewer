@@ -1,5 +1,5 @@
 import type { Rect } from '../scene/layout';
-import { SHINE, Solid, type P3 } from './solid';
+import { SHINE, Solid, type P3, type Shine } from './solid';
 
 /** Plain things of a street, of no maker and no operator: no name, no logo, no colours of one (batch A7). Metres; the front looks to +x. */
 const STEEL = '#8C9196';
@@ -47,7 +47,7 @@ export function lantern(): Solid {
 }
 
 /** Lights above one another in a dark box, top first; they look to +x. */
-function lights(x: number, top: number, radius: number, ...lit: [color: string, shine: 2 | 3][]): Solid {
+function lights(x: number, top: number, radius: number, ...lit: [color: string, shine: Shine][]): Solid {
   const step = radius * 2.6;
   const s = new Solid().box([x - 0.12, top - step * lit.length - 0.04, -radius * 1.5], [x + 0.12, top + 0.04, radius * 1.5], DARK);
   lit.forEach(([color, shine], i) => {
@@ -58,18 +58,18 @@ function lights(x: number, top: number, radius: number, ...lit: [color: string, 
   return s;
 }
 
-/** For people on foot: red above, green below. */
+/** For people on foot: red above, green below. They ask for green with a button, and nobody walks in the model: it is always red (owner, 681). */
 export function walkSignal(): Solid {
-  return new Solid().tube([0, 0, 0], [0, 3, 0], 0.06, 0.05, 8, STEEL).put(lights(0.16, 2.95, 0.12, [RED, SHINE.wait], [GREEN, SHINE.walk]), [0, 0, 0]);
+  return new Solid().tube([0, 0, 0], [0, 3, 0], 0.06, 0.05, 8, STEEL).put(lights(0.16, 2.95, 0.12, [RED, SHINE.on], [GREEN, SHINE.out]), [0, 0, 0]);
 }
 
-/** For cars: on an arm over the road, which goes to -z. It is red while people walk. */
+/** For cars: on an arm over the road, which goes to -z. Always green, see `walkSignal`. */
 export function carSignal(): Solid {
   return new Solid()
     .tube([0, 0, 0], [0, 5.9, 0], 0.11, 0.08, 8, STEEL)
     .tube([0, 5.7, 0], [0, 6, -4.4], 0.06, 0.05, 6, STEEL)
-    .put(lights(0.05, 6.3, 0.15, [RED, SHINE.walk], [GREEN, SHINE.wait]), [0, 0, -4.4])
-    .put(lights(0.16, 3.6, 0.13, [RED, SHINE.walk], [GREEN, SHINE.wait]), [0, 0, 0]);
+    .put(lights(0.05, 6.3, 0.15, [RED, SHINE.out], [GREEN, SHINE.on]), [0, 0, -4.4])
+    .put(lights(0.16, 3.6, 0.13, [RED, SHINE.out], [GREEN, SHINE.on]), [0, 0, 0]);
 }
 
 const BENCH_Y = 0.45;

@@ -21,7 +21,7 @@ connected to a real operator. In the system it is one of two live
 front ends (with the dashboard), fed by the simulator through the api; see the organisation page https://github.com/mrt3d-sim.
 
 - **Street view.** The page opens on the pavement at Entrance A. Round it lie the streets of the area, from OpenStreetMap, with
-  plain blocks, trees, lamps that glow after dark, crossings, bus stops and the round pond with its fountain. The street stays while you move
+  plain blocks, trees, lamps that glow after dark, crossings, bus stops, passing cars and buses, and the round pond with its fountain. The street stays while you move
   the camera, and the eye stays above the ground.
 - **Floor switch.** "Jalan / Concourse / Peron / Semua" (Street / Concourse / Platform / All) shows one floor at a time from above, like
   the floor map of a shopping centre. Page Up and Page Down go one floor up or down.

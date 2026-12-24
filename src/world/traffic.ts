@@ -1,0 +1,280 @@
+import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, PlaneGeometry, Vector3, type MeshStandardMaterial } from 'three';
+import { mulberry32 } from '../crowd/crowdMath';
+import { ARCHES } from './busStation';
+import { ISLAND } from './fountain';
+import { SHINE, Solid, type Shine } from './solid';
+import { groundAt } from './thamrin';
+
+const PAINT = '#FFFFFF';
+const GLASS = '#2B3238';
+const TYRE = '#1C1D1F';
+const RIM = '#8E9398';
+const HEADLIGHT = '#FFF1D6';
+const TAIL = '#D0261A';
+/** Half a length and half a width, in metres. */
+export const CAR = { long: 2.15, wide: 0.86 } as const;
+export const BUS = { long: 6, wide: 1.25 } as const;
+
+function wheels(s: Solid, at: readonly number[], radius: number, wide: number): Solid {
+  for (const x of at) {
+    for (const side of [-1, 1]) {
+      s.tube([x, radius, side * (wide - 0.22)], [x, radius, side * wide], radius, radius, 12, TYRE);
+      s.add(new CircleGeometry(radius * 0.58, 8).rotateY(side > 0 ? 0 : Math.PI).translate(x, radius, side * (wide + 0.01)), RIM);
+    }
+  }
+  return s;
+}
+
+/** The dark patch on the road under a vehicle, softer to its edge: they throw no shadow, and seem to float without it. */
+function shade(s: Solid, long: number, wide: number): Solid {
+  const patch = new PlaneGeometry(2 * long + 0.9, 2 * wide + 1).rotateX(-Math.PI / 2).translate(0, 0.02, 0);
+  const { uv } = patch.attributes;
+  return s.add(patch, Array.from({ length: uv!.count }, (_, i) => [uv!.getX(i), uv!.getY(i), 0]).flat(), SHINE.shade);
+}
+
+/** Of a family van of no maker, from its nose to its tail: how far along, its lower edge, the sill of its windows, its top, and half its width there and at the doors. */
+const HULL = [
+  [2.15, 0.36, 0.6, 0.7, 0.42, 0.58],
+  [2.08, 0.27, 0.7, 0.82, 0.56, 0.74],
+  [1.88, 0.24, 0.8, 0.94, 0.64, 0.83],
+  [1.2, 0.24, 0.93, 1.08, 0.7, 0.86],
+  [0.42, 0.24, 0.95, 1.56, 0.62, 0.86],
+  [0.05, 0.24, 0.95, 1.66, 0.62, 0.86],
+  [-0.85, 0.24, 0.96, 1.7, 0.62, 0.86],
+  [-1.6, 0.24, 0.98, 1.64, 0.61, 0.86],
+  [-1.92, 0.25, 0.99, 1.52, 0.58, 0.84],
+  [-2.06, 0.27, 0.98, 1.08, 0.62, 0.8],
+  [-2.13, 0.3, 0.76, 0.86, 0.58, 0.74],
+  [-2.15, 0.38, 0.62, 0.72, 0.44, 0.6],
+] as const;
+
+/** Round it, from the lower edge on one side over the top to that on the other; smooth, so its edges are round. */
+function hull(s: Solid): Solid {
+  const rings = HULL.map(([x, low, sill, top, over, wide]) => {
+    const half = [[low, wide * 0.94], [(low + sill) / 2, wide], [sill, wide * 0.98], [top - 0.07, over + 0.05], [top - 0.015, over - 0.1]] as const;
+    return [...half.map(([y, z]) => [x, y, z]), [x, top, 0], ...[...half].reverse().map(([y, z]) => [x, y, -z])];
+  });
+  const [stations, around] = [rings.length, rings[0]!.length];
+  const parts = new Map<string, { shine: Shine; index: number[] }>();
+  const face = (color: string, shine: Shine, a: number, b: number, c: number, d: number): void => {
+    if (!parts.has(color)) parts.set(color, { shine, index: [] });
+    parts.get(color)!.index.push(a, b, c, a, c, d);
+  };
+  for (let i = 1; i < stations; i++) {
+    for (let j = 1; j < around; j++) {
+      // 0 at the lower edge of either side, 4 along the middle of the roof.
+      const up = Math.min(j - 1, around - 1 - j);
+      const [glass, lamp] = [(i === 4 && up > 1) || (i > 4 && i < 8 && up === 2) || (i === 9 && up > 2), up === 1 && (i === 2 || i === 10)];
+      const [color, shine] = glass ? [GLASS, SHINE.no] as const : lamp ? [i === 2 ? HEADLIGHT : TAIL, SHINE.night] as const : [PAINT, SHINE.no] as const;
+      const [a, b] = [(i - 1) * around + j - 1, i * around + j - 1];
+      face(color, shine, a, a + 1, b + 1, b);
+    }
+  }
+  // Nose and tail are closed across, the nose with a dark slit between the lamps.
+  const last = (stations - 1) * around;
+  for (let j = 1; j < around / 2; j++) {
+    const other = around - 1 - j;
+    face(j === 2 ? GLASS : PAINT, SHINE.no, j - 1, other + 1, other, j);
+    face(PAINT, SHINE.no, last + j, last + other, last + other + 1, last + j - 1);
+  }
+  const whole = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(rings.flat(2), 3)).setIndex([...parts.values()].flatMap(({ index }) => index));
+  whole.computeVertexNormals();
+  for (const [color, { shine, index }] of parts) s.add(whole.setIndex(index), color, shine);
+  return s;
+}
+
+/** Its body takes the tint; the front looks to +x. */
+export function car(): Solid {
+  const { long, wide } = CAR;
+  const s = shade(new Solid(), long, wide).box([-long + 0.25, 0.1, -wide + 0.14], [long - 0.25, 0.36, wide - 0.14], TYRE);
+  return wheels(hull(s), [-1.3, 1.35], 0.32, wide + 0.015);
+}
+
+/** A plain city bus: grey, with a band of windows and no name. */
+export function bus(): Solid {
+  const { long, wide } = BUS;
+  const s = shade(new Solid(), long, wide)
+    .box([-long, 0.32, -wide], [long, 1.35, wide], PAINT)
+    .box([-long + 0.03, 1.35, -wide + 0.03], [long - 0.03, 2.55, wide - 0.03], GLASS)
+    .box([-long, 2.55, -wide], [long, 3, wide], PAINT)
+    .box([-3.4, 3, -0.85], [1.2, 3.22, 0.85], '#D8D8D6')
+    .box([-long + 0.3, 0.1, -wide + 0.12], [long - 0.3, 0.32, wide - 0.12], TYRE);
+  for (const side of [-1, 1]) {
+    const [a, b] = [Math.min(side * wide * 0.55, side * wide * 0.95), Math.max(side * wide * 0.55, side * wide * 0.95)];
+    s.box([long - 0.05, 0.7, a], [long + 0.03, 0.84, b], HEADLIGHT, SHINE.night);
+    s.box([-long - 0.03, 0.75, a], [-long + 0.05, 0.9, b], TAIL, SHINE.night);
+  }
+  return wheels(s, [-3.2, 3.5], 0.48, wide + 0.02);
+}
+
+/** x, then z in the middle of the bus lane, of the lane beside it and of the next one. From north to south; between the two halves lies the ring round the pond. The roads are the map's and the model's. */
+type Row = readonly [x: number, bus: number, inner: number, outer: number];
+const EAST: readonly [readonly Row[], readonly Row[]] = [
+  [
+    [300, 16.7, 20, 23.1],
+    [200, 12.1, 15.4, 18.4],
+    [100, 6.2, 9.6, 12.3],
+    [60, 2.95, 7.3, 10.6],
+    [-20, 2.95, 7.3, 10.6],
+    [-100, 2.95, 7.3, 10.6],
+    [-122, 4.05, 8.2, 11.1],
+    [-200, 4.05, 8.2, 11.1],
+    [-275, 4.05, 8.2, 11.1],
+    [-290, 4.2, 9.4, 12.4],
+    [-300, 4.7, 10.7, 14.2],
+    [-310, 7.5, 14.9, 18.7],
+    [-320, 13.5, 21.4, 25.4],
+    [-330, 20.2, 28.2, 32.2],
+  ],
+  [
+    [-455, 9.6, 17.4, 21.2],
+    [-470, 5.7, 10.8, 14.6],
+    [-500, 5.3, 9.1, 13.2],
+    [-600, 5.5, 9.4, 13.7],
+  ],
+];
+const WEST: typeof EAST = [
+  [
+    [300, -0.5, -4.4, -7.6],
+    [200, -3.9, -6.9, -9.6],
+    [100, -5.5, -9.1, -11.3],
+    [60, -3.75, -8.1, -11.4],
+    [-20, -3.75, -8.1, -11.4],
+    [-100, -3.75, -8.1, -11.4],
+    [-122, -4.85, -9, -11.9],
+    [-200, -4.85, -9, -11.9],
+    [-275, -4.85, -9, -11.9],
+    [-290, -4.85, -8.8, -11.3],
+    [-300, -5.3, -8.9, -11.6],
+    [-310, -7.4, -11.6, -14.8],
+    [-320, -11.9, -17.4, -21.3],
+    [-330, -19.2, -26, -30.3],
+  ],
+  [
+    [-455, -8.1, -16.6, -20.4],
+    [-462, -4.4, -12.3, -16.1],
+    [-470, -2.9, -8.9, -12.8],
+    [-500, -2.2, -6.1, -10.2],
+    [-600, -1.4, -5.2, -9.2],
+  ],
+];
+/** The same three round the pond: metres from the middle of its island. */
+const RING = [54.8, 58.8, 62.4] as const;
+const RING_DEGREES = [55, 73, 91, 109, 127] as const;
+
+/** On the left: southwards in the east, northwards in the west, each half round the pond. */
+function lane(side: -1 | 1, k: 0 | 1 | 2): CatmullRomCurve3 {
+  const [north, south] = side < 0 ? WEST : EAST;
+  const point = (row: Row): Vector3 => new Vector3(row[0], 0, row[k + 1]);
+  const ring = RING_DEGREES.map((degrees) => {
+    const a = side * MathUtils.degToRad(degrees);
+    return new Vector3(ISLAND.x + Math.cos(a) * RING[k], 0, ISLAND.z + Math.sin(a) * RING[k]);
+  });
+  const line = [...north.map(point), ...ring, ...south.map(point)];
+  const curve = new CatmullRomCurve3(side < 0 ? line.reverse() : line);
+  // Between two points of the table the curve hurries or lingers: its steps have to meet them, or the vehicles do so too.
+  curve.arcLengthDivisions = 80 * (line.length - 1);
+  return curve;
+}
+
+/** Shared evenly by the four lanes of cars and the two of buses. */
+const [CARS, BUSES] = [32, 6];
+/** Everyday colours of cars, none of a brand or an operator. */
+const TINTS = ['#E4E4E1', '#E4E4E1', '#A9ADB1', '#6B7075', '#33363A', '#8C8375'] as const;
+/** Over this many metres a vehicle comes in and goes out at the ends of the road, far off. */
+const FADE_M = 18;
+
+export interface Traffic {
+  meshes: InstancedMesh[];
+  /** Where everybody is `seconds` after the start; null: nobody is there. */
+  move(seconds: number | null): void;
+}
+
+/** A bus stands so many seconds at the bus station, and slows down and speeds up by so many metres a second each second. */
+export const STOP_S = 10;
+const RAMP = 1.1;
+
+/** How far one has come `t` seconds after it came in; `stop`: the metres after which it stands for a while. */
+function metres(t: number, speed: number, stop?: number): number {
+  if (stop === undefined) return t * speed;
+  const ramp = speed / RAMP;
+  const stands = stop / speed + ramp / 2;
+  const goes = stands + STOP_S;
+  if (t < stands - ramp) return t * speed;
+  if (t < stands) return stop - (RAMP * (stands - t) ** 2) / 2;
+  if (t < goes) return stop;
+  if (t < goes + ramp) return stop + (RAMP * (t - goes) ** 2) / 2;
+  return stop + (t - goes - ramp / 2) * speed;
+}
+
+/** After how many metres of a lane, which is `length` long, its x is this one. */
+function metresTo(x: number, curve: CatmullRomCurve3, length: number): number {
+  const points = curve.getSpacedPoints(4000);
+  return (points.findIndex((p, i) => i > 0 && (p.x - x) * (points[i - 1]!.x - x) <= 0) / 4000) * length;
+}
+
+/** Of a lane: metres a second, where buses stop, the seconds from end to end, and how many of them each is ahead at the start. All drive by one formula, so nobody ever drives into another. */
+interface Flow {
+  curve: CatmullRomCurve3;
+  length: number;
+  speed: number;
+  stop: number | undefined;
+  takes: number;
+  ahead: number[];
+  mesh: InstancedMesh;
+  /** The number of its first vehicle in the mesh. */
+  first: number;
+}
+
+/**
+ * Cars and buses in the streets: decoration, not data (`assumption`). Two draws. Everybody's place is a formula of the time, so nothing is kept from
+ * frame to frame. A bus stops behind the arch of the bus station that lies farthest ahead.
+ */
+export function traffic(material: MeshStandardMaterial): Traffic {
+  const rand = mulberry32(74);
+  const made = (name: string, shape: Solid, count: number, tint: () => string): InstancedMesh => {
+    const mesh = new InstancedMesh(shape.geometry(), material, count);
+    mesh.name = name;
+    for (let i = 0; i < count; i++) mesh.setColorAt(i, new Color(tint()));
+    // They move, and a sphere round all of them would be the whole street. After the road, which their patches darken.
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -0.32;
+    return mesh;
+  };
+  const meshes = [made('cars', car(), CARS, () => TINTS[Math.floor(rand() * TINTS.length)]!), made('buses', bus(), BUSES, () => '#C4C6C6')] as const;
+  const flow = (mesh: InstancedMesh, first: number, count: number, curve: CatmullRomCurve3, speed: number, stopX?: number): Flow => {
+    const length = curve.getLength();
+    const stop = stopX === undefined ? undefined : metresTo(stopX, curve, length);
+    const takes = length / speed + (stop === undefined ? 0 : STOP_S + speed / RAMP);
+    // Two buses are always much farther apart than one stands.
+    const spread = stop === undefined ? 0.6 : 0.3;
+    return { mesh, first, curve, length, speed, stop, takes, ahead: Array.from({ length: count }, (_, i) => ((i + rand() * spread) * takes) / count) };
+  };
+  const flows = ([-1, 1] as const).flatMap((side, i) => {
+    const [from, to] = side < 0 ? ARCHES[2] : ARCHES[0];
+    return [
+      flow(meshes[1], (i * BUSES) / 2, BUSES / 2, lane(side, 0), 9, (from + to) / 2),
+      flow(meshes[0], (i * CARS) / 2, CARS / 4, lane(side, 1), 11.5),
+      flow(meshes[0], (i * CARS) / 2 + CARS / 4, CARS / 4, lane(side, 2), 10),
+    ];
+  });
+  const [at, along, place] = [new Vector3(), new Vector3(), new Matrix4()];
+  return {
+    meshes: [...meshes],
+    move(seconds) {
+      for (const mesh of meshes) mesh.visible = seconds !== null;
+      if (seconds === null) return;
+      for (const { mesh, first, curve, length, speed, stop, takes, ahead } of flows) {
+        ahead.forEach((start, i) => {
+          const gone = Math.min(metres((start + seconds) % takes, speed, stop), length);
+          curve.getPointAt(gone / length, at);
+          curve.getTangentAt(gone / length, along);
+          const turn = -Math.atan2(along.z, along.x);
+          const size = Math.min(1, gone / FADE_M, (length - gone) / FADE_M);
+          mesh.setMatrixAt(first + i, place.makeRotationY(turn).scale(along.setScalar(size)).setPosition(at.x, groundAt(at.x, at.z), at.z));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+  };
+}

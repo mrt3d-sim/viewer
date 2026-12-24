@@ -120,6 +120,35 @@ describe('entrance B from inside', () => {
       expect(at.y, `${x}`).toBeGreaterThan(height > width ? -0.33 : -0.6);
     }
   });
+
+  // SIGN-lift-2 of ../assets/params/signage.yaml faces +Z. Seen straight on, its glossy face mirrors a lamp of the environment and turns grey.
+  it.each([[false], [true]])('sees the sign over the lift from the side, portrait %s', (portrait) => {
+    const { eye } = presetPose('ent-b', portrait);
+    expect(new Vector3(...eye).sub(new Vector3(30.4, 11, -25.6)).angleTo(new Vector3(0, 0, 1))).toBeGreaterThan(Math.PI / 4);
+  });
+});
+
+describe('entrance F from inside', () => {
+  it.each([[false], [true]])('looks straight up the middle of the stair, portrait %s', (portrait) => {
+    const { position: [, , z] } = FACILITY_LAYOUT['STR-C4'];
+    const { eye, target } = presetPose('ent-f', portrait);
+    expect([eye[2], target[2]]).toEqual([z, z]);
+  });
+});
+
+describe('entrance C from inside', () => {
+  it.each([['a window of 16:10', 1440, 900], ['a wide window', 1920, 950], ['a very wide one', 3440, 1300], ['an upright phone', 390, 844]])('does not show the back of the sign in the mouth of its link, in %s', (_, width, height) => {
+    const { eye, target } = presetPose('ent-c', height > width);
+    const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
+    camera.position.set(...eye);
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+    // SIGN-entrance-C of ../assets/params/signage.yaml: 1.6 m wide, it faces the corridor, and its back is blank.
+    for (const x of [-125.36, -123.76]) {
+      const at = new Vector3(x, 11, -2.5).project(camera);
+      expect(at.z > 1 || Math.abs(at.x) > 1, `${x} at ${at.x}`).toBe(true);
+    }
+  });
 });
 
 describe('entrance B from the street', () => {

@@ -3,10 +3,11 @@ import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float
 export type P3 = readonly [number, number, number];
 
 /**
- * What makes a face shine: nothing, the night, or a crossing light at "walk" or at "wait". Kept in the alpha of its colour.
+ * What makes a face shine: nothing, the night, or a signal that is out or on. Kept in the alpha of its colour.
  * `metal` is punched metal: its colour holds a place on the wall instead, in diamonds along and up, and how light the wall is there.
+ * `shade` is the dark patch on the road under a vehicle: its colour holds a place in it instead, from 0 to 1 along and across.
  */
-export const SHINE = { no: 0, night: 1, walk: 2, wait: 3, metal: 4 } as const;
+export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, shade: 5 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
@@ -115,28 +116,34 @@ const PUNCHED = /* glsl */ `
     return vec3(0.212, 0.224, 0.232) * mix(shade, 0.95, clamp(soft * 2.4 - 0.25, 0.0, 1.0)) * at.z;
   }`;
 
-/** For everything made of `Solid`. `shine`: how bright the faces are that the night, "walk" and "wait" light up. */
-export function solidMaterial(shine: IUniform<Vector3>): MeshStandardMaterial {
+/** For everything made of `Solid`. `night`: how bright the faces are that shine at night. */
+export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
   // Shadows from both sides, as the street model throws them: another kind would need programs of its own, in the first frame.
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, shadowSide: DoubleSide });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms['shine'] = shine;
+    shader.uniforms['night'] = night;
+    // The tint of a car is that of its paint: its lamps stay as bright as they are.
+    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5) vColor = color;\n#endif');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `uniform vec3 shine;\n#include <common>${PUNCHED}`)
+      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         int lamp = int(vColor.a + 0.5) - 1;
-        float lit = lamp == 1 ? shine.x : lamp == 2 ? shine.y : lamp == 3 ? shine.z : 0.0;
-        if (lamp == 4) diffuseColor.rgb = punched(vColor.rgb);
-        else if (lamp > 1) diffuseColor.rgb *= 0.12;
-        diffuseColor.a = opacity;`,
+        float lit = lamp == ${SHINE.night} ? night : lamp == ${SHINE.on} ? 1.8 : 0.0;
+        if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
+        else if (lamp > ${SHINE.night}) diffuseColor.rgb *= 0.12;
+        diffuseColor.a = opacity;
+        if (lamp == ${SHINE.shade}) {
+          vec2 off = pow(abs(vColor.rg * 2.0 - 1.0), vec2(3.0));
+          diffuseColor = vec4(vec3(0.0), opacity * 0.62 * (1.0 - smoothstep(0.35, 1.0, off.x + off.y)));
+        }`,
       )
       .replace(
         '#include <emissivemap_fragment>',
         `totalEmissiveRadiance += vColor.rgb * lit;
         // Lamps under the deck light the foot of the walls.
-        if (lamp == 4) totalEmissiveRadiance += diffuseColor.rgb * shine.x * 0.12 * smoothstep(0.65, 1.0, vColor.b);`,
+        if (lamp == ${SHINE.metal}) totalEmissiveRadiance += diffuseColor.rgb * night * 0.12 * smoothstep(0.65, 1.0, vColor.b);`,
       );
   };
   return material;
