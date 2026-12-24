@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Group } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
-import { getShellView } from '../scene/cutaway';
+import { outdoorsActive } from '../scene/cutaway';
 import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
@@ -99,15 +99,16 @@ async function build(light: boolean) {
   };
 }
 
-/** Of the station model: what stands in for the street and the houses of the entrances as long as the streets are not there. */
-const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-entrance-B', 'SHELL-canopies'] as const;
+/** Of the station model: what stands in for the street as long as the streets are not there. */
+const STAND_INS = ['SHELL-road', 'SHELL-pavement'] as const;
 
 /** The water stands still where people ask for less motion: a moment of it, not an empty basin. */
 const STILL_S = 4;
 
 /**
  * The streets round the station (none with `?world=0`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
- * only with the street, so never in a room, in the cutaway or on another floor. `light`: for a phone.
+ * with the street of the model: outside, and on the stairs and in the passages, from where people look up at it. Never in the hall, in the
+ * cutaway or on another floor. `light`: for a phone.
  */
 export function World({ light, onShow, onMissing }: { light: boolean; onShow(shown: boolean): void; onMissing(): void }) {
   const get = useThree((s) => s.get);
@@ -167,7 +168,7 @@ export function World({ light, onShow, onMissing }: { light: boolean; onShow(sho
 
   useFrame(() => {
     const s = state.current;
-    const shown = parts !== null && s.ready && getShellView() === 'street';
+    const shown = parts !== null && s.ready && outdoorsActive();
     if (shown !== s.shown) {
       s.shown = shown;
       group.current!.visible = shown;
