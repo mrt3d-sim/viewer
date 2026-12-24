@@ -45,6 +45,12 @@ const DRAWN = (() => {
   });
 })();
 
+/** What of this can show in the picture of a camera. */
+function within(camera: PerspectiveCamera, drawn: typeof DRAWN): typeof DRAWN {
+  const picture = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(GROUND));
+  return drawn.filter(({ box }) => picture.intersectsBox(box));
+}
+
 /** What stands on a way, nearest first. */
 function met(eye: Vector3, way: Vector3, drawn = DRAWN): { owner: string; metres: number }[] {
   const ray = new Ray(eye, way);
@@ -163,9 +169,11 @@ describe('the names of the buildings', () => {
       const camera = cameraAt(eye, target, size);
       const from = new Vector3(eye[0], eye[1] - GROUND_Y, eye[2]);
       const ahead = camera.getWorldDirection(new Vector3());
-      const picture = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(GROUND));
-      const drawn = DRAWN.filter(({ box }) => picture.intersectsBox(box));
+      const inView = within(camera, DRAWN);
       for (const { id, name, at, x, y, half } of shown) {
+        const part = camera.clone();
+        part.setViewOffset(...size, size[0] / 2 + x - half, size[1] / 2 - y - LABEL_PX.lift - LABEL_PX.height, 2 * half, LABEL_PX.lift + LABEL_PX.height + 3);
+        const drawn = within(part, inView);
         const through = (right: number, up: number): Vector3 =>
           new Vector3((2 * (x + right)) / size[0], (2 * (y + up)) / size[1], 0.5).unproject(camera).sub(camera.position).normalize();
         const under = met(from, through(0, -3), drawn)[0]?.owner;
