@@ -158,6 +158,7 @@ describe('CameraRig floor', () => {
   it.each([true, false])('a train framed from over an opening is seen from above, also when it is chosen again (reduced motion: %s)', (reduced) => {
     const { frame, show, camera } = mount(reduced);
     const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    // Entrance A's street view until batch A7.2: framed from its side the eye is over an opening, from today's view it is not.
     const pose = framePose([0, 0.7, -6.6], { eye: [-246, 20.5, -16], target: [-232, 18.6, -22.4] });
     expect(shaftOf(new Vector3(...pose.eye))).toBe('platform');
     for (const ms of [0, 5000]) {
