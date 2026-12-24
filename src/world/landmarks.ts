@@ -12,7 +12,7 @@ interface Look {
   open: readonly [across: number, up: number];
   /** Metres without windows at both ends of a wall, up to which length of wall, and their colour when it is another one. */
   end?: readonly [metres: number, upTo?: number, wall?: string];
-  /** The ground floor, when it is not just darker. */
+  /** The ground floor, when it is not just darker: shop windows between columns of this colour. */
   foot?: string;
   /** No glass: panels or open floors, dull by day and dark at night. */
   dull?: true;
@@ -82,6 +82,7 @@ export const LANDMARK_PARTS: readonly Part[] = (Object.entries(data) as [Landmar
 
 const FOOT_M = 5;
 const FOOT_SHADE = 0.62;
+const SHOP = { glass: '#6B7A80', open: [0.86, 0.8] } as const;
 const ROOF = '#8B8A85';
 const BLANK = [0, 0] as const;
 
@@ -94,9 +95,10 @@ export function landmarkGeometry(clear: (x: number, z: number) => number, parts 
     const alpha = clear(outline[0]!.x, -outline[0]!.y);
     const paint = (color: string, k: number): number[] => [...new Color(color).multiplyScalar(k).toArray(), alpha];
     const glass = [...new Color(look.glass).toArray(), look.dull ? 0 : 1];
-    const share = (opening: readonly [number, number], corners4: number): void => {
-      for (let i = 0; i < corners4; i++) {
-        pane.push(...glass);
+    const shop = [...new Color(SHOP.glass).toArray(), 1];
+    const share = (opening: readonly [number, number], count: number): void => {
+      for (let i = 0; i < count; i++) {
+        pane.push(...(opening === SHOP.open ? shop : glass));
         open.push(...opening);
       }
     };
@@ -117,7 +119,7 @@ export function landmarkGeometry(clear: (x: number, z: number) => number, parts 
         const [p, q] = [a.clone().lerp(c, s / length), a.clone().lerp(c, e / length)];
         const u = Math.max(1, Math.round((e - s) / look.bay));
         const bands = [
-          [foot, street, paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), look.foot ? BLANK : opening],
+          [foot, street, paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), look.foot && opening !== BLANK ? SHOP.open : opening],
           [street, top, paint(wall, 0.84), paint(wall, 1), opening],
         ] as const;
         for (const [low, high, dark, light, glazed] of bands) {
