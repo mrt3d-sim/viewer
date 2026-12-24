@@ -179,23 +179,22 @@ describe('people at Entrance A', () => {
     expect(at.length).toBeGreaterThanOrEqual(12);
     expect(at.length).toBeLessThanOrEqual(18);
     for (const [x, y, z] of at) {
-      // The threshold ends at x −236 (z −24.86 to −19.86); a tread is 0.35 m deep and 0.15 m high.
+      // The threshold ends at x −168.8 (z −24.86 to −19.86); a tread is 0.35 m deep and 0.15 m high.
       const over = z > -24.86 && z < -19.86;
-      const tread = Math.ceil((-236 - x) / 0.35);
-      expect(y, `${x}, ${z}`).toBeCloseTo(over && x > -236.7 ? 18 - 0.15 * Math.max(0, tread) : 17.55, 6);
-      expect(inRect({ x: [-248, -195], z: [-32, -10] }, x, z, FIGURE_RADIUS), 'on the pavement').toBe(true);
+      const tread = Math.ceil((-168.8 - x) / 0.35);
+      expect(y, `${x}, ${z}`).toBeCloseTo(over && x > -169.5 ? 18 - 0.15 * Math.max(0, tread) : 17.55, 6);
+      // Between the cycle lane and the hedge of the mall.
+      expect(inRect({ x: [-180.8, -127.8], z: [-27, -18.4] }, x, z, FIGURE_RADIUS), `${x}, ${z}: on the pavement`).toBe(true);
     }
   });
 
   it('are clear of each other, the walls, the handrails, the hedges and the stairs', () => {
     const rects: Rect[] = [
       // Glass walls and corner posts, then the handrails of the steps just inside them.
-      { x: [-236.7, -209.5], z: [-20.2, -19.76] },
-      { x: [-236.7, -209.5], z: [-24.96, -24.5] },
-      { x: [-246, -238.5], z: [-14, -13] },
-      { x: [-246, -238.5], z: [-31.6, -30.6] },
-      { x: [-234.5, -209], z: [-26.6, -25.6] },
-      { x: [-231.5, -209.9], z: [-24.46, -20.26] },
+      { x: [-169.5, -142.3], z: [-20.2, -19.76] },
+      { x: [-169.5, -142.3], z: [-24.96, -24.5] },
+      { x: [-167.3, -141.8], z: [-26.6, -25.6] },
+      { x: [-164.3, -142.7], z: [-24.46, -20.26] },
     ];
     at.forEach(([x, , z], i) => {
       for (const r of rects) expect(inRect(r, x, z, -0.25), `${x}, ${z}`).toBe(false);

@@ -39,7 +39,7 @@ export interface CameraPose {
 export const PRESETS: Record<PresetId, CameraPose> = {
   overview: { eye: [-150, 60, -55], target: [-56.8, 6, 0] },
   // One floor from above (VIEW-21), diagonally along the hall: across it the box would fill a fifth of the window's height.
-  'floor-street': { eye: [-290, 60, -60], target: [-190, 18, -5] },
+  'floor-street': { eye: [-250, 60, -60], target: [-150, 18, -5] },
   'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
   'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
   concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
@@ -47,12 +47,12 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Owner review v2 shot 14 (eye 0.5 m north, clear of the D/E connector's x range): the GATE-1 line and wide gate,
   // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
   paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
-  'ent-a': { eye: [-200, 9.6, -21], target: [-221, 12, -22] },
+  'ent-a': { eye: [-132.8, 9.6, -21], target: [-153.8, 12, -22] },
   'ent-b': { eye: [57, 9.6, -12], target: [63.22, 12, -30] },
-  // Street stair of Entrance C: x −185.3, foot at z 10.5, enclosed shaft against the south wall.
-  'ent-c': { eye: [-181, 9.8, -1.5], target: [-185.3, 11.5, 20] },
-  // Entrance D strip, z 19.24…24.24 (5.0 m): inside the strip, beside ESC-C3's foot.
-  'ent-d': { eye: [-74, 10.2, 21.74], target: [-100, 12.5, 21.5] },
+  // Street stair of Entrance C: from the link, its foot at x −123.8, z 0.55; it rises south in an enclosed shaft.
+  'ent-c': { eye: [-116.6, 9.8, 1.4], target: [-130, 11.9, 0.5] },
+  // Entrance D strip, z 19.24…24.24 (5.0 m): between LFT-2's shaft (x −60.24) and ESC-C3's foot.
+  'ent-d': { eye: [-60.6, 10, 20.2], target: [-84, 9.3, 21.5] },
   // Between LFT-2's shaft (x −58.24) and the foot of STR-C3 and ESC-C4.
   'ent-e': { eye: [-57.4, 9.6, 21.6], target: [-30, 11.6, 22.2] },
   // Foot of Entrance F (z 18.68…22.01): from its south end along the street stair.
@@ -63,9 +63,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Owner review v2 shots 12 and 13; the bench eye stands clear of STR-P2's head (x 5.37).
   benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
-  // Entrance A (canopy) from the pavement: assets handoff batch 3 "Camera ideas". Entrance B's two portals: the target lies before
-  // the steps, not under the flat roof, so that a view tilted down over it shows the steps and the pavement too.
-  'street-a': { eye: [-246, 20.5, -16], target: [-232, 18.6, -22.4] },
+  // Entrance A as you walk to it: over the crossing, then right. Entrance B's two portals: the target lies before the steps,
+  // not under the flat roof, so that a view tilted down over it shows the steps and the pavement too.
+  'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
   // The pond and its fountain from the south, with the street to Entrance A behind it: offered only while the streets round the station
   // are there. Less than 90 m from its target on the level, so that a turn round the pond passes through no block.
@@ -82,10 +82,10 @@ export const PRESETS: Record<PresetId, CameraPose> = {
 /** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, the whole entrance, and over the rails. */
 const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   overview: { eye: [-215, 75, -12], target: [-80, 0, 0] },
-  'floor-street': { eye: [-300, 60, -40], target: [-190, 18, -8] },
+  'floor-street': { eye: [-260, 60, -40], target: [-150, 18, -8] },
   'floor-concourse': { eye: [-104, 48, -7], target: [-28, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
-  'street-a': { eye: [-252, 20.6, -13.5], target: [-231, 18.6, -22.6] },
+  'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [24, 20.6, -64], target: [33.5, 19, -46.5] },
   roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
   'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },

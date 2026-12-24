@@ -33,7 +33,7 @@ const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: num
   concourse: [PLATFORM_HEIGHT, STREET_Y],
 };
 /** Outdoors the same shadow light is the sun, its 2048 map centred on the nearer entrance (research 08 D, decision 78). */
-const ENTRANCE_CENTRES = { a: [-222, 18, -22], b: [48, 18, -40] } as const;
+const ENTRANCE_CENTRES = { a: [-155, 18, -22], b: [48, 18, -40] } as const;
 const SUN_DISTANCE = 120;
 const SUN_BIAS = -0.0005;
 const SKY_RADIUS = 1500;
@@ -146,7 +146,7 @@ export function Lighting() {
     const outdoors = outdoorsActive();
     const cutaway = cutawayActive();
     const minute = minuteOf(store.getState().station?.snapshot.sim_time);
-    const entrance = camera.position.x < -80 ? 'a' : 'b';
+    const entrance = camera.position.x < (ENTRANCE_CENTRES.a[0] + ENTRANCE_CENTRES.b[0]) / 2 ? 'a' : 'b';
     // Decision 138: the overview shows the sky and time of day too; the station inside keeps its own light.
     d.visible = (outdoors || cutaway) && minute !== null;
     if (d.visible) d.position.copy(camera.position);

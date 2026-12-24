@@ -13,6 +13,13 @@ const RED = '#FF3B26';
 const GREEN = '#25E06C';
 const KERB = ['#B9B7AE', '#34373A'] as const;
 
+/** A piece of the street in its own place: its parts, its panes, and the floor under each of its lamps. */
+export interface Furnishing {
+  solid: Solid;
+  glass: Solid;
+  lamps: readonly P3[];
+}
+
 /** A tall lamp with one arm over the road. */
 export function roadLamp(): Solid {
   return new Solid()
@@ -119,7 +126,7 @@ export function rounded(x0: number, x1: number, half: number): [number, number][
 }
 
 /** The stop in the middle of the road, from x0 to x1 with a ramp down to the crossing at +x: a deck at bus height under a light roof. */
-export function medianStop(x0: number, x1: number, ground: number): { solid: Solid; glass: Solid; lamps: P3[] } {
+export function medianStop(x0: number, x1: number, ground: number): Furnishing {
   const solid = new Solid();
   const glass = new Solid();
   const deck = ground + 0.9;
