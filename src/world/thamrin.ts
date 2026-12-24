@@ -184,7 +184,7 @@ function behindKerb(line: readonly (readonly [number, number])[]): [number, numb
   const inwards = ([ax, az]: readonly [number, number], [bx, bz]: readonly [number, number]): Vector2 => new Vector2(bz - az, ax - bx).normalize();
   return line.map((at, i) => {
     const [a, b] = [inwards(line.at(i - 1)!, at), inwards(at, line[(i + 1) % line.length]!)];
-    const [x, z] = a.clone().add(b).multiplyScalar(KERB_M / (1 + a.dot(b)));
+    const { x, y: z } = a.clone().add(b).multiplyScalar(KERB_M / (1 + a.dot(b)));
     return [at[0] + x, at[1] + z];
   });
 }
