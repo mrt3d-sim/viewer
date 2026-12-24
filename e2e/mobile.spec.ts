@@ -125,11 +125,18 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
       await expect(chip).toHaveText(text);
       await onScreen(page, '.placeholder-chip');
       const a = (await chip.boundingBox())!;
-      for (const other of await page.locator('.header, .camera-toolbar, .floor-switch, .occupancy-strip, .station-panel, .panel-tab, .disclaimer-bar').all()) {
-        const b = await other.boundingBox();
-        if (!b) continue;
+      // One call for all of them: GitHub has no graphics card, and there each call waits for a slow frame of the streets.
+      const others = await page
+        .locator('.header, .camera-toolbar, .floor-switch, .occupancy-strip, .station-panel, .panel-tab, .disclaimer-bar')
+        .evaluateAll((els) =>
+          els.map((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return { name: el.className, x, y, width, height };
+          }),
+        );
+      for (const b of others.filter((o) => o.width > 0 && o.height > 0)) {
         const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
-        expect(apart, `chip ${JSON.stringify(a)} clear of ${await other.getAttribute('class')} ${JSON.stringify(b)}`).toBe(true);
+        expect(apart, `chip ${JSON.stringify(a)} clear of ${JSON.stringify(b)}`).toBe(true);
       }
       await page.screenshot({ path: testInfo.outputPath('placeholder.png') });
     });
