@@ -220,30 +220,30 @@ const FLOOR_AIM = { 'platform:1': [-16, 0.05, -2.5], 'platform:2': [-65, 0.05, 2
  */
 const OVERVIEW_AIM = {
   ...FLOOR_AIM,
-  'facility:ESC-C2': [63.22, 13.1, -30],
-  'facility:ESC-C3': [-77.8, 13.1, 21.46],
-  'facility:ESC-C4': [-39.3, 13.1, 21],
+  'facility:ESC-C2': [27.8, 13.1, -36],
+  'facility:ESC-C3': [-74.4, 13.1, 21.46],
+  'facility:ESC-C4': [-14.6, 13.1, 23.44],
   'facility:ESC-P1': [-31.16, 4.1, -1.4],
   'facility:ESC-P2': [-3.38, 4.1, -1.4],
-  'facility:STR-C2': [33.64, 13.1, -30.8],
-  'facility:STR-C3': [-33, 16, 23.04],
-  'facility:STR-C4': [73.8, 13.1, 20.35],
+  'facility:STR-C2': [34.1, 13.1, -35.7],
+  'facility:STR-C3': [-8.3, 16, 21.4],
+  'facility:STR-C4': [54.3, 13.1, 20.35],
   'facility:STR-P1': [-30.96, 4.1, 1],
   'facility:STR-P2': [-3.18, 4.1, 1],
   'facility:STR-P3': [32.67, 4.1, 0],
   'facility:LFT-1': [19.36, 7, 0],
-  'facility:LFT-2': [-59.24, 13, 22.16],
-  'facility:LFT-3': [48.66, 13, -27.15],
+  'facility:LFT-2': [-38.8, 13, 21.6],
+  'facility:LFT-3': [30.4, 13, -33.5],
   'facility:GATE-1': [-44.3, 8.9, 3.6],
   'facility:GATE-2': [45.6, 8.9, 3.56],
   'facility:PSD-1': [-50, 1.5, -4.95],
   'facility:PSD-2': [-50, 1.5, 4.8],
 } as const satisfies Record<string, Vec3>;
 
-/** Points along ESC-C1 and STR-C1 (both rising toward −X) seen from the Entrance A view. */
+/** Points along ESC-C1 and STR-C1 (both rising toward −X) seen from the Entrance A view: the stair's handrail hides the top of the escalator. */
 const ENTRANCE_A_AIM: Record<'ESC-C1' | 'STR-C1', Vec3[]> = {
-  'ESC-C1': [-159.8, -156.8, -153.8, -150.8].map((x) => [x, 12, -21.06]),
-  'STR-C1': [-159.3, -156.3, -153.3, -150.3].map((x) => [x, 12, -23.26]),
+  'ESC-C1': [-156.8, -154.8, -152.8, -150.8].map((x) => [x, 12, -23.66]),
+  'STR-C1': [-159.3, -156.3, -153.3, -150.3].map((x) => [x, 12, -21.46]),
 };
 
 /** Steps that the empty half of a neighbour's box lies in front of. */
@@ -485,8 +485,8 @@ test.describe('1280x800', () => {
   test('the hidden street and canopy do not block what is under them', async ({ page }) => {
     await serveFixture(page, [EMPTY]);
     await openOverview(page);
-    // ESC-C2's upper end, under the Entrance B north canopy (z −44.5…−38.5, roof top y 21).
-    await clickOpens(page, 'facility:ESC-C2', screenPoint(page, overview, [63.22, 17, -39.5]));
+    // ESC-C2's upper end, under the canopy of Entrance B.
+    await clickOpens(page, 'facility:ESC-C2', screenPoint(page, overview, [27.8, 17, -45.5]));
   });
 
   test('crowd-level rings show under a platform only while it is selected', async ({ page }, testInfo) => {

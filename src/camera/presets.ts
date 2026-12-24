@@ -49,15 +49,16 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
   paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
   'ent-a': { eye: [-132.8, 9.6, -21], target: [-153.8, 12, -22] },
-  'ent-b': { eye: [57, 9.6, -12], target: [63.22, 12, -30] },
-  // Entrance C: from the link through the flat way (z −0.65…1.75) to the foot of its stair at x −131; it rises south in an enclosed shaft.
-  'ent-c': { eye: [-116.6, 9.8, 1.4], target: [-130, 11.9, 0.5] },
-  // Entrance D strip, z 19.24…24.24 (5.0 m): between LFT-2's shaft (x −60.24) and ESC-C3's foot.
-  'ent-d': { eye: [-60.6, 10, 20.2], target: [-84, 9.3, 21.5] },
-  // Between LFT-2's shaft (x −58.24) and the foot of STR-C3 and ESC-C4.
-  'ent-e': { eye: [-57.4, 9.6, 21.6], target: [-30, 11.6, 22.2] },
-  // Foot of Entrance F (z 18.68…22.01): from its south end along the street stair.
-  'ent-f': { eye: [56, 9.8, 20.0], target: [80, 12.2, 20.35] },
+  // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
+  'ent-b': { eye: [31.4, 9.9, -18.3], target: [31, 11.2, -32] },
+  // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
+  'ent-c': { eye: [-119, 9.8, 1.9], target: [-132.5, 11.8, 0.5] },
+  // Entrance D strip, z 19.24…24.24 (5.0 m), from the way in to the foot of ESC-C3 (x −63.9).
+  'ent-d': { eye: [-57.2, 10, 20.2], target: [-80.6, 9.3, 21.5] },
+  // Between LFT-2's door (x −38.8) and the foot of STR-C3 and ESC-C4 (x −25.7).
+  'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-5.3, 11.6, 22.2] },
+  // Entrance F: from the south end of its hall to the foot of the street stair (x 43.5).
+  'ent-f': { eye: [41, 9.7, 16.3], target: [52, 11.6, 20.4] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: ESC-P2 from the track 1 side of the platform, its lower landing and outage marker in view.
   incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
@@ -65,9 +66,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
   // Entrance A as you walk to it: over the crossing, then right. Entrance B from the road, where its doors are: the target lies before
-  // the steps, not under the flat roof, so that a view tilted down over it shows the steps and the pavement too.
+  // the ramp, not under the flat roof, so that a view tilted down over it shows the ramp and the pavement too.
   'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
-  'street-b': { eye: [28, 20.5, -5], target: [42, 18.8, -23] },
+  'street-b': { eye: [17, 20.4, -5], target: [30, 18.8, -21.5] },
   // The pond and its fountain from the south, with the street to Entrance A behind it: offered only while the streets round the station
   // are there. Less than 87 m from its target on the level, so that a turn round the pond passes through no building.
   roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
@@ -87,7 +88,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'floor-concourse': { eye: [-104, 48, -7], target: [-28, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
-  'street-b': { eye: [26, 20.6, -3], target: [40, 18.8, -23] },
+  'street-b': { eye: [15.5, 20.6, -3.5], target: [29.5, 18.8, -21.6] },
   roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
   'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },
   'arrival-2': { eye: [74, 2.6, 6.6], target: [40, 0, 4.2] },

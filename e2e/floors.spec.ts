@@ -95,7 +95,7 @@ test('people and things throw shadows on their own floor, and none through it', 
     await expect.poll(casts, { message: floor }).toEqual(thrown);
   }
   // Outside the shadow the sun shines through the ground; D and E lie too far from A and B for theirs.
-  for (const [view, at] of [['ent-d', [-62, 10, 21.7]], ['ent-e', [-45, 12, 22]]] as const) {
+  for (const [view, at] of [['ent-d', [-58.6, 10, 21.7]], ['ent-e', [-20.3, 12, 22]]] as const) {
     await page.evaluate((id) => window.__viewer!.preset(id), view);
     await expect.poll(() => page.evaluate((place) => window.__viewer!.casts([...place]), at), { message: view }).toBe(true);
   }
