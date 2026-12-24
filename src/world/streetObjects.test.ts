@@ -82,6 +82,7 @@ describe('what stands in the streets', () => {
   it('at no hour does the sun get into the passages of the station but through their stairwells and lifts', () => {
     const map = new OrthographicCamera(-SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, 1, 2 * SUN_DISTANCE);
     const drawn = (p: Vector3): boolean => p.clone().project(map).toArray().every((v) => Math.abs(v) < 1);
+    expect(mesh('cover').castShadow).toBe(true);
     const level = mesh('cover').geometry.attributes['position']!.getY(0);
     const lit: string[] = [];
     for (const { x: [x0, x1], z: [z0, z1] } of Object.values(PASSAGES).flat()) {

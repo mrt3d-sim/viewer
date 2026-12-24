@@ -1,4 +1,4 @@
-import { BackSide, Color, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Matrix4 } from 'three';
+import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Matrix4 } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
@@ -155,8 +155,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
 
   const body = new Mesh(solid.geometry(), material);
   body.castShadow = body.receiveShadow = true;
-  // Only its shadow is drawn: without it the sun shines through the ground into the station. A little lower, or the ground would get stripes.
-  const cover = new Mesh(groundGeometry().rotateX(-Math.PI / 2).translate(0, -0.5, 0), new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: BackSide }));
+  // Only its shadow is drawn: without it the sun shines through the ground into the station. A little lower, or the ground would get stripes. Shadows from both sides as in solid.ts, which saves a shader.
+  const cover = new Mesh(groundGeometry().rotateX(-Math.PI / 2).translate(0, -0.5, 0), new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: BackSide, shadowSide: DoubleSide }));
   cover.name = 'cover';
   cover.castShadow = true;
   const panes = new Mesh(glass.geometry(), pane);
