@@ -55,6 +55,9 @@ export const PASSAGES: Record<EntranceLetter, readonly Rect[]> = {
   F: [rect(55.04, 63.52, 9.7, 18.08), rect(40.5, 68.1, 18.68, 22.01), rect(43.5, 55.04, 14.78, 18.08), rect(40.5, 43.5, 14.78, 18.68)],
 };
 
+/** The gates of the bus station: from the wall with Entrance C's stair to three cabinets, between two fences, 0.1 m wider than the stair on both sides; `assumption`. */
+export const BUS_GATES = rect(-131.2, -127.2, -0.75, 1.85);
+
 export function inRect(r: Rect, x: number, z: number, margin = 0): boolean {
   return x > r.x[0] + margin && x < r.x[1] - margin && z > r.z[0] + margin && z < r.z[1] - margin;
 }
@@ -448,9 +451,9 @@ export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   ...EXIT_CLEAR_RECTS,
   // shell.yaml facilities: GATE-1/2 footprints (z −4.05..6.15 × 3 m), ESC-C / STR-C / LFT-2..3 plus 0.4 m approach.
   ...CONCOURSE_FACILITY_IDS.map((id) => (FACILITY_LAYOUT[id].kind === 'gate' ? facilityRect(id) : grow(facilityRect(id), 0.4))),
-  // The wells (street escalators and stairs) plus 0.4 m, and the floor before the foot of Entrance C's stair, which has no ID.
+  // The wells (street escalators and stairs) plus 0.4 m, and the gates before Entrance C's stair, which has no ID.
   ...WELLS.map((r) => grow(r, 0.4)),
-  rect(-131.2, -131.2 + EXIT_CLEAR, -0.65, 1.75),
+  grow(BUS_GATES, 0.6),
   // shell.yaml ticket_offices (4.0 × 2.4 m + 0.35 m counter), amenities and retail_units: rooms on the walls.
   rect(-69, -66.25, -1.5, 2.5),
   rect(66.21, 68.96, -4.2, -0.2),
