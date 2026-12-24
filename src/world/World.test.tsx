@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../i18n/I18nProvider';
 import { setOutdoors, setShellView, type ShellView } from '../scene/cutaway';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createStationStore } from '../state/store';
@@ -35,7 +36,9 @@ it('one street at a time: the streets wherever people see the outdoors, the one 
       {STAND_INS.map((name) => (
         <group key={name} name={name} />
       ))}
-      <World light onShow={(on) => shown.push(on)} onMissing={() => expect.unreachable('the streets are missing')} />
+      <I18nProvider>
+        <World light onShow={(on) => shown.push(on)} onMissing={() => expect.unreachable('the streets are missing')} />
+      </I18nProvider>
     </StoreProvider>,
     [0, 30, 30],
     [0, 0, 0],

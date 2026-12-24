@@ -1,10 +1,10 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
-import { CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2, type PerspectiveCamera } from 'three';
+import { CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, type PerspectiveCamera } from 'three';
 import { useI18n } from '../i18n/I18nProvider';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TOKENS } from '../styles/tokens';
-import { LABEL_PX, LABELS, placeLabels } from './labelPlaces';
+import { LABEL_PX, LABELS, placeLabels, type Place } from './labelPlaces';
 
 const FONT = '600 13px "Archivo Variable", Archivo, system-ui, sans-serif';
 const PAD_PX = 8;
@@ -36,8 +36,13 @@ function draw(canvas: HTMLCanvasElement, names: readonly string[]): number[] {
   return widths;
 }
 
+/** Seconds from one look for the places of the names to the next: it takes too long for every frame. */
+const LOOK_S = 0.1;
+/** Metres from one frame to the next that only a cut of the camera makes, no flight. */
+const CUT_M = 20;
+
 /** One draw: a plate for each name, always turned to the camera and always of one size. Nearer things hide it. */
-function createLabels(names: readonly string[]) {
+export function createLabels(names: readonly string[]) {
   const canvas = document.createElement('canvas');
   const picture = new CanvasTexture(canvas);
   picture.colorSpace = SRGBColorSpace;
@@ -103,12 +108,25 @@ function createLabels(names: readonly string[]) {
   redraw();
   // Once more in the page's own face, when that comes later.
   document.fonts?.load(FONT).then(redraw, () => {});
+  const page = material.uniforms['page']!.value as Vector2;
+  const eye = new Vector3(Infinity);
+  let places: Place[] = [];
+  let look = 0;
   return {
     mesh,
     /** `k`: how much of the way to the new places it goes, 0 … 1. */
-    update(camera: PerspectiveCamera, width: number, height: number, k: number): void {
-      material.uniforms['page']!.value.set(width, height);
-      placeLabels(camera, width, height, widths).forEach(({ at, show }, i) => {
+    update(camera: PerspectiveCamera, width: number, height: number, dt: number, k: number): void {
+      const cut = camera.position.distanceTo(eye) > CUT_M;
+      eye.copy(camera.position);
+      if (cut) names.forEach((_, i) => place.setW(i, 0));
+      look -= dt;
+      if (cut || look <= 0 || page.x !== width || page.y !== height) {
+        look = LOOK_S;
+        page.set(width, height);
+        const panel = document.querySelector<HTMLElement>('.station-panel[data-expanded="true"]');
+        places = placeLabels(camera, width, height, widths, panel ? width - panel.offsetLeft : 0);
+      }
+      places.forEach(({ at, show }, i) => {
         const now = place.getW(i);
         const step = now < 0.01 ? 1 : k;
         if (show > 0) at.forEach((v, axis) => place.setComponent(i, axis, place.getComponent(i, axis) + (v - place.getComponent(i, axis)) * step));
@@ -136,7 +154,7 @@ export function Labels() {
   useEffect(() => () => labels.dispose(), [labels]);
   useFrame(({ camera }, dt) => {
     if (!labels.mesh.parent?.visible) return;
-    labels.update(camera as PerspectiveCamera, width, height, reduced.current ? 1 : 1 - Math.exp(-dt * PACE));
+    labels.update(camera as PerspectiveCamera, width, height, dt, reduced.current ? 1 : 1 - Math.exp(-dt * PACE));
   });
   return <primitive object={labels.mesh} />;
 }

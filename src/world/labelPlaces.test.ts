@@ -21,12 +21,12 @@ function wallBetween(eye: Point, at: Point): boolean {
   return new Raycaster(new Vector3(...eye), way.clone().normalize(), 0, way.length()).intersectObjects(walls).length > 0;
 }
 
-function names(eye: Point, target: Point, [width, height]: [number, number]) {
+function names(eye: Point, target: Point, [width, height]: [number, number], panel = 0) {
   const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
   camera.position.set(...eye);
   camera.lookAt(...target);
   camera.updateMatrixWorld();
-  return placeLabels(camera, width, height, WIDTHS).flatMap(({ at, show }, i) => {
+  return placeLabels(camera, width, height, WIDTHS, panel).flatMap(({ at, show }, i) => {
     if (show === 0) return [];
     const { x, y } = new Vector3(at[0], at[1] + GROUND_Y, at[2]).project(camera);
     return [{ name: LABELS[i]!.name, at: at as Point, x: (x * width) / 2, y: (y * height) / 2, half: WIDTHS[i]! / 2 }];
@@ -42,7 +42,7 @@ const CROSSING: [Point, Point] = [[-189, 19.2, -4], [-150, 24, -24]];
 describe('the names of the buildings', () => {
   it.each([
     ['street-a', presetPose('street-a', false), DESKTOP, 1],
-    ['street-b', presetPose('street-b', false), DESKTOP, 0],
+    ['street-b', presetPose('street-b', false), DESKTOP, 1],
     ['floor-street', presetPose('floor-street', false), DESKTOP, 4],
     ['roundabout', presetPose('roundabout', false), DESKTOP, 4],
     ['roundabout on a phone', presetPose('roundabout', true), PHONE, 1],
@@ -69,7 +69,7 @@ describe('the names of the buildings', () => {
     let behind = 0;
     for (const eye of eyes) {
       for (const { name, spots } of LABELS) {
-        for (const { x, z, nx, nz, top } of spots.filter((_, i) => i % 7 === 0)) {
+        for (const { x, z, nx, nz, top } of spots.filter((_, i) => i % 3 === 0)) {
           if ((eye[0] - x) * nx + (eye[2] - z) * nz <= 0) continue;
           const at: Point = [x, top - 1, z];
           const drawn = wallBetween(eye, at);
@@ -87,6 +87,19 @@ describe('the names of the buildings', () => {
     const [monument] = names([...eye], [...target], DESKTOP).filter((s) => s.name === 'Monumen Selamat Datang');
     expect(monument!.at[1]).toBe(COLUMN.top);
     expect(Math.hypot(monument!.at[0] - POND.x, monument!.at[2] - POND.z)).toBeLessThan(COLUMN.r + 1);
+  });
+
+  it('make way for the open panel', () => {
+    const { eye, target } = presetPose('roundabout', false);
+    const right = (panel: number): number => Math.max(...names([...eye], [...target], DESKTOP, panel).map((s) => s.x + s.half));
+    expect(right(0)).toBeGreaterThan(720 - 348);
+    expect(right(348)).toBeLessThanOrEqual(720 - 348);
+  });
+
+  it('never show in the passage or on the stairs of an entrance', () => {
+    const { eye, target } = presetPose('street-a', false);
+    expect(names([-150, GROUND_Y - 1, -22], [-190, 24, -22], DESKTOP)).toEqual([]);
+    expect(names([eye[0], GROUND_Y + 1.5, eye[2]], [...target], DESKTOP)).not.toEqual([]);
   });
 
   it('say nothing where no source tells the name', () => {

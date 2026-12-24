@@ -21,7 +21,7 @@ export interface Label {
   spots: readonly Spot[];
 }
 
-const SPOT_M = 6;
+const SPOT_M = 12;
 
 function spots(outline: readonly Vector2[], foot: number, top: number): Spot[] {
   return outline.flatMap((a, i) => {
@@ -121,33 +121,38 @@ const BARS = {
 const NARROW_PX = 600;
 /** Of a low picture the bars take this share at most: it has names too. */
 const MOST = 0.42;
-/** Names farther off fade out: from … to metres. */
-const FAR_M = [430, 640] as const;
+/** An eye at least this far over the ground of the streets is out of doors. */
+const OUTSIDE_M = 1;
+/** Metres: names farther off do not show. */
+const FAR_M = 520;
 /** CSS pixels: how high a name is, how far over its place it stands, and the least room between two. */
 export const LABEL_PX = { height: 24, lift: 6, gap: 6 } as const;
 
 export interface Place {
   at: Point;
-  /** 0 … 1; 0 where it is out of the picture, behind a building or under a nearer name. */
-  show: number;
+  /** 0 where it is out of the picture, too far off, behind a building or under a nearer name. */
+  show: 0 | 1;
 }
 
 const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 
 /**
  * Where each name stands for this camera: on the middle of what is to be seen of its building, at its roof or, when that is over the
- * picture, as high as the picture goes. `widths` and the size of the picture in CSS pixels.
+ * picture, as high as the picture goes. In CSS pixels: the size of the picture, `widths`, and how much of it an open panel covers on the right.
  */
-export function placeLabels(camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], labels = LABELS): Place[] {
+export function placeLabels(camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], panel = 0): Place[] {
   const m = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(GROUND).elements;
   const eye: Point = [camera.position.x, camera.position.y - GROUND_Y, camera.position.z];
   const bars = (width < NARROW_PX ? BARS.narrow : BARS.wide).map(({ top, bottom, left, right }) => ({
     roof: 1 - 2 * Math.min(top / height, MOST),
     floor: 2 * Math.min(bottom / height, MOST) - 1,
     left: (2 * left) / width - 1,
-    right: 1 - (2 * right) / width,
+    right: 1 - (2 * Math.max(right, panel)) / width,
   }));
-  const found = labels.map(({ spots: list }, i) => {
+  // On the stairs and in the passages of an entrance the streets show through its opening, but names would show through its walls.
+  const outside = eye[1] > OUTSIDE_M;
+  const found = LABELS.map(({ spots: list }, i) => {
+    if (!outside) return null;
     const half = widths[i]! / width;
     const seen: { at: Point; x: number; y: number }[] = [];
     for (const { x, z, nx, nz, foot, top } of list) {
@@ -170,14 +175,13 @@ export function placeLabels(camera: PerspectiveCamera, width: number, height: nu
     const best = seen.reduce((p, q) => (Math.abs(q.x - middle) < Math.abs(p.x - middle) ? q : p));
     return { ...best, i, metres: Math.hypot(best.at[0] - eye[0], best.at[1] - eye[1], best.at[2] - eye[2]) };
   });
-  const places: Place[] = labels.map((_, i) => ({ at: found[i]?.at ?? [0, 0, 0], show: 0 }));
+  const places: Place[] = LABELS.map((_, i) => ({ at: found[i]?.at ?? [0, 0, 0], show: 0 }));
   const taken: { x: number; y: number; half: number }[] = [];
   for (const f of found.filter((p) => p !== null).sort((p, q) => p.metres - q.metres)) {
     const box = { x: (f.x * width) / 2, y: (f.y * height) / 2, half: widths[f.i]! / 2 };
-    const show = 1 - MathUtils.smoothstep(f.metres, ...FAR_M);
-    if (show === 0 || taken.some((t) => Math.abs(t.x - box.x) < t.half + box.half + LABEL_PX.gap && Math.abs(t.y - box.y) < LABEL_PX.height + LABEL_PX.gap)) continue;
+    if (f.metres > FAR_M || taken.some((t) => Math.abs(t.x - box.x) < t.half + box.half + LABEL_PX.gap && Math.abs(t.y - box.y) < LABEL_PX.height + LABEL_PX.gap)) continue;
     taken.push(box);
-    places[f.i]!.show = show;
+    places[f.i]!.show = 1;
   }
   return places;
 }
