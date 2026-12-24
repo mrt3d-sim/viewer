@@ -76,6 +76,9 @@ export interface Water {
   time: IUniform<number>;
   /** How bright the falling water is. */
   light: IUniform<Color>;
+  /** The sky that the surface mirrors. */
+  zenith: IUniform<Color>;
+  horizon: IUniform<Color>;
 }
 
 /** Of each jet: where it stands round the middle, how far out it begins and comes down, how high it goes. */
@@ -90,12 +93,14 @@ const STEPS = 12;
 /** The surface with its small waves, and the jets: one draw each. `light`: fewer jets, for a phone. */
 export function water(light: boolean): Water {
   const time = { value: 0 };
+  const zenith = { value: new Color() };
+  const horizon = { value: new Color() };
   const material = new MeshStandardMaterial({ color: '#356670', roughness: 0.28, transparent: true });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms['time'] = time;
+    Object.assign(shader.uniforms, { time, zenith, horizon });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec2 vAt;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position.xz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', 'uniform float time;\nvarying vec2 vAt;\n#include <common>')
+      .replace('#include <common>', 'uniform float time;\nuniform vec3 zenith;\nuniform vec3 horizon;\nvarying vec2 vAt;\n#include <common>')
       .replace(
         '#include <color_fragment>',
         `float r = length(vAt);
@@ -111,6 +116,13 @@ export function water(light: boolean): Water {
         slope += vec2(-0.5, 0.87) * cos(dot(bent, vec2(-0.5, 0.87)) * 3.3 + time * 2.3);
         slope += vec2(0.97, -0.26) * cos(dot(bent, vec2(0.97, -0.26)) * 1.3 + time * 1.1);
         normal = normalize(normal + (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz * 0.035);`,
+      )
+      .replace(
+        '#include <lights_fragment_maps>',
+        `#include <lights_fragment_maps>
+        // The sky dome of Lighting.tsx, in place of the lamps in the room that everything else mirrors.
+        float up = transformDirectionByInverseViewMatrix(reflect(-geometryViewDir, normal), viewMatrix).y;
+        radiance = mix(horizon, zenith, pow(clamp(up, 0.0, 1.0), 0.4));`,
       );
   };
   const surface = new CircleGeometry(POND.r, 64).rotateX(-Math.PI / 2);
@@ -164,5 +176,5 @@ export function water(light: boolean): Water {
   const falling = new Mesh(ribbon, spray);
   falling.position.set(POND.x, WATER_Y, POND.z);
   falling.frustumCulled = false;
-  return { mesh, jets: falling, time, light: colour };
+  return { mesh, jets: falling, time, light: colour, zenith, horizon };
 }

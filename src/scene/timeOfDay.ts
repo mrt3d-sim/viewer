@@ -92,12 +92,18 @@ function mix(x: string, y: string, t: number): Color {
   return a.set(x).lerp(b.set(y), t).clone();
 }
 
-/** Sun position: rises in the east (+Z), sets in the west (−Z), tilted a little north (+X); below the horizon a moon from above. */
+/** Where the key light stands at night. */
+const MOON = [0.3, 1, 0.4] as const;
+/** Pre-dawn and dusk: so long it takes from the horizon to the moon's place, so that the light never jumps. */
+const TWILIGHT_MIN = 30;
+
+/** Sun position: rises in the east (+Z), sets in the west (−Z), tilted a little north (+X); at night a moon from above. */
 function sunDirection(min: number): [number, number, number] {
-  if (min <= SUNRISE_MIN || min >= SUNSET_MIN) return normal([0.3, 1, 0.4]);
-  const angle = ((min - SUNRISE_MIN) / (SUNSET_MIN - SUNRISE_MIN)) * Math.PI;
+  const angle = Math.min(1, Math.max(0, (min - SUNRISE_MIN) / (SUNSET_MIN - SUNRISE_MIN))) * Math.PI;
   // Keep the light a few degrees up even at the horizon, so street shadows stay finite.
-  return normal([0.25 * Math.sin(angle), Math.max(0.08, Math.sin(angle)), Math.cos(angle)]);
+  const sun = [0.25 * Math.sin(angle), Math.max(0.08, Math.sin(angle)), Math.cos(angle)] as const;
+  const night = Math.min(1, Math.max(0, SUNRISE_MIN - min, min - SUNSET_MIN) / TWILIGHT_MIN);
+  return normal([0, 1, 2].map((i) => sun[i]! + (MOON[i]! - sun[i]!) * night) as [number, number, number]);
 }
 
 function normal(v: [number, number, number]): [number, number, number] {
@@ -133,4 +139,15 @@ export function minuteOf(simTime: string | null | undefined): number | null {
   if (!simTime) return null;
   const [h, m] = simTime.split(':').map(Number);
   return Number.isFinite(h) && Number.isFinite(m) ? h! * 60 + m! : null;
+}
+
+let pictureMinute: number | null = null;
+/** Gives the picture a light of its own (`src/cinema/`), whatever the clock says; null: the clock's again. */
+export function setPictureMinute(minute: number | null): void {
+  pictureMinute = minute;
+}
+
+/** The minute of the day whose light the scene has. */
+export function lightMinute(simTime: string | null | undefined): number | null {
+  return pictureMinute ?? minuteOf(simTime);
 }
