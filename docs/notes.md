@@ -273,7 +273,7 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   bar, because the page has its own. `hero-<theme>-1600.mp4` (1600×900) and `hero-<theme>-1080.mp4` (1080×810, for phones)
   are 9 s at 25 fps that loop, in real time: beside the rails a train pulls in, then its doors open on the platform.
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
-- The files that are there now (batch A7.1, 2026-12-24) do not come from this script but from two outside the repos, with the cameras of
+- The files that are there now (2026-12-25, after the first bake; the film of the landing page and its first frame 2026-12-24) do not come from this script but from two outside the repos, with the cameras of
   this one: those in `docs/media` play the peak-hour recording that both apps ship (`?replay=`), those of the landing page the afternoon below,
   with the doors at normal speed. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
 - `node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]`: the files in `docs/media`, HUD on:

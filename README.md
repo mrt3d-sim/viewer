@@ -36,7 +36,7 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
 
 | The whole station (light theme) | Ticket hall alone (dark theme) |
 |---|---|
-| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks](docs/media/overview-light-en.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people walking](docs/media/concourse-dark-en.png) |
+| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks](docs/media/overview-light-en.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people](docs/media/concourse-dark-en.png) |
 
 | Platform with a train | Incident (07:05) |
 |---|---|
@@ -51,7 +51,7 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
 
 | The whole station (light theme) | Ticket hall alone (dark theme) |
 |---|---|
-| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks, Indonesian UI](docs/media/overview-light.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people walking, Indonesian UI](docs/media/concourse-dark.png) |
+| ![The whole station from above in the light theme: transparent walls, the ticket hall over the platform, trains on both tracks, Indonesian UI](docs/media/overview-light.png) | ![The ticket hall alone from above in the dark theme: ticket gates, stairs and escalators, people, Indonesian UI](docs/media/concourse-dark.png) |
 
 | Platform with a train | Incident (07:05) |
 |---|---|
