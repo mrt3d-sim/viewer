@@ -172,10 +172,23 @@ test('text only: the station in words, without a file of the 3D view and without
   expect(files).toEqual([]);
   expect(await drawn()).toBe(0);
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.locator('.text-view .btn-small').evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.textContent)), 'touch targets').toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   await page.getByRole('button', { name: id['text.show3d']! }).click();
   await expect.poll(() => files.length, { message: 'the 3D view asks for its files' }).toBeGreaterThan(0);
   await expect.poll(drawn, { message: 'and starts WebGL', timeout: 30_000 }).toBeGreaterThan(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-view');
+
+  // To the words again while the files are on their way: they are given up.
+  const givenUp: string[] = [];
+  page.on('requestfailed', (r) => void (r.url().includes('/assets/h/') && givenUp.push(r.url())));
+  const asked = files.length;
+  await page.evaluate(() => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('view', 'text'));
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect.poll(() => givenUp.length).toBe(asked);
+  expect(files).toHaveLength(asked);
 });
 
 test('announcements: silent during the tour, then the outage, then the next train', async ({ page }) => {

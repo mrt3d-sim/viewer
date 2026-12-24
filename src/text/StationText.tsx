@@ -9,7 +9,7 @@ import { resolveMsg } from '../i18n/message';
 import { useFloor } from '../scene/floors';
 import { facilityNameMsg } from '../selection/facilities';
 import { formatHm, formatPercent } from '../selection/format';
-import { isClosed } from '../state/simTime';
+import { isClosed, near, seconds } from '../state/simTime';
 import { useStationThrottled } from '../state/StoreProvider';
 import { loadWord, phaseOf, viewName } from './words';
 
@@ -38,9 +38,10 @@ function TrainLine({ train }: { train: Train }) {
 export function StationText({ config, view = null, children }: { config: AppConfig; view?: PresetId | null; children?: ReactNode }) {
   const { t, lang } = useI18n();
   const floor = useFloor();
-  const { label: mode } = useMode(config);
+  const { kind, label: mode } = useMode(config);
   const s = useStationThrottled((state) => state.station?.snapshot ?? null, TEXT_MS);
   const camera = viewName(view);
+  const now = s ? seconds(s.sim_time) : 0;
   const down = s?.facilities.filter((f) => f.status === 'out_of_service') ?? [];
   return (
     <section aria-labelledby={TITLE_ID}>
@@ -48,7 +49,7 @@ export function StationText({ config, view = null, children }: { config: AppConf
         {t('text.title', { station: t('station.bhi') })}
       </h1>
       <p id={SUMMARY_ID}>
-        {s ? t('text.now', { time: formatHm(s.sim_time, lang), day: t(`daytype.${s.clock.day_type}`), mode }) : t('panel.loading')}{' '}
+        {s ? t('text.now', { time: formatHm(s.sim_time, lang), day: t(`daytype.${s.clock.day_type}`), mode }) : kind === 'disconnected' ? `${mode}.` : t('panel.loading')}{' '}
         {t('text.floor', { floor: t(`floor.${floor}`) })} {camera ? t('text.view', { view: resolveMsg(t, camera) }) : null}
       </p>
       {children}
@@ -60,7 +61,7 @@ export function StationText({ config, view = null, children }: { config: AppConf
             <p>{t(isClosed(s) ? 'closed.title' : 'text.trains.none')}</p>
           ) : (
             <ul>
-              {[...s.trains].sort((a, b) => a.scheduled_departure.localeCompare(b.scheduled_departure)).map((train) => (
+              {[...s.trains].sort((a, b) => near(a.scheduled_departure, now) - near(b.scheduled_departure, now)).map((train) => (
                 <TrainLine key={train.id} train={train} />
               ))}
             </ul>

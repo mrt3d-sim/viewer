@@ -4,12 +4,16 @@ import { choose, resetChoices } from '../a11y/choices';
 import { readConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
+import id from '../i18n/id.json';
 import { setFloor } from '../scene/floors';
+import { createSelectionStore } from '../selection/selection';
+import { SelectionProvider } from '../selection/SelectionProvider';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { Announcer } from './Announcer';
 import { StationText } from './StationText';
+import { TextView } from './TextView';
 import { loadWord, viewName } from './words';
 
 const config = readConfig({ VITE_MOCK_MODE: 'true' }, '');
@@ -84,6 +88,32 @@ describe('the 3D view in words', () => {
     expect(screen.getAllByText(/Memuat data stasiun/)).toHaveLength(1);
   });
 
+  it('a train after midnight comes after one before it', () => {
+    const [a, b] = DAY.trains!;
+    mount({ sim_time: '23:57:00', trains: [{ ...a!, scheduled_departure: '00:03:00' }, { ...b!, scheduled_departure: '23:58:00' }] });
+    expect(under('Kereta sekarang')).toEqual([expect.stringContaining('TS-12'), expect.stringContaining('TS-13')]);
+  });
+
+  it('the text view says that the connection is lost, also to a screen reader', () => {
+    const none = () => undefined;
+    const live = readConfig({ VITE_MOCK_MODE: 'false', VITE_WS_URL: 'ws://x' }, '?floor=street');
+    const store = mount(
+      null,
+      <SelectionProvider store={createSelectionStore()}>
+        <TextView config={live} source={{ retry: none, opened: none, seeLive: none, seePeak: none, toArrival: none }} />
+      </SelectionProvider>,
+    );
+    act(() => store.setConnection('disconnected'));
+    expect(document.getElementById('station-summary')).toHaveTextContent('Terputus · mencoba lagi. Lantai yang terlihat: Peron.');
+    const told = () => screen.getAllByRole('status').map((el) => el.textContent).join(' ');
+    expect(told()).toContain(id['conn.none']);
+    act(() => {
+      store.receive(makeSnapshot(100, DAY));
+      store.setConnection('disconnected');
+    });
+    expect(told()).toContain('Data berhenti pada 07.06.00');
+  });
+
   it('names views as their menus do', () => {
     expect(viewName('overview')).toEqual({ key: 'camera.overview' });
     expect(viewName('floor-street')).toEqual({ key: 'floor.street' });
@@ -115,6 +145,22 @@ describe('announcements', () => {
     act(() => void store.receive(makeDelta(102, { sim_time: '07:10:00', alerts: [{ ...DAY.alerts![0]!, cleared_at: '07:10:00' }], facilities: [{ id: 'ESC-P2', status: 'in_service' }] })));
     tick();
     expect(voice).toHaveTextContent('Selesai: Eskalator 2, peron tidak beroperasi.');
+  });
+
+  it('what begins while the tab is in the background is said on the way back, once', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const store = mount({ ...DAY, facilities: [], alerts: [] }, <Announcer config={config} />);
+    const voice = screen.getByRole('status');
+    tick();
+    act(() => void store.receive(makeDelta(101, { sim_time: '07:06:10', trains: [{ ...DAY.trains![1]!, state: 'departing' }], alerts: DAY.alerts! })));
+    tick(30_000);
+    expect(voice).toBeEmptyDOMElement();
+    hidden.mockReturnValue(false);
+    tick();
+    expect(voice).toHaveTextContent(/^[^.]*Eskalator 2, peron tidak beroperasi\.$/);
+    tick(30_000);
+    expect(voice).toBeEmptyDOMElement();
+    hidden.mockRestore();
   });
 
   it('are not there when they are switched off', async () => {

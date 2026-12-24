@@ -22,7 +22,8 @@ function Voice({ config, quiet }: { config: AppConfig; quiet: boolean }) {
     // Another world, the recording or real time: what is there is no news.
     if (!snapshot) return void (heard.current = null);
     const now = Date.now();
-    const next = whatToSay(heard.current, snapshot, now, { quiet, speed });
+    // Nothing is read out in a tab in the background: what began there is said on the way back.
+    const next = whatToSay(heard.current, snapshot, now, { quiet: quiet || document.hidden, speed });
     heard.current = next.heard;
     if (next.say.length > 0) setSaid({ at: now, text: next.say.map((m) => resolveMsg(t, m)).join(' ') });
     else setSaid((last) => (last && now - last.at >= KEEP_MS ? null : last));

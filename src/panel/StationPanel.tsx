@@ -390,7 +390,7 @@ function rowOnTab(tab: Tab, target: SelectionTarget, s: Snapshot | null): boolea
 }
 
 /** DESIGN "Empty / loading / error": what happened, what the viewer does, and "Coba lagi" in place (F14). */
-function StaleNotice({ at, onRetry }: { at: string | null; onRetry?: (() => void) | undefined }) {
+export function StaleNotice({ at, onRetry }: { at: string | null; onRetry?: (() => void) | undefined }) {
   const { t, lang } = useI18n();
   return (
     <div className="panel-stale" role="status">

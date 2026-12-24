@@ -24,7 +24,7 @@ import { useDataSource, type SourceControls } from './source/useDataSource';
 import { LoadingScreen, overall } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type SceneState } from './scene/StationCanvas';
-import { floorFor, getFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
+import { floorFor, getFloor, setFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
@@ -33,7 +33,7 @@ import { createStationStore } from './state/store';
 import { config, files, phone } from './station';
 import { TestHooks } from './testHooks';
 import { Announcer } from './text/Announcer';
-import { StationText } from './text/StationText';
+import { StationText, TITLE_ID } from './text/StationText';
 import { TextView } from './text/TextView';
 import type { TourStep } from './tour/Tour';
 import { useTour } from './tour/useTour';
@@ -57,6 +57,8 @@ const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.in
 
 /** The floor to open on: the link's, else the one chosen earlier in this tab. */
 const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
+// Opened as text, there is no camera that sets the floor.
+if (!files && asked) setFloor(asked);
 /** The capture orbit always goes round the overview (decision 75). */
 const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[asked] : START_VIEW;
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
@@ -70,11 +72,21 @@ function Shell() {
   const asText = useChoice('view') === 'text' && !config.capture;
   const [inWords, setInWords] = useState(asText);
   if (asText && !inWords) setInWords(true);
+  const { opened } = source;
+  // Not in TextView: its effects run before the one that makes the source, which would never learn that the page is open.
+  useEffect(() => {
+    if (!inWords) return;
+    opened();
+    if (!files) return;
+    files.stop();
+    // The switch that was pressed has gone with the 3D view.
+    document.getElementById(TITLE_ID)?.focus();
+  }, [inWords, opened]);
   const leave = !asText && (inWords || files === null);
   useEffect(() => {
     if (leave) location.reload();
   }, [leave]);
-  return files && !inWords ? <SceneShell files={files} source={source} /> : <TextView config={config} source={source} instead={files !== null} />;
+  return files && !inWords ? <SceneShell files={files} source={source} /> : <TextView config={config} source={source} />;
 }
 
 function SceneShell({ files, source }: { files: StationFiles; source: SourceControls }) {
@@ -253,7 +265,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
       {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
       {config.capture ? null : <Toasts key={String(replaying)} onFly={onFly} />}
-      {opens && !config.capture ? <Announcer config={config} quiet={tour.open} /> : null}
+      {opens && !config.capture ? <Announcer config={config} quiet={tour.open && !sceneFailed} /> : null}
       {loading && !sceneFailed ? (
         <LoadingScreen
           step={progress.step}
