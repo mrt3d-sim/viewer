@@ -136,7 +136,7 @@ export function solidMaterial(shine: IUniform<Vector3>): MeshStandardMaterial {
         '#include <emissivemap_fragment>',
         `totalEmissiveRadiance += vColor.rgb * lit;
         // Lamps under the deck light the foot of the walls.
-        if (lamp == 4) totalEmissiveRadiance += diffuseColor.rgb * shine.x * 0.55 * smoothstep(0.65, 1.0, vColor.b);`,
+        if (lamp == 4) totalEmissiveRadiance += diffuseColor.rgb * shine.x * 0.12 * smoothstep(0.65, 1.0, vColor.b);`,
       );
   };
   return material;
