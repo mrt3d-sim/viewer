@@ -19,7 +19,7 @@ const RISE = DECK - 0.9 - PLATFORM;
 /** Half the width of the ramps, and the house of Entrance C, to which the way north leads: its near end, floor and walls, as `entranceHouses.ts` builds it. */
 const RAMP = 1.75;
 const WELL_C = WELLS[3]!;
-const TO_C = { x: WELL_C.x[0] - 0.36, y: 0.8 - ROAD.y, west: WELL_C.z[0] - 0.3 - MIDDLE_Z, east: WELL_C.z[1] + 0.15 - MIDDLE_Z };
+const TO_C = { x: WELL_C.x[0] - 0.36, y: 0.8 - ROAD.y, west: WELL_C.z[0] - 0.3 - MIDDLE_Z, east: WELL_C.z[1] + 0.2 - MIDDLE_Z };
 
 /** The edge seen from above: the round nose in the north, the straight side, the bend in the south, the bridge to the round deck. */
 const NOSE = { x: -163, length: 10.53, along: 14 };
