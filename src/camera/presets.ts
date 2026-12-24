@@ -39,7 +39,8 @@ export interface CameraPose {
 export const PRESETS: Record<PresetId, CameraPose> = {
   overview: { eye: [-150, 60, -55], target: [-56.8, 6, 0] },
   // One floor from above (VIEW-21), diagonally along the hall: across it the box would fill a fifth of the window's height.
-  'floor-street': { eye: [-250, 60, -60], target: [-150, 18, -5] },
+  // The street from over the road: beside it stand the buildings.
+  'floor-street': { eye: [-262, 60, 22], target: [-150, 18, -5] },
   'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
   'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
   concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
@@ -68,8 +69,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [28, 20.5, -5], target: [42, 18.8, -23] },
   // The pond and its fountain from the south, with the street to Entrance A behind it: offered only while the streets round the station
-  // are there. Less than 90 m from its target on the level, so that a turn round the pond passes through no block.
-  roundabout: { eye: [-464, 43, 17], target: [-378, 18, -2] },
+  // are there. Less than 87 m from its target on the level, so that a turn round the pond passes through no building.
+  roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
   // Decision 138, "Dalam kereta": in the saloon of the middle car at world x 0…20 (a docked consist is centred on x 0,
   // trackMath STOP_POSITION_M), standing by the far wall and looking along the car at the open platform-side doors.
   'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
@@ -82,7 +83,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
 /** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, the whole entrance, and over the rails. */
 const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   overview: { eye: [-215, 75, -12], target: [-80, 0, 0] },
-  'floor-street': { eye: [-260, 60, -40], target: [-150, 18, -8] },
+  'floor-street': { eye: [-268, 60, 14], target: [-150, 18, -8] },
   'floor-concourse': { eye: [-104, 48, -7], target: [-28, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },

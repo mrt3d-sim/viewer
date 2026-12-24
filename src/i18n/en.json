@@ -298,6 +298,7 @@
   "camera.roundabout": "Roundabout",
   "control.forbidden": "Not allowed to control the simulation",
   "world.credit": "© OpenStreetMap contributors",
+  "world.names": "Building names",
   "world.source": "Where the lamps, the traffic lights and some of the trees stand is an assumption. The streets, building blocks, trees and bus stops round the station are simplified from map data",
   "tour.open": "Open the tour",
   "tour.step": "Step {n} of {of}",
