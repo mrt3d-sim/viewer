@@ -453,7 +453,7 @@ input {
   border: 2px solid var(--surface);
   border-radius: 9px;
   background: var(--crit-signal);
-  color: #fff;
+  color: var(--surface);
   font-size: 11px;
   line-height: 14px;
   font-weight: 700;
@@ -1344,6 +1344,7 @@ kbd {
 
 .text-view :is(p, ul) {
   margin: 0;
+  text-wrap: pretty;
 }
 
 .text-view ul {

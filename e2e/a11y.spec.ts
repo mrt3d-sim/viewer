@@ -263,13 +263,37 @@ test('keyboard: everything on the page is reached, in view and with its ring who
   expect(await simTime(page)).toBe('07:06:00');
 });
 
-test('axe finds nothing on the whole page, with the panel open and high contrast', async ({ page }) => {
+test('axe finds nothing on the whole page, with the panel open and high contrast; the number on the bell reads in every theme', async ({ page }) => {
   await prefer(page, 'contrast=more&theme=light');
   await page.addInitScript(() => localStorage.setItem('panel', 'open'));
   await installDrawSwitch(page, false);
   await serveFixture(page, [snapshotAt('07:06:00')]);
   await openViewer(page);
   await expectNoViolations(page);
+
+  // axe passes over it, because the button says the number in words.
+  const contrast = (theme: string, more: boolean) =>
+    page.evaluate(
+      ([t, m]) => {
+        const root = document.documentElement;
+        root.dataset['theme'] = t;
+        if (m) root.dataset['contrast'] = 'more';
+        else delete root.dataset['contrast'];
+        const css = getComputedStyle(document.querySelector('.bell .bell-count')!);
+        const [light, dark] = [css.color, css.backgroundColor]
+          .map((color) => {
+            const [r, g, b] = color.match(/[\d.]+/g)!.map((v) => (Number(v) / 255 <= 0.04045 ? Number(v) / 255 / 12.92 : ((Number(v) / 255 + 0.055) / 1.055) ** 2.4));
+            return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+          })
+          .sort((a, b) => b - a);
+        return (light! + 0.05) / (dark! + 0.05);
+      },
+      [theme, more] as const,
+    );
+  for (const theme of ['light', 'dark']) {
+    expect(await contrast(theme, false), theme).toBeGreaterThanOrEqual(4.5);
+    expect(await contrast(theme, true), `${theme}, high contrast`).toBeGreaterThanOrEqual(7);
+  }
 });
 
 for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1280, height: 800 }]) {
