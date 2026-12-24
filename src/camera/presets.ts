@@ -49,11 +49,11 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
   paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
   'ent-a': { eye: [-132.8, 9.6, -21], target: [-153.8, 12, -22] },
-  // Entrance B: its three ways up (z −25.8) from the side, the escalator behind, then the lift, the stair in front.
+  // Entrance B (foot of its ways up z −25.8) from the side: the stair in front, the sign of the lift, the foot of the escalator behind.
   'ent-b': { eye: [40, 9.9, -18.4], target: [30, 10.6, -26.5] },
   // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
-  // Far enough in to be past the sign over the mouth of the link, which would show its blank back.
-  'ent-c': { eye: [-122.4, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
+  // So near the stair that the sign over the mouth of the link, blank from here, stays out of the picture on the right.
+  'ent-c': { eye: [-122.8, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
   // Entrance D strip, z 19.24…24.24 (5.0 m), from the way in to the foot of ESC-C3 (x −63.9).
   'ent-d': { eye: [-57.2, 10, 20.2], target: [-80.6, 9.3, 21.5] },
   // Between LFT-2's door (x −37.8) and the foot of STR-C3 and ESC-C4 (x −25.7).

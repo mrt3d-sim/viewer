@@ -130,14 +130,14 @@ describe('entrance B from inside', () => {
 
 describe('entrance F from inside', () => {
   it.each([[false], [true]])('looks straight up the middle of the stair, portrait %s', (portrait) => {
-    const { z } = PASSAGES.F[1]!;
+    const { position: [, , z] } = FACILITY_LAYOUT['STR-C4'];
     const { eye, target } = presetPose('ent-f', portrait);
-    expect([eye[2], target[2]]).toEqual([expect.closeTo((z[0] + z[1]) / 2, 1), expect.closeTo((z[0] + z[1]) / 2, 1)]);
+    expect([eye[2], target[2]]).toEqual([z, z]);
   });
 });
 
 describe('entrance C from inside', () => {
-  it.each([['a window of 16:10', 1440, 900], ['a wide window', 1920, 950], ['an upright phone', 390, 844]])('does not show the back of the sign in the mouth of its link, in %s', (_, width, height) => {
+  it.each([['a window of 16:10', 1440, 900], ['a wide window', 1920, 950], ['a very wide one', 3440, 1300], ['an upright phone', 390, 844]])('does not show the back of the sign in the mouth of its link, in %s', (_, width, height) => {
     const { eye, target } = presetPose('ent-c', height > width);
     const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
     camera.position.set(...eye);
