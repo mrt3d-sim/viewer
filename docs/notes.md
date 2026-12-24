@@ -55,7 +55,7 @@ that object instead of the entrance and selects it, as a click on its row in the
 
 - The id is the contract's `FacilityId` or `TrainId`, exact and upper case. A malformed or unknown id is
   ignored: normal start, no message.
-- A train must be in the station data when the loading screen ends; one that has left or comes later is ignored.
+- A train must be in the station data when the loading screen ends; one that has left or comes later is ignored. The text view names the platform for it all the same, and "Tampilkan 3D" then opens at Entrance A.
 - When the data comes after the loading screen, the normal fly-in runs and the first snapshot moves the
   camera to the object, unless the user has chosen a view or an object meanwhile.
 - It is used once per page load. Reduced motion: one cut instead of the flight.
@@ -83,7 +83,8 @@ with faint floors, as before.
   every shader again at the first switch. The stairs are hollow, so a dark face closes them at the cut (`sectionOf`).
 - What opens (`floorToOpen` in `src/scene/floors.ts`): `?focus=`, then `?floor=`, then the floor chosen with the switch earlier in this tab (`sessionStorage` `floor`), then Entrance A.
   An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
-  A choice is written into the address when that names a floor or an object, and takes the place of `?focus=`, so that a reload and "Tampilkan 3D" open on the floor chosen last.
+  A choice is written into the address when that names a floor or an object, and takes the place of `?focus=`, so that a reload and "Tampilkan 3D" open on the floor chosen last;
+  `replay=off` comes with it then, because the link to an object was what showed real time.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
   closes; in such a low window also while the tour is open.
 

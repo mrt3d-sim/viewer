@@ -76,17 +76,21 @@ describe('the floor of this session', () => {
     ['?floor=platform', 'concourse', 'platform'],
     ['?focus=GATE-1', 'platform', 'concourse'],
     ['?focus=TS-03&floor=street', null, 'platform'],
-    ['?focus=XYZ-9', 'concourse', 'concourse'],
+    ['?focus=XYZ-9&floor=platform', 'concourse', 'street'],
+    ['?focus=%3Cimg%3E', 'concourse', 'concourse'],
   ] as const)('the address %j with %j kept opens on %s', (address, kept, floor) => {
     history.replaceState(null, '', `/${address}`);
     if (kept) sessionStorage.setItem('floor', kept);
     expect(floorToOpen()).toBe(floor);
   });
 
-  it('a floor that is chosen ends the object in the address', () => {
+  it('a floor that is chosen ends the object in the address, and leaves real time or the moment of the recording', () => {
     history.replaceState(null, '', '/?focus=ESC-P2&world=0');
     storeFloor('concourse');
-    expect([location.search, floorToOpen()]).toEqual(['?world=0&floor=concourse', 'concourse']);
+    expect([location.search, floorToOpen()]).toEqual(['?world=0&replay=off&floor=concourse', 'concourse']);
+    history.replaceState(null, '', '/?focus=ESC-P2&replay=600');
+    storeFloor('street');
+    expect(location.search).toBe('?replay=600&floor=street');
   });
 
   const blocked = (): never => {

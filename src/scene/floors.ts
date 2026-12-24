@@ -13,6 +13,11 @@ export function parseFloor(raw: string | null): Floor | null {
   return FLOORS.find((f) => f === raw) ?? null;
 }
 
+/** Untrusted input (`?focus=`): upper-case contract ids (ESC-P2, TS-11) pass, anything else is as if absent. */
+export function parseFocus(raw: string | null): string | null {
+  return raw !== null && /^[A-Z0-9-]{1,32}$/.test(raw) ? raw : null;
+}
+
 const KEY = 'floor';
 
 /** The floor chosen earlier in this tab. */
@@ -28,6 +33,8 @@ export function storedFloor(): Floor | null {
 export function storeFloor(floor: Floor): void {
   const url = new URL(location.href);
   if (url.searchParams.has('floor') || url.searchParams.has('focus')) {
+    // The link to an object is what shows real time (config.ts); without it the page could change to the recording.
+    if (url.searchParams.has('focus') && !url.searchParams.has('replay')) url.searchParams.set('replay', 'off');
     url.searchParams.delete('focus');
     url.searchParams.set('floor', floor);
     try {
@@ -84,12 +91,12 @@ export function floorsOf(target: SelectionTarget): readonly Level[] {
   return BETWEEN_FLOORS.has(meta.type) ? [meta.level, UPSTAIRS[meta.level]] : [meta.level];
 }
 
-/** The floor that this page opens on when it is loaded again: that of the object in its address, else the one in it, else the one kept for this tab. */
+/** The floor that this page opens on when it is loaded again: that of the object in its address (the street for one that is not in this station), else the one in it, else the one kept for this tab. */
 export function floorToOpen(): Floor {
   const asked = new URLSearchParams(location.search);
-  const id = asked.get('focus') ?? '';
-  const [own] = floorsOf(id.startsWith('TS-') ? { kind: 'train', id } : { kind: 'facility', id });
-  return own ?? parseFloor(asked.get('floor')) ?? storedFloor() ?? 'street';
+  const id = parseFocus(asked.get('focus'));
+  if (id) return floorsOf(id.startsWith('TS-') ? { kind: 'train', id } : { kind: 'facility', id })[0] ?? 'street';
+  return parseFloor(asked.get('floor')) ?? storedFloor() ?? 'street';
 }
 
 /** The floor to show something on: the one in view when it reaches it, but not the street, which covers it. */

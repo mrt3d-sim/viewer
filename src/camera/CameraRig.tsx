@@ -238,7 +238,7 @@ export function CameraRig({
   const [first] = useState(request);
   const leave = useEffectEvent(() => {
     if (!started) setFloor(request === first ? floorToOpen() : (request.floor ?? floorAt(request.pose, request.id)));
-    else if (getFloor() !== floorToOpen()) storeFloor(getFloor());
+    if (getFloor() !== floorToOpen()) storeFloor(getFloor());
   });
   useEffect(() => leave, []);
 
