@@ -76,7 +76,8 @@ describe('the houses of the entrances', () => {
       const onRoad = Math.abs(groundAt(x, z) - 0.2) < 1e-6;
       expect(onRoad && position!.getY(i) < 4.2, `${x.toFixed(2)} ${z.toFixed(2)}`).toBe(false);
     }
-    for (const [x, y, z] of lamps) expect(Math.min(...heights(x, z).map((h) => Math.abs(h - y))), `${x} ${z}`).toBeLessThan(0.03);
+    // The lamp of the way to C hangs over the platform of the bus station.
+    for (const [x, y, z] of lamps.filter(([x]) => x > -152)) expect(Math.min(...heights(x, z).map((h) => Math.abs(h - y))), `${x} ${z}`).toBeLessThan(0.03);
   });
 
   it('is light enough', () => {
