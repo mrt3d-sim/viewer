@@ -215,13 +215,13 @@ const FLOOR_AIM = { 'platform:1': [-16, 0.05, -2.5], 'platform:2': [-65, 0.05, 2
 
 /**
  * A point of what is drawn for each target, not of its box: steps, cabinet tops, glass, floor. ESC-C1 and
- * STR-C1 (Entrance A, x −221) are behind the overview eye since layout v2: they are clicked from the Entrance A
+ * STR-C1 (Entrance A, x −154) are under the overview eye, out of its picture: they are clicked from the Entrance A
  * view instead (ENTRANCE_A_AIM).
  */
 const OVERVIEW_AIM = {
   ...FLOOR_AIM,
   'facility:ESC-C2': [63.22, 13.1, -30],
-  'facility:ESC-C3': [-97, 13.1, 21.46],
+  'facility:ESC-C3': [-77.8, 13.1, 21.46],
   'facility:ESC-C4': [-39.3, 13.1, 21],
   'facility:ESC-P1': [-31.16, 4.1, -1.4],
   'facility:ESC-P2': [-3.38, 4.1, -1.4],
@@ -242,8 +242,8 @@ const OVERVIEW_AIM = {
 
 /** Points along ESC-C1 and STR-C1 (both rising toward −X) seen from the Entrance A view. */
 const ENTRANCE_A_AIM: Record<'ESC-C1' | 'STR-C1', Vec3[]> = {
-  'ESC-C1': [-227, -224, -221, -218].map((x) => [x, 12, -21.06]),
-  'STR-C1': [-226.5, -223.5, -220.5, -217.5].map((x) => [x, 12, -23.26]),
+  'ESC-C1': [-159.8, -156.8, -153.8, -150.8].map((x) => [x, 12, -21.06]),
+  'STR-C1': [-159.3, -156.3, -153.3, -150.3].map((x) => [x, 12, -23.26]),
 };
 
 /** Steps that the empty half of a neighbour's box lies in front of. */

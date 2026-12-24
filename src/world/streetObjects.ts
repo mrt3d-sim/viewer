@@ -9,12 +9,10 @@ import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, roadLamp, shelter, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { placing, Solid, solidMaterial, type P3 } from './solid';
-import { CROSSING, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, thamrinSolids } from './thamrin';
+import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, thamrinSolids } from './thamrin';
 import { bush, palm, roundTree } from './trees';
 import type { Street } from './worldGeometry';
 
-/** Height of the ground of the entrances over that of the streets. */
-const ENTRANCE_Y = 0.8;
 const LAMP_COLOR = '#FFC37A';
 const LANTERN_COLOR = '#FFD9A6';
 const POOL_LIFT = 0.03;
@@ -58,9 +56,9 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
     glass.put(side.glass, [x, PAVEMENT_Y, z0], turn);
     glowing.push({ at: [x, PAVEMENT_Y + POOL_LIFT, z0], radius: 4.2, pool: true, color: LANTERN_COLOR, power: 0.45 });
   }
-  // Lights for people on both pavements and on the median, each looking over its half of the road; for cars behind the crossing.
-  for (const [out, z0, turn] of [[3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [-3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
-  for (const [out, z0, turn] of [[4.4, -19, 180], [-4.4, 18.2, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, PAVEMENT_Y, z0], turn);
+  // Lights for people on both pavements and on the median, each looking over its half of the road and clear of the way to Entrance A; for cars between the lanes and the cycle lane, behind the crossing.
+  for (const [out, z0, turn] of [[-3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
+  for (const [out, z0, turn] of [[6, -16.6, 180], [-6, 15.8, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
   await nextFrame();
   island(solid);
   return { solid, glass };
@@ -153,7 +151,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     () => instanced('lanterns', lantern().geometry(), material, lanterns.map(([x, y, z], i) => placing(x, y, z, i * 40))),
     () => instanced('trees', roundTree(light ? 110 : 340), material, stand(near, 0.8, 1.2)),
     () => instanced('trees-far', roundTree(light ? 80 : 150), material, stand(far, 0.8, 1.25), shade),
-    () => instanced('palms', palm(), material, stand(tuples(street.palms, 2), 0.85, 1.1)),
+    // Higher than the roof of the bus station.
+    () => instanced('palms', palm(), material, stand(tuples(street.palms, 2), 1.35, 1.6)),
     () => instanced('bushes', bush(light ? 16 : 36), material, planted.map(({ at: [x, y, z] }, i) => placing(x, y, z, i * 137, 0.85 + rand() * 0.35)), (i) => tints[i]!),
   ]) {
     await nextFrame();

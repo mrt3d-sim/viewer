@@ -1,15 +1,13 @@
 import { gzipSync } from 'node:zlib';
 import { Box2, ShapeUtils, Vector2, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { facilityRect, WELLS, type Rect } from '../scene/layout';
+import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import street from './street.json';
+import { groundAt, MEDIAN_Y, ROAD, thamrinFlats, WALKS } from './thamrin';
 import { blockGeometry, corners, flatGeometry } from './worldGeometry';
 
-const ROAD: Rect = { x: [-262, 150], z: [-10, 10] };
-const PAVEMENTS: Rect[] = [
-  { x: [-248, -195], z: [-32, -10] },
-  { x: [22, 76], z: [-52, -10] },
-];
+/** The street that is made in code, with its pavements. */
+const THAMRIN: Rect = { x: [...ROAD.x], z: [...WALKS] };
 const OPENINGS: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
 
 const inside = (p: Vector2, ring: Vector2[]): boolean =>
@@ -48,13 +46,13 @@ function facing(geometry: BufferGeometry): number[] {
 }
 
 describe('street.json', () => {
-  const flat = (['paving', 'road', 'green', 'water'] as const).flatMap((k) => street[k].map((rings) => rings.map(corners)));
+  const flat = (['paving', 'road', 'busway', 'green', 'water'] as const).flatMap((k) => street[k].map((rings) => rings.map(corners)));
   const blocks = street.blocks.map(([, ...ring]) => [corners(ring)]);
 
   it('is small and holds shapes and heights only, so no name', () => {
     const text = JSON.stringify(street);
     expect(gzipSync(text).length).toBeLessThan(15_000);
-    const keys = ['blocks', 'green', 'lamps', 'lanterns', 'palms', 'paving', 'road', 'trees', 'water', 'zebra'];
+    const keys = ['blocks', 'busway', 'green', 'lamps', 'lanterns', 'palms', 'paving', 'road', 'trees', 'water', 'zebra'];
     expect(Object.keys(street).sort()).toEqual(keys);
     expect(text.replace(new RegExp(`"(${keys.join('|')})"`, 'g'), '')).toMatch(/^[\d,:[\]{}-]+$/);
   });
@@ -67,32 +65,47 @@ describe('street.json', () => {
     }
   });
 
-  it('lays nothing over the modelled road, its pavements, or a stair, escalator or lift', () => {
-    expect(covered([ROAD, ...PAVEMENTS, ...OPENINGS], flat)).toBeNull();
-    expect(covered([ROAD, ...PAVEMENTS, ...OPENINGS], blocks)).toBeNull();
+  it('lays nothing over the street that is made in code, or over a stair, escalator or lift', () => {
+    expect(covered([THAMRIN, ...OPENINGS], flat)).toBeNull();
+    expect(covered([THAMRIN, ...OPENINGS], blocks)).toBeNull();
   });
 
   it('has crossings that lie on a road from side to side', () => {
     const roads = street.road.map((rings) => rings.map(corners));
-    expect(street.zebra.length / 4).toBe(5);
-    // The crossing by Entrance A: its lights, stop lines and the gap in the median stand where the code says, not where the map does.
-    expect(street.zebra.slice(0, 3)).toEqual([-1890, 0, 90]);
+    expect(street.zebra.length / 4).toBe(4);
     for (let i = 0; i < street.zebra.length; i += 4) {
       const [x, z, turn, length] = [street.zebra[i]! / 10, street.zebra[i + 1]! / 10, (street.zebra[i + 2]! * Math.PI) / 180, street.zebra[i + 3]! / 10];
       for (const along of [-0.4, 0, 0.4]) {
         const p = new Vector2(x + Math.cos(turn) * length * along, -(z + Math.sin(turn) * length * along));
-        const modelled = p.x > ROAD.x[0] && p.x < ROAD.x[1] && Math.abs(p.y) < ROAD.z[1];
-        expect(modelled || roads.some(([outline, ...holes]) => inside(p, outline!) && !holes.some((h) => inside(p, h))), `${p.x} ${-p.y}`).toBe(true);
+        expect(roads.some(([outline, ...holes]) => inside(p, outline!) && !holes.some((h) => inside(p, h))), `${p.x} ${-p.y}`).toBe(true);
       }
     }
   });
 });
 
 describe('the shapes of the streets', () => {
-  it('lie flat and face up, the paint of the crossing by Entrance A on the higher road of the station model', () => {
+  it('lie flat and face up, those of the map on the ground', () => {
     const geometry = flatGeometry(street);
-    expect(new Set(Array.from({ length: geometry.attributes.position!.count }, (_, i) => geometry.attributes.position!.getY(i)))).toEqual(new Set([0, Math.fround(0.2)]));
+    const { position } = geometry.attributes;
+    for (let i = 0; i < position!.count; i++) {
+      if (inRect(THAMRIN, position!.getX(i), position!.getZ(i))) expect(position!.getY(i)).toBeLessThanOrEqual(MEDIAN_Y);
+      else if (position!.getX(i) < -330 || position!.getX(i) > ROAD.x[1]) expect(position!.getY(i)).toBe(0);
+    }
     expect(Math.min(...facing(geometry))).toBeGreaterThanOrEqual(0);
+  });
+
+  it('cover the street made in code from edge to edge at its heights, and leave the stairs and lifts open', () => {
+    const flats = thamrinFlats().map(({ rings, y }) => ({ rings, y, box: new Box2().setFromPoints(rings[0]!) }));
+    const wrong: string[] = [];
+    for (let x = ROAD.x[0] + 0.7; x < ROAD.x[1]; x += 2.3) {
+      for (let z = WALKS[0] + 0.23; z < WALKS[1]; z += 0.61) {
+        const p = new Vector2(x, -z);
+        const over = flats.filter(({ rings: [outline, ...holes], box }) => box.containsPoint(p) && inside(p, outline!) && !holes.some((h) => inside(p, h))).map(({ y }) => y(x));
+        const right = OPENINGS.some((r) => inRect(r, x, z)) ? over.length === 0 : Math.abs(Math.max(...over) - groundAt(x, z)) < 0.02;
+        if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${over.join(' ')}`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('are blocks that face outwards, closed on top, fainter with the haze', () => {

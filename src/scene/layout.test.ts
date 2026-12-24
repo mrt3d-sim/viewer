@@ -38,12 +38,12 @@ describe('layout', () => {
 
   it('has the public concourse and the six entrance passages', () => {
     expect(CONCOURSE_PUBLIC).toEqual([
-      { x: [-207.52, -69.0], z: [-9.7, -2.5] },
-      { x: [-207.52, -192.32], z: [-2.5, -1.25] },
+      { x: [-140.32, -69.0], z: [-9.7, -2.5] },
+      { x: [-140.32, -125.12], z: [-2.5, -1.25] },
       { x: [-69.0, 68.96], z: [-9.7, 9.7] },
     ]);
     expect(Object.keys(PASSAGES)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
-    expect(PASSAGES.A[1]).toEqual({ x: [-236, -207.52], z: [-24.86, -19.86] });
+    expect(PASSAGES.A[1]).toEqual({ x: [-168.8, -140.32], z: [-24.86, -19.86] });
     expect(PASSAGES.B).toHaveLength(5);
   });
 
@@ -80,7 +80,7 @@ describe('layout', () => {
 
   it('sizes hit boxes from the shell facility list, swapping X and Z when turned ±90°', () => {
     expect(FACILITY_BOXES['ESC-P1']).toEqual({ size: [17.5, 8, 1.6], centre: [-31.16, 4, -1.4] });
-    expect(FACILITY_BOXES['ESC-C1']).toEqual({ size: [21, 10, 1.6], centre: [-221, 13, -21.06] });
+    expect(FACILITY_BOXES['ESC-C1']).toEqual({ size: [21, 10, 1.6], centre: [-153.8, 13, -21.06] });
     expect(FACILITY_BOXES['ESC-C2']).toEqual({ size: [1.6, 10, 21], centre: [63.22, 13, -30] });
     expect(FACILITY_BOXES['STR-C2']).toEqual({ size: [2.4, 10, 21.6], centre: [33.64, 13, -30.8] });
     expect(FACILITY_BOXES['STR-P3']).toEqual({ size: [17.1, 8, 2.4], centre: [32.67, 4, 0] });
