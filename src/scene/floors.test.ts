@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SelectionTarget } from '../selection/selection';
-import { floorBeside, floorFor, floorsOf, getFloor, parseFloor, setFloor, storedFloor, storeFloor, type Floor } from './floors';
+import { floorBeside, floorFor, floorsOf, floorToOpen, getFloor, parseFloor, setFloor, storedFloor, storeFloor, type Floor } from './floors';
 
 const facility = (id: string): SelectionTarget => ({ kind: 'facility', id });
 const train: SelectionTarget = { kind: 'train', id: 'TS-01' };
@@ -68,6 +68,33 @@ describe('the floor of this session', () => {
     history.replaceState(null, '', '/?floor=platform&world=0');
     storeFloor('concourse');
     expect(location.search).toBe('?floor=concourse&world=0');
+  });
+
+  it.each([
+    ['', null, 'street'],
+    ['', 'concourse', 'concourse'],
+    ['?floor=platform', 'concourse', 'platform'],
+    ['?focus=GATE-1', 'platform', 'concourse'],
+    ['?focus=TS-03&floor=street', null, 'platform'],
+    ['?focus=XYZ-9&floor=platform', 'concourse', 'street'],
+    ['?focus=ESC-P9', 'concourse', 'street'],
+    ['?focus=%3Cimg%3E', 'concourse', 'concourse'],
+  ] as const)('the address %j with %j kept opens on %s', (address, kept, floor) => {
+    history.replaceState(null, '', `/${address}`);
+    if (kept) sessionStorage.setItem('floor', kept);
+    expect(floorToOpen()).toBe(floor);
+  });
+
+  it('a floor that is chosen ends the object in the address, and leaves real time or the moment of the recording', () => {
+    history.replaceState(null, '', '/?focus=ESC-P2&world=0');
+    storeFloor('concourse');
+    expect([location.search, floorToOpen()]).toEqual(['?world=0&replay=off&floor=concourse', 'concourse']);
+    history.replaceState(null, '', '/?focus=ESC-P2&replay=600');
+    storeFloor('street');
+    expect(location.search).toBe('?replay=600&floor=street');
+    history.replaceState(null, '', '/?focus=%3Cimg%3E');
+    storeFloor('platform');
+    expect(location.search, 'it was no object, so the recording could play').toBe('?floor=platform');
   });
 
   const blocked = (): never => {

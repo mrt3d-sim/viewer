@@ -1,5 +1,5 @@
 import type { Lang } from './i18n/I18nProvider';
-import { parseFloor, type Floor } from './scene/floors';
+import { parseFloor, parseFocus, type Floor } from './scene/floors';
 
 export interface AppConfig {
   apiBaseUrl: string;
@@ -48,12 +48,6 @@ function parseMockRate(search: string): number {
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
-/** Untrusted input: upper-case contract ids (ESC-P2, TS-11) pass, anything else is as if absent. */
-function parseFocus(search: string): string | null {
-  const raw = new URLSearchParams(search).get('focus') ?? '';
-  return /^[A-Z0-9-]{1,32}$/.test(raw) ? raw : null;
-}
-
 /** Anything but `off` and whole seconds is as if absent. */
 function parseReplay(search: string): AppConfig['replay'] {
   const raw = new URLSearchParams(search).get('replay') ?? '';
@@ -66,7 +60,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
   const capture = new URLSearchParams(search).get('capture') === '1';
   const mockMode = env['VITE_MOCK_MODE'] === 'true';
   // The capture orbit always starts from the overview (decision 75).
-  const focus = capture ? null : parseFocus(search);
+  const focus = capture ? null : parseFocus(new URLSearchParams(search).get('focus'));
   const world = new URLSearchParams(search).get('world') !== '0';
   return {
     apiBaseUrl,

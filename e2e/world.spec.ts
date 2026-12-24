@@ -114,6 +114,24 @@ test.describe('the Views menu, two rows longer with the streets', () => {
     expect(without).toBeGreaterThan((await page.locator('.header').boundingBox())!.height);
     expect(Math.abs((await top({})) - without)).toBeLessThan(4);
   });
+
+  // In English, where it is 48 px higher.
+  test('with the largest text all of it is between header and disclaimer', async ({ page }) => {
+    await page.context().addCookies([{ name: 'mrt3d_prefs', value: 'lang=en&text=larger', domain: 'localhost', path: '/' }]);
+    await open(page);
+    for (const [width, height] of [[1024, 640], [1280, 800], [1920, 1080]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.keyboard.press('v');
+      // For a frame after a new window height the toolbar still stands where it was.
+      const gap = () =>
+        page.locator('.views-menu').evaluate((menu) => {
+          const { top, bottom } = menu.getBoundingClientRect();
+          return Math.min(top - document.querySelector('.header')!.getBoundingClientRect().bottom, document.querySelector('.disclaimer-bar')!.getBoundingClientRect().top - bottom);
+        });
+      await expect.poll(gap, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press('Escape');
+    }
+  });
 });
 
 test.describe('a window where a popup would lie over the credit', () => {

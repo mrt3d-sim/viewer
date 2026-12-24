@@ -1074,6 +1074,22 @@ kbd {
   }
 }
 
+/* Larger text makes it higher than what is over its button: in the middle between header and disclaimer, wherever the floor switch has put the toolbar. */
+@media (width >= 600px) and (height >= 578px) and ((pointer: fine) or (height >= 683px)) {
+  :root[data-text] .menu-root:has(> .cam-views) {
+    position: static;
+  }
+
+  :root[data-text] .menu.views-menu {
+    top: calc(min(50%, 50dvh - var(--hud-top-h, 52px) - var(--floor-h, 0px) - 2 * var(--space-3)) + (var(--hud-top-h, 52px) - var(--disclaimer-h, 32px)) / 2);
+    bottom: auto;
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+    overflow-y: auto;
+    transform: translateY(-50%);
+    animation-name: none;
+  }
+}
+
 @keyframes menu-in-side {
   from {
     opacity: 0;

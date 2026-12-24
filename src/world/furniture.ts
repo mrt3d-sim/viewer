@@ -80,6 +80,8 @@ function bench(s: Solid, x: number, z: number, length: number): void {
 
 /** Round the middle of a shelter, over the pavement. */
 export const SHELTER_ROOF = { x: [-3.5, 3.5], y: [2.6, 2.86], z: [-0.95, 0.95] } as const;
+/** The board of its sign, on a post beside the roof. */
+export const SHELTER_SIGN = { x: [-4.45, -4.35], y: [2.3, 2.92], z: [0.22, 0.88] } as const;
 
 /** Of a side stop: a flat roof on posts at the back, a bench, a plain board. Its long side lies along x, the open one looks to +z. */
 export function shelter(): { solid: Solid; glass: Solid } {
