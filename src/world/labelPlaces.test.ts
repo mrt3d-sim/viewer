@@ -163,7 +163,7 @@ describe('the names of the buildings', () => {
       }
     }
     expect(wrong).toEqual([]);
-    expect(VIEWS.flatMap((v) => v.shown).length).toBeGreaterThan(1400);
+    expect(VIEWS.flatMap((v) => v.shown).length).toBeGreaterThan(3000);
   });
 
   it('name the bus station over its roof, never on a ceiling under it', () => {
