@@ -4,7 +4,7 @@ import { inRect } from '../scene/layout';
 import { SHOP_BOXES, STATION_BOXES } from './busStation';
 import { HOUSE_HULLS } from './entranceHouses';
 import { COLUMN, POND } from './fountain';
-import { SHELTER_ROOF, type Box } from './furniture';
+import { SHELTER_ROOF, SHELTER_SIGN, type Box } from './furniture';
 import { LANDMARKS, LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { PAVEMENT_Y, STOPS } from './thamrin';
@@ -45,7 +45,8 @@ const WALLS: readonly Prism[] = [...BUILDINGS, ...STATION_BOXES.map(rough)];
 /** Over these no name lies but their own, however far off they are: it would read as theirs. */
 const APART: readonly Pick<Prism, 'id' | 'box'>[] = [
   ...HOUSE_HULLS.map((box) => ({ box })),
-  ...STOPS.map(({ x, z }) => ({ box: SHELTER_ROOF.x.flatMap((a) => SHELTER_ROOF.y.flatMap((h) => SHELTER_ROOF.z.map((b): Point => [x + a, PAVEMENT_Y + h, z + b]))) })),
+  // The stop on the east side is turned round.
+  ...STOPS.flatMap(({ x, z }) => [SHELTER_ROOF, SHELTER_SIGN].map((part) => ({ box: part.x.flatMap((a) => part.y.flatMap((h) => part.z.map((b): Point => [x - Math.sign(z) * a, PAVEMENT_Y + h, z - Math.sign(z) * b]))) }))),
   pillar(COLUMN.r),
 ];
 

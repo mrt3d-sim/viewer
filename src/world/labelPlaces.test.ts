@@ -7,7 +7,7 @@ import { GROUND_Y } from '../scene/Ground';
 import { busStation } from './busStation';
 import { entranceHouses, HOUSE_HULLS } from './entranceHouses';
 import { COLUMN, island, POND } from './fountain';
-import { SHELTER_ROOF } from './furniture';
+import { SHELTER_ROOF, SHELTER_SIGN } from './furniture';
 import { NEAR_M } from './Labels';
 import { hidden, LABEL_PX, LABELS, placeLabels, type Place } from './labelPlaces';
 import { LANDMARK_PARTS, LANDMARKS, landmarkGeometry } from './landmarks';
@@ -26,7 +26,7 @@ const PHONE: [number, number] = [390, 844];
 const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 const BLOCK = 'a plain block';
 const HOUSE = 'the house of an entrance or a lift tower';
-const STOP = 'the roof of a side stop';
+const STOP = 'the roof or the sign of a side stop';
 /** What is drawn, each thing with the id of its name, in pieces of 40 triangles: a ray asks only those whose box it meets. */
 const DRAWN = (() => {
   const houses = entranceHouses();
@@ -39,7 +39,13 @@ const DRAWN = (() => {
     ...[houses.solid, houses.glass].map((s): [string, BufferGeometry] => [HOUSE, s.geometry()]),
     ...[station.solid, station.glass].map((s): [string, BufferGeometry] => ['bus-station', s.geometry()]),
     ['monument', pond.geometry()],
-    ...STOPS.map(({ x, z }): [string, BufferGeometry] => [STOP, new BoxGeometry(...([SHELTER_ROOF.x, SHELTER_ROOF.y, SHELTER_ROOF.z] as const).map(([from, to]) => to - from)).translate(x, PAVEMENT_Y + (SHELTER_ROOF.y[0] + SHELTER_ROOF.y[1]) / 2, z)]),
+    ...STOPS.flatMap(({ x, z }) =>
+      [SHELTER_ROOF, SHELTER_SIGN].map((part): [string, BufferGeometry] => {
+        const sides = [part.x, part.y, part.z] as const;
+        const [a, h, b] = sides.map(([from, to]) => (from + to) / 2) as Point;
+        return [STOP, new BoxGeometry(...sides.map(([from, to]) => to - from)).translate(x - Math.sign(z) * a, PAVEMENT_Y + h, z - Math.sign(z) * b)];
+      }),
+    ),
   ];
   return all.flatMap(([owner, { attributes, index }]) => {
     const corners = Array.from(index!.array, (i) => new Vector3().fromBufferAttribute(attributes['position']!, i));
@@ -106,6 +112,7 @@ const STANDS: [string, Point][] = [
     [`west pavement, x ${x}`, [x, GROUND_Y + PAVEMENT_Y + EYE_M, -22.5]],
     [`east pavement, x ${x}`, [x, GROUND_Y + PAVEMENT_Y + EYE_M, 22]],
   ]),
+  ...([[-192.5, 21.5], [-230.5, -21.3]] as const).map(([x, z]): [string, Point] => [`by the sign of a side stop, x ${x}`, [x, GROUND_Y + PAVEMENT_Y + EYE_M, z]]),
   ...every(-16, 16, 8).map((z): [string, Point] => [`crossing, z ${z}`, [CROSSING.x, GROUND_Y + ROAD.y + EYE_M, z]]),
   ...every(-280, -200, 20).map((x): [string, Point] => [`platform of the bus station, x ${x}`, [x, GROUND_Y + ROAD.y + 1.1 + EYE_M, -0.4]]),
   ...every(-300, -160, 10).map((x): [string, Point] => [`upper floor of the bus station, x ${x}`, [x, GROUND_Y + ROAD.y + 7.7 + EYE_M, -0.4]]),
