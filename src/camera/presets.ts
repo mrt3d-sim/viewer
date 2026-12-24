@@ -52,7 +52,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
   'ent-b': { eye: [31.4, 9.9, -18.3], target: [31, 11.2, -32] },
   // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
-  'ent-c': { eye: [-119, 9.8, 1.9], target: [-132.5, 11.8, 0.5] },
+  // Far enough in to be past the sign over the mouth of the link, which would show its blank back.
+  'ent-c': { eye: [-122.4, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
   // Entrance D strip, z 19.24…24.24 (5.0 m), from the way in to the foot of ESC-C3 (x −63.9).
   'ent-d': { eye: [-57.2, 10, 20.2], target: [-80.6, 9.3, 21.5] },
   // Between LFT-2's door (x −37.8) and the foot of STR-C3 and ESC-C4 (x −25.7).

@@ -122,6 +122,21 @@ describe('entrance B from inside', () => {
   });
 });
 
+describe('entrance C from inside', () => {
+  it.each([['a window of 16:10', 1440, 900], ['a wide window', 1920, 950], ['an upright phone', 390, 844]])('does not show the back of the sign in the mouth of its link, in %s', (_, width, height) => {
+    const { eye, target } = presetPose('ent-c', height > width);
+    const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
+    camera.position.set(...eye);
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+    // SIGN-entrance-C of ../assets/params/signage.yaml: 1.6 m wide, it faces the corridor, and its back is blank.
+    for (const x of [-125.36, -123.76]) {
+      const at = new Vector3(x, 11, -2.5).project(camera);
+      expect(at.z > 1 || Math.abs(at.x) > 1, `${x} at ${at.x}`).toBe(true);
+    }
+  });
+});
+
 describe('entrance B from the street', () => {
   /** Of the house, over its doors. */
   const { x, z, top } = BLOCK_B;
