@@ -2774,12 +2774,6 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-@keyframes popup-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
 .popup-header {
   display: flex;
   align-items: center;
@@ -3325,9 +3319,10 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* The attribute is there too when the system asks for it (public/head.js). */
-:root[data-motion='less'] :is(.popup-card, .toast) {
-  animation: popup-fade-in var(--dur-slow) linear;
+/* What a movement shows, standing still. The attribute is there too when the system asks for it (public/head.js). */
+:root[data-motion='less'] .panel-row[data-flash='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 :root[data-motion='less'] .popup-row dd[data-changed='true'] {
@@ -3394,6 +3389,10 @@ html[data-tour='6'] .cam-views {
   min-height: 36px;
 }
 
+:root[data-text] .tour-buttons > .btn-small {
+  min-height: var(--target-min);
+}
+
 :root[data-text] .world-credit a {
   padding: var(--space-1);
 }
@@ -3408,6 +3407,41 @@ html[data-tour='6'] .cam-views {
 @media (width < 720px) {
   :root[data-text] .station-chip {
     display: none;
+  }
+}
+
+@media (pointer: coarse), (width < 600px) {
+  .help-actions > .btn-small,
+  .shortcut-head > .sheet-close {
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+  }
+}
+
+/* Five tools and a long mode label ("Rekaman jam sibuk") in 600 px, a laptop at 200 %: closer together, and a second row before anything leaves the window. */
+@media (600px <= width < 760px) {
+  .header {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+  }
+
+  .header:has([data-mode='peak']) .station-chip,
+  .header .mode-chip > svg {
+    display: none;
+  }
+
+  .header-tools {
+    gap: var(--space-1);
+  }
+
+  .header .mode-chip {
+    padding-inline: var(--space-2);
+  }
+
+  .header .mode-label {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
   }
 }
 

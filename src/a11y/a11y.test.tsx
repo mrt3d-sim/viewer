@@ -150,8 +150,10 @@ describe('accessibility panel', () => {
     await user.click(announce);
     expect(announce).not.toBeChecked();
     expect(document.cookie).toBe('mrt3d_prefs=text=larger&announce=off');
+    expect(panel.getByRole('status')).toHaveTextContent(id['a11y.saved']);
     await user.click(panel.getByRole('button', { name: id['a11y.reset'] }));
     expect(document.cookie).toBe('mrt3d_prefs=');
+    expect(panel.getByRole('status')).toHaveTextContent(id['a11y.resetDone']);
     expect(sizes.getByRole('radio', { name: 'Normal' })).toBeChecked();
     expect(announce).toBeChecked();
     expect(panel.getByRole('link', { name: id['a11y.more'] })).toHaveAttribute('href', 'http://web/aksesibilitas/?theme=dark&lang=id');

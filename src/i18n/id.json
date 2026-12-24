@@ -106,6 +106,8 @@
   "a11y.announce": "Umumkan kereta dan gangguan",
   "a11y.system": "Mengikuti pengaturan perangkat",
   "a11y.reset": "Kembalikan semua",
+  "a11y.resetDone": "Semua pilihan kembali seperti semula.",
+  "a11y.saved": "Pilihan disimpan di perangkat ini.",
   "a11y.more": "Tentang aksesibilitas",
   "text.title": "Stasiun {station} dalam teks",
   "text.now": "Pukul {time} WIB. {day}. {mode}.",

@@ -49,6 +49,7 @@ export function A11yMenu({ config }: { config: AppConfig }) {
   const contrast = useMedia('(prefers-contrast: more)');
   const motion = useMedia('(prefers-reduced-motion: reduce)');
   const [open, setOpen] = useState(false);
+  const [reset, setReset] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -73,7 +74,7 @@ export function A11yMenu({ config }: { config: AppConfig }) {
         </span>
       </button>
       {open ? (
-        <div className="menu a11y-menu" role="dialog" id={id} aria-labelledby={`${id}-title`}>
+        <div className="menu a11y-menu" role="dialog" id={id} aria-labelledby={`${id}-title`} onClickCapture={() => setReset(false)}>
           <div className="shortcut-head">
             <h2 id={`${id}-title`} className="mode-explainer-title">
               {t('a11y.title')}
@@ -106,11 +107,21 @@ export function A11yMenu({ config }: { config: AppConfig }) {
           <Switch name="view" value="text" label="a11y.view" />
           <Switch name="announce" value="off" label="a11y.announce" on />
           <div className="help-actions">
-            <button type="button" className="btn-small" onClick={resetChoices}>
+            <button
+              type="button"
+              className="btn-small"
+              onClick={() => {
+                resetChoices();
+                setReset(true);
+              }}
+            >
               {t('a11y.reset')}
             </button>
             <a href={appUrl(config.webUrl + (lang === 'id' ? '/aksesibilitas/' : '/en/accessibility/'), theme, lang)}>{t('a11y.more')}</a>
           </div>
+          <p className="menu-hint" role="status">
+            {t(reset ? 'a11y.resetDone' : 'a11y.saved')}
+          </p>
         </div>
       ) : null}
     </div>
