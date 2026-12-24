@@ -50,7 +50,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
   'ent-a': { eye: [-132.8, 9.6, -21], target: [-153.8, 12, -22] },
   'ent-b': { eye: [57, 9.6, -12], target: [63.22, 12, -30] },
-  // Street stair of Entrance C: from the link, its foot at x −123.8, z 0.55; it rises south in an enclosed shaft.
+  // Entrance C: from the link through the flat way (z −0.65…1.75) to the foot of its stair at x −131; it rises south in an enclosed shaft.
   'ent-c': { eye: [-116.6, 9.8, 1.4], target: [-130, 11.9, 0.5] },
   // Entrance D strip, z 19.24…24.24 (5.0 m): between LFT-2's shaft (x −60.24) and ESC-C3's foot.
   'ent-d': { eye: [-60.6, 10, 20.2], target: [-84, 9.3, 21.5] },

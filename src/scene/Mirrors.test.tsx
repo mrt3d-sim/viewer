@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react';
 import { CubeCamera, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Texture, WebGLCubeRenderTarget } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { setShellView } from './cutaway';
+import { drawnOn, setShellView } from './cutaway';
 import { mirrorCapture, Mirrors } from './Mirrors';
 import { OnFloor } from './OnFloor';
 import { mountScene } from './testRoot';
@@ -35,9 +35,9 @@ describe('mirrorCapture', () => {
 });
 
 describe('Mirrors', () => {
+  const shellWithMirrors = () => new Group().add(Object.assign(new Mesh(new PlaneGeometry(), new MeshStandardMaterial()), { name: 'SHELL-mirrors' }));
+
   it('sees the platform once, also while the camera is on the street, where the platform is not drawn', async () => {
-    const shell = new Group();
-    shell.add(Object.assign(new Mesh(new PlaneGeometry(), new MeshStandardMaterial()), { name: 'SHELL-mirrors' }));
     const bench = new Group();
     const seen: boolean[] = [];
     const look = vi.spyOn(CubeCamera.prototype, 'update').mockImplementation(() => void seen.push(bench.parent!.visible));
@@ -47,7 +47,7 @@ describe('Mirrors', () => {
         <OnFloor floors={['platform']}>
           <primitive object={bench} />
         </OnFloor>
-        <Mirrors shell={shell} whole />
+        <Mirrors shell={shellWithMirrors()} whole />
       </>,
       [0, 20, 0],
       [10, 20, 0],
@@ -60,6 +60,16 @@ describe('Mirrors', () => {
     expect(drawn).toEqual([false, true, false, false]);
     root.unmount();
     look.mockRestore();
+    setShellView('solid');
+  });
+
+  it('unmounted before its picture, it leaves the street without the platform', async () => {
+    setShellView('street');
+    const root = await mountScene(<Mirrors shell={shellWithMirrors()} whole />, [0, 20, 0], [10, 20, 0]);
+    act(() => root.state.advance(1));
+    expect(drawnOn(['platform']), 'asked for').toBe(true);
+    root.unmount();
+    expect(drawnOn(['platform'])).toBe(false);
     setShellView('solid');
   });
 });

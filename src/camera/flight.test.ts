@@ -100,7 +100,7 @@ describe('streetAt', () => {
     ['the start of the walk up to it', approach(a), true],
     ['its start on an upright phone', approach(presetPose('street-a', true)), true],
     ['entrance B street view', PRESETS['street-b'], true],
-    ['entrance C, in the middle of the road', { eye: [-158, 19.4, 0], target: [-146.8, 18.6, 0.5] }, true],
+    ['entrance C, in the middle of the road', { eye: [-165.2, 19.4, 0], target: [-154, 18.6, 0.5] }, true],
     ['the same on an upright phone', presetPose('street-b', true), true],
     ['overview', overview, false],
     ['fly-in start', FLY_IN_START, false],
