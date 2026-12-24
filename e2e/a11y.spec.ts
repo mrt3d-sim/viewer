@@ -173,7 +173,13 @@ test('text only: the station in words, without a file of the 3D view and without
   expect(await drawn()).toBe(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.locator('.text-view .btn-small').evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.textContent)), 'touch targets').toEqual([]);
+  await page.locator('.header-toggle').click();
+  await page.getByRole('button', { name: id['a11y.title']!, exact: true }).click();
+  const inPanel = page.getByRole('dialog', { name: id['a11y.title']! }).getByRole('button');
+  await expect(inPanel, 'to close it, and to take all back').toHaveCount(2);
+  const small = (all: Element[]) =>
+    all.filter((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 44).map((el) => el.ariaLabel ?? el.textContent);
+  expect(await page.locator('.text-view .btn-small').or(inPanel).evaluateAll(small), 'touch targets').toEqual([]);
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.getByRole('button', { name: id['text.show3d']! }).click();

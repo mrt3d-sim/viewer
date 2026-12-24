@@ -1,12 +1,12 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose, resetChoices } from '../a11y/choices';
-import { readConfig } from '../config';
+import { readConfig, type AppConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
 import id from '../i18n/id.json';
-import { setFloor } from '../scene/floors';
+import { setFloor, storedFloor } from '../scene/floors';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
 import { createStationStore } from '../state/store';
@@ -46,6 +46,15 @@ function mount(over: Partial<Snapshot> | null, element = <StationText config={co
     </I18nProvider>,
   );
   return store;
+}
+function mountTextView(over: Partial<Snapshot> | null, of: AppConfig = config) {
+  const none = () => undefined;
+  return mount(
+    over,
+    <SelectionProvider store={createSelectionStore()}>
+      <TextView config={of} source={{ retry: none, opened: none, seeLive: none, seePeak: none, toArrival: none }} />
+    </SelectionProvider>,
+  );
 }
 /** The list or line under a heading. */
 const under = (name: string) => {
@@ -110,15 +119,17 @@ describe('the 3D view in words', () => {
     expect(words({ scene: false })).toMatch(/^Stasiun Bundaran HI dalam teks ?Pukul 07\.06 WIB\. Hari kerja\. Rekaman\. *Kereta sekarang/);
   });
 
+  it('the text view goes to the floor that is chosen and keeps it for this tab', () => {
+    mountTextView(DAY);
+    fireEvent.click(screen.getByRole('button', { name: 'Concourse' }));
+    expect(screen.getByRole('button', { name: 'Concourse', pressed: true })).toBeInTheDocument();
+    expect(document.getElementById('station-summary')).toHaveTextContent('Lantai yang terlihat: Concourse.');
+    expect(storedFloor()).toBe('concourse');
+    sessionStorage.clear();
+  });
+
   it('the text view says that the connection is lost, also to a screen reader', () => {
-    const none = () => undefined;
-    const live = readConfig({ VITE_MOCK_MODE: 'false', VITE_WS_URL: 'ws://x' }, '?floor=street');
-    const store = mount(
-      null,
-      <SelectionProvider store={createSelectionStore()}>
-        <TextView config={live} source={{ retry: none, opened: none, seeLive: none, seePeak: none, toArrival: none }} />
-      </SelectionProvider>,
-    );
+    const store = mountTextView(null, readConfig({ VITE_MOCK_MODE: 'false', VITE_WS_URL: 'ws://x' }, '?floor=street'));
     act(() => store.setConnection('disconnected'));
     expect(document.getElementById('station-summary')).toHaveTextContent('Terputus · mencoba lagi. Lantai yang terlihat: Peron.');
     const told = () => screen.getAllByRole('status').map((el) => el.textContent).join(' ');
@@ -179,10 +190,12 @@ describe('announcements', () => {
     hidden.mockRestore();
   });
 
-  it('are not there when they are switched off', async () => {
+  it('are not there when they are switched off, and nothing goes on listening', async () => {
     mount(DAY, <Announcer config={config} />);
     expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(1);
     await act(async () => choose('announce', 'off'));
     expect(screen.queryByRole('status')).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

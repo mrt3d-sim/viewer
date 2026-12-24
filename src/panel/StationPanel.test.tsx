@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { choose } from '../a11y/choices';
 import type { AppConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -54,6 +55,18 @@ describe('StationPanel', () => {
     const row = document.querySelector<HTMLElement>('[data-target="facility:LFT-1"]')!;
     expect(row.getAttribute('aria-pressed')).toBe('true');
     expect(row.dataset['flash']).toBe('true');
+  });
+
+  it.each([
+    ['', 'smooth'],
+    ['less', 'auto'],
+  ])('motion "%s": its row comes into view with behavior "%s"', (motion, behavior) => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    choose('motion', motion);
+    const selection = mount();
+    act(() => selection.dispatch({ type: 'open', target: { kind: 'facility', id: 'LFT-1' } }));
+    choose('motion', '');
+    expect(scrolled.mock.calls).toEqual([[{ block: 'nearest', behavior }]]);
   });
 
   it('only faults get a tinted chip; in service is quiet text', () => {
