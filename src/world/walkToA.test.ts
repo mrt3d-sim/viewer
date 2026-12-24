@@ -45,6 +45,7 @@ function walk(house: Rect, from: Vector2, standing: Rect[]): { way: Vector2[]; m
 const pairs = (flat: readonly number[], size: number): Rect[] =>
   Array.from({ length: flat.length / size }, (_, i) => grow({ x: [flat[i * size]! / 10, flat[i * size]! / 10], z: [flat[i * size + 1]! / 10, flat[i * size + 1]! / 10] }, 0.2));
 
+/** Before batch A7.2: 52.1 m and three turns, round the house and back. Now, with the road at its true width: 19.0 m and one turn. */
 describe('the walk from the crossing to Entrance A', () => {
   const [x, z, , length] = street.zebra as unknown as [number, number, number, number];
   const kerb = new Vector2(x / 10, (z - length / 2) / 10);
