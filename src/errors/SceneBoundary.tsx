@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { choose } from '../a11y/choices';
-import { useI18n } from '../i18n/I18nProvider';
 import { ErrorBoundary } from './ErrorBoundary';
-import { ErrorPanel } from './ErrorPanel';
+import { AsText, ErrorPanel } from './ErrorPanel';
 import { logError } from './logError';
 
 interface Props {
@@ -16,7 +14,6 @@ interface Props {
  * localized message while the HUD, disclaimer, toasts and popups, all siblings, stay mounted.
  */
 export function SceneBoundary({ children, onFail }: Props) {
-  const { t } = useI18n();
   const slot = useRef<HTMLDivElement>(null);
   const onFailRef = useRef(onFail);
   const [lost, setLost] = useState(false);
@@ -45,9 +42,7 @@ export function SceneBoundary({ children, onFail }: Props) {
   const fallback = (
     <div className="scene-fallback">
       <ErrorPanel titleKey="error.scene.title" bodyKey="error.scene.body">
-        <button type="button" className="btn-small error-panel-text" onClick={() => choose('view', 'text')}>
-          {t('error.scene.text')}
-        </button>
+        <AsText />
       </ErrorPanel>
     </div>
   );
