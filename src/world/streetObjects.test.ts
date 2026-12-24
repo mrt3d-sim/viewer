@@ -1,4 +1,4 @@
-import { InstancedMesh, Matrix4, Mesh, Raycaster, ShaderLib, Vector3, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { InstancedMesh, Matrix4, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector3, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { rotatePose } from '../camera/nudge';
@@ -6,7 +6,8 @@ import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { cinemaPose, MOVE_S } from '../cinema/shot';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y } from '../scene/Ground';
-import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
+import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
+import { SHADOW_EXTENT, SUN_CENTRES, SUN_DISTANCE } from '../scene/Lighting';
 import { minuteOf, setPictureMinute, skyAt } from '../scene/timeOfDay';
 import { POND } from './fountain';
 import { LANDMARK_PARTS } from './landmarks';
@@ -41,6 +42,7 @@ const blocks = [
 ];
 type Block = (typeof blocks)[number];
 const within = ([x, y, z]: readonly [number, number, number], { from, top, ring }: Block): boolean => y > from && y < top && inside(x, z, ring);
+const OPENINGS: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
 /** The views that show the streets. */
 const STREET_VIEWS = ['street-a', 'street-b', 'roundabout', 'floor-street'] as const;
 
@@ -77,11 +79,37 @@ describe('what stands in the streets', () => {
     expect(Math.max(...hits.map((h) => h.point.y))).toBeCloseTo(height);
   });
 
+  it('at no hour does the sun get into the passages of the station but through their stairwells and lifts', () => {
+    const map = new OrthographicCamera(-SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, 1, 2 * SUN_DISTANCE);
+    const drawn = (p: Vector3): boolean => p.clone().project(map).toArray().every((v) => Math.abs(v) < 1);
+    expect(mesh('cover').castShadow).toBe(true);
+    const level = mesh('cover').geometry.attributes['position']!.getY(0);
+    const lit: string[] = [];
+    for (const { x: [x0, x1], z: [z0, z1] } of Object.values(PASSAGES).flat()) {
+      for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) for (const up of [0.1, 3]) {
+        const from = new Vector3(x, CONCOURSE_Y - GROUND_Y + up, z);
+        const centre = SUN_CENTRES.map(([cx, cy, cz]) => new Vector3(cx, cy - GROUND_Y, cz)).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))[0]!;
+        for (let minute = 0; minute < 1440; minute += 5) {
+          const way = new Vector3(...skyAt(minute).sunDir);
+          map.position.copy(way).multiplyScalar(SUN_DISTANCE).add(centre);
+          map.lookAt(centre);
+          map.updateMatrixWorld();
+          const hits: Intersection[] = [];
+          Mesh.prototype.raycast.call(mesh('cover'), new Raycaster(from, way), hits);
+          const above = from.clone().addScaledVector(way, (level - from.y) / way.y);
+          const dark = drawn(from) && hits.some(({ point }) => drawn(point));
+          if (!dark && !OPENINGS.some((r) => inRect(r, above.x, above.z))) lit.push(`${x.toFixed(1)} ${z.toFixed(1)}, ${up} m up, minute ${minute}`);
+        }
+      }
+    }
+    expect(lit).toEqual([]);
+  });
+
   it('stays light enough for a phone', async () => {
     const phone = await createStreetObjects(street, true);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
-    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(11);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(12);
     expect(drawn(phone.group)).toBeLessThan(170_000);
     expect(drawn(objects.group)).toBeLessThan(260_000);
     expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);
@@ -90,14 +118,13 @@ describe('what stands in the streets', () => {
 
   it('nothing stands on a road, in a block, in a stairwell or among the people at the entrance', () => {
     const roads = [...street.road, ...street.busway].map((rings) => rings.map(corners));
-    const openings: Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
     for (const name of STANDING) {
       for (const { x, z } of places(name)) {
         const at = `${name} ${x.toFixed(1)} ${z.toFixed(1)}`;
         expect(x > ROAD.x[0] && x < ROAD.x[1] && z > kerbAt(-1, x) - 0.3 && z < kerbAt(1, x) + 0.3, at).toBe(false);
         expect(roads.some(([outline, ...holes]) => inside(x, z, outline!) && !holes.some((h) => inside(x, z, h))), at).toBe(false);
         expect(blocks.some(({ ring }) => inside(x, z, ring)), at).toBe(false);
-        expect(openings.some((r) => inRect(r, x, z)), at).toBe(false);
+        expect(OPENINGS.some((r) => inRect(r, x, z)), at).toBe(false);
         for (const { position } of ENTRANCE_PEOPLE) expect(Math.hypot(position[0] - x, position[2] - z), at).toBeGreaterThan(1);
       }
     }
