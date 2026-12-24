@@ -210,7 +210,8 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
               offsetX={config.capture ? 0 : shift.x}
               offsetY={config.capture ? 0 : shift.y}
             />
-            <PopupTracker />
+            {/* It looks up only once what the popups keep clear of, and the floor switch is part of that. */}
+            {ready ? <PopupTracker /> : null}
             {settings.world && !loading ? (
               <Suspense fallback={null}>
                 <World light={phone} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
@@ -243,7 +244,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
         command={command}
         pose={pose}
         onPreset={onPreset}
-        onFloor={sceneFailed ? undefined : onFloor}
+        onFloor={ready && !sceneFailed ? onFloor : undefined}
         onFly={onFly}
         onDock={onDock}
         onRetry={retry}

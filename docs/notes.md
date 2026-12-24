@@ -76,6 +76,8 @@ with faint floors, as before.
   the street: the ground and the canopy cover it there.
 - A click on the floor in view goes back to its view. Page Up / Page Down go one floor up or down where nothing scrolls; the arrows work
   on the switch, which is a radio group.
+- The switch comes when the scene is ready, just before the loading screen fades: until then the camera goes through every floor to warm it up,
+  which nobody needs to hear, and Page Up would count from there. `PopupTracker` waits with it, because it looks the switch up once.
 - The cut is one clipping plane for the whole renderer, there from the first frame (`cutPlane` in `src/scene/cutaway.ts`), of which only
   the height changes: y 12.3 on the concourse, 4.9 on the platform, 1000 for no cut. More or fewer planes would compile
   every shader again at the first switch. The stairs are hollow, so a dark face closes them at the cut (`sectionOf`).
