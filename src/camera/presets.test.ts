@@ -120,6 +120,20 @@ describe('entrance B from inside', () => {
       expect(at.y, `${x}`).toBeGreaterThan(height > width ? -0.33 : -0.6);
     }
   });
+
+  // SIGN-lift-2 of ../assets/params/signage.yaml faces +Z. Seen straight on, its glossy face mirrors a lamp of the environment and turns grey.
+  it.each([[false], [true]])('sees the sign over the lift from the side, portrait %s', (portrait) => {
+    const { eye } = presetPose('ent-b', portrait);
+    expect(new Vector3(...eye).sub(new Vector3(30.4, 11, -25.6)).angleTo(new Vector3(0, 0, 1))).toBeGreaterThan(Math.PI / 4);
+  });
+});
+
+describe('entrance F from inside', () => {
+  it.each([[false], [true]])('looks straight up the middle of the stair, portrait %s', (portrait) => {
+    const { z } = PASSAGES.F[1]!;
+    const { eye, target } = presetPose('ent-f', portrait);
+    expect([eye[2], target[2]]).toEqual([expect.closeTo((z[0] + z[1]) / 2, 1), expect.closeTo((z[0] + z[1]) / 2, 1)]);
+  });
 });
 
 describe('entrance C from inside', () => {
