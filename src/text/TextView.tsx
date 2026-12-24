@@ -10,16 +10,20 @@ import { useI18n } from '../i18n/I18nProvider';
 import { FLOORS, setFloor, storedFloor, storeFloor, useFloor } from '../scene/floors';
 import type { SourceControls } from '../source/useDataSource';
 import { Announcer } from './Announcer';
-import { StationText } from './StationText';
+import { StationText, TITLE_ID } from './StationText';
 
 const noPose = () => null;
 
 /** "Tampilan 3D sebagai teks" (VIEW-24): the station in words instead of the 3D view, of which nothing is started. */
-export function TextView({ config, source }: { config: AppConfig; source: SourceControls }) {
+export function TextView({ config, source, instead }: { config: AppConfig; source: SourceControls; /** The 3D view was there until now. */ instead: boolean }) {
   const { t } = useI18n();
   const floor = useFloor();
   const { retry, opened, seeLive, seePeak } = source;
   useEffect(opened, [opened]);
+  // The switch that was pressed has gone with the 3D view.
+  useEffect(() => {
+    if (instead) document.getElementById(TITLE_ID)?.focus();
+  }, [instead]);
   useEffect(() => {
     const first = config.floor ?? storedFloor();
     if (first) setFloor(first);

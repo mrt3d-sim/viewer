@@ -134,8 +134,12 @@ test('the panel: every choice works at once, stays after a reload, and all go ba
   await button.click();
   await panel.getByRole('button', { name: id['a11y.reset']! }).click();
   await expect(root).toHaveCSS('font-size', '16px');
-  await page.keyboard.press('Escape');
   await expect(page.locator('.announcer')).toHaveCount(1);
+  // The panel goes with the 3D view, so the focus moves to what came instead.
+  await panel.getByRole('switch', { name: id['a11y.view']! }).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.locator('canvas')).toHaveCount(0);
 });
 
 test('text only: the station in words, without a file of the 3D view and without WebGL, until it is asked for', async ({ page }) => {

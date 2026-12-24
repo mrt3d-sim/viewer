@@ -74,7 +74,7 @@ function Shell() {
   useEffect(() => {
     if (leave) location.reload();
   }, [leave]);
-  return files && !inWords ? <SceneShell files={files} source={source} /> : <TextView config={config} source={source} />;
+  return files && !inWords ? <SceneShell files={files} source={source} /> : <TextView config={config} source={source} instead={files !== null} />;
 }
 
 function SceneShell({ files, source }: { files: StationFiles; source: SourceControls }) {

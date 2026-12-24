@@ -15,6 +15,7 @@ import { loadWord, phaseOf, viewName } from './words';
 
 /** Names what the 3D view shows; StationCanvas points at it. */
 export const SUMMARY_ID = 'station-summary';
+export const TITLE_ID = 'station-text-title';
 /** Calm enough to read along: no update more often than this. */
 const TEXT_MS = 1000;
 
@@ -42,8 +43,10 @@ export function StationText({ config, view = null, children }: { config: AppConf
   const camera = viewName(view);
   const down = s?.facilities.filter((f) => f.status === 'out_of_service') ?? [];
   return (
-    <section aria-labelledby="station-text-title">
-      <h1 id="station-text-title">{t('text.title', { station: t('station.bhi') })}</h1>
+    <section aria-labelledby={TITLE_ID}>
+      <h1 id={TITLE_ID} tabIndex={-1}>
+        {t('text.title', { station: t('station.bhi') })}
+      </h1>
       <p id={SUMMARY_ID}>
         {s ? t('text.now', { time: formatHm(s.sim_time, lang), day: t(`daytype.${s.clock.day_type}`), mode }) : t('panel.loading')}{' '}
         {t('text.floor', { floor: t(`floor.${floor}`) })} {camera ? t('text.view', { view: resolveMsg(t, camera) }) : null}
