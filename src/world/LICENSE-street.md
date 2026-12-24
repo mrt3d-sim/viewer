@@ -1,14 +1,14 @@
-# street.json: licence, source and how to make it again
+# street.json and landmarks.json: licence, source and how to make them again
 
-- **© OpenStreetMap contributors.** `street.json` is a derived database under the
+- **© OpenStreetMap contributors.** `street.json` and `landmarks.json` are derived databases under the
   [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/), not under the licences of the rest of this
   repository. Credit: <https://www.openstreetmap.org/copyright>. The page shows it wherever the data shows.
 - Taken on 2026-12-22 from the OpenStreetMap API 0.6 (address written down afterwards, from the bounds in the answer):
   `https://api.openstreetmap.org/api/0.6/map.json?bbox=106.821,-6.197,106.8252,-6.1885`
 - What stands in the streets (trees, crossings, stops) was taken on 2026-12-23 from
   `https://api.openstreetmap.org/api/0.6/map.json?bbox=106.8195,-6.1985,106.8265,-6.1880`
-- There are no names, brands, addresses or map ids in the file, only shapes, heights and places. The monument, statues and
-  columns are left out on purpose.
+- There are no names, brands, addresses or map ids in `street.json`, only shapes, heights and places. The monument, statues and
+  columns are left out of it on purpose (decision 603). The named buildings stand in `landmarks.json`, see below.
 
 ## What is in it
 
@@ -52,7 +52,24 @@ with the way the arm points, in degrees from north towards east; `zebra` with th
 | Jets, hedges, flowers, kerbs, paint | `assumption` |
 
 The things themselves are made in code (`furniture.ts`, `trees.ts`, `fountain.ts`): plain forms of no maker and no operator, with no name, logo or colours of one.
-In the middle of the pond lies a low round step in two levels. Only the highest jets of water rise from it: no column and no figure, because the monument is a work of art.
+In the middle of the pond stands a plain round column on a low step, 24 m high (`assumption`), with no figure and no ornament: it marks the place of the
+monument, which is a work of art and is not copied (decision 603).
 
-`worldGeometry.test.ts` checks the limits: size, heights, and that nothing lies over an entrance, a lift or our pavement.
+## The named buildings (`landmarks.json`)
+
+Taken on 2026-12-24 from the same source. Each building is a list of parts: the height it starts at and the height it ends at, in metres, then the
+outline as above. Names stand in `landmarks.ts`, as the map has them, as plain text (decision 602). Walls and windows are by eye from public
+photos (`assumption`): tone and rhythm only, no sign and no picture of a facade.
+
+- **Outlines and heights of the map**, way by way: Grand Hyatt 538319724, Wisma Nusantara 120691360, Pullman 120691230, Indonesia-1 851599144 and
+  851599145, Kempinski Private Apartment 1340527906, Menara BCA 492250605, Mandarin Oriental 374263985 and 374263986, Deutsche Bank 120691223
+  and 860284928, and 120691255, which has no name here: the map calls it by the old name of its neighbour, Plaza Bank Index.
+- **Outlines of the map, heights from its number of storeys** (`assumption`): Plaza Indonesia 538319726, Plaza Bank Index 120691348, Pertamina
+  120691386, Bank Sinarmas 120691311, Sinarmas Land Plaza 120691249 (named by node 4245864705, the way has the old name), Embassy of Japan
+  120691326, Hotel Indonesia Kempinski 120691276, Grand Indonesia 120691243.
+- **The Plaza and Keraton: heights of the map, place and outline an `assumption`**, within about 15 m. The outlines with their names in the map are
+  parts of the mall below. Four street pictures (Wikimedia Commons 187282817, 187282840, 187282874, 187282888) show the towers farther north.
+  The outline "The Plaza" (483368939) is the brown stone front of the mall.
+
+`landmarks.test.ts` checks the named buildings and `labelPlaces.test.ts` their names. `worldGeometry.test.ts` checks the limits: size, heights, and that nothing lies over an entrance, a lift or our pavement.
 `streetObjects.test.ts` checks that nothing stands on a road, in a block, in a stairwell, among the people or before the camera.

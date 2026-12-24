@@ -87,9 +87,16 @@ with faint floors, as before.
 ## The streets round the station
 
 Roads, pavements and plain blocks from OpenStreetMap round the modelled street, and what stands there: the round pond with its
-fountain, trees, lamps, crossings (the one by Entrance A with lights), three bus stops (`src/world/`). No names, no monument, no facades. They bring one
+fountain, trees, lamps, crossings (the one by Entrance A with lights), three bus stops (`src/world/`). They bring one
 more view into the Views menu, "Bundaran". `?world=0` leaves them out: then nothing of it is requested.
 
+- The buildings a visitor knows stand at their true height with walls of their own (`landmarks.json`, `landmarks.ts`) and carry their names as
+  plain text (decision 602): never a logo, a brand colour, a sponsor's name or the picture of a facade. The monument is a work of art and is not
+  copied (decision 603): a plain column stands in the pond, with no figure, and says "Monumen Selamat Datang".
+- `labelPlaces.ts` asks which name stands where for this camera: on the middle of what is in sight of its building, never behind another one, never
+  over a nearer name, fading out between 430 and 640 m. `Labels.tsx` draws them all in one draw. "Nama gedung" / "Building names" in the
+  Views menu switches them off: `localStorage` `building-names` = `on` | `off` (default `on`).
+- A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.
 - Data: `src/world/street.json`, 29 kB; source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
   those of the station: +x north, +z east.
 - `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes
@@ -98,7 +105,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - Shown whenever the street is (`getShellView() === 'street'`): at entrances A and B and on the floor "Jalan". Never indoors, on another
   floor or in the cutaway.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
-- Two draws: `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, water, white paint, at one
+- Two draws, and one for the named buildings, whose windows the shader paints: `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, water, white paint, at one
   height, so nothing can flicker. Only the crossing by Entrance A lies higher, on the modelled road; there the polygon offset does that job.
   `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
