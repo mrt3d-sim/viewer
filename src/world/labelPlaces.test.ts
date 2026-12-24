@@ -7,11 +7,13 @@ import { GROUND_Y } from '../scene/Ground';
 import { busStation } from './busStation';
 import { entranceHouses, HOUSE_HULLS } from './entranceHouses';
 import { COLUMN, island, POND } from './fountain';
+import { NEAR_M } from './Labels';
 import { hidden, LABEL_PX, LABELS, placeLabels, type Place } from './labelPlaces';
 import { LANDMARK_PARTS, LANDMARKS, landmarkGeometry } from './landmarks';
 import { Solid } from './solid';
 import street from './street.json';
 import { CROSSING, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
+import { roundTree } from './trees';
 import { blockGeometry } from './worldGeometry';
 
 type Point = [number, number, number];
@@ -190,6 +192,28 @@ describe('the names of the buildings', () => {
     }
     expect(wrong).toEqual([]);
     expect(VIEWS.flatMap((v) => v.shown).length).toBeGreaterThan(3000);
+  });
+
+  it('are hardly ever cut by the leaves of a tree: one in a hundred beside one, at most', () => {
+    const { attributes, index } = roundTree(340).scale(1.2, 1.2, 1.2);
+    const corners = Array.from(index!.array, (i) => new Vector3().fromBufferAttribute(attributes['position']!, i));
+    const crown = [{ owner: 'leaves', corners, box: new Box3().setFromPoints(corners) }];
+    const trees = Array.from({ length: street.trees.length / 2 }, (_, i) => new Vector3(street.trees[2 * i]! / 10, PAVEMENT_Y, street.trees[2 * i + 1]! / 10));
+    let asked = 0;
+    let cut = 0;
+    for (const { size, eye, target, shown } of VIEWS) {
+      const from = new Vector3(eye[0], eye[1] - GROUND_Y, eye[2]);
+      const near = trees.filter((tree) => tree.distanceTo(from) < 12);
+      if (!near.length) continue;
+      const camera = cameraAt(eye, target, size);
+      for (const { x, y, half } of shown) {
+        const ways = every(-1, 1, 0.5).flatMap((k) => [1, LABEL_PX.height - 1].map((up) => new Vector3((2 * (x + k * half)) / size[0], (2 * (y + LABEL_PX.lift + up)) / size[1], 0.5).unproject(camera).sub(camera.position).normalize()));
+        asked++;
+        if (near.some((tree) => ways.some((way) => met(from.clone().sub(tree), way, crown).some(({ metres }) => metres < NEAR_M)))) cut++;
+      }
+    }
+    expect(asked).toBeGreaterThan(1000);
+    expect(cut / asked).toBeLessThan(0.01);
   });
 
   it('name the bus station over its roof, never on a ceiling under it', () => {
