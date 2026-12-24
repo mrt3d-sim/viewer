@@ -93,6 +93,10 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-21 floor switch: street, concourse, platform or the whole station; camera, tour, picking and links follow it
   (`src/scene/floors.ts`, `src/hud/FloorSwitch.tsx`; docs/notes.md "Floors")
 - VIEW-22 streets round the station from OpenStreetMap with fountain, trees, lamps, crossings and stops; `?world=0` leaves them out
+- VIEW-23 "Laporkan tampilan ini" in Bantuan opens the feedback form of `web` with floor, camera, simulated time and build
+  (`src/hud/report.ts`)
+- VIEW-24 accessibility panel, the 3D view in words (beside it, or instead of it), announcements (`src/a11y/`, `src/text/`;
+  docs/notes.md "Accessibility"). Ask `lessMotion()`, never the media query; what the scene newly shows is worth a line of text too
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,

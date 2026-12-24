@@ -1,4 +1,5 @@
 import './styles/tokens.css';
+import './styles/a11y.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/sometype-mono';
 import './styles/app.css';

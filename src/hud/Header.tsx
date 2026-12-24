@@ -2,12 +2,13 @@ import { ExternalLink, Menu as MenuIcon, X } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import logoDark from '../assets/brand/logo-dark.png';
 import logoLight from '../assets/brand/logo-light.png';
+import { A11yMenu } from '../a11y/A11yMenu';
 import { appUrl, type AppConfig } from '../config';
 import { useI18n } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
 import { LanguageMenu } from '../i18n/LanguageMenu';
 import type { SelectionTarget } from '../selection/selection';
-import { useTheme } from '../theme/theme';
+import { useLinkTheme, useTheme } from '../theme/theme';
 import { AlertsBell } from './AlertsBell';
 import { Clock } from './Clock';
 import { useHeightVar } from './heightVar';
@@ -16,12 +17,11 @@ import { ModeChip } from './ModeChip';
 import { StationMenu } from './StationMenu';
 import { ThemeMenu } from './ThemeMenu';
 
-/** Header (DESIGN, direction B): mark (decision 132), station menu (decision 134), clock, mode chip, bell, language, theme, dashboard link. */
+/** Header (DESIGN, direction B): mark (decision 132), station menu (decision 134), clock, mode chip, bell, language, theme, accessibility, dashboard link. */
 export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: (target: SelectionTarget) => void; onRetry?: (() => void) | undefined }) {
   const { t, lang } = useI18n();
-  const { resolved, pref } = useTheme();
-  // Decision 144: the other apps know light, dark and system; "follow simulated day/night" sends what shows now.
-  const theme = pref === 'sim' ? resolved : pref;
+  const { resolved } = useTheme();
+  const theme = useLinkTheme();
   const ref = useRef<HTMLElement>(null);
   useHeightVar(ref, '--hud-top-h');
   const [open, setOpen] = useState(false);
@@ -65,7 +65,8 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
           <AlertsBell onFly={onFly} />
           <LanguageMenu />
           <ThemeMenu />
-          <a className="header-control dashboard-link" href={appUrl(config.dashboardUrl, theme, lang, config.mockMode ? undefined : replay)} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
+          <A11yMenu config={config} />
+          <a className="header-control dashboard-link" href={appUrl(config.dashboardUrl, theme, lang, config.mockMode ? {} : { replay })} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
             <ExternalLink size={18} aria-hidden="true" />
             <span className="tool-label" aria-hidden="true">
               {t('nav.dashboard')}

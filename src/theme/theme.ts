@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import type { Choice } from '../a11y/choices';
+import { lessMotion } from '../a11y/motion';
 
 /** `sim`: light from simulated sunrise to sunset, dark otherwise (decision 109, off by default). */
 export type ThemePref = 'light' | 'dark' | 'system' | 'sim';
@@ -7,8 +9,8 @@ export type ResolvedTheme = 'light' | 'dark';
 
 declare global {
   interface Window {
-    /** public/head.js: keeps a choice in the cookie that every app reads (decision 580). */
-    sharePref(name: 'theme' | 'lang', value: string): void;
+    /** public/head.js: keeps a choice in the cookie that every app reads (decision 580); an empty value removes it. */
+    sharePref(name: 'theme' | 'lang' | Choice, value: string): void;
   }
 }
 
@@ -78,8 +80,7 @@ window.addEventListener('prefs', () => {
  * Transitions. The 3D colours lerp alongside (scene/themeFade). The first paint never comes through here.
  */
 function crossFade(swap: () => void): void {
-  const still = typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (still || typeof document.startViewTransition !== 'function') swap();
+  if (lessMotion() || typeof document.startViewTransition !== 'function') swap();
   else document.startViewTransition(() => flushSync(swap));
 }
 
@@ -104,6 +105,12 @@ function subscribe(fn: () => void): () => void {
 function resolve(): ResolvedTheme {
   if (pref === 'sim') return simDay ? 'light' : 'dark';
   return pref === 'dark' || (pref === 'system' && media()?.matches === true) ? 'dark' : 'light';
+}
+
+/** Decision 144: the other apps know light, dark and system; "follow simulated day/night" sends what shows now. */
+export function useLinkTheme(): 'light' | 'dark' | 'system' {
+  const { pref, resolved } = useTheme();
+  return pref === 'sim' ? resolved : pref;
 }
 
 export function useTheme(): { pref: ThemePref; resolved: ResolvedTheme; setPref(p: ThemePref): void } {

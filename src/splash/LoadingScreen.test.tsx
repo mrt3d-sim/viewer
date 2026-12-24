@@ -134,13 +134,18 @@ describe('LoadingScreen', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('a failure says so and tries again', () => {
+  it('a failure says so, tries again, and offers the station in words', () => {
     const onRetry = vi.fn();
+    const sharePref = vi.fn();
+    vi.stubGlobal('sharePref', sharePref);
     mount({ failed: true, onRetry });
     expect(screen.getByRole('alert').textContent).toContain(id['error.load.title']);
     expect(screen.queryByRole('progressbar')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: id['error.retry'] }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: id['error.scene.text'] }));
+    expect(sharePref).toHaveBeenCalledWith('view', 'text');
+    vi.unstubAllGlobals();
   });
 
   it('reduced motion: static frame 72, no loop', () => {

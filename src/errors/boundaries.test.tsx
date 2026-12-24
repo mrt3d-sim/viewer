@@ -29,6 +29,7 @@ const config: AppConfig = {
   floor: null,
   world: false,
   replay: null,
+  version: 'dev',
 };
 
 function Boom(): never {
@@ -36,7 +37,7 @@ function Boom(): never {
 }
 
 const TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
-const HUD_PROPS = { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: TOUR } as const;
+const HUD_PROPS = { current: 'overview', preset: 'overview', orbiting: false, command: () => undefined, pose: () => null, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: TOUR } as const;
 
 function Shell({ children, onFail }: { children: React.ReactNode; onFail?: () => void }) {
   return (
@@ -79,6 +80,19 @@ describe('SceneBoundary', () => {
     expect(document.querySelector('.header')).not.toBeNull();
     expect(onFail).toHaveBeenCalledTimes(1);
     expect(tagged(errorSpy)).toBe(1);
+  });
+
+  it('offers the station in words', () => {
+    const sharePref = vi.fn();
+    vi.stubGlobal('sharePref', sharePref);
+    render(
+      <Shell>
+        <Boom />
+      </Shell>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: id['error.scene.text'] }));
+    expect(sharePref).toHaveBeenCalledWith('view', 'text');
+    vi.unstubAllGlobals();
   });
 
   it('fallback follows the language toggle', () => {

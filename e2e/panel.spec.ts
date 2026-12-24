@@ -155,9 +155,8 @@ test.describe('camera keys and toolbar', () => {
 
       await tool.focus();
       await page.keyboard.press('Enter');
-      // Close, the tour, the switch.
-      await page.keyboard.press('Tab');
-      await page.keyboard.press('Tab');
+      // Close, the tour, the report link, the switch.
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
       await expect(toggle).toBeFocused();
       await page.keyboard.press('Space');
       await expect(toggle).toHaveAttribute('aria-checked', 'true');

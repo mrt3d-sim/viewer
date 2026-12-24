@@ -1,4 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
+import { useChoice } from './a11y/choices';
+import { lessMotion } from './a11y/motion';
+import type { StationFiles } from './assets/stationFiles';
 import type { LoadStep } from './assets/useStationAssets';
 import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
 import { FLY_IN_MS, PRESET_MS } from './camera/flight';
@@ -17,11 +20,11 @@ import { arrivalView } from './hud/views';
 import { I18nProvider } from './i18n/I18nProvider';
 import { createSessionClient } from './session/session';
 import { SessionContext } from './session/useSession';
-import { useDataSource } from './source/useDataSource';
+import { useDataSource, type SourceControls } from './source/useDataSource';
 import { LoadingScreen, overall } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type SceneState } from './scene/StationCanvas';
-import { floorFor, getFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
+import { floorFor, getFloor, setFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
@@ -29,6 +32,9 @@ import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
 import { config, files, phone } from './station';
 import { TestHooks } from './testHooks';
+import { Announcer } from './text/Announcer';
+import { StationText, TITLE_ID } from './text/StationText';
+import { TextView } from './text/TextView';
 import type { TourStep } from './tour/Tour';
 import { useTour } from './tour/useTour';
 import { trainDoorsOpen } from './trains/doors';
@@ -47,14 +53,12 @@ const store = createStationStore();
 const selection = createSelectionStore();
 const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
 
-function reducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
 
 /** The floor to open on: the link's, else the one chosen earlier in this tab. */
 const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
+// Opened as text, there is no camera that sets the floor.
+if (!files && asked) setFloor(asked);
 /** The capture orbit always goes round the overview (decision 75). */
 const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[asked] : START_VIEW;
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
@@ -62,8 +66,31 @@ const FIRST_POSE = config.capture || config.focus ? FLY_IN_START : approach(pose
 const FIRST_FLOOR = floorAt(FIRST_POSE, config.focus ? null : FIRST_VIEW);
 const NOTHING_YET: { step: LoadStep['step']; progress: number } = { step: 'download', progress: 0 };
 
+/** The 3D view, or the same in words (VIEW-24). The way back loads the page again, because nothing of the 3D view has been started. */
 function Shell() {
-  const { retry, opened, seeLive, seePeak, toArrival } = useDataSource(config, store);
+  const source = useDataSource(config, store);
+  const asText = useChoice('view') === 'text' && !config.capture;
+  const [inWords, setInWords] = useState(asText);
+  if (asText && !inWords) setInWords(true);
+  const { opened } = source;
+  // Not in TextView: its effects run before the one that makes the source, which would never learn that the page is open.
+  useEffect(() => {
+    if (!inWords) return;
+    opened();
+    if (!files) return;
+    files.stop();
+    // The switch that was pressed has gone with the 3D view.
+    document.getElementById(TITLE_ID)?.focus();
+  }, [inWords, opened]);
+  const leave = !asText && (inWords || files === null);
+  useEffect(() => {
+    if (leave) location.reload();
+  }, [leave]);
+  return files && !inWords ? <SceneShell files={files} source={source} /> : <TextView config={config} source={source} />;
+}
+
+function SceneShell({ files, source }: { files: StationFiles; source: SourceControls }) {
+  const { retry, opened, seeLive, seePeak, toArrival } = source;
   const [shot, setShot] = useState<CameraRequest>(() => ({ id: FIRST_VIEW, pose: poseOf(FIRST_VIEW), durationMs: FLY_IN_MS }));
   const [orbiting, setOrbiting] = useState(false);
   const [shift, setShift] = useState({ x: 0, y: 0 });
@@ -110,6 +137,7 @@ function Shell() {
     onPreset(FLOOR_VIEW[floor]);
   };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
+  const pose = useCallback(() => commands.current?.pose() ?? null, []);
   const onFly = (target: SelectionTarget) => {
     focus.current = null;
     selection.dispatch({ type: 'open', target });
@@ -200,6 +228,11 @@ function Shell() {
           </StationCanvas>
         </SceneBoundary>
         <canvas ref={crossfade} className="camera-crossfade" width={0} height={0} aria-hidden="true" />
+        {config.capture ? null : (
+          <div className="sr-only">
+            <StationText config={config} view={shot.id} />
+          </div>
+        )}
       </main>
       {config.capture ? null : <PopupLayer />}
       {worldShown && !sceneFailed ? <WorldCredit /> : null}
@@ -208,6 +241,7 @@ function Shell() {
         current={shot.id}
         orbiting={orbiting}
         command={command}
+        pose={pose}
         onPreset={onPreset}
         onFloor={sceneFailed ? undefined : onFloor}
         onFly={onFly}
@@ -231,13 +265,14 @@ function Shell() {
       {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
       {config.capture ? null : <Toasts key={String(replaying)} onFly={onFly} />}
+      {opens && !config.capture ? <Announcer config={config} quiet={tour.open && !sceneFailed} /> : null}
       {loading && !sceneFailed ? (
         <LoadingScreen
           step={progress.step}
           progress={ready ? 1 : progress.progress}
           ready={ready}
           failed={loadFailed}
-          reducedMotion={reducedMotion()}
+          reducedMotion={lessMotion()}
           onRetry={onRetryLoad}
           onDone={() => {
             // In one commit with the end of loading, so the fly-in itself goes to the focused object.

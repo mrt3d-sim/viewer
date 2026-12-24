@@ -126,7 +126,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 
 ## Help: the guided tour and the keyboard shortcuts
 
-`?` or the last button of the camera toolbar opens the help sheet: "Buka tur" / "Open the tour" on top, the shortcuts below.
+`?` or the last button of the camera toolbar opens the help sheet: "Buka tur" / "Open the tour" and "Laporkan tampilan ini" /
+"Report this view" on top, the shortcuts below.
 
 - The tour (`src/tour/`, six steps) opens by itself once per browser, after the first flight: `localStorage` `tour` = `seen`. Not
   with `?focus=` or `?capture=1`, not when the scene failed, not where storage is blocked, and not in a browser driven by a script
@@ -151,6 +152,19 @@ finger, the toolbar or the keys: the eye never goes below 1.15 m over the paveme
 when "Jalan" was chosen before. Looking straight down is allowed; the view at Entrance B looks at the pavement before the steps, not at the
 flat roof, so that steep views show both. Round the modelled street lies a plain ground (`src/scene/Ground.tsx`) that fades into
 the horizon. The limits are in `src/camera/flight.ts` (`streetAt`, `streetShift`), the mode is kept in `src/camera/driver.ts`.
+
+## "Laporkan tampilan ini" / "Report this view"
+
+A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedback/`) in a new tab. Beside `theme` and `lang` it carries
+`kind=looks_wrong&app=viewer&floor=&camera=&sim_time=&version=`; the patterns are those of `FeedbackView` in
+`../platform/contracts/cms/openapi.yaml`. The form shows them and has a button to leave them out.
+
+- `camera` is eye and target in metres, two decimals; to stand there again: `?testHooks=1` and
+  `__viewer.look({ eye: [x, y, z], target: [x, y, z] })` in the console.
+- `sim_time` is the clock of the HUD in Unix seconds. The stream has no date, so the day is the one nearest to when the message was made: today
+  in real time. The peak-hour recording was made at 22:37 on 17 December, so its 06:55 counts as 18 December.
+- `version` is the short hash of the commit: CI gives it to the Docker build as `VITE_VERSION`. A build that was not told says `dev`.
+- What is not known (no scene, no data yet) is left out. The address is written again on every press, so a middle click and Enter have it too.
 
 ## The live control
 
@@ -185,7 +199,25 @@ the horizon. The limits are in `src/camera/flight.ts` (`streetAt`, `streetShift`
   English".
 - Disclaimer (NFR-10): one line in the active language in a 32 px bar on the bottom edge, on every view, on the loading
   screen and below the phone bottom sheet; below 600 px it uses Archivo condensed (`wdth` 75), so it stays one line down
-  to 360 px wide.
+  to 360 px wide. With larger text, and below 360 px, it takes a second line instead of being cut.
+
+## Accessibility
+
+- The panel "Aksesibilitas" (`src/a11y/A11yMenu.tsx`) sets seven keys of the cookie `mrt3d_prefs`, for all apps. `public/head.js` turns each
+  into an attribute of `<html>` before first paint, for contrast and motion also when the system asks; `src/styles/a11y.css` is the copy of
+  `../platform/design/a11y.css`. In a browser without cookies a choice holds until the page is loaded again.
+- `src/a11y/motion.ts` is the one place that knows about less motion: the system setting or `data-motion="less"`.
+- Larger text: the block at the end of `src/styles/app.css`, all of it under `:root[data-text]`, so the normal size stays as it was. Checked from
+  320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the chart in the sheet waits until the sheet is pulled up.
+- The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
+  update a second, no live region.
+- "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
+  (preloaded by index.html) and the app's own bundle still load. "Tampilkan 3D" loads the page again. When the 3D view fails, its message
+  offers the same text.
+- Announcements (`src/text/whatToSay.ts`): one polite live region, at most one message in 10 s, faults before trains, of the trains the newest event.
+  Silent on the loading screen and during the tour; from 10x on only faults. What is there at the start or after a jump of the clock is no news. The
+  toasts are no live regions, so nothing is said twice.
+- Load in words: below 10 % almost empty, below 50 % light, below 85 % busy, else full (`assumption`).
 
 ## Capture
 

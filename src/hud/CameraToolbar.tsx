@@ -1,20 +1,19 @@
 import { CircleHelp, Home, LayoutGrid, Minus, Orbit, Plus, RotateCcw, RotateCw, X, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useLessMotion } from '../a11y/motion';
 import type { CameraCommand } from '../camera/nudge';
-import type { PresetId } from '../camera/presets';
+import type { CameraPose, PresetId } from '../camera/presets';
+import type { AppConfig } from '../config';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { useStation } from '../state/StoreProvider';
 import { MapCredit } from '../world/WorldCredit';
 import { keyAction } from './keys';
 import { useHeightVar } from './heightVar';
 import { useDismiss } from './Menu';
+import { ReportLink } from './ReportLink';
 import { setShortcuts, useShortcutsOn } from './shortcuts';
 import { activeIncidentView, dockedTrainView, MAIN_VIEWS } from './views';
 import { ViewsMenu } from './ViewsMenu';
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 interface ToolProps {
   icon: LucideIcon;
@@ -72,26 +71,29 @@ const SHORTCUTS: [MessageKey, string[]][] = [
 
 /**
  * Camera toolbar (DESIGN "Camera toolbar"): zoom · rotate · reset, orbit, views; tooltips name the key. Owns the
- * global key map (DESIGN "Camera and input") and the "?" help sheet: the guided tour and the shortcuts.
+ * global key map (DESIGN "Camera and input") and the "?" help sheet: the guided tour, "Laporkan tampilan ini" and the shortcuts.
  */
 export function CameraToolbar({
+  config,
   current,
   orbiting,
   command,
+  pose,
   onPreset,
   onTour,
-  world,
 }: {
+  config: AppConfig;
   /** The view the camera is on; null after a framed-object flight. */
   current: PresetId | null;
   orbiting: boolean;
   command(c: CameraCommand): void;
+  pose(): CameraPose | null;
   onPreset(p: PresetId): void;
   onTour(): void;
-  /** Names the source of the streets round the station. */
-  world: boolean;
 }) {
   const { t } = useI18n();
+  /** The streets round the station are there: their source is named and there is a roundabout to see. */
+  const { world } = config;
   const keysOn = useShortcutsOn();
   const incident = useStation((s) => activeIncidentView(s.station?.snapshot ?? null));
   const train = useStation((s) => dockedTrainView(s.station?.snapshot ?? null));
@@ -108,7 +110,11 @@ export function CameraToolbar({
   const closeSheet = useCallback(() => setSheet(false), []);
   useDismiss(views, closeViews, viewsRoot, viewsButton);
   useDismiss(sheet, closeSheet, sheetRoot, sheetButton, sheetReturn);
-  const reduced = prefersReducedMotion();
+  const reduced = useLessMotion();
+  // Also while it turns: the choice is made beside it.
+  useEffect(() => {
+    if (reduced && orbiting) command({ type: 'orbit', on: false });
+  }, [reduced, orbiting, command]);
   /** `I` with no incident to show: said for a moment beside the toolbar instead of doing nothing. */
   const [noIncident, setNoIncident] = useState(false);
   useEffect(() => {
@@ -243,18 +249,21 @@ export function CameraToolbar({
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-          <button
-            type="button"
-            className="btn-small help-tour"
-            onClick={() => {
-              closeSheet();
-              // The tour gives the focus back to where it was.
-              sheetButton.current?.focus();
-              onTour();
-            }}
-          >
-            {t('tour.open')}
-          </button>
+          <div className="help-actions">
+            <button
+              type="button"
+              className="btn-small"
+              onClick={() => {
+                closeSheet();
+                // The tour gives the focus back to where it was.
+                sheetButton.current?.focus();
+                onTour();
+              }}
+            >
+              {t('tour.open')}
+            </button>
+            <ReportLink config={config} pose={pose} />
+          </div>
           <h3>{t('keys.title')}</h3>
           <button type="button" role="switch" className="shortcut-switch" aria-checked={keysOn} aria-describedby={`${sheetId}-single`} onClick={() => setShortcuts(!keysOn)}>
             {t('keys.single')}

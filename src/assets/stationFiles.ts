@@ -20,6 +20,8 @@ export interface StationFiles {
   onReceive(listener: () => void): () => void;
   /** Drops what earlier releases of the station left in Cache Storage. */
   prune(): Promise<void>;
+  /** The 3D view has gone: what is on the way is given up, and nothing more is asked for. */
+  stop(): void;
 }
 
 /** null on plain http and in windows that refuse storage: the browser's own cache then has to do. */
@@ -52,7 +54,7 @@ async function readAll(response: Response, onChunk: (total: number) => void): Pr
   return all.buffer;
 }
 
-async function download(url: string, onChunk: (total: number) => void, onAsked: () => void): Promise<ArrayBuffer> {
+async function download(url: string, stopped: AbortSignal, onChunk: (total: number) => void, onAsked: () => void): Promise<ArrayBuffer> {
   const store = HASHED.test(url) ? await openStore() : null;
   const kept = await store?.match(url).catch(() => undefined);
   if (kept) {
@@ -60,8 +62,10 @@ async function download(url: string, onChunk: (total: number) => void, onAsked: 
     return readAll(kept, onChunk);
   }
 
+  stopped.throwIfAborted();
   const stall = new AbortController();
   const giveUp = (): void => stall.abort(new Error(`${url} stalled`));
+  stopped.addEventListener('abort', giveUp);
   let timer = setTimeout(giveUp, STALL_MS);
   try {
     const answer = fetch(url, { signal: stall.signal });
@@ -78,6 +82,7 @@ async function download(url: string, onChunk: (total: number) => void, onAsked: 
     return data;
   } finally {
     clearTimeout(timer);
+    stopped.removeEventListener('abort', giveUp);
   }
 }
 
@@ -87,11 +92,12 @@ export function createStationFiles(baseUrl: string, phone: boolean): StationFile
   const sizes = new Map<string, number>();
   const listeners = new Set<() => void>();
   let manifest: Promise<StationManifest | null> | null = null;
+  const stopped = new AbortController();
 
   const get = (url: string, onAsked: () => void = () => undefined): Promise<ArrayBuffer> => {
     let file = files.get(url);
     if (!file) {
-      file = download(url, (total) => {
+      file = download(url, stopped.signal, (total) => {
         sizes.set(url, total);
         for (const listener of listeners) listener();
       }, onAsked);
@@ -114,6 +120,7 @@ export function createStationFiles(baseUrl: string, phone: boolean): StationFile
 
   return {
     asked,
+    stop: () => stopped.abort(),
     manifest: getManifest,
     get: (url) => get(url),
     release: (url) => void files.delete(url),
