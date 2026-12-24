@@ -159,6 +159,7 @@ describe('accessibility panel', () => {
 
   it('what the device asks for is on, says so, and cannot be switched off', async () => {
     device('prefers-reduced-motion');
+    setCookie('motion=less');
     runHeadScript();
     const { user, panel } = await open();
     const motion = panel.getByRole('switch', { name: id['a11y.motion'] });
@@ -167,7 +168,7 @@ describe('accessibility panel', () => {
     expect(motion).toHaveAccessibleDescription(id['a11y.system']);
     await user.click(motion);
     expect(motion).toBeChecked();
-    expect(document.cookie).not.toContain('motion');
+    expect(document.cookie, 'the choice stays').toBe('mrt3d_prefs=motion=less');
     expect(panel.getByRole('switch', { name: id['a11y.contrast'] })).toHaveAttribute('aria-checked', 'false');
   });
 
