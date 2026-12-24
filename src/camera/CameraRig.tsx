@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import { MOUSE, TOUCH, Vector3 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
@@ -209,6 +209,12 @@ export function CameraRig({
       driver.current.flyTo(request.pose, request.durationMs);
     }
   }, [started, request, reduced, stopOrbit, showFloor]);
+
+  // Unmounted before it started: the text view comes instead and names the floor asked for, not one it was put on under the loading screen.
+  const leave = useEffectEvent(() => {
+    if (!started) setFloor(request.floor ?? floorAt(request.pose, request.id));
+  });
+  useEffect(() => leave, []);
 
   useFrame(() => {
     const d = driver.current;

@@ -161,7 +161,7 @@ test('text only: the station in words, without a file of the 3D view and without
 
   await prefer(page, 'view=text');
   await serveFixture(page, [snapshotAt('07:06:00')]);
-  await gotoViewer(page);
+  await gotoViewer(page, { floor: 'concourse' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stasiun Bundaran HI dalam teks');
   await expect(page.getByRole('listitem').filter({ hasText: 'Kereta TS-12, jalur 1' })).toBeVisible();
   await expect(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
@@ -173,7 +173,13 @@ test('text only: the station in words, without a file of the 3D view and without
   expect(await drawn()).toBe(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.locator('.text-view .btn-small').evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.textContent)), 'touch targets').toEqual([]);
+  await page.locator('.header-toggle').click();
+  await page.getByRole('button', { name: id['a11y.title']!, exact: true }).click();
+  const inPanel = page.getByRole('dialog', { name: id['a11y.title']! }).getByRole('button');
+  await expect(inPanel, 'to close it, and to take all back').toHaveCount(2);
+  const small = (all: Element[]) =>
+    all.filter((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 44).map((el) => el.ariaLabel ?? el.textContent);
+  expect(await page.locator('.text-view .btn-small').or(inPanel).evaluateAll(small), 'touch targets').toEqual([]);
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.getByRole('button', { name: id['text.show3d']! }).click();
@@ -181,12 +187,13 @@ test('text only: the station in words, without a file of the 3D view and without
   await expect.poll(drawn, { message: 'and starts WebGL', timeout: 30_000 }).toBeGreaterThan(0);
   await expect(page.locator('html')).not.toHaveAttribute('data-view');
 
-  // To the words again while the files are on their way: they are given up.
+  // To the words again while the files are on their way: they are given up. The floor is the one chosen last, not that of the link or where the camera waits.
   const givenUp: string[] = [];
   page.on('requestfailed', (r) => void (r.url().includes('/assets/h/') && givenUp.push(r.url())));
   const asked = files.length;
   await page.evaluate(() => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('view', 'text'));
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.locator('#station-summary')).toContainText('Lantai yang terlihat: Peron.');
   await expect.poll(() => givenUp.length).toBe(asked);
   expect(files).toHaveLength(asked);
 });
