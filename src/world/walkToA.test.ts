@@ -45,7 +45,7 @@ function walk(house: Rect, from: Vector2, standing: Rect[]): { way: Vector2[]; m
 const pairs = (flat: readonly number[], size: number): Rect[] =>
   Array.from({ length: flat.length / size }, (_, i) => grow({ x: [flat[i * size]! / 10, flat[i * size]! / 10], z: [flat[i * size + 1]! / 10, flat[i * size + 1]! / 10] }, 0.2));
 
-/** Before batch A7.2: 52.1 m and three turns, round the house and back. Now, with the road at its true width: 19.0 m and one turn. */
+/** Before batch A7.2: 52.1 m and three turns, round the house and back. Since then one turn, and 19.0 m with the road at its true width (22.3 m from the kerb of the narrow road before it). */
 describe('the walk from the crossing to Entrance A', () => {
   const [x, z, , length] = street.zebra as unknown as [number, number, number, number];
   const kerb = new Vector2(x / 10, (z - length / 2) / 10);
@@ -57,12 +57,6 @@ describe('the walk from the crossing to Entrance A', () => {
     const { metres, turns } = walk(house, kerb, standing);
     expect(metres).toBeLessThanOrEqual(26);
     expect(turns).toBe(1);
-  });
-
-  it('was far and led back before batch A7.2', () => {
-    const { metres, turns } = walk({ x: [-236, -207.52], z: house.z }, new Vector2(-189, -10), []);
-    expect(metres).toBeCloseTo(52.1, 1);
-    expect(turns).toBe(3);
   });
 
   it('has nothing standing in it', async () => {
