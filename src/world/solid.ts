@@ -50,7 +50,8 @@ export class Solid {
   /** A flat face; its corners go round against the clock, seen from the side that shows. `normal`: lit as if it lay that way. */
   quad(a: P3, b: P3, c: P3, d: P3, color: ColorRepresentation, normal?: P3): this {
     const at = [a, b, c, d].map((p) => new Vector3(...p));
-    const n = normal ?? at[1]!.clone().sub(at[0]!).cross(at[2]!.clone().sub(at[0]!)).normalize().toArray();
+    // Of the two diagonals: two corners may be the same point, and a face without a normal is black on some GPUs.
+    const n = normal ?? at[2]!.clone().sub(at[0]!).cross(at[3]!.clone().sub(at[1]!)).normalize().toArray();
     const { r, g, b: blue } = new Color(color);
     const first = this.position.length / 3;
     for (const p of at) {
