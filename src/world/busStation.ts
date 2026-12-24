@@ -332,13 +332,12 @@ function lowerFloor(solid: Solid, glass: Solid, foot: number): void {
   }
 
   // The glass link to Entrance C; its floor goes on to the house there.
-  const link = [[OPEN[0], -RAMP, RAMP], [-157.5, -1.2, 2.1], [-152, TO_C.west, TO_C.east], [TO_C.x, TO_C.west, TO_C.east]] as const;
+  const link = [[OPEN[0], -RAMP, RAMP], [TO_C.x, TO_C.west, TO_C.east]] as const;
   link.forEach(([x, west, east], i) => {
     const next = link[i + 1];
     if (!next) return;
     solid.block([[x, TO_C.y, east + 0.15], [next[0], TO_C.y, next[2] + 0.15], [next[0], TO_C.y, next[1] - 0.15], [x, TO_C.y, west - 0.15]], -0.2, PLINTH);
     for (const z of [west, east]) solid.tube([x, TO_C.y, z], [x, CEILING - 0.7, z], 0.13, 0.13, 8, WHITE);
-    if (i === 2) return;
     for (const k of [1, 2] as const) band(glass, [x, TO_C.y, [west, east][k - 1]!], [next[0], TO_C.y, next[k]], 0, CEILING - TO_C.y - 0.8, CLEAR);
     solid.block([[x, CEILING - 0.6, east], [next[0], CEILING - 0.6, next[2]], [next[0], CEILING - 0.6, next[1]], [x, CEILING - 0.6, west]], CEILING - 0.8, STEEL);
     solid.quad([x, CEILING - 0.8, west], [next[0], CEILING - 0.8, next[1]], [next[0], CEILING - 0.8, next[2]], [x, CEILING - 0.8, east], WHITE);

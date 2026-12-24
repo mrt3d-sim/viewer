@@ -1,6 +1,6 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, WELLS, type Rect } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, PASSAGES, STREET_Y, WELLS, type Rect } from '../scene/layout';
 import { entranceHouses } from './entranceHouses';
 import { groundAt, PAVEMENT_Y } from './thamrin';
 
@@ -79,6 +79,12 @@ describe('the houses of the entrances', () => {
     expect(heights(x, z).filter((y) => y < FLOOR + 2.2)).toEqual([]);
   });
 
+  it('no sun reaches the flat way to the stair of C, below the road', () => {
+    const [x0, x1, z] = [wellC.x[1] + 0.1, PASSAGES.C[1]!.x[1] - 0.3, middle(wellC.z)];
+    const inside = CONCOURSE_Y - STREET_Y + FLOOR + 2;
+    for (const x of [x0, middle([x0, x1]), x1]) for (const [dy, dz] of [[1, 0], [0.4, 1], [0.4, -1]] as const) expect(between([x, inside, z], [x, inside + dy * 12, z + dz * 12]).length, `${x} ${dy} ${dz}`).toBeGreaterThan(0);
+  });
+
   it('a wheelchair can roll up the ramp of B', () => {
     const { x: [, side], z: [, end] } = facilityRect('LFT-3');
     const [x, front] = [side + 2, end + 0.6];
@@ -87,8 +93,8 @@ describe('the houses of the entrances', () => {
 
   it.each([
     ['A', -166.5, -22.4],
-    ['C', -146.4, 0.55],
-    ['C at the bus station', -151, 0.55],
+    ['C', -153.6, 0.55],
+    ['C at the bus station', -156, 0.55],
     ['D', -90.3, 21.7],
     ['E', -26.4, 22.2],
     ['F', 86, 20.3],
