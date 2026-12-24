@@ -58,7 +58,8 @@ At a quiet hour the live build plays the same recording instead of the stream (`
 - The disclaimer "Concept/demo — not an official MRT Jakarta product; data simulated." shows
   verbatim on the splash and HUD, visible without scrolling at 1280×800 and 1440×900 (NFR-10).
 - "© OpenStreetMap contributors" stays in view while the streets round the station show, in pictures too (ODbL, `src/world/LICENSE-street.md`).
-  No names, no monument, no facades in that data.
+  `street.json` holds no names. Real buildings may carry their names as plain text, never a logo, brand colour, sponsor name or copied facade (decision 602).
+  The Selamat Datang monument is not copied, not even as a silhouette: a plain column with its name stands in the pond (decision 603).
 - UI copy Bahasa Indonesia first, English toggle, no hard-coded UI text (NFR-09).
 - Severity and status never by color alone (NFR-22). Visual tokens from `../platform/docs/DESIGN.md`.
 - Go and Rust never in frontend; one framework only.
