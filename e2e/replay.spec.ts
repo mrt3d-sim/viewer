@@ -68,7 +68,7 @@ for (const [viewport, colorScheme] of [
     test.use({ viewport, colorScheme, hasTouch: viewport.width < 600 });
 
     for (const [name, state] of [['midday', NOON], ['midnight, closed', CLOSED]] as const) {
-      test(`${name}, no click: people at the entrance and on the platform, trains, and what it is`, async ({ page }, testInfo) => {
+      test(`${name}, no click: people at the entrance, trains, and what it is; those on the platform once the camera is down there`, async ({ page }, testInfo) => {
         await page.addInitScript(() => localStorage.setItem('panel', 'open'));
         const api = await serve(page, state);
         await gotoViewer(page);
@@ -92,6 +92,7 @@ for (const [viewport, colorScheme] of [
         await page.waitForTimeout(2600);
         await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
         // The street hides the platform below it, and its people with it.
+        expect(await figures(page, '1')).toBe(0);
         await page.evaluate(() => window.__viewer!.preset('platform'));
         await expect.poll(() => figures(page, '1')).toBeGreaterThan(0);
       });
