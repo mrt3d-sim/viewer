@@ -43,7 +43,7 @@ south and the place of the crossing are the map's. What lies between them was re
 
 | Thing | Seen on |
 |---|---|
-| One bus lane a direction, light concrete, 3.9 m; three lanes beside it | [148880709](https://commons.wikimedia.org/?curid=148880709) |
+| One bus lane a direction, light concrete, 3.9 m (at both ends 3.6 m, as on the map); three lanes beside it | [148880709](https://commons.wikimedia.org/?curid=148880709) |
 | The closed row of barriers with yellow tops, with a gap at the crossing | [187282888](https://commons.wikimedia.org/?curid=187282888), [128017283](https://commons.wikimedia.org/?curid=128017283), [148877283](https://commons.wikimedia.org/?curid=148877283) |
 | Green cycle lane behind white planters | [127103289](https://commons.wikimedia.org/?curid=127103289), [187282888](https://commons.wikimedia.org/?curid=187282888) |
 | Hedge and hut in the median, north of Entrance C | [187282874](https://commons.wikimedia.org/?curid=187282874), [187282878](https://commons.wikimedia.org/?curid=187282878) |

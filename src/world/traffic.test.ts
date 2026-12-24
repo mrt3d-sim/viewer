@@ -2,7 +2,7 @@ import { InstancedMesh, Matrix4, Mesh, Vector2, Vector3, type BufferGeometry } f
 import { describe, expect, it } from 'vitest';
 import street from './street.json';
 import { createStreetObjects } from './streetObjects';
-import { BUS_LANE, DIVIDER, ISLAND, kerbAt, medianAt, ROAD } from './thamrin';
+import { busLaneAt, DIVIDER, ISLAND, kerbAt, medianAt, ROAD } from './thamrin';
 import { BUS, CAR } from './traffic';
 import { corners } from './worldGeometry';
 
@@ -46,8 +46,8 @@ function onRoad(x: number, z: number, bus: boolean): boolean {
   if (islands.some((line) => inside(x, z, line))) return false;
   if (x < ROAD.x[0] || x > ROAD.x[1]) return roads.some(([outline, ...holes]) => inside(x, z, outline!) && !holes.some((hole) => inside(x, z, hole)));
   const side = z < 0 ? -1 : 1;
-  const [median, kerb] = [Math.abs(medianAt(side, x)), Math.abs(kerbAt(side, x))];
-  return bus ? Math.abs(z) > median && Math.abs(z) < median + BUS_LANE : Math.abs(z) > median + BUS_LANE && Math.abs(z) < kerb;
+  const [median, lane, kerb] = [medianAt(side, x), busLaneAt(side, x), kerbAt(side, x)].map(Math.abs) as [number, number, number];
+  return bus ? Math.abs(z) > median && Math.abs(z) < lane : Math.abs(z) > lane && Math.abs(z) < kerb;
 }
 
 /** Long enough for each to come where the next one began. */
