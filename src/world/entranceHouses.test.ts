@@ -1,4 +1,4 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONCOURSE_Y, containsRect, FACILITY_LAYOUT, facilityRect, grow, WELLS, type Rect } from '../scene/layout';
 import { busStation } from './busStation';
@@ -38,7 +38,7 @@ const grid = ({ x: [x0, x1], z: [z0, z1] }: Rect, step = 0.5): [number, number][
 };
 
 type Place = readonly [x: number, y: number, z: number];
-const mesh = new Mesh(parts, new MeshBasicMaterial({ side: DoubleSide }));
+const mesh = new Mesh(parts, new MeshBasicMaterial());
 /** What stands between two places. */
 function between(from: Place, to: Place, ...more: Mesh[]): Place[] {
   const [start, way] = [new Vector3(...from), new Vector3(...to).sub(new Vector3(...from))];
@@ -124,6 +124,19 @@ describe('the houses of the entrances', () => {
     const [under, over] = [heights(x, z).filter((y) => y < FLOOR + 0.1), heights(x, z).filter((y) => y > FLOOR + 0.1)];
     expect(Math.max(...under)).toBeCloseTo(FLOOR, 1);
     expect(Math.min(...over)).toBeGreaterThan(FLOOR + 2.3);
+  });
+
+  it('the canopy of the lift between D and E is as wide as its tower and hangs high over the way in', () => {
+    const { x: [, door], z } = facilityRect('LFT-2');
+    const panes = new Mesh(glass.geometry(), mesh.material);
+    for (const [x, at] of grid({ x: [door + 0.5, door + 2.7], z: [middle(z) - 1.9, middle(z) + 1.9] })) {
+      const [first] = between([x, FLOOR + 1.3, at], [x, FLOOR + 9, at], panes);
+      expect(first?.[1], `${x} ${at}`).toBeGreaterThan(PAVEMENT_Y + 3.7);
+      expect(first?.[1], `${x} ${at}`).toBeLessThan(PAVEMENT_Y + 4.6);
+    }
+    // Its strip lamp hangs free, under the arm in the middle too.
+    const under = [-0.6, -0.02, 0.02, 0.6].map((off) => between([door + 1.44, FLOOR + 1.3, middle(z) + off], [door + 1.44, FLOOR + 9, middle(z) + off])[0]?.[1]);
+    expect(Math.max(...under.map((y) => Math.abs(y! - under[0]!))), under.join(' ')).toBeLessThan(0.01);
   });
 
   it('the floor of the bus station goes on to the top step of C', () => {
