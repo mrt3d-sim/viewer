@@ -323,7 +323,7 @@ function liftTower(): Furnishing {
       .quad([x1, high, far], [out - 0.1, high, far], [out - 0.1, high, z], [x1, high, z], WHITE);
   }
   glass.box([x1, high - 0.08, z0 + 0.1], [out - 0.1, high - 0.05, z1 - 0.1], PANE);
-  solid.box([x1 + 1, edge - 0.1, at - 0.7], [x1 + 1.08, edge - 0.03, at + 0.7], LIGHT, SHINE.night);
+  solid.box([x1 + 1, edge - 0.23, at - 0.7], [x1 + 1.08, edge - 0.16, at + 0.7], LIGHT, SHINE.night);
   const [land, foot] = [x1 + 1.3, x1 + RAMP_LIFT_M];
   const [r0, r1] = [at - 0.85, at + 0.85];
   solid.box([x1, WELL_TOP, r0], [land, FLOOR, r1], STONE).block([[land, FLOOR, r1], [foot, PAVEMENT_Y + 0.01, r1], [foot, PAVEMENT_Y + 0.01, r0], [land, FLOOR, r0]], WELL_TOP, STONE);

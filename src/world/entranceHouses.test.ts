@@ -1,4 +1,4 @@
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONCOURSE_Y, containsRect, FACILITY_LAYOUT, facilityRect, grow, WELLS, type Rect } from '../scene/layout';
 import { busStation } from './busStation';
@@ -38,7 +38,7 @@ const grid = ({ x: [x0, x1], z: [z0, z1] }: Rect, step = 0.5): [number, number][
 };
 
 type Place = readonly [x: number, y: number, z: number];
-const mesh = new Mesh(parts, new MeshBasicMaterial({ side: DoubleSide }));
+const mesh = new Mesh(parts, new MeshBasicMaterial());
 /** What stands between two places. */
 function between(from: Place, to: Place, ...more: Mesh[]): Place[] {
   const [start, way] = [new Vector3(...from), new Vector3(...to).sub(new Vector3(...from))];
@@ -134,6 +134,9 @@ describe('the houses of the entrances', () => {
       expect(first?.[1], `${x} ${at}`).toBeGreaterThan(PAVEMENT_Y + 3.7);
       expect(first?.[1], `${x} ${at}`).toBeLessThan(PAVEMENT_Y + 4.6);
     }
+    // Its strip lamp hangs free, under the arm in the middle too.
+    const under = [-0.6, -0.02, 0.02, 0.6].map((off) => between([door + 1.44, FLOOR + 1.3, middle(z) + off], [door + 1.44, FLOOR + 9, middle(z) + off])[0]?.[1]);
+    expect(Math.max(...under.map((y) => Math.abs(y! - under[0]!))), under.join(' ')).toBeLessThan(0.01);
   });
 
   it('the floor of the bus station goes on to the top step of C', () => {
