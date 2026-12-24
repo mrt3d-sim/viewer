@@ -122,10 +122,13 @@ test.describe('the Views menu, two rows longer with the streets', () => {
     for (const [width, height] of [[1024, 640], [1280, 800], [1920, 1080]] as const) {
       await page.setViewportSize({ width, height });
       await page.keyboard.press('v');
-      const { y, height: high } = (await page.locator('.views-menu').boundingBox())!;
-      const free = await page.evaluate(() => [document.querySelector('.header')!.getBoundingClientRect().bottom, document.querySelector('.disclaimer-bar')!.getBoundingClientRect().top] as const);
-      expect(y, `${width}x${height}`).toBeGreaterThanOrEqual(free[0]);
-      expect(y + high, `${width}x${height}`).toBeLessThanOrEqual(free[1]);
+      // For a frame after a new window height the toolbar still stands where it was.
+      const gap = () =>
+        page.locator('.views-menu').evaluate((menu) => {
+          const { top, bottom } = menu.getBoundingClientRect();
+          return Math.min(top - document.querySelector('.header')!.getBoundingClientRect().bottom, document.querySelector('.disclaimer-bar')!.getBoundingClientRect().top - bottom);
+        });
+      await expect.poll(gap, `${width}x${height}`).toBeGreaterThanOrEqual(0);
       await page.keyboard.press('Escape');
     }
   });
