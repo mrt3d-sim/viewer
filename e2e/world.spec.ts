@@ -115,8 +115,9 @@ test.describe('the Views menu, two rows longer with the streets', () => {
     expect(Math.abs((await top({})) - without)).toBeLessThan(4);
   });
 
+  // In English, where it is 48 px higher.
   test('with the largest text all of it is between header and disclaimer', async ({ page }) => {
-    await page.context().addCookies([{ name: 'mrt3d_prefs', value: 'text=larger', domain: 'localhost', path: '/' }]);
+    await page.context().addCookies([{ name: 'mrt3d_prefs', value: 'lang=en&text=larger', domain: 'localhost', path: '/' }]);
     await open(page);
     for (const [width, height] of [[1024, 640], [1280, 800], [1920, 1080]] as const) {
       await page.setViewportSize({ width, height });
