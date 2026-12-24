@@ -2,6 +2,7 @@ import { gzipSync } from 'node:zlib';
 import { Box2, ShapeUtils, Triangle, Vector2, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
+import { KERB_M } from './furniture';
 import street from './street.json';
 import { groundAt, MEDIAN_Y, ROAD, WALKS } from './thamrin';
 import { blockGeometry, corners, flatGeometry } from './worldGeometry';
@@ -116,9 +117,11 @@ describe('the shapes of the streets', () => {
     for (const opening of OPENINGS) over(opening, [0.5, 0.5], (x, z, heights) => heights.length && wrong.push(`${x.toFixed(1)} ${z.toFixed(1)} is covered at ${heights.at(-1)}`));
     over(THAMRIN, [2.3, 0.61], (x, z, heights) => {
       if (OPENINGS.some((r) => inRect(r, x, z))) return;
-      // The stones of a kerb lie on what is painted before them.
-      const right = [0, -0.25, 0.25].some((beside) => Math.abs((heights.at(-1) ?? NaN) - groundAt(x, z + beside)) < 0.02);
-      if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${heights.at(-1)}, not ${groundAt(x, z)}`);
+      const [here, last] = [groundAt(x, z), heights.at(-1)];
+      // The kerb stones of a median are no flat shape, and nothing may be painted over their tops.
+      const stone = Math.abs(z) < 5 && Math.min(groundAt(x, z - KERB_M), groundAt(x, z + KERB_M)) < here - 0.1;
+      const right = stone ? last === undefined : last !== undefined && Math.abs(last - here) < 0.02;
+      if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${last}, not ${stone ? 'a kerb stone' : here}`);
     });
     expect(wrong).toEqual([]);
   });
