@@ -1,4 +1,4 @@
-import { InstancedMesh, Matrix4, Mesh, Raycaster, ShaderLib, Vector3, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { InstancedMesh, Matrix4, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector3, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { rotatePose } from '../camera/nudge';
@@ -7,7 +7,8 @@ import { cinemaPose, MOVE_S } from '../cinema/shot';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y } from '../scene/Ground';
 import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
-import { minuteOf, setPictureMinute, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
+import { SHADOW_EXTENT, SUN_CENTRES, SUN_DISTANCE } from '../scene/Lighting';
+import { minuteOf, setPictureMinute, skyAt } from '../scene/timeOfDay';
 import { POND } from './fountain';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
@@ -78,31 +79,36 @@ describe('what stands in the streets', () => {
     expect(Math.max(...hits.map((h) => h.point.y))).toBeCloseTo(height);
   });
 
-  it('the sun gets into the passages of the station only through their stairwells and lifts', () => {
-    let blocked = 0;
+  it('at no hour does the sun get into the passages of the station but through their stairwells and lifts', () => {
+    const map = new OrthographicCamera(-SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, 1, 2 * SUN_DISTANCE);
+    const drawn = (p: Vector3): boolean => p.clone().project(map).toArray().every((v) => Math.abs(v) < 1);
+    const level = mesh('cover').geometry.attributes['position']!.getY(0);
     const lit: string[] = [];
     for (const { x: [x0, x1], z: [z0, z1] } of Object.values(PASSAGES).flat()) {
       for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) for (const up of [0.1, 3]) {
         const from = new Vector3(x, CONCOURSE_Y - GROUND_Y + up, z);
-        for (let minute = SUNRISE_MIN; minute <= SUNSET_MIN; minute += 73) {
+        const centre = SUN_CENTRES.map(([cx, cy, cz]) => new Vector3(cx, cy - GROUND_Y, cz)).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))[0]!;
+        for (let minute = 0; minute < 1440; minute += 5) {
           const way = new Vector3(...skyAt(minute).sunDir);
+          map.position.copy(way).multiplyScalar(SUN_DISTANCE).add(centre);
+          map.lookAt(centre);
+          map.updateMatrixWorld();
           const hits: Intersection[] = [];
-          Mesh.prototype.raycast.call(objects.group.children[0] as Mesh, new Raycaster(from, way), hits);
-          const above = from.clone().addScaledVector(way, -from.y / way.y);
-          if (hits.length) blocked++;
-          else if (!OPENINGS.some((r) => inRect(r, above.x, above.z))) lit.push(`${x.toFixed(1)} ${z.toFixed(1)}, ${up} m up, minute ${minute}`);
+          Mesh.prototype.raycast.call(mesh('cover'), new Raycaster(from, way), hits);
+          const above = from.clone().addScaledVector(way, (level - from.y) / way.y);
+          const dark = drawn(from) && hits.some(({ point }) => drawn(point));
+          if (!dark && !OPENINGS.some((r) => inRect(r, above.x, above.z))) lit.push(`${x.toFixed(1)} ${z.toFixed(1)}, ${up} m up, minute ${minute}`);
         }
       }
     }
     expect(lit).toEqual([]);
-    expect(blocked).toBeGreaterThan(1000);
   });
 
   it('stays light enough for a phone', async () => {
     const phone = await createStreetObjects(street, true);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
-    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(11);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(12);
     expect(drawn(phone.group)).toBeLessThan(170_000);
     expect(drawn(objects.group)).toBeLessThan(260_000);
     expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);

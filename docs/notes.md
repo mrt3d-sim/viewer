@@ -119,8 +119,9 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
   out from the houses, stairwells and shelters, so nothing is to be changed when one of them moves. Only at Entrance B it has two gaps: the stairs of the
   station file reach nearly to the kerb there.
-- The sun gets into the station only through the stairwells and lifts: a copy of the ground, half a metre lower and with faces that look down only, throws
-  its shadow with the other objects (`ground` in `streetObjects.ts`). The ground itself cannot, or it would get stripes; the shell throws none at all.
+- The sun gets into the station only through the stairwells and lifts: a copy of the ground, half a metre lower, throws its shadow and is never drawn itself
+  (`cover` in `streetObjects.ts`). The ground cannot, or it would get stripes; the shell throws none at all. The cover comes with the streets: with `?world=0`, and
+  until they have loaded, the sun still shines in. Its map has to hold the passages and the ground over them also when the sun is low (`SUN_DISTANCE` in `Lighting.tsx`).
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
 - Two draws, and one for the named buildings, whose windows the shader paints. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
   paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can

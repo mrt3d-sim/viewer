@@ -1,7 +1,8 @@
-import { Color, Group, InstancedMesh, MathUtils, MeshStandardMaterial, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Matrix4 } from 'three';
+import { BackSide, Color, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Matrix4 } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
+import { SUN_CENTRES } from '../scene/Lighting';
 import { lightMinute, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { nextFrame } from '../scene/warmUp';
 import { busStation } from './busStation';
@@ -41,10 +42,6 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
   const solid = new Solid();
   const glass = new Solid();
   thamrinSolids(solid);
-  // Without it the sun shines through the ground into the station. It faces down, where the ceilings hide it, and lies a little lower, or the ground would get stripes.
-  const cover = groundGeometry().scale(1, 1, -1).rotateX(-Math.PI / 2).translate(0, -0.5, 0);
-  cover.index!.array.reverse();
-  solid.add(cover, '#000000');
 
   for (const make of [() => busStation(MEDIAN_Y), entranceHouses]) {
     await nextFrame();
@@ -142,9 +139,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   const stand = (list: number[][], low: number, high: number): Matrix4[] =>
     list.map(([x, z]) => placing(x! / 10, groundAt(x! / 10, z! / 10) - 0.05, z! / 10, rand() * 360, low + rand() * (high - low)));
   const shade = (): Color => new Color().setScalar(0.85 + rand() * 0.3);
-  // The sun throws shadows only round the entrances (Lighting.tsx); farther trees throw none and need fewer leaves.
-  const [a, b] = [ENTRANCES['ENT-A'].position, ENTRANCES['ENT-B'].position];
-  const byEntrance = ([x, z]: number[]): boolean => Math.min(...[a, b].map((at) => Math.hypot(x! / 10 - at[0], z! / 10 - at[2]))) < 110;
+  // Farther trees throw no shadow and need fewer leaves.
+  const byEntrance = ([x, z]: number[]): boolean => Math.min(...SUN_CENTRES.map((at) => Math.hypot(x! / 10 - at[0], z! / 10 - at[2]))) < 110;
   const trees = tuples(street.trees, 2);
   const [near, far] = [trees.filter(byEntrance), trees.filter((t) => !byEntrance(t))];
 
@@ -156,6 +152,10 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
 
   const body = new Mesh(solid.geometry(), material);
   body.castShadow = body.receiveShadow = true;
+  // Only its shadow is drawn: without it the sun shines through the ground into the station. A little lower, or the ground would get stripes.
+  const cover = new Mesh(groundGeometry().rotateX(-Math.PI / 2).translate(0, -0.5, 0), new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: BackSide }));
+  cover.name = 'cover';
+  cover.castShadow = true;
   const panes = new Mesh(glass.geometry(), pane);
   const solids: Mesh[] = [body];
   for (const next of [
@@ -173,7 +173,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
   const group = new Group();
   group.name = 'street-objects';
-  group.add(...solids, pond.mesh, panes, pond.jets, glow);
+  group.add(...solids, pond.mesh, panes, pond.jets, glow, cover);
   for (const mesh of solids) mesh.renderOrder = -0.4;
   pond.mesh.renderOrder = -0.3;
   pond.jets.renderOrder = -0.2;

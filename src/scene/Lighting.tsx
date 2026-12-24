@@ -25,7 +25,7 @@ import { MATERIAL_TOKENS } from './Placeholders';
 import { lightMinute, skyAt, type Sky } from './timeOfDay';
 
 /** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
-const SHADOW_EXTENT = 80;
+export const SHADOW_EXTENT = 80;
 const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3 };
 /** The heights that cast shadows on a floor: one shadow map, so it serves the floor in view, and the other has none. */
 const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: number]> = {
@@ -33,9 +33,11 @@ const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: num
   concourse: [PLATFORM_HEIGHT, STREET_Y],
 };
 /** Outdoors the same shadow light is the sun, its 2048 map centred on the nearest of these: Entrance A, Entrance B, between D and E (research 08 D, decision 78). What the map does not reach is lit through the ground. */
-const SUN_CENTRES: readonly Vec3[] = [[-155, 18, -22], [48, 18, -40], [-58, 18, 22]];
-const SUN_DISTANCE = 120;
-const SUN_BIAS = -0.0005;
+export const SUN_CENTRES: readonly Vec3[] = [[-155, 18, -22], [48, 18, -40], [-58, 18, 22]];
+/** So far that the ground over a passage lies before it at sunrise too, when the way there is long. */
+export const SUN_DISTANCE = 200;
+/** 12 cm of the depth of the map. */
+const SUN_BIAS = -0.12 / (2 * SUN_DISTANCE);
 const SKY_RADIUS = 1500;
 const ENV_INTENSITY = 1.2;
 /**
