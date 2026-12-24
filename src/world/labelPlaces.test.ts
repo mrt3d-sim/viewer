@@ -46,6 +46,7 @@ describe('the names of the buildings', () => {
     ['floor-street', presetPose('floor-street', false), DESKTOP, 4],
     ['roundabout', presetPose('roundabout', false), DESKTOP, 4],
     ['roundabout on a phone', presetPose('roundabout', true), PHONE, 1],
+    ['street-a on a phone', presetPose('street-a', true), PHONE, 1],
     ['the photo deck on a phone', { eye: DECK[0], target: DECK[1] }, PHONE, 1],
     ['the photo deck', { eye: DECK[0], target: DECK[1] }, DESKTOP, 3],
     ['the crossing', { eye: CROSSING[0], target: CROSSING[1] }, DESKTOP, 1],
@@ -55,6 +56,8 @@ describe('the names of the buildings', () => {
     shown.forEach((s, i) => {
       expect(Math.abs(s.x) + s.half, s.name).toBeLessThan(size[0] / 2);
       expect(Math.abs(s.y), s.name).toBeLessThan(size[1] / 2);
+      // The floor switch, 122 px wide, ends 242 px under the top of a phone.
+      if (size === PHONE && size[1] / 2 - s.y - LABEL_PX.height - LABEL_PX.lift < 242) expect(s.x + s.half, s.name).toBeLessThan(size[0] / 2 - 122);
       expect(wallBetween([eye[0], eye[1] - GROUND_Y, eye[2]], s.at), s.name).toBe(false);
       for (const t of shown.slice(0, i)) expect(Math.abs(s.x - t.x) >= s.half + t.half || Math.abs(s.y - t.y) >= LABEL_PX.height, `${s.name}, ${t.name}`).toBe(true);
     });
