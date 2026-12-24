@@ -1,9 +1,10 @@
 import { gzipSync } from 'node:zlib';
-import { Box2, ShapeUtils, Vector2, type BufferGeometry } from 'three';
+import { Box2, ShapeUtils, Triangle, Vector2, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
+import { KERB_M } from './furniture';
 import street from './street.json';
-import { groundAt, MEDIAN_Y, ROAD, thamrinFlats, WALKS } from './thamrin';
+import { groundAt, MEDIAN_Y, ROAD, WALKS } from './thamrin';
 import { blockGeometry, corners, flatGeometry } from './worldGeometry';
 
 /** The street that is made in code, with its pavements. */
@@ -31,6 +32,14 @@ function covered(places: Rect[], shapes: Vector2[][][]): string | null {
     }
   }
   return null;
+}
+
+/** The height of a triangle over a place, or null where it does not lie. */
+function heightOver({ a, b, c }: Triangle, x: number, z: number): number | null {
+  const area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+  const v = ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / area;
+  const w = ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / area;
+  return v >= 0 && w >= 0 && v + w <= 1 ? a.y + v * (b.y - a.y) + w * (c.y - a.y) : null;
 }
 
 /** What a triangle faces by the order of its corners, times its normals. Above 0: the side that is drawn is the one that is lit. */
@@ -94,17 +103,26 @@ describe('the shapes of the streets', () => {
     expect(Math.min(...facing(geometry))).toBeGreaterThanOrEqual(0);
   });
 
-  it('cover the street made in code from edge to edge at its heights, and leave the stairs and lifts open', () => {
-    const flats = thamrinFlats().map(({ rings, y }) => ({ rings, y, box: new Box2().setFromPoints(rings[0]!) }));
-    const wrong: string[] = [];
-    for (let x = ROAD.x[0] + 0.7; x < ROAD.x[1]; x += 2.3) {
-      for (let z = WALKS[0] + 0.23; z < WALKS[1]; z += 0.61) {
-        const p = new Vector2(x, -z);
-        const over = flats.filter(({ rings: [outline, ...holes], box }) => box.containsPoint(p) && inside(p, outline!) && !holes.some((h) => inside(p, h))).map(({ y }) => y(x));
-        const right = OPENINGS.some((r) => inRect(r, x, z)) ? over.length === 0 : Math.abs(Math.max(...over) - groundAt(x, z)) < 0.02;
-        if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${over.join(' ')}`);
+  it('cover the street made in code from edge to edge at its heights, and leave every stair and lift open', () => {
+    const { index, attributes: { position } } = flatGeometry(street);
+    const faces = Array.from({ length: index!.count / 3 }, (_, i) => new Triangle(...([0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position!, index!.getX(i * 3 + k))) as [Vector3, Vector3, Vector3])));
+    /** What is painted there, the last one on top. */
+    const over = ({ x: [x0, x1], z: [z0, z1] }: Rect, [dx, dz]: [number, number], check: (x: number, z: number, heights: number[]) => void): void => {
+      for (let x = x0 + dx / 3; x < x1; x += dx) {
+        const near = faces.filter(({ a, b, c }) => Math.min(a.x, b.x, c.x) <= x && Math.max(a.x, b.x, c.x) >= x);
+        for (let z = z0 + dz / 3; z < z1; z += dz) check(x, z, near.map((face) => heightOver(face, x, z)).filter((y) => y !== null));
       }
-    }
+    };
+    const wrong: string[] = [];
+    for (const opening of OPENINGS) over(opening, [0.5, 0.5], (x, z, heights) => heights.length && wrong.push(`${x.toFixed(1)} ${z.toFixed(1)} is covered at ${heights.at(-1)}`));
+    over(THAMRIN, [2.3, 0.61], (x, z, heights) => {
+      if (OPENINGS.some((r) => inRect(r, x, z))) return;
+      const [here, last] = [groundAt(x, z), heights.at(-1)];
+      // The kerb stones of a median are no flat shape, and nothing may be painted over their tops.
+      const stone = Math.abs(z) < 5 && Math.min(groundAt(x, z - KERB_M), groundAt(x, z + KERB_M)) < here - 0.1;
+      const right = stone ? last === undefined : last !== undefined && Math.abs(last - here) < 0.02;
+      if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${last}, not ${stone ? 'a kerb stone' : here}`);
+    });
     expect(wrong).toEqual([]);
   });
 

@@ -51,9 +51,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   'ent-a': { eye: [-132.8, 9.6, -21], target: [-153.8, 12, -22] },
   'ent-b': { eye: [57, 9.6, -12], target: [63.22, 12, -30] },
   // Street stair of Entrance C: from the link, its foot at x −123.8, z 0.55; it rises south in an enclosed shaft.
-  'ent-c': { eye: [-112.5, 9.8, 2.6], target: [-134, 12, 0.6] },
+  'ent-c': { eye: [-116.6, 9.8, 1.4], target: [-130, 11.9, 0.5] },
   // Entrance D strip, z 19.24…24.24 (5.0 m): between LFT-2's shaft (x −60.24) and ESC-C3's foot.
-  'ent-d': { eye: [-61.2, 9.9, 20.3], target: [-84, 12.8, 21.5] },
+  'ent-d': { eye: [-60.6, 10, 20.2], target: [-84, 9.3, 21.5] },
   // Between LFT-2's shaft (x −58.24) and the foot of STR-C3 and ESC-C4.
   'ent-e': { eye: [-57.4, 9.6, 21.6], target: [-30, 11.6, 22.2] },
   // Foot of Entrance F (z 18.68…22.01): from its south end along the street stair.
@@ -66,7 +66,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
   // Entrance A as you walk to it: over the crossing, then right. Entrance B's two portals: the target lies before the steps,
   // not under the flat roof, so that a view tilted down over it shows the steps and the pavement too.
-  'street-a': { eye: [-187, 20.2, -19.4], target: [-166, 18.7, -22.4] },
+  'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [24, 20.5, -60], target: [36, 18.6, -46.5] },
   // The pond and its fountain from the south, with the street to Entrance A behind it: offered only while the streets round the station
   // are there. Less than 87 m from its target on the level, so that a turn round the pond passes through no building.
@@ -86,7 +86,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'floor-street': { eye: [-268, 60, 14], target: [-150, 18, -8] },
   'floor-concourse': { eye: [-104, 48, -7], target: [-28, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
-  'street-a': { eye: [-190.5, 20.4, -18.8], target: [-166, 18.7, -22.6] },
+  'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [24, 20.6, -64], target: [33.5, 19, -46.5] },
   roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
   'arrival-1': { eye: [74, 2.6, -6.6], target: [40, 0, -4.2] },

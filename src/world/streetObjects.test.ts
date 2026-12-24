@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { rotatePose } from '../camera/nudge';
 import { presetPose, PRESETS, type PresetId } from '../camera/presets';
+import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y } from '../scene/Ground';
 import { ENTRANCE_PEOPLE, facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { minuteOf } from '../scene/timeOfDay';
+import { POND } from './fountain';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { createStreetObjects, lampLevel, walking } from './streetObjects';
-import { CROSSING, ENTRANCE_Y, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
+import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
 import { corners } from './worldGeometry';
 
 const objects = await createStreetObjects(street, false);
@@ -66,7 +68,6 @@ describe('what stands in the streets', () => {
     ['the hut in it', -102, -0.4, MEDIAN_Y + 4],
     ['the barrier of the bus lane in the west', -149.4, -7.05, 0.95],
     ['the barrier of the bus lane in the east', -149.4, 6.25, 0.95],
-    ['the floor before the stairs of Entrance A', -167, -22.4, ENTRANCE_Y],
     ['the island', -390.5, -43, 0.24],
     ['the rim of the pond', -350.5, 3, 0.66],
   ])('is to be seen from above: %s', (_, x, z, height) => {
@@ -97,6 +98,20 @@ describe('what stands in the streets', () => {
         expect(blocks.some(({ ring }) => inside(x, z, ring)), at).toBe(false);
         expect(openings.some((r) => inRect(r, x, z)), at).toBe(false);
         for (const { position } of ENTRANCE_PEOPLE) expect(Math.hypot(position[0] - x, position[2] - z), at).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  it('the people at Entrance A stand on the pavement, off the cycle lane and its kerb', () => {
+    for (const { position: [x, , z] } of ENTRANCE_PEOPLE) expect([groundAt(x, z), groundAt(x, z + FIGURE_RADIUS)], `${x} ${z}`).toEqual([PAVEMENT_Y, PAVEMENT_Y]);
+  });
+
+  it('no tree stands between the pond and who takes a picture of it from the bus station', () => {
+    const [from, to] = [-306, POND.x + POND.r];
+    for (const name of ['trees', 'trees-far', 'palms'] as const) {
+      for (const { x, z } of places(name)) {
+        const along = (from - x) / (from - POND.x);
+        expect(x < from && x > to && Math.abs(z - POND.z * along) < POND.r * along + 2, `${name} ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(false);
       }
     }
   });

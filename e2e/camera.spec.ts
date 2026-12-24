@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
-import { approach, PRESETS, START_VIEW } from '../src/camera/presets';
-import { FACILITY_BOXES } from '../src/scene/layout';
+import { approach, PRESETS, START_VIEW, type CameraPose } from '../src/camera/presets';
+import { FACILITY_BOXES, PASSAGES, STREET_Y } from '../src/scene/layout';
 import {
   SELECTED,
+  cameraPose,
   distance,
   expect,
   flyToOverview,
@@ -14,10 +15,8 @@ import {
   nextFrames,
   openViewer,
   pickView,
-  project,
   recordFromOpening,
   screenPoint,
-  START_LANDMARK,
   test,
   waitLanded,
   waitOpen,
@@ -50,18 +49,21 @@ async function recordLandmark(page: Page, preset: PillPreset): Promise<() => Pro
     });
 }
 
-/** Where the start view's landmark is before the first flight, and after it. */
-const opening = (page: Page) => {
-  const centre = FACILITY_BOXES[START_LANDMARK].centre;
-  return { start: screenPoint(page, approach(PRESETS[START_VIEW]), centre), end: screenPoint(page, PRESETS[START_VIEW], centre) };
+/** The front corner of the house at Entrance A on the screen. Not its stair: you walk straight at that, so it hardly moves there. */
+const corner = (page: Page, pose: CameraPose): Point => {
+  const { x, z } = PASSAGES.A[1]!;
+  return screenPoint(page, pose, [x[0], STREET_Y, z[0]]);
 };
 
+/** Where that corner is before the first flight, and after it. */
+const opening = (page: Page) => ({ start: corner(page, approach(PRESETS[START_VIEW])), end: corner(page, PRESETS[START_VIEW]) });
+
 test('the page opens at Entrance A: the camera waits for the loading screen, then walks up to it', async ({ page }) => {
-  const stop = await recordFromOpening(page, START_LANDMARK);
+  const stop = await recordFromOpening(page);
   await gotoViewer(page);
   await waitOpen(page);
   await waitStartView(page);
-  const points = await stop();
+  const points = (await stop()).map((pose) => corner(page, pose));
   const { start, end } = opening(page);
   expect(distance(start, end), 'the walk is visible').toBeGreaterThan(20 * LANDED_PX);
   expect(distance(points[0]!, start), 'still at its start when the loading screen goes').toBeLessThan(distance(start, end) / 4);
@@ -84,7 +86,7 @@ test('a press during the first flight cancels it and orbit works', async ({ page
       { message: 'loading screen gone', intervals: [20], timeout: 45_000 },
     )
     .toBe(true);
-  const landmark = () => project(page, { kind: 'facility', id: START_LANDMARK });
+  const landmark = async () => corner(page, await cameraPose(page));
   await page.mouse.move(640, 420);
   await page.clock.runFor(800);
   await page.mouse.down();
@@ -156,12 +158,13 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('the first flight and presets cut with a crossfade', async ({ page }) => {
-    const stopOpening = await recordFromOpening(page, START_LANDMARK);
+    const stopOpening = await recordFromOpening(page);
     await gotoViewer(page);
     await waitScene(page);
     await waitStartView(page);
     const { start, end } = opening(page);
-    for (const p of await stopOpening()) {
+    for (const pose of await stopOpening()) {
+      const p = corner(page, pose);
       expect(Math.min(distance(p, start), distance(p, end)), 'no frame between start and landing').toBeLessThanOrEqual(LANDED_PX);
     }
     await flyToOverview(page);

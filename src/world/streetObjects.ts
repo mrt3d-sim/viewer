@@ -9,7 +9,7 @@ import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, roadLamp, shelter, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { placing, Solid, solidMaterial, type P3 } from './solid';
-import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, thamrinSolids } from './thamrin';
+import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
 import { bush, palm, roundTree } from './trees';
 import type { Street } from './worldGeometry';
 
@@ -51,7 +51,7 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
 
   await nextFrame();
   const side = shelter();
-  for (const [x, z0, turn] of [[-222.5, -21.3, 0], [-198.5, 20.5, 180]] as const) {
+  for (const [x, z0, turn] of [[STOPS[0], -21.3, 0], [STOPS[1], 20.5, 180]] as const) {
     solid.put(side.solid, [x, PAVEMENT_Y, z0], turn);
     glass.put(side.glass, [x, PAVEMENT_Y, z0], turn);
     glowing.push({ at: [x, PAVEMENT_Y + POOL_LIFT, z0], radius: 4.2, pool: true, color: LANTERN_COLOR, power: 0.45 });
@@ -104,6 +104,8 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     glowing.push({ at: [hx, y + 9.3, hz], radius: 1.5, pool: false, color: LAMP_COLOR, power: 0.9 });
     glowing.push({ at: [hx, (y ? PAVEMENT_Y : 0) + POOL_LIFT, hz], radius: 12, pool: true, color: LAMP_COLOR, power: 0.24 });
   }
+  // Farther off, a phone shows only their light: the post is thinner than a pixel there.
+  const posts = light ? lamps.filter(([x, z]) => Math.hypot(x - MathUtils.lerp(...ROAD.x, 0.5), z) < 300) : lamps;
   const lanterns = tuples(street.lanterns, 2).map(([x, z]) => {
     const onIsland = Math.hypot(x! / 10 - POND.x, z! / 10 - POND.z) < POND.r + 6;
     return [x! / 10, onIsland ? ISLAND_Y : groundAt(x! / 10, z! / 10), z! / 10] as const;
@@ -112,10 +114,14 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     glowing.push({ at: [x, y + 3.75, z], radius: 0.9, pool: false, color: LANTERN_COLOR, power: 0.8 });
     glowing.push({ at: [x, y + POOL_LIFT, z], radius: 6, pool: true, color: LANTERN_COLOR, power: 0.3 });
   }
-  // The entrances have lamps of their own under their roofs; at night their light falls out on the pavement.
-  for (const { position: [x, , z], rotationDeg } of Object.values(ENTRANCES)) {
+  // The entrances have lamps of their own under their roofs; at night their light falls out on the ground before them. The house round B opens to the road and lights its own front.
+  for (const [id, { position: [x, , z], rotationDeg }] of Object.entries(ENTRANCES)) {
+    if (id === 'ENT-B') continue;
     const a = MathUtils.degToRad(rotationDeg);
-    for (const [out, y, radius] of [[1, ENTRANCE_Y, 4], [6, PAVEMENT_Y, 6.5]] as const) glowing.push({ at: [x + Math.cos(a) * out, y + POOL_LIFT, z - Math.sin(a) * out], radius, pool: true, color: '#FFF0DA', power: 0.34 });
+    for (const [out, radius] of [[1, 4], [6, 6.5]] as const) {
+      const [px, pz] = [x + Math.cos(a) * out, z - Math.sin(a) * out];
+      glowing.push({ at: [px, (out === 1 ? ENTRANCE_Y : groundAt(px, pz)) + POOL_LIFT, pz], radius, pool: true, color: '#FFF0DA', power: 0.34 });
+    }
   }
   const pond = water(light);
   for (const [n, r, radius] of [[10, 30, 6], [8, 14, 6], [1, 0, 9]] as const) {
@@ -136,7 +142,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   const trees = tuples(street.trees, 2);
   const [near, far] = [trees.filter(byEntrance), trees.filter((t) => !byEntrance(t))];
 
-  const planted: { at: P3; color: string }[] = [
+  const planted: { at: P3; color: string; size?: number }[] = [
     ...islandPlants(),
     ...flowers(),
   ];
@@ -147,13 +153,13 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   const panes = new Mesh(glass.geometry(), pane);
   const solids: Mesh[] = [body];
   for (const next of [
-    () => instanced('lamps', roadLamp().geometry(), material, lamps.map(([x, z, turn]) => placing(x, groundAt(x, z), z, turn))),
+    () => instanced('lamps', roadLamp().geometry(), material, posts.map(([x, z, turn]) => placing(x, groundAt(x, z), z, turn))),
     () => instanced('lanterns', lantern().geometry(), material, lanterns.map(([x, y, z], i) => placing(x, y, z, i * 40))),
     () => instanced('trees', roundTree(light ? 110 : 340), material, stand(near, 0.8, 1.2)),
     () => instanced('trees-far', roundTree(light ? 80 : 150), material, stand(far, 0.8, 1.25), shade),
     // Higher than the roof of the bus station.
     () => instanced('palms', palm(), material, stand(tuples(street.palms, 2), 1.35, 1.6)),
-    () => instanced('bushes', bush(light ? 16 : 36), material, planted.map(({ at: [x, y, z] }, i) => placing(x, y, z, i * 137, 0.85 + rand() * 0.35)), (i) => tints[i]!),
+    () => instanced('bushes', bush(light ? 16 : 36), material, planted.map(({ at: [x, y, z], size = 1 }, i) => placing(x, y, z, i * 137, size * (0.85 + rand() * 0.35))), (i) => tints[i]!),
   ]) {
     await nextFrame();
     solids.push(next());
