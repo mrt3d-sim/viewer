@@ -1,6 +1,6 @@
 import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
+import { facilityRect, WELLS, type Rect } from '../scene/layout';
 import { entranceHouses } from './entranceHouses';
 import { groundAt } from './thamrin';
 
@@ -36,15 +36,10 @@ const grid = ({ x: [x0, x1], z: [z0, z1] }: Rect, step = 0.5): [number, number][
   return along(x0, x1).flatMap((x) => along(z0, z1).map((z): [number, number] => [x, z]));
 };
 
-/** The canopy of Entrance A stands in the station file (SHELL-entrance-A); there it reaches this far round the passage of its stairs. */
-const arm = PASSAGES.A[1]!;
-const CANOPY_A: Rect = { x: [arm.x[0] - 1.4, WELLS[0]!.x[1] + 0.4], z: [arm.z[0] - 0.3, arm.z[1] + 0.3] };
-
 describe('the houses of the entrances', () => {
   const openings: [string, Rect][] = [...WELLS.map((well, i): [string, Rect] => [`the stairs of ${'ABBCDEF'[i]!} (${i})`, well]), ['the lift between D and E', LIFT_DE], ['the lift in B', LIFT_B]];
   it.each(openings)('no rain falls into %s', (_, opening) => {
-    const covered = (x: number, z: number): boolean => inRect(CANOPY_A, x, z) || heights(x, z).some((y) => y > 0.1);
-    expect(grid(opening).filter(([x, z]) => !covered(x, z))).toEqual([]);
+    expect(grid(opening).filter(([x, z]) => !heights(x, z).some((y) => y > 0.1))).toEqual([]);
   });
 
   it('nothing hangs into a stairwell or stands in it', () => {
@@ -55,6 +50,7 @@ describe('the houses of the entrances', () => {
   });
 
   it.each([
+    ['A', -166.5, -22.4],
     ['C', -146.4, 0.55],
     ['C at the bus station', -151, 0.55],
     ['D', -90.3, 21.7],
@@ -81,6 +77,6 @@ describe('the houses of the entrances', () => {
   });
 
   it('is light enough', () => {
-    expect(triangles(parts) + triangles(glass.geometry())).toBeLessThanOrEqual(7000);
+    expect(triangles(parts) + triangles(glass.geometry())).toBeLessThanOrEqual(8000);
   });
 });

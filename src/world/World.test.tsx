@@ -9,7 +9,7 @@ import { World } from './World';
 vi.mock('../scene/warmUp', () => ({ nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
 vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update() {}, dispose() {} }) }));
 
-const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B'];
+const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'];
 
 let root: TestRoot | undefined;
 afterEach(() => {

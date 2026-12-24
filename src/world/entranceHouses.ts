@@ -7,6 +7,8 @@ import { CROSSING, PAVEMENT_Y } from './thamrin';
 /** Over the ground of the streets: the floor of an entrance, and the upper end of the walls round a stairwell in the station file. */
 const FLOOR = 0.8;
 const WELL_TOP = 0.2;
+/** So deep the stone goes: down to the ceilings of the passages. */
+const CELLAR = -5.5;
 /** Over the railing that the station file puts round every stairwell. */
 const OVER_RAILING = 1.95;
 
@@ -161,6 +163,8 @@ function glassHouse({ well, plinth, line: measured, longer, eave, pillars, panel
     post(solid, [pillar - 0.36, PILLAR_FOOT, p0], [pillar, under(pillar), p1], FRAME);
     const [s0, s1] = between(half - 0.12, wall);
     solid.box([back.x, WELL_TOP, s0], [Math.max(pillar, landing), base, s1], STONE);
+    // Under the ground it keeps the low sun off the walls of the stairwell: the decks of the road throw no shadow.
+    solid.box([plinth.x[0], CELLAR, s0], [landing, WELL_TOP, s1], STONE);
     if (panels) {
       const [q0, q1] = between(half - 0.1, wall);
       const [r0, r1] = between(half - 0.1, wall - 0.01);
@@ -328,7 +332,7 @@ function rack(): Solid {
 /** What stands over the stairs and lifts that the station model leaves open to the sky, and the bicycle racks beside them. */
 export function entranceHouses(): Furnishing {
   const all = { solid: new Solid(), glass: new Solid(), lamps: [] as P3[] };
-  // Who comes from the south goes in heading north (C, D), who comes from the north heading south (E, F).
+  // Who comes from the south goes in heading north (A, C, D), who comes from the north heading south (E, F).
   const house = (well: Rect, plinth: Rect, north: boolean, form: Partial<House>): void => {
     const [top, side] = [north ? well.x[0] : well.x[1], middle(plinth.z)];
     const turned = ({ x, z }: Rect): Rect => (north ? { x: [top - x[1], top - x[0]], z: [side - z[1], side - z[0]] } : { x: [x[0] - top, x[1] - top], z: [z[0] - side, z[1] - side] });
@@ -336,9 +340,10 @@ export function entranceHouses(): Furnishing {
     add(all, glassHouse(spec), top, side, north ? 180 : 0);
     if (!spec.panels) add(all, { solid: wayUp(spec) }, top, side, north ? 180 : 0);
   };
-  const [, , , wellC, wellD, wellE, wellF] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
+  const [wellA, , , wellC, wellD, wellE, wellF] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
   /** The plinth of a stair: as wide as its passage, from there to its way in, and a little farther than the railing at its low end. */
   const plinth = (well: Rect, passage: Rect, north: boolean): Rect => ({ x: north ? [passage.x[0], well.x[1] + 0.36] : [well.x[0] - 0.36, passage.x[1]], z: passage.z });
+  house(wellA, plinth(wellA, PASSAGES.A[1]!, true), true, { eave: 1.8 });
   house(wellD, plinth(wellD, PASSAGES.D[0]!, true), true, { eave: 1.8 });
   house(wellE, plinth(wellE, PASSAGES.E[0]!, false), false, { eave: 4.9, longer: 6.6 });
   house(wellF, plinth(wellF, PASSAGES.F[1]!, false), false, { eave: 3.1, longer: 4.8 });
