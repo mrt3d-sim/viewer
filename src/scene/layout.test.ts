@@ -59,6 +59,9 @@ describe('layout', () => {
     expect(PASSAGES.A[1]).toEqual({ x: [-168.8, -140.32], z: [-24.86, -19.86] });
     // B: the neck, the forecourt, and a bay each for the escalator, the lift and the stair.
     expect(PASSAGES.B).toHaveLength(5);
+    // F: a wall stands between the way in and the side of the stair; people turn round its south end.
+    const inF = (x: number, z: number): boolean => PASSAGES.F.some((r) => inRect(r, x, z));
+    expect([inF(50, 17), inF(50, 18.4), inF(50, 20), inF(59, 18.4), inF(42, 18.4)]).toEqual([true, false, true, false, true]);
   });
 
   it('has every street stair, escalator and lift in the passages of its entrance, and its well right over it', () => {

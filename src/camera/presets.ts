@@ -57,8 +57,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   'ent-d': { eye: [-57.2, 10, 20.2], target: [-80.6, 9.3, 21.5] },
   // Between LFT-2's door (x −38.8) and the foot of STR-C3 and ESC-C4 (x −25.7).
   'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-5.3, 11.6, 22.2] },
-  // Entrance F: from the south end of its hall to the foot of the street stair (x 43.5).
-  'ent-f': { eye: [41, 9.7, 16.3], target: [52, 11.6, 20.4] },
+  // Entrance F: where the way in has turned round the wall, before the foot of the street stair (x 43.5).
+  'ent-f': { eye: [40.8, 9.7, 19.3], target: [52, 11.6, 20.5] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: ESC-P2 from the track 1 side of the platform, its lower landing and outage marker in view.
   incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
