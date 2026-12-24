@@ -124,7 +124,7 @@ export function thamrinFlats(): Flat[] {
     for (const [a, b] of [[south, south + RAMP_M], [south + RAMP_M, north - RAMP_M], [north - RAMP_M, north]] as const) {
       const line = [...pieces(a, b).map(([x]) => x), b].map((x) => new Vector2(x, -kerbs(0.3)(x)));
       // Cut off at the edge of the pavement: a hole that crosses its outline spoils the triangles of the whole piece.
-      const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] * side > 0 && z[1] * side > 0).map(({ x, z }) => box({ x, z: [Math.max(z[0], WALKS[0]), Math.min(z[1], WALKS[1])] }));
+      const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] * side > 0 && z[1] * side > 0 && z[1] > WALKS[0] && z[0] < WALKS[1]).map(({ x, z }) => box({ x, z: [Math.max(z[0], WALKS[0]), Math.min(z[1], WALKS[1])] }));
       out.push({ color: PAVING, y: pavementY, rings: [[...line, new Vector2(b, -edge), new Vector2(a, -edge)], ...holes] });
     }
     out.push(...strip(south, north, kerbs(0), kerbs(0.3), STONE, pavementY));
