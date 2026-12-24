@@ -68,7 +68,7 @@ for (const [viewport, colorScheme] of [
     test.use({ viewport, colorScheme, hasTouch: viewport.width < 600 });
 
     for (const [name, state] of [['midday', NOON], ['midnight, closed', CLOSED]] as const) {
-      test(`${name}, no click: people at the entrance and on the platform, trains, and what it is`, async ({ page }, testInfo) => {
+      test(`${name}, no click: people at the entrance, trains, and what it is; those on the platform once the camera is down there`, async ({ page }, testInfo) => {
         await page.addInitScript(() => localStorage.setItem('panel', 'open'));
         const api = await serve(page, state);
         await gotoViewer(page);
@@ -92,6 +92,7 @@ for (const [viewport, colorScheme] of [
         await page.waitForTimeout(2600);
         await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
         // The street hides the platform below it, and its people with it.
+        expect(await figures(page, '1')).toBe(0);
         await page.evaluate(() => window.__viewer!.preset('platform'));
         await expect.poll(() => figures(page, '1')).toBeGreaterThan(0);
       });
@@ -108,6 +109,8 @@ for (const [viewport, colorScheme] of [
     });
 
     test('there and back: the address, the label and the dashboard link follow; one source at a time', async ({ page }, testInfo) => {
+      const recordings: string[] = [];
+      page.on('request', (r) => void (r.url().endsWith('.ndjson') && recordings.push(r.url())));
       const api = await open(page, NOON, { replay: 'off' });
       await expect(bar(page)).toContainText('Stasiun sedang sepi');
       await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
@@ -134,9 +137,11 @@ for (const [viewport, colorScheme] of [
       expect(await search(page)).toBe('off');
       expect(await dashboardReplay(page)).toBe('off');
       expect(api.sockets).toHaveLength(2);
+      expect(recordings).toHaveLength(1);
       await page.reload();
-      await waitOpen(page);
+      // The first snapshot decides, long before the station is on screen: whoever wants the recording asks for it then.
       await expect(page.locator('.clock-sim')).toHaveText('12.00.30 WIB');
+      expect(recordings).toHaveLength(1);
     });
   });
 }
