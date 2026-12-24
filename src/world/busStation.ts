@@ -1,4 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { WELLS } from '../scene/layout';
 import type { Furnishing } from './furniture';
 import { SHINE, Solid, type P3 } from './solid';
 import { CROSSING, ROAD } from './thamrin';
@@ -15,9 +16,10 @@ const ROUND = 0.47;
 /** The lower walls: half their width at the foot, and how far up they reach from there. */
 const FOOT = 2.25;
 const RISE = DECK - 0.9 - PLATFORM;
-/** Half the width of the ramps, and the floor of Entrance C, to which the way north leads. */
+/** Half the width of the ramps, and the house of Entrance C, to which the way north leads: its near end, floor and walls, as `entranceHouses.ts` builds it. */
 const RAMP = 1.75;
-const TO_C = { x: -149.3, y: 0.6 };
+const WELL_C = WELLS[3]!;
+const TO_C = { x: WELL_C.x[0] - 3.9, y: 0.8 - ROAD.y, west: WELL_C.z[0] - 0.3 - MIDDLE_Z, east: WELL_C.z[1] + 0.15 - MIDDLE_Z };
 
 /** The edge seen from above: the round nose in the north, the straight side, the bend in the south, the bridge to the round deck. */
 const NOSE = { x: -163, length: 10.53, along: 14 };
@@ -51,6 +53,7 @@ const TILES = '#BDBAB0';
 const BOARDS = '#6E4A3A';
 const BRICK = ['#A8704E', '#9C6747'] as const;
 const WHITE = '#DDDEDC';
+const ROOF = '#B7B8B4';
 const STEEL = '#8C9196';
 const PANE = '#5F7274';
 const MILKY = '#B4C6C1';
@@ -228,7 +231,7 @@ function shop(solid: Solid, [x0, x1, west, east]: (typeof SHOPS)[number]): void 
     const [[xb, zb], [xc, zc], [xd, zd]] = [out[(i + 1) % out.length]!, inner[(i + 1) % out.length]!, inner[i]!];
     solid.quad([x, DECK + wall, z], [xb, DECK + wall, zb], [xb, DECK + roof, zb], [x, DECK + roof, z], WHITE);
     solid.quad([xb, DECK + wall, zb], [x, DECK + wall, z], [xd, DECK + wall, zd], [xc, DECK + wall, zc], WHITE);
-    if (i < out.length / 2 - 1) solid.quad([x, DECK + roof, z], [xb, DECK + roof, zb], [xb, DECK + roof, -zb], [x, DECK + roof, -z], WHITE);
+    if (i < out.length / 2 - 1) solid.quad([x, DECK + roof, z], [xb, DECK + roof, zb], [xb, DECK + roof, -zb], [x, DECK + roof, -z], ROOF);
     if (Math.abs(xc - xd) < end) solid.quad([xd, DECK, zd], [xc, DECK, zc], [xc, DECK + wall, zc], [xd, DECK + wall, zd], MILKY);
   });
   for (const [bays, side] of [[west, -1], [east, 1]] as const) {
@@ -248,7 +251,7 @@ function shop(solid: Solid, [x0, x1, west, east]: (typeof SHOPS)[number]): void 
       const sill = kind === 'G' ? 1.9 : 1.8;
       const [a, b, c, d] = pane(x, x + bay, sill, wall);
       solid.quad(...pane(x, x + bay, 0, sill), kind === 'G' ? '#82979A' : MILKY).add(sheet([a, b], [d, c]), PANE, SHINE.night);
-      solid.quad(...pane(x, x + bay, sill - 0.03, sill + 0.04, 0.02), WHITE).quad(...pane(x - 0.035, x + 0.035, 0, wall, 0.02), WHITE);
+      solid.quad(...pane(x, x + bay, sill - 0.03, sill + 0.04, 0.04), WHITE).quad(...pane(x - 0.035, x + 0.035, 0, wall, 0.04), WHITE);
     });
   }
 }
@@ -288,7 +291,7 @@ function lowerFloor(solid: Solid, glass: Solid, foot: number): void {
   // The way to Entrance C, between the feet of the walls.
   slab(solid, [north - 0.6, 0.01], [north + 0.2, foot], [-RAMP, RAMP], -0.2, PLINTH);
   slab(solid, [north + 0.2, foot], [north + 5, TO_C.y], [-RAMP, RAMP], -0.2, PLINTH);
-  slab(solid, [north + 5, TO_C.y], [TO_C.x, TO_C.y], [-1.95, 2.4], -0.2, PLINTH);
+  slab(solid, [north + 5, TO_C.y], [TO_C.x, TO_C.y], [-1.95, TO_C.east + 0.1], -0.2, PLINTH);
   for (const z of both) slab(solid, [-178, PLATFORM], [OPEN[0], PLATFORM], z < 0 ? [-FOOT, -1.95] : [1.95, FOOT], -0.2, PLINTH);
   for (const z of both) {
     const ramp = z * (RAMP - 0.05);
@@ -306,13 +309,12 @@ function lowerFloor(solid: Solid, glass: Solid, foot: number): void {
   for (const x of [-196, -193.2]) for (const z of [0.1, 1.6]) solid.box([x, 0, z], [x + 0.14, CEILING, z + 0.14], WHITE);
   for (const y of [2.7, CEILING - 0.3]) solid.box([-196, y, 0.12], [-193.06, y + 0.12, 1.72], WHITE);
   glass.box([-195.9, 0.8, 0.16], [-193.2, CEILING, 1.68], CLEAR);
-  // The escalator goes up to the south, the stair beside it to the north; its lower half is a room with ribbed walls.
+  // The escalator goes up to the south. Behind ribbed walls: the stair beside it, and rooms.
   slab(solid, [-216.5, CEILING + 1], [-205, PLATFORM], [-1.9, -0.6], PLATFORM, STEEL);
-  slab(solid, [-226, PLATFORM + 0.3], [-217, CEILING + 0.6], [0.1, 1.6], PLATFORM, STEEL);
-  for (const [x0, x1, west, east] of [[-217, -213, 0, 1.6], [-262, -252, -0.55, 0.55]] as const) slab(solid, [x0, CEILING], [x1, CEILING], [west, east], PLATFORM, BRICK[0]);
+  for (const [x0, x1, west, east] of [[-228, -213, 0, 1.6], [-262, -243, -0.55, 0.55]] as const) slab(solid, [x0, CEILING], [x1, CEILING], [west, east], PLATFORM, BRICK[0]);
 
   // The glass link to Entrance C.
-  const link = [[OPEN[0], -RAMP, RAMP], [-157.5, -1.2, 2.1], [-152, -0.6, 2.4]] as const;
+  const link = [[OPEN[0], -RAMP, RAMP], [-157.5, -1.2, 2.1], [-152, TO_C.west, TO_C.east]] as const;
   link.forEach(([x, west, east], i) => {
     for (const z of [west, east]) solid.tube([x, TO_C.y, z], [x, CEILING - 0.7, z], 0.13, 0.13, 8, WHITE);
     const next = link[i + 1];
@@ -353,13 +355,13 @@ export function busStation(ground: number): Furnishing {
   for (let x = -284; x < -160; x += 2.4) {
     if (x > CROSSING.x - 6 && x < CROSSING.x + 4) continue;
     const z = Math.round((x + 284) / 2.4) % 2 ? 1.2 : -1.2;
-    for (const k of [z, -z]) solid.add(sheet([[x + 2.4, CEILING - 0.02, 0.07 - k], [x, CEILING - 0.02, k + 0.07]], [[x + 2.4, CEILING - 0.02, -k - 0.07], [x, CEILING - 0.02, k - 0.07]]), WARM, SHINE.night);
+    for (const k of [z, -z]) solid.add(sheet([[x + 2.4, CEILING - 0.04, 0.07 - k], [x, CEILING - 0.04, k + 0.07]], [[x + 2.4, CEILING - 0.04, -k - 0.07], [x, CEILING - 0.04, k - 0.07]]), WARM, SHINE.night);
   }
   for (let i = 0; i < 40; i++) {
     if (i % 5 === 4) continue;
     for (const side of [-1, 1]) {
       const [x, y, z] = hull(side * (18 + i * 3), 0.82);
-      solid.add(sheet([[x - 0.11, y - 0.02, z + 0.11], [x + 0.11, y - 0.02, z + 0.11]], [[x - 0.11, y - 0.02, z - 0.11], [x + 0.11, y - 0.02, z - 0.11]]), WARM, SHINE.night);
+      solid.add(sheet([[x - 0.11, y - 0.07, z + 0.11], [x + 0.11, y - 0.07, z + 0.11]], [[x - 0.11, y - 0.07, z - 0.11], [x + 0.11, y - 0.07, z - 0.11]]), WARM, SHINE.night);
       if (i % 5 === 1) lamps.push([x, 0, z]);
     }
   }
