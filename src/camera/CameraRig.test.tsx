@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false) {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview') {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
@@ -63,7 +63,7 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
       <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={() => undefined} world={world} />
     </StrictMode>
   );
-  const first = { id: 'overview', pose: PRESETS.overview, durationMs: PRESET_MS } as const;
+  const first = { id: asked, pose: PRESETS[asked], durationMs: PRESET_MS };
   const view = render(ui(false, first));
   const frame = () => {
     const ordered = [...r3f.frames].sort((a, b) => a[1] - b[1]);
@@ -119,12 +119,16 @@ describe('CameraRig cutaway', () => {
 });
 
 describe('CameraRig floor', () => {
-  it('unmounted before it started, it leaves the floor asked for, not the one it was put on last', () => {
-    const { commands, unmount } = mount(false);
-    act(() => commands.current!.cut(PRESETS.platform, 'platform'));
-    expect(getFloor()).toBe('platform');
+  it.each([
+    ['before it started: the floor asked for', false, 'platform'],
+    ['after that: the floor in view', true, 'concourse'],
+  ] as const)('what it leaves when it goes %s', (_, started, left) => {
+    const { commands, go, unmount } = mount(false, undefined, false, 'platform');
+    expect(getFloor(), 'where it waits').toBe('all');
+    if (started) go('platform');
+    act(() => commands.current!.cut(PRESETS.concourse, 'concourse'));
     unmount();
-    expect(getFloor()).toBe('all');
+    expect(getFloor()).toBe(left);
   });
 
   it.each([
