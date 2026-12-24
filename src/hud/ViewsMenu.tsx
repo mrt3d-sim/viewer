@@ -3,10 +3,32 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { useShortcutsOn } from './shortcuts';
-import { buildingNames } from './stored';
+import { buildingNames, otherNames } from './stored';
 import { DETAIL_VIEWS, ENTRANCE_VIEWS, MAIN_VIEWS, WORLD_VIEW } from './views';
 
 const INCIDENT_KEY = 'I';
+
+function NamesItem({ choice, label }: { choice: typeof buildingNames; label: string }) {
+  const on = choice.use();
+  return (
+    <div
+      role="menuitemcheckbox"
+      aria-checked={on}
+      tabIndex={-1}
+      className="menu-item views-item views-names"
+      onClick={() => choice.set(!on)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          choice.set(!on);
+        }
+      }}
+    >
+      <span>{label}</span>
+      {on ? <SquareCheck size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
+    </div>
+  );
+}
 
 /**
  * Grouped views menu (DESIGN "Views menu"): Utama 1–4, Pintu masuk A–F, Detail with "Dalam kereta", "Ke insiden aktif". All items are one
@@ -31,7 +53,6 @@ export function ViewsMenu({
 }) {
   const { t } = useI18n();
   const keysOn = useShortcutsOn();
-  const names = buildingNames.use();
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -102,22 +123,10 @@ export function ViewsMenu({
         {(world ? [...DETAIL_VIEWS, WORLD_VIEW] : DETAIL_VIEWS).map((v) => item(v.id, t(v.label)))}
         {item(train ?? 'train-1', t('camera.train'), undefined, undefined, train === null)}
         {world ? (
-          <div
-            role="menuitemcheckbox"
-            aria-checked={names}
-            tabIndex={-1}
-            className="menu-item views-item views-names"
-            onClick={() => buildingNames.set(!names)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                buildingNames.set(!names);
-              }
-            }}
-          >
-            <span>{t('world.names')}</span>
-            {names ? <SquareCheck size={16} aria-hidden="true" /> : <Square size={16} aria-hidden="true" />}
-          </div>
+          <>
+            <NamesItem choice={buildingNames} label={t('world.names')} />
+            <NamesItem choice={otherNames} label={t('world.names.others')} />
+          </>
         ) : null}
       </div>
       {train === null ? <p className="menu-hint views-hint">{t('camera.train.none')}</p> : null}

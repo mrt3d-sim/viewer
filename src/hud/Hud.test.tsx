@@ -620,19 +620,28 @@ describe('Hud', () => {
     expect(screen.getByRole('menuitemradio', { name: id['camera.roundabout'] })).toBeInTheDocument();
   });
 
-  it('views menu: the names of the buildings go and come back by click and by key, and the browser remembers it', () => {
+  it('views menu: the best known names are on and the others off; each goes and comes by click and by key on its own, and the browser remembers it', () => {
     mount({ world: true });
     fireEvent.click(screen.getByRole('button', { name: id['camera.views'] }));
     const names = screen.getByRole('menuitemcheckbox', { name: id['world.names'] });
-    expect(names).toBeChecked();
+    const others = screen.getByRole('menuitemcheckbox', { name: id['world.names.others'] });
+    const expectOn = (known: boolean, other: boolean): void => {
+      expect([names, others].map((n) => n.getAttribute('aria-checked'))).toEqual([`${known}`, `${other}`]);
+      expect([storedSwitch('building-names', true).get(), storedSwitch('other-building-names', false).get()], 'as after a reload').toEqual([known, other]);
+    };
+    expectOn(true, false);
     fireEvent.click(names);
-    expect(names).not.toBeChecked();
-    expect(storedSwitch('building-names').get(), 'as after a reload').toBe(false);
+    expectOn(false, false);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'End' });
+    expect(others).toHaveFocus();
+    fireEvent.keyDown(others, { key: ' ' });
+    expectOn(false, true);
+    fireEvent.keyDown(others, { key: 'ArrowUp' });
     expect(names).toHaveFocus();
-    fireEvent.keyDown(names, { key: ' ' });
-    expect(names).toBeChecked();
-    expect(storedSwitch('building-names').get()).toBe(true);
+    fireEvent.keyDown(names, { key: 'Enter' });
+    expectOn(true, true);
+    fireEvent.click(others);
+    expectOn(true, false);
   });
 
   it('keys drive the camera and open the views menu and the help sheet, never while typing', () => {

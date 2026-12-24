@@ -23,6 +23,8 @@ interface Landmark {
   name?: string;
   /** In English, when the building has a name of its own there. */
   en?: string;
+  /** Its name shows from the start (decision 650); the others have a switch of their own. */
+  known?: true;
   /** Of its parts in landmarks.json; the last one counts for the rest too. */
   looks: readonly [Look, ...Look[]];
 }
@@ -36,17 +38,18 @@ const BARE: Look = { wall: '#9C9385', glass: '#4A443C', bay: 7, storey: 4.2, ope
 export const LANDMARKS: Record<LandmarkId, Landmark> = {
   'plaza-indonesia': {
     name: 'Plaza Indonesia',
+    known: true,
     looks: [
       { wall: '#BFBCB4', glass: '#E2E0DA', bay: 7, storey: 5, open: [0.985, 0.975], foot: '#3D3E3F', dull: true },
       { wall: '#B79C7C', glass: '#6C7D84', bay: 3.3, storey: 5, open: [0.94, 0.74], end: [9], foot: '#57504A' },
     ],
   },
-  'grand-hyatt': { name: 'Grand Hyatt Jakarta', looks: [{ wall: '#CFC6B4', glass: '#6F7378', bay: 3.2, storey: 3.7, open: [0.6, 0.5], end: [1.5] }] },
+  'grand-hyatt': { name: 'Grand Hyatt Jakarta', known: true, looks: [{ wall: '#CFC6B4', glass: '#6F7378', bay: 3.2, storey: 3.7, open: [0.6, 0.5], end: [1.5] }] },
   'the-plaza': { name: 'The Plaza', looks: [{ wall: '#C9D2D8', glass: '#7F97AD', bay: 4.5, storey: 4.2, open: [0.91, 0.88] }] },
   keraton: { name: 'Keraton at The Plaza', looks: [{ wall: '#B9BEC2', glass: '#7D8389', bay: 2.6, storey: 4.7, open: [0.78, 0.94] }] },
-  'wisma-nusantara': { name: 'Wisma Nusantara', looks: [{ wall: '#E3DFD5', glass: '#2C3440', bay: 3, storey: 3.9, open: [1, 0.46], end: [7.7, 30] }] },
-  pullman: { name: 'Pullman Jakarta', looks: [{ wall: '#DDD9CC', glass: '#3A3F45', bay: 3.4, storey: 4, open: [0.52, 0.36], end: [2.5] }] },
-  'plaza-bank-index': { name: 'Plaza Bank Index', looks: [{ wall: '#6E86A0', glass: '#2F4763', bay: 3, storey: 4.6, open: [0.965, 0.94] }] },
+  'wisma-nusantara': { name: 'Wisma Nusantara', known: true, looks: [{ wall: '#E3DFD5', glass: '#2C3440', bay: 3, storey: 3.9, open: [1, 0.46], end: [7.7, 30] }] },
+  pullman: { name: 'Pullman Jakarta', known: true, looks: [{ wall: '#DDD9CC', glass: '#3A3F45', bay: 3.4, storey: 4, open: [0.52, 0.36], end: [2.5] }] },
+  'plaza-bank-index': { name: 'Plaza Bank Index', known: true, looks: [{ wall: '#6E86A0', glass: '#2F4763', bay: 3, storey: 4.6, open: [0.965, 0.94] }] },
   // The map calls it Plasa Permata, which is the old name of Plaza Bank Index.
   'tower-east': { looks: [{ wall: '#E9E8E4', glass: '#5A6066', bay: 3, storey: 4.93, open: [1, 0.48] }] },
   pertamina: { name: 'Pertamina Training & Consulting', looks: [{ wall: '#E4E3DF', glass: '#1F4A7A', bay: 2.6, storey: 3.5, open: [0.94, 0.9], end: [5] }] },

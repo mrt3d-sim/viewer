@@ -299,6 +299,7 @@
   "control.forbidden": "Tidak diizinkan mengendalikan simulasi",
   "world.credit": "© OpenStreetMap contributors",
   "world.names": "Nama gedung",
+  "world.names.others": "Nama gedung lain",
   "world.source": "Letak lampu, lampu lalu lintas, dan sebagian pohon adalah perkiraan. Jalan, blok gedung, pohon, dan halte di sekitar stasiun disederhanakan dari data peta",
   "tour.open": "Buka tur",
   "tour.step": "Langkah {n} dari {of}",

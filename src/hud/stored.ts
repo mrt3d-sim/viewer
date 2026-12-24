@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
-/** A choice that is on until somebody switches it off, kept in this browser. */
-export function storedSwitch(key: string) {
-  let on = true;
+/** A choice that is as it starts until somebody switches it, kept in this browser. */
+export function storedSwitch(key: string, start: boolean) {
+  let on = start;
   try {
-    on = localStorage.getItem(key) !== 'off';
+    const kept = localStorage.getItem(key);
+    on = start ? kept !== 'off' : kept === 'on';
   } catch {
     // storage unavailable
   }
@@ -29,5 +30,6 @@ export function storedSwitch(key: string) {
   };
 }
 
-/** The names of the buildings round the station. */
-export const buildingNames = storedSwitch('building-names');
+/** The names of the buildings round the station: the best known ones, and the others (decision 650). Neither depends on the other. */
+export const buildingNames = storedSwitch('building-names', true);
+export const otherNames = storedSwitch('other-building-names', false);

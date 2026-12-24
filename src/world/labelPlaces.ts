@@ -58,6 +58,8 @@ export interface Label {
   id: string;
   name: string;
   en?: string | undefined;
+  /** Shows from the start; the others have a switch of their own (decision 650). */
+  known: boolean;
   spots: readonly Spot[];
 }
 
@@ -78,16 +80,16 @@ function spots({ outline, top }: Pick<Prism, 'outline' | 'top'>, foot = 0): Spot
 
 /** Every name, on the tallest parts of its building. */
 export const LABELS: readonly Label[] = [
-  ...Object.entries(LANDMARKS).flatMap(([id, { name, en }]) => {
+  ...Object.entries(LANDMARKS).flatMap(([id, { name, en, known = false }]) => {
     if (!name) return [];
     const parts = LANDMARK_PARTS.filter((p) => p.id === id);
     const top = Math.max(...parts.map((p) => p.top));
     const foot = Math.min(...parts.map((p) => p.from));
-    return [{ id, name, en, spots: parts.filter((p) => p.top > top * 0.9).flatMap((p) => spots(p, foot)) }];
+    return [{ id, name, en, known, spots: parts.filter((p) => p.top > top * 0.9).flatMap((p) => spots(p, foot)) }];
   }),
-  { id: MONUMENT, name: 'Monumen Selamat Datang', en: 'Selamat Datang Monument', spots: spots(pillar(COLUMN.tip)) },
+  { id: MONUMENT, name: 'Monumen Selamat Datang', en: 'Selamat Datang Monument', known: true, spots: spots(pillar(COLUMN.tip)) },
   // Without the sponsor in its real name (decisions 602, 612 and 650).
-  { id: STATION, name: 'Halte Bundaran HI', en: 'Bundaran HI bus station', spots: SHOP_BOXES.flatMap((box) => spots(rough(box))) },
+  { id: STATION, name: 'Halte Bundaran HI', en: 'Bundaran HI bus station', known: true, spots: SHOP_BOXES.flatMap((box) => spots(rough(box))) },
 ];
 
 /** Whether something stands between an eye outside of all of them and a place, or round that place. */

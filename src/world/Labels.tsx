@@ -146,12 +146,12 @@ export function createLabels(labels: readonly Label[], lang: Lang) {
 /** Per second: names come, go and slide along their walls in about a fifth of a second. */
 const PACE = 14;
 
-/** The names of the buildings (decision 602). Part of the streets, so never in a room or on another floor. */
-export function Labels() {
+/** The names of the buildings (decision 602): the best known ones, the others, or both. Part of the streets, so never in a room or on another floor. */
+export function Labels({ known, others }: { known: boolean; others: boolean }) {
   const { lang } = useI18n();
   const { width, height } = useThree((s) => s.size);
   const reduced = useReducedMotion();
-  const labels = useMemo(() => createLabels(LABELS, lang), [lang]);
+  const labels = useMemo(() => createLabels(LABELS.filter((l) => (l.known ? known : others)), lang), [lang, known, others]);
   useEffect(() => () => labels.dispose(), [labels]);
   useFrame(({ camera }, dt) => {
     if (!labels.mesh.parent?.visible) return;

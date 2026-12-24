@@ -1,14 +1,25 @@
+import { act } from '@testing-library/react';
 import { Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import { buildingNames, otherNames } from '../hud/stored';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { setOutdoors, setShellView, type ShellView } from '../scene/cutaway';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { LABELS, type Label } from './labelPlaces';
 import { World } from './World';
 
 vi.mock('../scene/warmUp', () => ({ nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
 vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update() {}, dispose() {} }) }));
+const asked = vi.hoisted(() => ({ names: [] as string[] }));
+vi.mock('./labelPlaces', async (original) => ({
+  ...(await original<typeof import('./labelPlaces')>()),
+  placeLabels(labels: readonly Label[]) {
+    asked.names = labels.map((l) => l.name);
+    return [];
+  },
+}));
 
 const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'];
 
@@ -16,9 +27,26 @@ let root: TestRoot | undefined;
 afterEach(() => {
   root?.unmount();
   root = undefined;
+  buildingNames.set(true);
+  otherNames.set(false);
   setShellView('solid');
   setOutdoors(false);
 });
+
+async function mountWorld(onShow: (on: boolean) => void = () => {}): Promise<void> {
+  root = await mountScene(
+    <StoreProvider store={createStationStore()}>
+      {STAND_INS.map((name) => (
+        <group key={name} name={name} />
+      ))}
+      <I18nProvider>
+        <World light onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
+      </I18nProvider>
+    </StoreProvider>,
+    [0, 30, 30],
+    [0, 0, 0],
+  );
+}
 
 /** What is drawn in the next frame: the streets, and how many of the parts of the model that stand in for them. */
 function drawn(view: ShellView, outdoors: boolean): [streets: boolean, standIns: number] {
@@ -31,18 +59,7 @@ function drawn(view: ShellView, outdoors: boolean): [streets: boolean, standIns:
 
 it('one street at a time: the streets wherever people see the outdoors, the one of the model elsewhere and until they are there', async () => {
   const shown: boolean[] = [];
-  root = await mountScene(
-    <StoreProvider store={createStationStore()}>
-      {STAND_INS.map((name) => (
-        <group key={name} name={name} />
-      ))}
-      <I18nProvider>
-        <World light onShow={(on) => shown.push(on)} onMissing={() => expect.unreachable('the streets are missing')} />
-      </I18nProvider>
-    </StoreProvider>,
-    [0, 30, 30],
-    [0, 0, 0],
-  );
+  await mountWorld((on) => shown.push(on));
   expect(drawn('street', true), 'before they are made').toEqual([false, STAND_INS.length]);
   await vi.waitFor(() => expect(drawn('street', true), 'coming in').toEqual([true, STAND_INS.length]), { timeout: 5000, interval: 5 });
   await vi.waitFor(() => expect(drawn('street', true), 'on the pavement').toEqual([true, 0]), { timeout: 5000 });
@@ -51,4 +68,22 @@ it('one street at a time: the streets wherever people see the outdoors, the one 
   expect(drawn('solid', true), 'back on the stairs').toEqual([true, 0]);
   expect(drawn('all', false), 'in the cutaway').toEqual([false, STAND_INS.length]);
   expect(shown).toEqual([true, false, true, false]);
+});
+
+it('names the seven best known from the start; the others have a switch of their own', async () => {
+  const known = ['Plaza Indonesia', 'Grand Hyatt Jakarta', 'Wisma Nusantara', 'Pullman Jakarta', 'Plaza Bank Index', 'Monumen Selamat Datang', 'Halte Bundaran HI'];
+  const all = LABELS.map((l) => l.name);
+  const named = (): string[] => {
+    asked.names = [];
+    drawn('street', true);
+    return asked.names;
+  };
+  await mountWorld();
+  await vi.waitFor(() => expect(named()).toEqual(known), { timeout: 5000, interval: 5 });
+  act(() => otherNames.set(true));
+  expect(named()).toEqual(all);
+  act(() => buildingNames.set(false));
+  expect(named()).toEqual(all.filter((name) => !known.includes(name)));
+  act(() => otherNames.set(false));
+  expect(named()).toEqual([]);
 });

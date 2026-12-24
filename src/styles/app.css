@@ -871,7 +871,7 @@ input {
 }
 
 /* Too low for both in one column: the switch stands beside the toolbar. */
-@media (width >= 600px) and ((height < 540px) or ((pointer: coarse) and (height < 645px))) {
+@media (width >= 600px) and ((height < 578px) or ((pointer: coarse) and (height < 683px))) {
   :root {
     --rail-w: calc(var(--toolbar-w, 44px) + var(--space-3) + var(--floor-w, 0px));
   }
@@ -1051,13 +1051,13 @@ kbd {
   animation-name: menu-in-side;
 }
 
-/* One row longer with the streets round the station. It grows down: above there is only just room for the rest. */
+/* Two rows longer with the streets round the station. It grows down: above there is only just room for the rest. */
 .menu.views-menu:has([data-view='roundabout']) {
-  margin-bottom: -38px;
+  margin-bottom: -76px;
 }
 
 /* Too low for the whole menu beside its button: beside the middle of the toolbar, and it scrolls. */
-@media (width >= 600px) and ((height < 540px) or ((pointer: coarse) and (height < 645px))) {
+@media (width >= 600px) and ((height < 578px) or ((pointer: coarse) and (height < 683px))) {
   .menu-root:has(> .cam-views) {
     position: static;
   }
@@ -1108,6 +1108,11 @@ kbd {
 .views-item kbd {
   border-color: transparent;
   color: var(--text-muted);
+}
+
+/* Its text is too long for half of the menu. */
+.views-names + .views-names {
+  grid-column: 1 / -1;
 }
 
 /* A choice, not the view one is at. */
@@ -3523,7 +3528,7 @@ html[data-tour='6'] .cam-views {
 }
 
 /* Under the floor switch there is no room for a notice: it stands beside it. */
-@media (width >= 600px) and ((height < 540px) or ((pointer: coarse) and (height < 645px))) {
+@media (width >= 600px) and ((height < 578px) or ((pointer: coarse) and (height < 683px))) {
   :root[data-text] :is(.placeholder-chip, .late-chip) {
     left: calc(var(--space-3) + var(--rail-w) + var(--space-3));
   }
