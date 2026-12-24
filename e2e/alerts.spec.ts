@@ -4,11 +4,15 @@ import { expect, facilityOutage, gotoViewer, serveFixture, setLang, snapshotAt, 
 type Box = { x: number; y: number; width: number; height: number };
 const apart = (a: Box, b: Box) => a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
 
-async function boxes(l: Locator): Promise<Box[]> {
-  const out: Box[] = [];
-  for (const el of await l.all()) if (await el.isVisible()) out.push((await el.boundingBox())!);
-  return out;
-}
+// One call for all of them: GitHub has no graphics card, and there each call waits for a slow frame of the streets.
+const boxes = (l: Locator): Promise<Box[]> =>
+  l.evaluateAll((els) =>
+    els
+      .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map(({ x, y, width, height }) => ({ x, y, width, height })),
+  );
 
 async function openWithOutages(page: Page, panel: 'open' | 'collapsed'): Promise<void> {
   await page.addInitScript((p) => localStorage.setItem('panel', p), panel);
