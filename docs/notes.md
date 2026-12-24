@@ -113,9 +113,12 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - Shown whenever the outdoors is (`outdoorsActive()`): on the floor "Jalan", in the street views, and on the stairs and in the passages of the
   entrances, from where people look up at it. Never in the hall, on another floor or in the cutaway.
 - The street over the station (`thamrin.ts`) is made in code, not from the data, because it has heights. All its measures come from one table
-  (`SECTIONS`: medians and kerbs along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
+  (`SECTIONS`: medians, kerbs and the width of the bus lanes along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
   `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for the time before the
   streets are there: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
+- The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
+  out from the houses, stairwells and shelters, so nothing is to be changed when one of them moves. Only at Entrance B it has two gaps: the stairs of the
+  station file reach nearly to the kerb there.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
 - Two draws, and one for the named buildings, whose windows the shader paints. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
   paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can

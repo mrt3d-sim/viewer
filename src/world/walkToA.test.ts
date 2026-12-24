@@ -136,7 +136,7 @@ it('nothing stands before the steps of any entrance', () => {
 
 it('the crossing is free from kerb to kerb, and so is the way from the side stops to a bus', () => {
   const [west, east] = [kerbAt(-1, CROSSING.x), kerbAt(1, CROSSING.x)];
-  const ways = { crossing: [[CROSSING.x, 2.6], [west, east]], 'west stop': [[STOPS[0], 3.2], [west, west + 3]], 'east stop': [[STOPS[1], 3.2], [east - 3, east]] } as const;
+  const ways = { crossing: [[CROSSING.x, 2.6], [west, east]], 'west stop': [[STOPS[0].x, 3.2], [west, west + 3]], 'east stop': [[STOPS[1].x, 3.2], [east - 3, east]] } as const;
   const found = Object.entries(ways).map(([name, [[x, half], [from, to]]]) => [name, ...standingIn(group, new Box3(new Vector3(x - half, ROAD.y + 0.2, from), new Vector3(x + half, ROAD.y + 2, to)))]);
   expect(found).toEqual([['crossing'], ['west stop'], ['east stop']]);
 });

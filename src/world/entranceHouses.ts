@@ -218,7 +218,9 @@ const add = (to: Furnishing & { lamps: P3[] }, part: Pick<Furnishing, 'solid'> &
 const [WELL_A, STAIR_B, ESCALATOR_B, WELL_C, WELL_D, WELL_E, WELL_F] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
 const LIFT_B = facilityRect('LFT-3');
 /** The block of B: over the lift, and to the turn behind the top steps. */
-const BLOCK_B = { x: [STAIR_B.x[0] - 3, ESCALATOR_B.x[1] + 3], z: [Math.min(STAIR_B.z[0], ESCALATOR_B.z[0]) - 4, LIFT_B.z[1] + 0.6], top: PAVEMENT_Y + 6 } as const;
+export const BLOCK_B = { x: [STAIR_B.x[0] - 3, ESCALATOR_B.x[1] + 3], z: [Math.min(STAIR_B.z[0], ESCALATOR_B.z[0]) - 4, LIFT_B.z[1] + 0.6], top: PAVEMENT_Y + 6 } as const;
+/** Its openings to the road, along x: to the stair, to the lift, to the escalator. */
+export const DOORS_B = [[STAIR_B.x[1] + 1.2, STAIR_B.x[1] + 7.2], [LIFT_B.x[0] - 3.2, LIFT_B.x[1] + 3.4], [ESCALATOR_B.x[0] - 7.2, ESCALATOR_B.x[0] - 1.2]] as const;
 
 /**
  * Entrance B: one low block of metal panels round both our stairs and the lift, with three openings to the road (the real one is 16 m wide,
@@ -229,7 +231,7 @@ function buildingB(): Furnishing & { lamps: P3[] } {
   const glass = new Solid();
   const [stair, escalator, lift] = [STAIR_B, ESCALATOR_B, LIFT_B];
   const { x: [x0, x1], z: [back, front], top: high } = BLOCK_B;
-  const doors = [[stair.x[1] + 1.2, stair.x[1] + 7.2], [lift.x[0] - 3.2, lift.x[1] + 3.4], [escalator.x[0] - 7.2, escalator.x[0] - 1.2]] as const;
+  const doors = DOORS_B;
   const [m0, m1] = [doors[1][0] - 1.2, doors[1][1] + 1.2];
   const low = PAVEMENT_Y + 5;
   const [ceiling, lobby] = [PAVEMENT_Y + 3.75, back + 9];

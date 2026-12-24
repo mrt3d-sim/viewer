@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { KERB_M } from './furniture';
 import street from './street.json';
-import { groundAt, MEDIAN_Y, ROAD, WALKS } from './thamrin';
+import { busLaneAt, DIVIDER, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
 import { blockGeometry, corners, flatGeometry } from './worldGeometry';
 
 /** The street that is made in code, with its pavements. */
@@ -77,6 +77,20 @@ describe('street.json', () => {
   it('lays nothing over the street that is made in code, or over a stair, escalator or lift', () => {
     expect(covered([THAMRIN, ...OPENINGS], flat)).toBeNull();
     expect(covered([THAMRIN, ...OPENINGS], blocks)).toBeNull();
+  });
+
+  it('goes on where the street that is made in code ends, with every edge in its place', () => {
+    const on = (layer: 'road' | 'busway', x: number, z: number): boolean =>
+      street[layer].map((rings) => rings.map(corners)).some(([outline, ...holes]) => inside(new Vector2(x, -z), outline!) && !holes.some((h) => inside(new Vector2(x, -z), h)));
+    for (const [end, x] of [[ROAD.x[0], ROAD.x[0] - 0.2], [ROAD.x[1], ROAD.x[1] + 0.2]] as const) {
+      for (const side of [-1, 1] as const) {
+        for (const [layer, z, outwards] of [['busway', medianAt(side, end), true], ['busway', busLaneAt(side, end), false], ['road', kerbAt(side, end), false]] as const) {
+          expect([-0.15, 0.15].map((by) => on(layer, x, z + side * by)), `${layer} ${x} ${z}`).toEqual([!outwards, outwards]);
+        }
+      }
+    }
+    const corner = street.paving.flatMap((rings) => rings.flatMap(corners));
+    for (const [x, z] of [...ISLAND, ...DIVIDER]) expect(Math.min(...corner.map((p) => Math.hypot(p.x - x, -p.y - z))), `${x} ${z}`).toBeLessThan(0.05);
   });
 
   it('has crossings that lie on a road from side to side', () => {
