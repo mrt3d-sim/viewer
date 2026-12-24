@@ -55,8 +55,8 @@ barriers, planters and hedges begin and end, the yellow strip in the pavement, a
 
 | Thing | Where from |
 |---|---|
-| Trees and palms | 169 trees and 3 palms of the map; a row of trees is one every 9 m. Left out where they would stand on our asphalt, in a block, in the pond, less than 4.5 m from another one, where the haze hides them, before entrances A and B, so that they stay in sight, or before the steps of an entrance |
-| 22 more trees and palms | `assumption`: every 17 m on the two pavements of our own street, trees in the west and palms in the east, where the map has none |
+| Trees and palms | 172 trees and 3 palms of the map; a row of trees is one every 9 m. Left out where they would stand on our asphalt, in a block, in the pond, less than 4.5 m from another one, where the haze hides them, before entrances A and B, so that they stay in sight, or before the steps of an entrance |
+| 24 more trees and palms | `assumption`: every 17 m on the two pavements of our own street, trees in the west and palms in the east, where the map has none |
 | Crossings | Four of the map round the pond, tagged `crossing:markings=yes` there, moved onto our asphalt. The one with lights by Entrance A is made with the street. The map's other crossings are left out |
 | Lights of the crossing | The map says that there are some. Their place and their times are an `assumption` |
 | Two stops at the side | At the stops of the map with a shelter, west and east of our street, behind the kerb |

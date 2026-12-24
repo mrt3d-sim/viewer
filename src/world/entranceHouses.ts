@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
-import { facilityRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
+import { facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
 import type { Furnishing } from './furniture';
 import { placing, SHINE, Solid, type P3 } from './solid';
 import { CROSSING, PAVEMENT_Y } from './thamrin';
@@ -215,30 +215,27 @@ const add = (to: Furnishing & { lamps: P3[] }, part: Pick<Furnishing, 'solid'> &
   for (const lamp of part.lamps ?? []) to.lamps.push(new Vector3(...lamp).applyMatrix4(there).toArray());
 };
 
-const [WELL_A, STAIR_B, ESCALATOR_B, WELL_C, WELL_D, WELL_E, WELL_F] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
+const [WELL_A, ESCALATOR_B, STAIR_B, WELL_C, WELL_D, WELL_E, WELL_F] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
 const LIFT_B = facilityRect('LFT-3');
-/** The block of B: over the lift, and to the turn behind the top steps. */
-export const BLOCK_B = { x: [STAIR_B.x[0] - 3, ESCALATOR_B.x[1] + 3], z: [Math.min(STAIR_B.z[0], ESCALATOR_B.z[0]) - 4, LIFT_B.z[1] + 0.6], top: PAVEMENT_Y + 6 } as const;
-/** Its openings to the road, along x: to the stair, to the lift, to the escalator. */
-export const DOORS_B = [[STAIR_B.x[1] + 1.2, STAIR_B.x[1] + 7.2], [LIFT_B.x[0] - 3.2, LIFT_B.x[1] + 3.4], [ESCALATOR_B.x[0] - 7.2, ESCALATOR_B.x[0] - 1.2]] as const;
+/** The house of B, as wide as the real one: over both stairwells, the lift between them and the turn behind the top steps (the plinth of ENT-B in shell.yaml). */
+export const BLOCK_B = { x: [23.1, 39.3], z: [-51.2, -23.8], top: PAVEMENT_Y + 6 } as const;
+/** Its openings to the road, along x, each beside a stairwell: to the escalator, to the lift, to the stair. */
+export const DOORS_B = [[23.9, 26.6], [29, 32.5], [35.7, 38.6]] as const;
 
 /**
- * Entrance B: one low block of metal panels round both our stairs and the lift, with three openings to the road (the real one is 16 m wide,
- * our stairs stand farther apart). You go in heading west, pass the stairwell and turn back to its top step; the ramp in the middle leads to the lift.
+ * Entrance B: one low block of metal panels with three openings to the road. You go in heading west, pass the stairwell and turn back to its
+ * top step (the real flights turn half way down, ours are straight); the ramp in the middle leads to the lift.
  */
 function buildingB(): Furnishing & { lamps: P3[] } {
   const solid = new Solid();
-  const glass = new Solid();
-  const [stair, escalator, lift] = [STAIR_B, ESCALATOR_B, LIFT_B];
   const { x: [x0, x1], z: [back, front], top: high } = BLOCK_B;
-  const doors = DOORS_B;
-  const [m0, m1] = [doors[1][0] - 1.2, doors[1][1] + 1.2];
-  const low = PAVEMENT_Y + 5;
-  const [ceiling, lobby] = [PAVEMENT_Y + 3.75, back + 9];
+  const [toEscalator, toLift, toStair] = DOORS_B;
+  const [m0, m1] = [toEscalator[1] + 0.2, toLift[1] + 0.7];
+  const [ceiling, low] = [PAVEMENT_Y + 3.75, PAVEMENT_Y + 5];
 
   // Walls: a foot of dark stone, metal panels over it.
-  const wall = (a0: number, a1: number, c0: number, c1: number, top: number): void => {
-    solid.box([a0 - 0.03, WELL_TOP, c0 - 0.03], [a1 + 0.03, PAVEMENT_Y + 1.15, c1 + 0.03], STONE).box([a0, PAVEMENT_Y + 1.15, c0], [a1, top, c1], CLADDING[0]);
+  const wall = (a0: number, a1: number, c0: number, c1: number): void => {
+    solid.box([a0 - 0.03, WELL_TOP, c0 - 0.03], [a1 + 0.03, PAVEMENT_Y + 1.15, c1 + 0.03], STONE).box([a0, PAVEMENT_Y + 1.15, c0], [a1, ceiling, c1], CLADDING[0]);
   };
   /** The front in panels, as wide as one real panel or a little less, in two tones. */
   const panels = (a: number, b: number, y0: number, y1: number, z: number, row: number): void => {
@@ -246,54 +243,46 @@ function buildingB(): Furnishing & { lamps: P3[] } {
     const at = (i: number): number => a + ((b - a) * i) / n;
     for (let i = 0; i < n; i++) solid.quad([at(i), y0, z], [at(i + 1), y0, z], [at(i + 1), y1, z], [at(i), y1, z], CLADDING[(i + row) % 2]!);
   };
-  const ends = [x0, ...doors.flat(), x1];
+  const ends = [x0, ...DOORS_B.flat(), x1];
   for (let i = 0; i < ends.length; i += 2) {
     const [a, b] = [ends[i]!, ends[i + 1]!];
-    wall(a, b, front - 0.5, front, ceiling);
+    wall(a, b, front - 0.5, front);
     panels(a, b, PAVEMENT_Y + 1.15, PAVEMENT_Y + 2.45, front + 0.02, 0);
     panels(a, b, PAVEMENT_Y + 2.45, ceiling, front + 0.02, 1);
   }
-  wall(x0, x0 + 0.3, back, front - 0.5, ceiling);
-  wall(x1 - 0.3, x1, back, front - 0.5, ceiling);
-  wall(x0, x1, back - 0.3, back, ceiling);
-  for (const x of [m0, m1]) wall(x - 0.1, x + 0.1, back, front - 0.5, ceiling);
-  wall(m0, m1, lobby - 0.2, lobby, ceiling);
+  wall(x0, x0 + 0.3, back, front - 0.5);
+  wall(x1 - 0.3, x1, back, front - 0.5);
+  wall(x0, x1, back - 0.3, back);
   // Over them the block, higher in the middle.
-  solid.box([x0, ceiling, back - 0.3], [x1, low, front], CLADDING[1]).box([m0, ceiling, lobby], [m1, high, front + 0.25], CLADDING[0]);
+  solid.box([x0, ceiling, back - 0.3], [x1, low, front], CLADDING[1]).box([m0, ceiling, back + 9], [m1, high, front + 0.25], CLADDING[0]);
   panels(x0, m0, ceiling, low, front + 0.02, 0);
   panels(m0, m1, ceiling, high, front + 0.27, 0);
   panels(m1, x1, ceiling, low, front + 0.02, 1);
   solid.quad([x0, ceiling - 0.02, back], [x1, ceiling - 0.02, back], [x1, ceiling - 0.02, front], [x0, ceiling - 0.02, front], SOFFIT);
-  const light = (x: number, z: number): Solid => solid.add(new CircleGeometry(0.17, 10).rotateX(Math.PI / 2).translate(x, ceiling - 0.03, z), LIGHT, SHINE.night);
-  for (const [a, b] of doors) for (let x = a + 0.8; x < b; x += 1.55) for (const z of [front - 1, front - 3.4]) light(x, z);
-  for (const { x, z } of [stair, escalator]) for (let k = z[0] - 2; k < front - 5; k += 3.2) for (const a of [middle(x), middle(x) + (x === stair.x ? 3.6 : -3.6)]) light(a, k);
+  for (const x of [toEscalator, ESCALATOR_B.x, toLift, STAIR_B.x, toStair].map(middle)) {
+    for (let z = front - 1; z > back + 1; z -= 3.2) {
+      if (!inRect(LIFT_B, x, z, -0.3)) solid.add(new CircleGeometry(0.17, 10).rotateX(Math.PI / 2).translate(x, ceiling - 0.03, z), LIGHT, SHINE.night);
+    }
+  }
 
-  // Its floor: whole behind the side doors; in the middle a ramp goes up beside the lift, and round it to its door.
-  const ramp = { x: [lift.x[1] + 0.6, doors[1][1]] as [number, number], z: [front - 5.6, front] as [number, number] };
-  floor(solid, { x: [x0, x1], z: [back, front] }, [stair, escalator, lift, ramp].map(({ x, z }) => ({ x, z: [z[0], Math.min(z[1], front)] })));
+  // Its floor, and in the middle the ramp up to the lift.
+  const ramp: Rect = { x: [...toLift], z: [front - 5.6, front] };
+  floor(solid, { x: [x0, x1], z: [back, front] }, [ESCALATOR_B, STAIR_B, LIFT_B, ramp]);
   solid.block([[ramp.x[0], PAVEMENT_Y + 0.01, front], [ramp.x[1], PAVEMENT_Y + 0.01, front], [ramp.x[1], FLOOR, ramp.z[0]], [ramp.x[0], FLOOR, ramp.z[0]]], WELL_TOP, PAVING);
   for (const x of [ramp.x[0] + 0.12, ramp.x[1] - 0.12]) rail(solid, [x, FLOOR, ramp.z[0]], [x, PAVEMENT_Y, front], 4);
-  solid.box([doors[1][0], WELL_TOP, front - 0.02], [ramp.x[0], FLOOR - 0.01, front], STONE);
-  rail(solid, [doors[1][0], FLOOR, front - 0.1], [ramp.x[0], FLOOR, front - 0.1], 5);
-  const lamps: P3[] = [];
-  for (const [a, b] of [doors[0], doors[2]]) {
+  solid.box([ramp.x[0], PAVEMENT_Y, front + 1], [ramp.x[1], PAVEMENT_Y + 0.05, front + 1.6], TACTILE);
+  const lamps: P3[] = [[middle(LIFT_B.x), FLOOR, LIFT_B.z[1] + 1.5]];
+  for (const [[a, b], { x, z }] of [[toEscalator, ESCALATOR_B], [toStair, STAIR_B]] as const) {
     solid.put(steps(-b, -a), [0, 0, front], 90);
-    lamps.push([middle([a, b]), FLOOR, front - 3]);
+    lamps.push([middle([a, b]), FLOOR, front - 3], [middle(x), FLOOR, z[0] - 2]);
   }
-  lamps.push([middle(doors[1]), FLOOR, front - 3]);
-
-  // Between it and the road the low ends of both stairs lie under planted troughs.
-  for (const { x: [a, b], z: [, end] } of [stair, escalator]) {
-    trough(solid, { x: [a - 0.4, b + 0.4], z: [front + 0.02, end + 0.4] }, 1.05);
-    solid.quad([a, WELL_TOP - 0.01, front], [b, WELL_TOP - 0.01, front], [b, WELL_TOP - 0.01, end], [a, WELL_TOP - 0.01, end], WHITE);
-  }
-  return { solid, glass, lamps };
+  return { solid, glass: new Solid(), lamps };
 }
 
 const SHAFT = facilityRect('LFT-2');
 /** The lid of its tower, and the glass canopy over its door: how far each reaches out and where it ends. */
 const LID = { x: [SHAFT.x[0] - 0.52, SHAFT.x[1] + 0.52], z: [middle(SHAFT.z) - 2.07, middle(SHAFT.z) + 2.07], top: PAVEMENT_Y + 6.8 } as const;
-const PORCH = { x: [SHAFT.x[1] + 0.4, SHAFT.x[1] + 2.6], z: [middle(SHAFT.z) - 1.65, middle(SHAFT.z) + 1.65], top: FLOOR + 2.8 } as const;
+const PORCH = { x: [SHAFT.x[1] + 0.4, SHAFT.x[1] + 2.8], z: [middle(SHAFT.z) - 1.95, middle(SHAFT.z) + 1.95], top: PAVEMENT_Y + 4.55 } as const;
 
 /** The tower of the lift between D and E: a foot of dark stone, glass, louvres and a flat lid; the door looks north, where a ramp comes up. */
 function liftTower(): Furnishing {
@@ -318,9 +307,20 @@ function liftTower(): Furnishing {
   glass.box([x0 + 0.05, stone, z0 + 0.05], [x1 - 0.05, top, z1 - 0.05], PANE);
   for (let i = 0; i < 4; i++) solid.box([x0 - 0.03, top + i * 0.16, z0 - 0.03], [x1 + 0.03, top + i * 0.16 + 0.1, z1 + 0.03], i % 2 ? SHEET : WHITE);
   solid.box([LID.x[0], top + 0.64, LID.z[0]], [LID.x[1], LID.top, LID.z[1]], WHITE);
-  // The glass canopy over the door, the landing and the ramp.
-  glass.box([PORCH.x[0], FLOOR + 2.75, PORCH.z[0]], [PORCH.x[1], PORCH.top, PORCH.z[1]], PANE);
-  for (const z of [z0 + 0.3, at, z1 - 0.36]) solid.box([x1, FLOOR + 2.65, z], [x1 + 2.2, FLOOR + 2.75, z + 0.06], FRAME);
+  // The canopy over the door, the landing and the ramp: panes in a white frame on three arms, which are deep at the wall, and a strip lamp under it.
+  const { x: [, out], top: high } = PORCH;
+  const [root, edge] = [high - 0.42, high - 0.14];
+  solid.box([out - 0.1, edge, z0], [out, high, z1], WHITE);
+  for (const z of [z0, at - 0.05, z1 - 0.1]) {
+    const far = z + 0.1;
+    solid
+      .quad([x1, root, far], [out - 0.1, edge, far], [out - 0.1, high, far], [x1, high, far], WHITE)
+      .quad([out - 0.1, edge, z], [x1, root, z], [x1, high, z], [out - 0.1, high, z], WHITE)
+      .quad([x1, root, z], [out - 0.1, edge, z], [out - 0.1, edge, far], [x1, root, far], WHITE)
+      .quad([x1, high, far], [out - 0.1, high, far], [out - 0.1, high, z], [x1, high, z], WHITE);
+  }
+  glass.box([x1, high - 0.08, z0 + 0.1], [out - 0.1, high - 0.05, z1 - 0.1], PANE);
+  solid.box([x1 + 1, edge - 0.1, at - 0.7], [x1 + 1.08, edge - 0.03, at + 0.7], LIGHT, SHINE.night);
   const [land, foot] = [x1 + 1.3, x1 + 5.2];
   const [r0, r1] = [at - 0.85, at + 0.85];
   solid.box([x1, WELL_TOP, r0], [land, FLOOR, r1], STONE).block([[land, FLOOR, r1], [foot, PAVEMENT_Y + 0.01, r1], [foot, PAVEMENT_Y + 0.01, r0], [land, FLOOR, r0]], WELL_TOP, STONE);

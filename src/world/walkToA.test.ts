@@ -2,6 +2,7 @@ import { Box3, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Tr
 import { describe, expect, it } from 'vitest';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { ENTRANCES, grow, inRect, PASSAGES, WELLS, type EntranceLetter, type Rect } from '../scene/layout';
+import { BLOCK_B, DOORS_B } from './entranceHouses';
 import street from './street.json';
 import { createStreetObjects } from './streetObjects';
 import { CROSSING, ENTRANCE_Y, groundAt, kerbAt, ROAD, STOPS } from './thamrin';
@@ -116,7 +117,7 @@ function standingIn(group: Group, box: Box3): string[] {
 }
 
 it('nothing stands before the steps of any entrance', () => {
-  const found = Object.entries(ENTRANCES).flatMap(([id, { rotationDeg }]) => {
+  const found = Object.entries(ENTRANCES).filter(([id]) => id !== 'ENT-B').flatMap(([id, { rotationDeg }]) => {
     const out = new Vector2(1, 0).rotateAround(new Vector2(), (-rotationDeg * Math.PI) / 180).round();
     const houses = PASSAGES[id.slice(-1) as EntranceLetter].filter((house) => WELLS.some((well) => inRect(house, (well.x[0] + well.x[1]) / 2, (well.z[0] + well.z[1]) / 2)));
     return houses.map(({ x, z }) => {
@@ -130,8 +131,11 @@ it('nothing stands before the steps of any entrance', () => {
       return [id, ...standingIn(group, new Box3().setFromPoints([0, 1].map((i) => new Vector3(xs[i], y + (i ? 2 : 0.2), zs[i]))).expandByScalar(-1e-3))];
     });
   });
-  // Entrance B has two.
-  expect(found).toEqual([['ENT-A'], ['ENT-B'], ['ENT-B'], ['ENT-C'], ['ENT-D'], ['ENT-E'], ['ENT-F']]);
+  expect(found).toEqual([['ENT-A'], ['ENT-C'], ['ENT-D'], ['ENT-E'], ['ENT-F']]);
+  // Entrance B is a house: its three doors look to the road.
+  const front = BLOCK_B.z[1];
+  const y = groundAt(BLOCK_B.x[0], front + 1);
+  expect(DOORS_B.map(([from, to]) => standingIn(group, new Box3(new Vector3(from, y + 0.2, front + FIRST_STEP_M), new Vector3(to, y + 2, front + FIRST_STEP_M + APPROACH_M))))).toEqual([[], [], []]);
 });
 
 it('the crossing is free from kerb to kerb, and so is the way from the side stops to a bus', () => {

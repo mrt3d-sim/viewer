@@ -33,7 +33,7 @@ const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: num
   concourse: [PLATFORM_HEIGHT, STREET_Y],
 };
 /** Outdoors the same shadow light is the sun, its 2048 map centred on the nearest of these: Entrance A, Entrance B, between D and E (research 08 D, decision 78). What the map does not reach is lit through the ground. */
-export const SUN_CENTRES: readonly Vec3[] = [[-155, 18, -22], [48, 18, -40], [-58, 18, 22]];
+export const SUN_CENTRES: readonly Vec3[] = [[-155, 18, -22], [31, 18, -37], [-44, 18, 22]];
 /** So far that the ground over a passage lies before it at sunrise too, when the way there is long. */
 export const SUN_DISTANCE = 200;
 /** 12 cm of the depth of the map. */

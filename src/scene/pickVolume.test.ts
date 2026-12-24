@@ -68,13 +68,13 @@ describe('pickVolume', () => {
 
   it('turns ESC-C2 (90°) so it rises along −Z inside its well', () => {
     const box = new Box3().setFromObject(volume('ESC-C2'));
-    expect(box.min.z).toBeCloseTo(-40.5);
-    expect(box.max.z).toBeCloseTo(-19.5);
-    expect(box.min.x).toBeCloseTo(62.42);
-    expect(box.max.x).toBeCloseTo(64.02);
-    const down = (z: number) => hitYs('ESC-C2', [63.22, 30, z], [63.22, 0, z]);
-    expect(Math.max(...down(-40))).toBeGreaterThan(16);
-    const low = down(-20);
+    expect(box.min.z).toBeCloseTo(-46.5);
+    expect(box.max.z).toBeCloseTo(-25.5);
+    expect(box.min.x).toBeCloseTo(27);
+    expect(box.max.x).toBeCloseTo(28.6);
+    const down = (z: number) => hitYs('ESC-C2', [27.8, 30, z], [27.8, 0, z]);
+    expect(Math.max(...down(-46))).toBeGreaterThan(16);
+    const low = down(-26);
     expect(low.length).toBeGreaterThan(0);
     expect(Math.max(...low)).toBeLessThan(11);
   });

@@ -202,7 +202,7 @@ describe('CameraRig floor', () => {
     expect(camera.position.y).toBeCloseTo(y);
   });
 
-  const ESC_C1 = [-153.8, 14.65, -21.06];
+  const ESC_C1 = [-153.8, 14.65, -23.66];
   const ESC_P1 = [-31.2, 5.65, -1.4];
   it.each([
     // Every pose of a film is a cut.
