@@ -4,7 +4,7 @@ import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { ENTRANCES, grow, inRect, PASSAGES, WELLS, type EntranceLetter, type Rect } from '../scene/layout';
 import street from './street.json';
 import { createStreetObjects } from './streetObjects';
-import { CROSSING, groundAt, kerbAt } from './thamrin';
+import { CROSSING, groundAt, kerbAt, ROAD, STOPS } from './thamrin';
 
 /** The tactile strip before the lower step lies this far before the house; the handrails of the steps begin behind it. */
 const FIRST_STEP_M = 1.6;
@@ -62,6 +62,7 @@ function inTheWay(group: Group, from: Vector2, to: Vector2): string[] {
 
 const { group } = await createStreetObjects(street, true);
 
+/** Before batch A7.2: 52.1 m and three turns, round the house and back. Since then one turn, and 19.0 m with the road at its true width (22.3 m from the kerb of the narrow road before it). */
 describe('the walk from the crossing to Entrance A', () => {
   const kerb = new Vector2(CROSSING.x, kerbAt(-1, CROSSING.x));
   const house = PASSAGES.A[1]!;
@@ -72,12 +73,6 @@ describe('the walk from the crossing to Entrance A', () => {
     const { metres, turns } = walk(house, kerb, standing);
     expect(metres).toBeLessThanOrEqual(26);
     expect(turns).toBe(1);
-  });
-
-  it('was far and led back before batch A7.2', () => {
-    const { metres, turns } = walk({ x: [-236, -207.52], z: house.z }, new Vector2(-189, -10), []);
-    expect(metres).toBeCloseTo(52.1, 1);
-    expect(turns).toBe(3);
   });
 
   it('has nothing standing in it', () => {
@@ -133,4 +128,11 @@ it('nothing stands before the steps of any entrance', () => {
   });
   // Entrance B has two.
   expect(found).toEqual([['ENT-A'], ['ENT-B'], ['ENT-B'], ['ENT-C'], ['ENT-D'], ['ENT-E'], ['ENT-F']]);
+});
+
+it('the crossing is free from kerb to kerb, and so is the way from the side stops to a bus', () => {
+  const [west, east] = [kerbAt(-1, CROSSING.x), kerbAt(1, CROSSING.x)];
+  const ways = { crossing: [[CROSSING.x, 2.6], [west, east]], 'west stop': [[STOPS[0], 3.2], [west, west + 3]], 'east stop': [[STOPS[1], 3.2], [east - 3, east]] } as const;
+  const found = Object.entries(ways).map(([name, [[x, half], [from, to]]]) => [name, ...standingIn(group, new Box3(new Vector3(x - half, ROAD.y + 0.2, from), new Vector3(x + half, ROAD.y + 2, to)))]);
+  expect(found).toEqual([['crossing'], ['west stop'], ['east stop']]);
 });

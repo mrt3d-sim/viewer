@@ -96,9 +96,11 @@ export function shelter(): { solid: Solid; glass: Solid } {
   return { solid, glass };
 }
 
+/** The width of kerb stones: what lies behind them begins there, or it is painted over their tops. */
+export const KERB_M = 0.22;
+
 /** Kerb stones two metres long along a closed line, pale and dark in turns as on the traffic islands here. `line`: x, z against the clock from above; `high`: their top at x. */
 export function kerb(s: Solid, line: readonly (readonly [number, number])[], low: number, high: (x: number) => number): void {
-  const width = 0.22;
   let n = 0;
   line.forEach((from, i) => {
     const to = line[(i + 1) % line.length]!;
@@ -112,7 +114,7 @@ export function kerb(s: Solid, line: readonly (readonly [number, number])[], low
         return [x, top ? high(x) : low, from[1] + uz * along - ux * inwards];
       };
       const color = KERB[n++ % 2]!;
-      s.quad(at(a, 0, true), at(b, 0, true), at(b, width, true), at(a, width, true), color);
+      s.quad(at(a, 0, true), at(b, 0, true), at(b, KERB_M, true), at(a, KERB_M, true), color);
       s.quad(at(a, 0, false), at(b, 0, false), at(b, 0, true), at(a, 0, true), color);
     }
   });

@@ -39,7 +39,7 @@ declare global {
       themeMix(): number;
       figures(group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2'): number;
       preset(id: PresetId): void;
-      camera(): { eye: number[]; dir: number[] };
+      camera(): { eye: Vec3; dir: Vec3 };
       pictureDpr(): number;
       streetShown(): boolean;
       casts(at: Vec3): boolean;
@@ -495,6 +495,12 @@ export async function goMoreView(page: Page, view: Exclude<PresetId, PillPreset>
   await waitLandedOn(page, view, landmark);
 }
 
+const poseOf = ({ eye, dir }: { eye: Vec3; dir: Vec3 }): CameraPose => ({ eye, target: [eye[0] + dir[0], eye[1] + dir[1], eye[2] + dir[2]] });
+
+export async function cameraPose(page: Page): Promise<CameraPose> {
+  return poseOf(await page.evaluate(() => window.__viewer!.camera()));
+}
+
 /** Where the camera stands, to the millimetre. */
 export function cameraEye(page: Page): Promise<number[]> {
   return page.evaluate(() => window.__viewer!.camera().eye.map((v) => Math.round(v * 1000) / 1000));
@@ -514,34 +520,35 @@ export async function waitLandedOn(page: Page, view: PresetId, landmark: Station
 }
 
 /** The street stair of the entrance where the page opens. */
-export const START_LANDMARK = 'STR-C1';
+const START_LANDMARK = 'STR-C1';
 
 export function waitStartView(page: Page): Promise<void> {
   return waitLandedOn(page, START_VIEW, START_LANDMARK);
 }
 
 /**
- * Records where the facility projects on every frame after the loading screen, under which the camera visits several
- * views. Call before the page loads; the returned function stops it.
+ * Records the camera on every frame after the loading screen, under which it visits several views.
+ * Call before the page loads; the returned function stops it.
  */
-export async function recordFromOpening(page: Page, facility: StationFacilityId): Promise<() => Promise<Point[]>> {
-  await page.addInitScript((id) => {
-    const track = { points: [] as Point[], on: true };
+export async function recordFromOpening(page: Page): Promise<() => Promise<CameraPose[]>> {
+  await page.addInitScript(() => {
+    const track = { cameras: [] as { eye: Vec3; dir: Vec3 }[], on: true };
     Object.assign(window, { __opening: track });
     const step = () => {
       if (!track.on) return;
-      const p = document.querySelector('.splash') ? null : window.__viewer?.project({ kind: 'facility', id });
-      if (p) track.points.push(p);
+      if (window.__viewer && !document.querySelector('.splash')) track.cameras.push(window.__viewer.camera());
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
-  }, facility);
-  return () =>
-    page.evaluate(() => {
-      const track = (window as unknown as { __opening: { points: Point[]; on: boolean } }).__opening;
+  });
+  return async () => {
+    const cameras = await page.evaluate(() => {
+      const track = (window as unknown as { __opening: { cameras: { eye: Vec3; dir: Vec3 }[]; on: boolean } }).__opening;
       track.on = false;
-      return track.points;
+      return track.cameras;
     });
+    return cameras.map(poseOf);
+  };
 }
 
 /** The escalator the Peron preset faces (group 1). ESC-P2, the demo incident, stands behind group 1 from there. */

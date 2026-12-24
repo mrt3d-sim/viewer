@@ -1,6 +1,6 @@
 import { MathUtils, Vector2 } from 'three';
 import { facilityRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
-import { hedge, kerb, STONE } from './furniture';
+import { hedge, kerb, KERB_M, STONE } from './furniture';
 import type { P3, Solid } from './solid';
 
 /** The street over the station. It is not in the data, because it has heights: road, pavement and median over the ground of the streets round it. */
@@ -30,6 +30,9 @@ const BARRIER = { x: [-285, 95], out: BUS_LANE_M + 0.25, piece: 1.2, high: 0.75 
 /** From the kerb inwards: the cycle lane, the planters that close it off. */
 const CYCLE_LANE_M = 1.6;
 const PLANTERS = { x: [-246, 50], in: CYCLE_LANE_M + 0.2, piece: 3 } as const;
+/** Where the shelters of the side stops stand along the road, west and east, and how far on both sides of them people get to the bus. */
+export const STOPS = [-222.5, -198.5] as const;
+const STOP_M = 5.5;
 /** The strip that guides blind people: how far behind the kerb. */
 const GUIDE_M = 3.4;
 
@@ -170,30 +173,41 @@ const ISLAND: readonly [number, number][] = [[-302, -3.1], [-313.3, -5.8], [-322
 /** Beside it, between the bus lane and the other lanes to the south (the map's too). */
 const DIVIDER: readonly [number, number][] = [[-296.4, 7.4], [-297.1, 6.4], [-301, 6.4], [-307.6, 8], [-316.1, 12.8], [-325.9, 19.1], [-328, 21.1], [-327.6, 23], [-310.9, 13.2], [-301.8, 8.9]];
 
-/** Between two places: against the clock from above. */
-function medianLine(from: number, to: number): [number, number][] {
+/** Between two places: against the clock from above. `less`: so much narrower on both sides. */
+function medianLine(from: number, to: number, less = 0): [number, number][] {
   const xs = [...pieces(from, to).map(([x]) => x), to];
-  return [...xs.map((x): [number, number] => [x, medianAt(1, x)]), ...xs.reverse().map((x): [number, number] => [x, medianAt(-1, x)])];
+  return [...xs.map((x): [number, number] => [x, medianAt(1, x) - less]), ...xs.reverse().map((x): [number, number] => [x, medianAt(-1, x) + less])];
+}
+
+/** A closed line, against the clock from above, moved inwards by the width of its kerb stones. */
+function behindKerb(line: readonly (readonly [number, number])[]): [number, number][] {
+  const inwards = ([ax, az]: readonly [number, number], [bx, bz]: readonly [number, number]): Vector2 => new Vector2(bz - az, ax - bx).normalize();
+  return line.map((at, i) => {
+    const [a, b] = [inwards(line.at(i - 1)!, at), inwards(at, line[(i + 1) % line.length]!)];
+    const [x, z] = a.clone().add(b).multiplyScalar(KERB_M / (1 + a.dot(b)));
+    return [at[0] + x, at[1] + z];
+  });
 }
 
 /** The median in pieces that are each flat: paved round the bus station and Entrance C, planted elsewhere. */
 function medians(): { outline: [number, number][]; soil: boolean }[] {
   const [south, north] = ROAD.x;
   return [
-    { outline: [...ISLAND, [south, medianAt(1, south)], [south, medianAt(-1, south)]], soil: true },
-    { outline: [...DIVIDER], soil: false },
-    { outline: medianLine(south, south + RAMP_M), soil: true },
-    { outline: medianLine(south + RAMP_M, GAP[0]), soil: false },
-    { outline: medianLine(GAP[1], -122), soil: false },
-    { outline: medianLine(-122, north - RAMP_M), soil: true },
-    { outline: medianLine(north - RAMP_M, north), soil: true },
+    // It goes on into the median: there it has no kerb.
+    { outline: behindKerb([...ISLAND, [south, medianAt(1, south)], [south, medianAt(-1, south)]]).map(([x, z]) => [x > south - 1 ? south : x, z]), soil: true },
+    { outline: behindKerb(DIVIDER), soil: false },
+    { outline: medianLine(south, south + RAMP_M, KERB_M), soil: true },
+    { outline: medianLine(south + RAMP_M, GAP[0] - KERB_M, KERB_M), soil: false },
+    { outline: medianLine(GAP[1] + KERB_M, -122, KERB_M), soil: false },
+    { outline: medianLine(-122, north - RAMP_M, KERB_M), soil: true },
+    { outline: medianLine(north - RAMP_M, north - KERB_M, KERB_M), soil: true },
   ];
 }
 
 /** Concrete pieces in a row beside the bus lane, their upper edge yellow. */
 function barriers(s: Solid, side: Side): void {
   for (const [from, to] of without(BARRIER.x, [GAP])) {
-    const count = Math.round((to - from) / BARRIER.piece);
+    const count = Math.floor((to - from) / BARRIER.piece);
     for (let i = 0; i < count; i++) {
       const [a, b] = [from + i * BARRIER.piece + 0.02, from + (i + 1) * BARRIER.piece - 0.02];
       const at = (x: number, out: number, up: number): P3 => [x, roadY(x) + up, medianAt(side, x) + side * BARRIER.out + out];
@@ -208,7 +222,8 @@ function barriers(s: Solid, side: Side): void {
 
 /** Low troughs with plants between the lanes and the cycle lane. */
 function planters(s: Solid, side: Side): void {
-  for (const [from, to] of without(PLANTERS.x, [[GAP[0] - 4, GAP[1] + 4]])) {
+  const stop = STOPS[side < 0 ? 0 : 1];
+  for (const [from, to] of without(PLANTERS.x, [[GAP[0] - 4, GAP[1] + 4], [stop - STOP_M, stop + STOP_M]])) {
     for (let x = from; x + PLANTERS.piece <= to; x += PLANTERS.piece) {
       const z = kerbAt(side, x) - side * PLANTERS.in;
       const [a, b] = [x, x + PLANTERS.piece - 0.6];

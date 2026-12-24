@@ -337,7 +337,7 @@ describe('a street view moved by hand', () => {
       driver.glide(to, ms);
       for (let i = 0; i < 20; i++) frame((now += 16));
     };
-    while (distance() < STREET_MAX_M - 1) press(zoomPose(driver.goal(), 1 / 0.8));
+    for (let i = 0; i < 10 && distance() < STREET_MAX_M - 1; i++) press(zoomPose(driver.goal(), 1 / 0.8));
     expect(distance()).toBeCloseTo(STREET_MAX_M, 3);
     expect(driver.cutaway).toBe(false);
     for (let i = 0; i < 24; i++) press(rotatePose(driver.goal(), Math.PI / 12));
