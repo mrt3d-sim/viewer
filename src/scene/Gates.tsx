@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
-import { MathUtils, type Object3D } from 'three';
+import { Group, MathUtils, type Object3D } from 'three';
 import { gateCabinets, WIDE_GATES, type GateId } from './layout';
+import { mergeParts } from './mergeParts';
 import { registerOutline } from './picking';
 
 const GATES: readonly GateId[] = ['GATE-1', 'GATE-2'];
@@ -22,10 +23,11 @@ export function closeGateParts(root: Object3D): void {
 
 /**
  * 9 ticket-gate cabinets and one ticket-gate-wide per GATE-n (GATE-1 yaw 0, GATE-2 yaw 180; placements.json), flaps
- * and leaves closed. They stay closed: the crowd is static, so no figure passes.
+ * and leaves closed. They stay closed: the crowd is static, so no figure passes. Each GATE-n is merged: as 102 parts they
+ * were over 40 % of the draw calls of the start view, and three draws glass twice.
  */
 export function Gates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) {
-  const clones = useMemo(
+  const gates = useMemo(
     () =>
       GATES.map((gate) => {
         const cabinets = gateCabinets(gate).map(({ position, yaw }) => {
@@ -42,18 +44,25 @@ export function Gates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) 
         // The outer flap facing world +Z (the array end) closes no lane: local +Z (flap-a) unless turned by 180°.
         const end = w.getObjectByName(Math.cos(WIDE_GATES[gate].yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b');
         if (end) end.visible = false;
-        return { gate, parts: [...cabinets, w] };
+        const meshes = mergeParts([...cabinets, w]);
+        const group = new Group();
+        group.name = gate;
+        group.add(...meshes);
+        return { gate, group, meshes };
       }),
     [cabinet, wide],
   );
   useEffect(() => {
-    const offs = clones.map((g) => registerOutline(`facility:${g.gate}`, g.parts));
-    return () => offs.forEach((off) => off());
-  }, [clones]);
+    const offs = gates.map(({ gate, group }) => registerOutline(`facility:${gate}`, [group]));
+    return () => {
+      offs.forEach((off) => off());
+      for (const { meshes } of gates) for (const mesh of meshes) mesh.geometry.dispose();
+    };
+  }, [gates]);
   return (
     <group name="gates">
-      {clones.flatMap((g) => g.parts).map((c, i) => (
-        <primitive key={i} object={c} />
+      {gates.map(({ gate, group }) => (
+        <primitive key={gate} object={group} />
       ))}
     </group>
   );
