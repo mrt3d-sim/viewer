@@ -11,7 +11,7 @@ import { createCameraDriver, type CameraDriver } from './driver';
 import { STREET_EYE_Y } from './flight';
 import { floorAt, overStation, viewAt } from './floorView';
 import { fovFor } from './fov';
-import { NUDGE_MS, ORBIT_MS, panPose, raisePose, rotatePose, ROTATE_STEP, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
+import { NUDGE_MS, ORBIT_MS, panPose, raisePose, rotatePose, ROTATE_STEP, turnPose, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
 import type { CameraPose, PresetId } from './presets';
 
 /** DESIGN "Reduced motion rule": presets and fly-in cut with this crossfade. */
@@ -190,7 +190,7 @@ export function CameraRig({
         c.type === 'zoom'
           ? zoomPose(goal, c.dir > 0 ? ZOOM_STEP : 1 / ZOOM_STEP)
           : c.type === 'rotate'
-            ? rotatePose(goal, c.dir * ROTATE_STEP)
+            ? turnPose(goal, c.dir * ROTATE_STEP)
             : panPose(goal, c.x, c.z);
       pendingCut.current = null;
       d.glide(raisePose(next, lift(world, new Vector3(...next.eye))), reduced.current ? 0 : NUDGE_MS);

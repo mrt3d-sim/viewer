@@ -48,18 +48,19 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Owner review v2 shot 14 (eye 0.5 m north, clear of the D/E connector's x range): the GATE-1 line and wide gate,
   // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
   paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
-  'ent-a': { eye: [-132.8, 9.6, -21], target: [-153.8, 12, -22] },
-  // Entrance B (foot of its ways up z −25.8) from the side: the stair in front, the sign of the lift, the foot of the escalator behind.
-  'ent-b': { eye: [40, 9.9, -18.4], target: [30, 10.6, -26.5] },
+  // The entrances: each target lies near the foot of the way up. A turn goes round it, and round one farther off it would soon end at a wall.
+  'ent-a': { eye: [-132.8, 9.6, -21], target: [-143.3, 10.8, -21.5] },
+  // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
+  'ent-b': { eye: [31.4, 9.9, -18.3], target: [31.2, 10.55, -25.15] },
   // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
   // So near the stair that the sign over the mouth of the link, blank from here, stays out of the picture on the right.
   'ent-c': { eye: [-122.8, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
   // Entrance D strip, z 19.24…24.24 (5.0 m), from the way in to the foot of ESC-C3 (x −63.9).
-  'ent-d': { eye: [-57.2, 10, 20.2], target: [-80.6, 9.3, 21.5] },
+  'ent-d': { eye: [-57.2, 10, 20.2], target: [-64.22, 9.79, 20.59] },
   // Between LFT-2's door (x −37.8) and the foot of STR-C3 and ESC-C4 (x −25.7).
-  'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-5.3, 11.6, 22.2] },
+  'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-25.85, 10.1, 21.75] },
   // Entrance F: where the way in has turned round the wall, before the foot of the street stair (x 43.5).
-  'ent-f': { eye: [40.8, 9.7, 20.35], target: [52, 11.6, 20.35] },
+  'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: ESC-P2 from the track 1 side of the platform, its lower landing and outage marker in view.
   incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
@@ -75,8 +76,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
   // Decision 138, "Dalam kereta": in the saloon of the middle car at world x 0…20 (a docked consist is centred on x 0,
   // trackMath STOP_POSITION_M), standing by the far wall and looking along the car at the open platform-side doors.
-  'train-1': { eye: [18.5, 1.6, -7.1], target: [2, 1.2, -6.2] },
-  'train-2': { eye: [18.5, 1.6, 7.1], target: [2, 1.2, 6.2] },
+  // The target is near, so that a turn round it stays in the car.
+  'train-1': { eye: [18.5, 1.6, -7.1], target: [13, 1.467, -6.8] },
+  'train-2': { eye: [18.5, 1.6, 7.1], target: [13, 1.467, 6.8] },
   // Guided tour: over the rails, 10 m past the place where the train stops (its nose at x 60). It comes head-on, with the platform beside it.
   'arrival-1': { eye: [70, 1.9, -5.8], target: [40, 1.6, -3.6] },
   'arrival-2': { eye: [70, 1.9, 5.8], target: [40, 1.6, 3.6] },
@@ -88,7 +90,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'floor-street': { eye: [-268, 60, 14], target: [-150, 18, -8] },
   'floor-concourse': { eye: [-104, 48, -7], target: [-28, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
-  // Further back: nearer, the escalator or the stair falls out of the picture.
+  // The three ways up of Entrance B from the side: from the front only the lift fits in.
   'ent-b': { eye: [43.5, 10.2, -18.6], target: [31, 10.5, -26.5] },
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [12.5, 20.6, -6.2], target: [29.5, 18.8, -21.6] },

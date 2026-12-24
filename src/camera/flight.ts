@@ -1,4 +1,4 @@
-import { CurvePath, LineCurve3, MathUtils, QuadraticBezierCurve3, Vector3, type Curve } from 'three';
+import { CurvePath, LineCurve3, MathUtils, QuadraticBezierCurve3, Vector3, type Curve, type Vector3Like } from 'three';
 import {
   BOX_CENTRE_X,
   BOX_LENGTH,
@@ -8,8 +8,10 @@ import {
   PASSAGES,
   RAIL_Y,
   STREET_Y,
+  TRACK_Z,
   VOIDS,
   WELLS,
+  facilityRect,
   inRect,
   type EntranceLetter,
   type Rect,
@@ -63,7 +65,7 @@ export function shaftOf({ x, y, z }: Vector3): Room | null {
 }
 
 /** The room the eye is in; null outside, within slabs and walls, and in back-of-house space. */
-export function roomOf({ x, y, z }: Vector3): Room | null {
+export function roomOf({ x, y, z }: Vector3Like): Room | null {
   const zone = zoneOf(y);
   if (zone === 'concourse') {
     if (CONCOURSE_PUBLIC.some((r) => inRect(r, x, z))) return 'concourse';
@@ -86,6 +88,23 @@ const STREET_AREAS: readonly Rect[] = [
 export const STREET_EYE_Y: [number, number] = [STREET_Y + 0.7, STREET_Y + 3.5];
 /** Farthest a street view goes from what it looks at (assumption, by eye). */
 export const STREET_MAX_M = 40;
+
+/** The sides of a train at the platform, 1.41 m from the middle of its track (../assets ratangga-middle). */
+const TRAIN_SIDES: readonly Rect[] = Object.values(TRACK_Z).flatMap((z) => [z - 1.41, z + 1.41].map((side) => ({ x: [-60, 60], z: [side, side] })));
+const ON_PLATFORM: readonly Rect[] = [...VOIDS, facilityRect('PSD-1'), facilityRect('PSD-2'), ...TRAIN_SIDES];
+/** The bus station, as wide as its leaning walls are before an eye there, and the houses of Entrances A and B. */
+const IN_STREET: readonly Rect[] = [
+  { x: [-291, -152], z: [-2.95, 2.15] },
+  { x: [-166.1, -142.3], z: [-25.1, -19.6] },
+  { x: [23.1, 39.3], z: [-51.2, -23.8] },
+];
+
+/** What stands in the way of an eye at this height, besides the walls of its room. */
+export function standingAt(y: number): readonly Rect[] {
+  const zone = zoneOf(y);
+  if (zone === 'platform') return ON_PLATFORM;
+  return zone === 'above' && y < SAFE_Y ? IN_STREET : [];
+}
 
 /** The pavement whose street view this is: an eye at a pedestrian's height there, looking at something near on it; null for any other pose. */
 export function streetAt({ eye, target }: CameraPose): Rect | null {
