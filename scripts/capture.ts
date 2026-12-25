@@ -133,7 +133,8 @@ async function hero(browser: Browser, theme: Theme): Promise<void> {
 
 /**
  * The landing page's "3D view" picture: the platform cut open, people on both floors, a train at the platform. The eye is almost as high as the
- * see-through floor of the ticket hall, so that who stands on it does not seem to hover, and 21 m from the next joint of two cars, which flickers near by.
+ * see-through floor of the ticket hall, so that who stands on it does not seem to hover. The next joint of two cars in the picture, which flickers
+ * near by, is 21 m further along the track.
  */
 const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-21.2, 7.8, 18.4], target: [5, 1, -2.5] } };
 
@@ -244,8 +245,8 @@ async function demo(browser: Browser): Promise<void> {
   await runTo(viewer, '16:28:21');
   await shoot(viewer, 2.7);
   await preset(viewer, 'incident');
-  await runTo(viewer, '16:29:58');
-  await shoot(viewer, 1.4);
+  await runTo(viewer, '16:29:54');
+  await shoot(viewer, 2.1);
   const show = await centre(viewer, '.toast .btn-small');
   await shoot(viewer, 0.7, glide(viewer, { x: 640, y: 380 }, show));
   await viewer.mouse.move(show.x, show.y);
