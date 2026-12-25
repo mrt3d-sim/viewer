@@ -1,7 +1,8 @@
 import { DataTexture, NoColorSpace, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 
-/** The bake is exposure-scaled, not physical: 4 puts the lit floors at their DESIGN base colours (V3). */
-export const LIGHTMAP_INTENSITY = 4;
+/** The bake is exposure-scaled, not physical: at an exposure of 16 an intensity of 4 puts the lit floors at their DESIGN base colours (V3). */
+const EXPOSURE = 16;
+const INTENSITY = 4;
 
 function isMesh(o: Object3D): o is Mesh {
   return (o as Mesh).isMesh === true;
@@ -35,7 +36,7 @@ export function applyLightmaps(root: Object3D, env: Texture | null = null): Mesh
       m.lightMap.channel = 1;
       m.lightMap.colorSpace = NoColorSpace;
       m.aoMap = null;
-      m.lightMapIntensity = LIGHTMAP_INTENSITY;
+      m.lightMapIntensity = (INTENSITY * EXPOSURE) / ((m.userData['lightMapExposure'] as number | undefined) ?? EXPOSURE);
       // The bake holds the diffuse light, so non-metals take no env; metallic panels keep it for their sheen.
       // three uses scene.environmentIntensity for a material without its own envMap, hence the explicit env.
       if (m.metalness === 0 && env) {
