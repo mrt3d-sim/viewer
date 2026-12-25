@@ -12,7 +12,7 @@ import {
   type Rect,
   type Track,
 } from '../scene/layout';
-import { PRESETS } from '../camera/presets';
+import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { TOKENS } from '../styles/tokens';
 
 export const CROWD_MAX = 600;
@@ -72,7 +72,7 @@ function sample(pick: (tries: number) => [number, number], ok: (x: number, z: nu
  * or in the EYE_AHEAD_M strip toward the target.
  */
 export const EYE_CLEAR_M = 1.0;
-export const EYE_NEAR_M = 2.2;
+export const EYE_NEAR_M = 3;
 /** Cosine of 40°, just past half the 16:10 picture. */
 const IN_VIEW = 0.77;
 export const EYE_AHEAD_M = 8;
@@ -91,9 +91,12 @@ export function eyeBlocks(eye: readonly number[], target: readonly number[], x: 
   return ahead > 0 && ahead < EYE_AHEAD_M && side < EYE_STRIP_HALF_M;
 }
 
+/** Every view, on a wide window and on an upright phone. */
+const POSES = (Object.keys(PRESETS) as PresetId[]).flatMap((id) => [presetPose(id, false), presetPose(id, true)]);
+
 /** Eyes at or above the concourse floor concern concourse figures; lower ones concern platform figures. */
 const clearOfEyes = (concourse: boolean) => (x: number, z: number): boolean =>
-  Object.values(PRESETS).every((p) => p.eye[1] >= CONCOURSE_Y !== concourse || !eyeBlocks(p.eye, p.target, x, z));
+  POSES.every((p) => p.eye[1] >= CONCOURSE_Y !== concourse || !eyeBlocks(p.eye, p.target, x, z));
 const clearOfPlatformEyes = clearOfEyes(false);
 const clearOfConcourseEyes = clearOfEyes(true);
 

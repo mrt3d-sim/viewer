@@ -105,12 +105,14 @@ describe('crowd keep-clear of preset eyes', () => {
     expect(eyeBlocks(eye, target, eye[0] + 1.43, eye[2] - 0.02)).toBe(true);
     expect(eyeBlocks(eye, target, eye[0], eye[2] + 0.9)).toBe(true);
     expect(eyeBlocks(eye, target, eye[0] + 1.6, eye[2] + 1)).toBe(true);
+    expect(eyeBlocks(eye, target, eye[0] + 2.4, eye[2] + 1.2), 'a large one 2.7 m off').toBe(true);
     expect(eyeBlocks(eye, target, eye[0] + 1, eye[2] + 1.6)).toBe(false);
     expect(eyeBlocks(eye, target, eye[0], eye[2] + 3)).toBe(false);
   });
 
-  it.each(Object.entries(PRESETS))('%s: no slot at the eye or in the strip ahead of it', (_, { eye, target }) => {
-    for (const a of eye[1] >= CONCOURSE_Y ? concourse : platform) for (let i = 0; i < a.length / 2; i++) expect(eyeBlocks(eye, target, a[i * 2]!, a[i * 2 + 1]!)).toBe(false);
+  it.each((Object.keys(PRESETS) as PresetId[]).flatMap((id) => [false, true].map((portrait) => ({ id, portrait }))))('$id, portrait $portrait: no slot at the eye or in the strip ahead of it', ({ id, portrait }) => {
+    const { eye, target } = presetPose(id, portrait);
+    for (const a of eye[1] >= CONCOURSE_Y ? concourse : platform) for (let i = 0; i < a.length / 2; i++) expect(eyeBlocks(eye, target, a[i * 2]!, a[i * 2 + 1]!), `slot ${i}`).toBe(false);
   });
 });
 
