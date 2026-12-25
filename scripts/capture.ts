@@ -83,8 +83,8 @@ const VIEW = { width: 1280, height: 720 };
 const HERO_FPS = 25;
 /** Beside the rails under the platform edge: the train comes head-on and stops in front of the camera. */
 const TRACKSIDE: Pose = { eye: [53, 1.9, -9.4], target: [40, 1.75, -0.8] };
-/** On the platform along track 1: the doors open on the left, ESC-P2 stands at the far end on the right. */
-const DOORS: Pose = { eye: [-27, 1.9, -1.6], target: [-18, 1.4, -5.6] };
+/** On the platform before track 1: the doors open on the right, behind them the north stair. */
+const DOORS: Pose = { eye: [47.5, 1.85, 0.9], target: [40, 1.45, -2.6] };
 /** The two shots, in simulated time. Both play at normal speed: the page has no place for a speed label. */
 const HERO_SHOTS = [
   { pose: TRACKSIDE, at: '16:28:25', seconds: 5, rate: 1 },
@@ -132,7 +132,7 @@ async function hero(browser: Browser, theme: Theme): Promise<void> {
 }
 
 /** The landing page's "3D view" picture: the platform cut open, people on both floors, a train at the platform. */
-const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-30, 6.5, 15.5], target: [4, 2.2, -1.5] } };
+const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-30, 7, 17], target: [4, 2.2, -1.5] } };
 
 async function viewPicture(browser: Browser): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 1600, height: 978 }, deviceScaleFactor: 2, colorScheme: 'light' });
