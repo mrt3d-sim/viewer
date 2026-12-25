@@ -204,14 +204,11 @@ const cabinets = (gate: 'GATE-1' | 'GATE-2'): Vec3[] =>
     .map((c) => c.position)
     .filter((c) => Math.abs(c.z - FACILITY_BOXES[gate].centre[2]) > 2)
     .map((c) => [c.x, c.y + 0.8, c.z]);
-/** GATE-2's outage glow on its +Z end cabinet, seen from Peron over the solid ceiling beside the group 2 void. */
-const GATE2_OUTAGE: Vec3 = [45.6, 8.8, 3.56];
+/** GATE-2's outage glow on its −Z end cabinet, seen from Peron over the solid ceiling beside the openings. */
+const GATE2_OUTAGE: Vec3 = [27.2, 8.8, -6.75];
 
-/**
- * Platform floor between the trains. Platform 2 shows from the overview only past the partition's south end
- * (layout v2: the partition hides it elsewhere), where no train stands beside it.
- */
-const FLOOR_AIM = { 'platform:1': [-16, 0.05, -2.5], 'platform:2': [-65, 0.05, 2.5] } as const satisfies Record<string, Vec3>;
+/** Platform floor between the trains. Platform 2 shows from the overview beside and beyond the partition; elsewhere the stairs stand in front of it. */
+const FLOOR_AIM = { 'platform:1': [-16.5, 0.05, -2.5], 'platform:2': [-58.5, 0.05, 2.5] } as const satisfies Record<string, Vec3>;
 
 /**
  * A point of what is drawn for each target, not of its box: steps, cabinet tops, glass, floor. ESC-C1 and
@@ -223,33 +220,34 @@ const OVERVIEW_AIM = {
   'facility:ESC-C2': [27.8, 13.1, -36],
   'facility:ESC-C3': [-74.4, 13.1, 21.46],
   'facility:ESC-C4': [-14.6, 13.1, 23.44],
-  'facility:ESC-P1': [-31.16, 4.1, -1.4],
-  'facility:ESC-P2': [-3.38, 4.1, -1.4],
+  // Over the gates of GATE-1, which stand in front of its lower half.
+  'facility:ESC-P1': [-21, 6.9, -1],
+  'facility:ESC-P2': [-5.35, 4.1, -1],
   'facility:STR-C2': [34.1, 13.1, -35.7],
   'facility:STR-C3': [-8.3, 16, 21.4],
   'facility:STR-C4': [54.3, 13.1, 20.35],
-  'facility:STR-P1': [-30.96, 4.1, 1],
-  'facility:STR-P2': [-3.18, 4.1, 1],
-  'facility:STR-P3': [32.67, 4.1, 0],
-  'facility:LFT-1': [19.36, 7, 0],
+  'facility:STR-P1': [-21, 6.5, 0.8],
+  'facility:STR-P2': [-5.15, 4.1, 0.8],
+  'facility:STR-P3': [18.95, 4.1, 0],
+  'facility:LFT-1': [6.9, 7, 0],
   'facility:LFT-2': [-38.8, 13, 21.6],
   'facility:LFT-3': [30.4, 13, -33.5],
-  'facility:GATE-1': [-44.3, 8.9, 3.6],
-  'facility:GATE-2': [45.6, 8.9, 3.56],
+  'facility:GATE-1': [-34.8, 8.9, -4.91],
+  'facility:GATE-2': [27.2, 8.9, -4.95],
   'facility:PSD-1': [-50, 1.5, -4.95],
   'facility:PSD-2': [-50, 1.5, 4.8],
 } as const satisfies Record<string, Vec3>;
 
-/** Points along ESC-C1 and STR-C1 (both rising toward −X) seen from the Entrance A view: the stair's handrail hides the top of the escalator. */
+/** Points along ESC-C1, on its treads (30°), and STR-C1, both rising toward −X, seen from the Entrance A view: the stair's handrail hides the top of the escalator. */
 const ENTRANCE_A_AIM: Record<'ESC-C1' | 'STR-C1', Vec3[]> = {
-  'ESC-C1': [-156.8, -154.8, -152.8, -150.8].map((x) => [x, 12, -23.66]),
+  'ESC-C1': [-154, -152, -150, -148].map((x) => [x, 13.1 + (-153.8 - x) * Math.tan(Math.PI / 6), -23.66]),
   'STR-C1': [-159.3, -156.3, -153.3, -150.3].map((x) => [x, 12, -21.46]),
 };
 
 /** Steps that the empty half of a neighbour's box lies in front of. */
 const STEPS_BEHIND_A_BOX: [key: string, steps: Vec3][] = [
-  ['facility:STR-P1', [-30.96, 4.5, 1]],
-  ['facility:STR-P2', [-3.18, 4.5, 1]],
+  ['facility:STR-P1', [-21, 6.9, 0.8]],
+  ['facility:STR-P2', [-5.15, 4.5, 0.8]],
 ];
 
 /** A real click that must open exactly this popup. */
@@ -276,19 +274,16 @@ async function opensAt(page: Page, key: string, world: Vec3[]): Promise<number> 
   return opened;
 }
 
-const ALONG_PLATFORM = Array.from({ length: 10 }, (_, i) => -63 + 14 * i);
-/** The M1.6 sampling: each platform's middle line. Platform 2's lies behind the centre stairs and escalators. */
+const ALONG_PLATFORM = Array.from({ length: 10 }, (_, i) => -58.5 + 13 * i);
+/** The M1.6 sampling: each platform's middle line, on which the columns stand. Platform 2's lies behind the centre stairs and escalators. */
 const PLATFORM_MIDDLE: Record<1 | 2, Vec3[]> = {
   1: ALONG_PLATFORM.map((x) => [x, 0, -2.5]),
   2: ALONG_PLATFORM.map((x) => [x, 0, 2.5]),
 };
-/**
- * Where each platform shows beyond the centre facilities. Layout v2: the partition hides platform 2 from the
- * overview except past its ends; platform 1 shows between the facility groups.
- */
+/** Where each platform shows between the columns: platform 1 all along, platform 2 south and north of the stairs, which stand in front of it. */
 const PLATFORM_SHOWN: Record<1 | 2, Vec3[]> = {
-  1: [-65, -55, -48, -18, -14, 8, 12, 15, 50, 60].map((x) => [x, 0.05, -2.5]),
-  2: [-69, -68, -67, -66, -65, -64, -63, -62, 67, 69].map((x) => [x, 0.05, 2.5]),
+  1: [-60, -50, -40, -31, -19, -9, 1, 12, 22, 43].map((x) => [x, 0.05, -2.5]),
+  2: [-60.5, -58.5, -52, -50, -42, -40, 42, 45, 52, 55].map((x) => [x, 0.05, 2.5]),
 };
 
 async function clickOpensNothing(page: Page, at: Point): Promise<void> {
@@ -324,14 +319,14 @@ for (const viewport of VIEWPORTS) {
         const changed = (await changes(page, before, after, points)).filter((d) => d > least);
         expect(changed.length, `${name} is visible`).toBeGreaterThanOrEqual(Math.ceil(points.length / 2));
       }
-      // Figures at waist height on platform 1's first slots, where the overview sees that platform.
+      // Figures at waist height on platform 1's first slots beside the points it shows; nearer the edge the train hides them.
       const slots = crowdSlots(1);
-      const seen = PLATFORM_SHOWN[1].map(([x]) => x);
       const waists: Vec3[] = [];
       for (let i = 0; i < CROWD_FULL && waists.length < 24; i++) {
         const [x, z] = [slots[i * 2]!, slots[i * 2 + 1]!];
-        if (seen.some((s) => Math.abs(s - x) < 3)) waists.push([x, 0.9, z]);
+        if (PLATFORM_SHOWN[1].some((s) => Math.abs(s[0] - x) < 3 && Math.abs(s[2] - z) < 0.7)) waists.push([x, 0.9, z]);
       }
+      expect(waists.length).toBeGreaterThanOrEqual(12);
       // Owner review v2 hid the crowd-level rings unless a platform is selected: the figures themselves are what
       // changes. Small and pale at 121 m, so any change counts; a static empty slot changes by 0.
       const moved = (await changes(page, before, after, waists.map((w) => screenPoint(page, overview, w)))).filter((d) => d > 5);
@@ -402,10 +397,10 @@ for (const viewport of VIEWPORTS) {
           await openOverview(page);
 
           const hidden: [PillPreset, Vec3[], Vec3][] = [
-            // The train on track 1, and the platform, under the concourse floor beside the group 1 void.
+            // The train on track 1, and the platform, under the concourse floor beside the first opening.
             ['concourse', [-55, -58].map((x) => [x, 2.5, TRACK_Z[1]]), [-60, 0.05, -4]],
             // GATE-2's outage glow, above the Peron ceiling.
-            ['platform', [GATE2_OUTAGE], [45.6, 8.6, 3.56]],
+            ['platform', [GATE2_OUTAGE], [27.2, 8.6, -6.75]],
           ];
           for (const [preset, world, behind] of hidden) {
             await land(page, preset);
@@ -506,8 +501,8 @@ test.describe('1280x800', () => {
     const labelsArea = clip((await page.locator('.occupancy-strip .strip-rows').boundingBox())!);
     const plainShot = await drawnShot(page);
     const plain = await countShade(page, plainShot, 'green', area);
-    await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
-    await expect(popup(page, 'platform:2')).toHaveCount(1);
+    await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform1Floor));
+    await expect(popup(page, 'platform:1')).toHaveCount(1);
     // The selection opens the station panel over the platform's right half: fold it away, the selection stays.
     await expect(page.locator('.station-panel')).toHaveAttribute('data-expanded', 'true');
     await page.keyboard.press(']');
@@ -518,7 +513,7 @@ test.describe('1280x800', () => {
     const shot = await drawnShot(page, testInfo.outputPath('rings.png'));
     const beside = async (png: Buffer) => (await countShade(page, png, 'green', area)) - (await countShade(page, png, 'green', labelsArea));
     const rings = (await beside(shot)) - (await beside(plainShot));
-    expect(rings, 'green rings under platform 2').toBeGreaterThan(100);
+    expect(rings, 'green rings under platform 1').toBeGreaterThan(100);
     await page.keyboard.press('Escape');
     await expect(page.locator(SELECTED)).toHaveCount(0);
     expect(await countShade(page, await drawnShot(page), 'green', area), 'rings gone with the selection').toBeLessThanOrEqual(plain + 20);

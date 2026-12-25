@@ -80,8 +80,8 @@ describe('pickVolume', () => {
   });
 
   it.each([
-    ['STR-P1', 'ESC-P1', [-30.96, 4.5, 1]],
-    ['STR-P2', 'ESC-P2', [-3.18, 4.5, 1]],
+    ['STR-P1', 'ESC-P1', [-26.65, 4.5, 0.8]],
+    ['STR-P2', 'ESC-P2', [-5.15, 4.5, 0.8]],
   ] as [StationFacilityId, StationFacilityId, Vec3][])('from the overview, a ray to the steps of %s misses the air of %s', (id, other, steps) => {
     expect(hits(id, PRESETS.overview.eye, steps)).toBe(true);
     expect(hits(other, PRESETS.overview.eye, steps)).toBe(false);

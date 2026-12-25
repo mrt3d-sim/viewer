@@ -112,8 +112,8 @@ describe('crowd slots stand clear (review focus 3)', () => {
   it('wheelchairs: six clear 0.73 × 1.15 m footprints on a walkable floor', () => {
     expect(WHEELCHAIRS).toHaveLength(6);
     const platformHalves: Rect[] = [
-      { x: [-70, 70], z: [-5, 0] },
-      { x: [-70, 70], z: [0, 5] },
+      { x: [-62.5, 62.5], z: [-5, 0] },
+      { x: [-62.5, 62.5], z: [0, 5] },
     ];
     const rects = WHEELCHAIRS.map((p) => footprint(p.position[0], p.position[2], AMBIENT_FOOTPRINT['crowd-wheelchair'], p.yaw));
     rects.forEach((r, i) => {

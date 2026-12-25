@@ -1,18 +1,20 @@
 import { DataTexture, NoColorSpace, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 
-/** The bake is exposure-scaled, not physical: 4 puts the lit floors at their DESIGN base colours (V3). */
-export const LIGHTMAP_INTENSITY = 4;
+/** The bake is exposure-scaled, not physical: at an exposure of 16 an intensity of 4 puts the lit floors at their DESIGN base colours (V3). */
+const EXPOSURE = 16;
+const INTENSITY = 4;
 
 function isMesh(o: Object3D): o is Mesh {
   return (o as Mesh).isMesh === true;
 }
 
 /**
- * Stands in for a lightmap that is still on its way: an even, middling light (`assumption`, by eye). A texture and not
- * no texture, so that the real one takes its place without a new shader.
+ * Stands in for a lightmap that is still on its way: an even, middling light (`assumption`, by eye), the same at every
+ * exposure. A texture and not no texture, so that the real one takes its place without a new shader.
  */
-function evenLight(): Texture {
-  const texture = new DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+function evenLight(exposure: number): Texture {
+  const grey = Math.round((128 * exposure) / EXPOSURE);
+  const texture = new DataTexture(new Uint8Array([grey, grey, grey, 255]), 1, 1);
   texture.channel = 1;
   texture.needsUpdate = true;
   return texture;
@@ -31,11 +33,12 @@ export function applyLightmaps(root: Object3D, env: Texture | null = null): Mesh
     if (!isMesh(o)) return;
     for (const m of [o.material].flat() as MeshStandardMaterial[]) {
       if (done.has(m) || !m.userData?.['lightMap']) continue;
-      m.lightMap = m.aoMap ?? (even ??= evenLight());
+      const exposure = (m.userData['lightMapExposure'] as number | undefined) ?? EXPOSURE;
+      m.lightMap = m.aoMap ?? (even ??= evenLight(exposure));
       m.lightMap.channel = 1;
       m.lightMap.colorSpace = NoColorSpace;
       m.aoMap = null;
-      m.lightMapIntensity = LIGHTMAP_INTENSITY;
+      m.lightMapIntensity = (INTENSITY * EXPOSURE) / exposure;
       // The bake holds the diffuse light, so non-metals take no env; metallic panels keep it for their sheen.
       // three uses scene.environmentIntensity for a material without its own envMap, hence the explicit env.
       if (m.metalness === 0 && env) {

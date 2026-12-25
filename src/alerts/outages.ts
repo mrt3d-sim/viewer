@@ -1,6 +1,6 @@
 import { isStationFacility, type StationFacilityId } from '../assets/facilityIds';
 import type { FacilityId, Severity, Snapshot } from '../contracts/types';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PLATFORM_Y, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, gateCabinets, PLATFORM_Y, type GateId, type Vec3 } from '../scene/layout';
 
 export function outOfService(s: Snapshot): Set<FacilityId> {
   return new Set(s.facilities.filter((f) => f.status === 'out_of_service').map((f) => f.id));
@@ -76,20 +76,24 @@ export function markerFrame(elapsedMs: number, severity: Severity, reducedMotion
   return { ...STEADY, glow, pulsing: false };
 }
 
-/** Marker height above the facility's level floor (inside the 5 m platform hall). */
-const MARKER_HEIGHT_M = 3;
+/** Marker height above the facility's level floor: its ring ends under the blades over the platform (3.3 m). */
+const MARKER_HEIGHT_M = 2.1;
 /** Escalators and stairs: the marker stands this far in from the lower end, over the landing, not in the truss. */
 const LANDING_IN_M = 1.5;
+/** Lifts: so far from the middle of the car, before its door. */
+const LIFT_DOOR_M = 1.75;
 
-/** At the foot, or on the concourse at the head of what comes up from the platform. */
+/** At the foot, or on the concourse at the head of what comes up from the platform; of a gate line over the gates on one side of its office. */
 export function markerPosition(id: StationFacilityId, onConcourse = false): Vec3 {
   const f = FACILITY_LAYOUT[id];
   const [x, , z] = FACILITY_BOXES[id].centre;
   const head = onConcourse && f.position[1] === PLATFORM_Y;
   const y = (head ? CONCOURSE_Y : f.position[1]) + MARKER_HEIGHT_M;
-  if (f.kind !== 'escalator' && f.kind !== 'stair') return [x, y, z];
-  // Rising direction (cos θ, 0, −sin θ); step back from the centre to the lower landing.
   const a = (f.rotationDeg * Math.PI) / 180;
+  if (f.kind === 'psd') return [x, y, z];
+  if (f.kind === 'gate') return [x, y, gateCabinets(id as GateId)[2]!.position.z];
+  if (f.kind === 'lift') return [x + Math.sin(a) * LIFT_DOOR_M, y, z + Math.cos(a) * LIFT_DOOR_M];
+  // Rising direction (cos θ, 0, −sin θ); step back from the centre to the lower landing.
   const back = (f.length / 2 - LANDING_IN_M) * (head ? -1 : 1);
   return [x - Math.cos(a) * back, y, z + Math.sin(a) * back];
 }

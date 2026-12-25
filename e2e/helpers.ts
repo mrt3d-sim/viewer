@@ -558,16 +558,16 @@ export async function recordFromOpening(page: Page): Promise<() => Promise<Camer
 export const PERON_ESCALATOR = 'ESC-P1';
 
 /**
- * Points on parts visible from the Peron preset. The pick points of the platforms and of a stopped train are
- * hidden behind group 1 from there, as they would be for a person clicking. A track 1 train shows only in the
- * gap between its screen doors and ESC-P1, and platform 1 not at all: the floor aim is on platform 2.
+ * Points on parts visible from the Peron preset. The pick points of the platforms, of a stopped train and of ESC-P1 are hidden from
+ * there by the stairs and the columns, as they would be for a person clicking: a train shows through its screen doors.
  */
 export const PERON_AIM = {
   trainBody: (trainX: number, track: number): Vec3 =>
-    track === 1 ? [trainX - 38, 1.6, -5.1] : [trainX - 30, 2.5, 6.6],
-  platform2Floor: [-10, 0.05, 4.4] as Vec3,
-  /** The open lower end: the stair beside it covers the rest. */
-  escalatorFoot: [-38.5, 0.7, -1.4] as Vec3,
+    track === 1 ? [trainX - 34, 1.7, -5.19] : [trainX - 28, 1.7, 5.19],
+  platform1Floor: [-35, 0.05, -3.5] as Vec3,
+  platform2Floor: [-36.6, 0.05, 0.5] as Vec3,
+  escalatorFoot: [-33.89, 0.6, -1] as Vec3,
+  escalatorSteps: [-33, 1.4, -1] as Vec3,
 };
 
 /** True when the 3D canvas, not the HUD, a popup or a toast, is topmost at the point. */
@@ -586,9 +586,9 @@ export async function clickTrain(page: Page, id: string, track: number): Promise
   await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.trainBody(x!, track)));
 }
 
-/** PERON_ESCALATOR at its projected pick point, or at its foot while a popup covers that. */
+/** PERON_ESCALATOR at its foot, or a few steps higher while a popup covers that. */
 export async function clickPeronEscalator(page: Page): Promise<void> {
-  // An open popup scales in, and its edge may settle on the escalator's centre: choose the point afterwards.
+  // An open popup scales in, and its edge may settle on the escalator's foot: choose the point afterwards.
   await expect
     .poll(
       () =>
@@ -603,10 +603,8 @@ export async function clickPeronEscalator(page: Page): Promise<void> {
       { message: 'open popups have settled' },
     )
     .toBe(0);
-  const centre = await project(page, { kind: 'facility', id: PERON_ESCALATOR });
-  expect(centre, `project(${PERON_ESCALATOR})`).not.toBeNull();
   const foot = screenPoint(page, PRESETS.platform, PERON_AIM.escalatorFoot);
-  await clickScene(page, (await onScene(page, centre!)) ? centre! : foot);
+  await clickScene(page, (await onScene(page, foot)) ? foot : screenPoint(page, PRESETS.platform, PERON_AIM.escalatorSteps));
 }
 
 /** An open popover, or for a platform (no popover since redesign 1.4) its selected row in the station panel. */
@@ -670,7 +668,7 @@ export const MARKER_VIEW = { 'ESC-P2': 'incident', 'ESC-P1': 'platform' } as con
 /** Where an escalator's marker has salmon strokes and where the dark plate shows between them, seen from its view. */
 function markerProbe(page: Page, id: MarkedEscalator): { points: Point[]; strokes: number; clip: Clip } {
   const pose = PRESETS[MARKER_VIEW[id]];
-  // The marker sits 3 m above the platform, over the escalator's lower landing.
+  // The marker hangs over the escalator's lower landing.
   const world = markerPosition(id);
   const c = screenPoint(page, pose, world);
   const u = pixelsPerMetre(page, pose, world) * ICON_SIZE_M * ICON_UNIT;

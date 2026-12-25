@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { lerpPose, MAX_DISTANCE, MIN_DISTANCE } from './driver';
 import { FACILITY_IDS } from '../assets/facilityIds';
 import { ENTRANCE_VIEWS, INSIDE_VIEWS, MAIN_VIEWS } from '../hud/views';
-import { CONCOURSE_Y, FACILITY_BOXES, facilityRect, HALL_ROOMS, inRect, PARTITION, STREET_Y, TRACK_Z, VOIDS } from '../scene/layout';
-import { roomOf, streetAt } from './flight';
-import { frameFacility, framePose, PAN_STEP, panPose, ROTATE_STEP, rotatePose, turnPose, zoomPose } from './nudge';
+import { CONCOURSE_Y, FACILITY_BOXES, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITIONS, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PLATFORM_ENDS, PLATFORM_SIDES, STREET_Y, TRACK_Z } from '../scene/layout';
+import { roomOf, standingAt, streetAt } from './flight';
+import { frameFacility, framePose, PAN_STEP, panPose, ROTATE_STEP, rotatePose, turnPose, ZOOM_STEP, zoomPose } from './nudge';
 import { presetPose, type CameraPose, type PresetId } from './presets';
 
 const P: CameraPose = { eye: [10, 5, 0], target: [0, 0, 0] };
@@ -71,9 +71,9 @@ describe('a turn by the toolbar or the keys', () => {
   const INDOORS: PresetId[] = [...[...MAIN_VIEWS, ...ENTRANCE_VIEWS, ...INSIDE_VIEWS].map((v) => v.id).filter((id) => id !== 'overview'), 'incident', 'arrival-1', 'arrival-2', 'train-1', 'train-2'];
   const cases = INDOORS.flatMap((id) => [false, true].map((portrait) => [id, portrait] as const));
 
-  const ON_PLATFORM = [...VOIDS, ...PARTITION, facilityRect('PSD-1'), facilityRect('PSD-2')];
+  const ON_PLATFORM = [...PLATFORM_FACILITIES, ...PARTITIONS, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS, ...PLATFORM_SIDES];
 
-  it.each(cases)('from "%s" (portrait %s) stops before a wall, a screen door, a stair and the side of the train, on both sides', (id, portrait) => {
+  it.each(cases)('from "%s" (portrait %s) stops before a wall, a column, a screen door, a stair and the side of the train, on both sides', (id, portrait) => {
     for (const dir of [1, -1]) {
       let pose = presetPose(id, portrait);
       expect(roomOf(new Vector3(...pose.eye)), 'stands in a room').not.toBeNull();
@@ -84,11 +84,31 @@ describe('a turn by the toolbar or the keys', () => {
           const at = `${dir > 0 ? 'right' : 'left'}, press ${press}: ${eye.map((v) => v.toFixed(1)).join(' ')}`;
           for (const [a, b] of [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const) expect(roomOf(new Vector3(eye[0] + a, eye[1], eye[2] + b)), at).not.toBeNull();
           if (id.startsWith('train')) expect(Math.abs(Math.abs(eye[2]) - TRACK_Z[2]), at).toBeLessThan(1.3);
-          expect((eye[1] < CONCOURSE_Y ? ON_PLATFORM : HALL_ROOMS).some((r) => inRect(r, eye[0], eye[2], -0.1)), at).toBe(false);
+          expect((eye[1] < CONCOURSE_Y ? ON_PLATFORM : [...HALL_ROOMS, ...HALL_COLUMNS]).some((r) => inRect(r, eye[0], eye[2], -0.1)), at).toBe(false);
         }
         pose = next;
       }
     }
+  });
+
+  it.each(cases)('from "%s" (portrait %s) has no column before what it looks at, neither at once nor after one press', (id, portrait) => {
+    const view = presetPose(id, portrait);
+    for (const { eye, target } of [view, turnPose(view, ROTATE_STEP), turnPose(view, -ROTATE_STEP)]) {
+      const between = Array.from({ length: 50 }, (_, i) => new Vector3(...eye).lerp(new Vector3(...target), i / 50));
+      expect(between.filter(({ x, y, z }) => (y < CONCOURSE_Y ? PLATFORM_COLUMNS : HALL_COLUMNS).some((r) => inRect(r, x, z)))).toEqual([]);
+    }
+  });
+
+  /** Something stands right beside these eyes (on an upright phone: true): an escalator, the wall over the track, the side of the train, a screen door. */
+  const SHORT_TURN = new Set(['platform true', ...['incident', 'arrival-1', 'arrival-2', 'train-1', 'train-2'].flatMap((id) => [`${id} false`, `${id} true`])]);
+
+  it.each(cases)('from "%s" (portrait %s) one press turns a whole step to both sides, and one press of zoom out leaves the eye in its room and in nothing', (id, portrait) => {
+    const view = presetPose(id, portrait);
+    const whole = [1, -1].every((dir) => angle(turnPose(view, dir * ROTATE_STEP), view) > 0.9 * ROTATE_STEP);
+    expect(whole, 'whole step').toBe(!SHORT_TURN.has(`${id} ${portrait}`));
+    const { eye } = zoomPose(view, 1 / ZOOM_STEP);
+    expect(roomOf(new Vector3(...eye)), eye.join(' ')).toBe(roomOf(new Vector3(...view.eye)));
+    expect(standingAt(eye[1]).some((r) => inRect(r, eye[0], eye[2])), eye.join(' ')).toBe(false);
   });
 
   it('stops at the side of the train too for an eye that is nearer to it than the gap', () => {

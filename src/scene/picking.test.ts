@@ -198,7 +198,7 @@ describe('a floor cut', () => {
     const m = lift();
     expect(cast(m, [0.3, 40, 0], [0.3, 0, 0]), 'whole').toEqual([11]);
     setShellView('platform');
-    expect(cast(m, [0.3, 40, 0], [0.3, 0, 0]), 'at the cut').toEqual([4.9]);
+    expect(cast(m, [0.3, 40, 0], [0.3, 0, 0]), 'at the cut').toEqual([3.45]);
     expect(cast(m, [-30, 30, 0], [0, 2, 0]), 'through the side under it').toHaveLength(1);
     expect(cast(m, [-30, 34, 0], [0, 6, 0]), 'only over it').toEqual([]);
     expect(cast(m, [-30, 1, 0], [0, 9, 0]), 'only over it, from below').toEqual([]);

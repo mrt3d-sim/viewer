@@ -2,12 +2,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { CubeCamera, HalfFloatType, WebGLCubeRenderTarget, type Material, type MeshStandardMaterial, type Object3D } from 'three';
 import { cutawayActive, drawnOn, drawUnderStreet } from './cutaway';
+import { PARTITIONS } from './layout';
 
 /**
- * Inside the partition span x 8.37…15.36 (layout PLATFORM_OBSTACLES), at eye height: with the partition hidden
- * the camera sees both platform halves. x 0 is the gap at group 2, inside ESC-P2's truss.
+ * In the middle of the first partition (layout PARTITIONS), at eye height: with the partitions hidden the camera sees both
+ * platform halves.
  */
-const EYE: [number, number, number] = [11.9, 1.6, 0];
+const EYE: [number, number, number] = [PARTITIONS[0] ? (PARTITIONS[0].x[0] + PARTITIONS[0].x[1]) / 2 : 0, 1.6, 0];
 const SIZE_PX = 256;
 /** Moving or transient parts a frozen capture must not keep; the crowd figures stand still, so they stay. */
 const DYNAMIC = ['trains', 'outage-markers'];

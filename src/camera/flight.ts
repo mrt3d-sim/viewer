@@ -7,13 +7,19 @@ import {
   CONCOURSE_Y,
   PASSAGES,
   RAIL_Y,
+  HALL_COLUMNS,
   HALL_ROOMS,
-  PARTITION,
+  PARTITIONS,
+  PLATFORM_COLUMNS,
+  PLATFORM_EDGE,
+  PLATFORM_ENDS,
+  PLATFORM_FACILITIES,
+  PLATFORM_LENGTH,
+  PLATFORM_SIDES,
   STREET_Y,
   TRACK_Z,
   VOIDS,
   WELLS,
-  facilityRect,
   inRect,
   type EntranceLetter,
   type Rect,
@@ -25,12 +31,13 @@ import { SAFE_Y, type CameraPose } from './presets';
 export const FLY_IN_MS = 2400;
 export const PRESET_MS = 1200;
 
-/** B2 ceiling underside (platform_height 5.0, panels 0.05) and B1 ceiling (concourse_ffl 8 + height 4.5). */
-const PLATFORM_CEILING_Y = 4.95;
-const CONCOURSE_CEILING_Y = 12.5;
+/** The blades under the closed ceiling over the platform (platform_height 3.4), the panels over the tracks (trackway_height 5.0) and the beams of the hall (hall_height 3.1). */
+const PLATFORM_CEILING_Y = 3.3;
+const TRACKWAY_CEILING_Y = 4.95;
+const CONCOURSE_CEILING_Y = 11.1;
 /** Height for leaving a level sideways: over trains and screen doors, under that level's ceiling. */
-const PLATFORM_EXIT_Y = 4.4;
-const CONCOURSE_EXIT_Y: [number, number] = [10, 12];
+const PLATFORM_EXIT_Y = 3.05;
+const CONCOURSE_EXIT_Y: [number, number] = [10, 10.8];
 /** SHELL-*-walls: 0.3 m inward from the box (dist/shell.glb). */
 const WALL_M = 0.3;
 const CORNER_M = 4;
@@ -49,7 +56,7 @@ export function easeInOutCubic(t: number): number {
 }
 
 function zoneOf(y: number): Zone {
-  if (y <= PLATFORM_CEILING_Y) return 'platform';
+  if (y <= TRACKWAY_CEILING_Y) return 'platform';
   if (y < CONCOURSE_Y) return 'slab';
   if (y <= CONCOURSE_CEILING_Y) return 'concourse';
   return y < STREET_Y ? 'slab' : 'above';
@@ -74,7 +81,8 @@ export function roomOf({ x, y, z }: Vector3Like): Room | null {
     return passageOf(x, z);
   }
   const inBox = x > BOX_X[0] + WALL_M && x < BOX_X[1] - WALL_M && Math.abs(z) < BOX_WIDTH / 2 - WALL_M;
-  return zone === 'platform' && y > RAIL_Y && inBox ? 'platform' : null;
+  const underCeiling = y <= PLATFORM_CEILING_Y || Math.abs(x) > PLATFORM_LENGTH / 2 || Math.abs(z) > PLATFORM_EDGE;
+  return zone === 'platform' && y > RAIL_Y && inBox && underCeiling ? 'platform' : null;
 }
 
 /**
@@ -93,7 +101,10 @@ export const STREET_MAX_M = 40;
 
 /** The sides of a train at the platform, 1.41 m from the middle of its track (../assets ratangga-middle). */
 const TRAIN_SIDES: readonly Rect[] = Object.values(TRACK_Z).flatMap((z) => [z - 1.41, z + 1.41].map((side) => ({ x: [-60, 60], z: [side - 0.1, side + 0.1] })));
-const ON_PLATFORM: readonly Rect[] = [...VOIDS, ...PARTITION, facilityRect('PSD-1'), facilityRect('PSD-2'), ...TRAIN_SIDES];
+/** What a flight along the platform goes round. */
+const IN_THE_WAY: readonly Rect[] = [...PLATFORM_FACILITIES, ...PARTITIONS, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS];
+const ON_PLATFORM: readonly Rect[] = [...IN_THE_WAY, ...PLATFORM_SIDES, ...TRAIN_SIDES];
+const ON_CONCOURSE: readonly Rect[] = [...HALL_ROOMS, ...HALL_COLUMNS];
 /** The bus station, as wide as its leaning walls are at eye height, the houses of Entrances A and B, and Plaza Indonesia beside A. */
 const IN_STREET: readonly Rect[] = [
   { x: [-291, -152], z: [-2.95, 2.15] },
@@ -107,7 +118,7 @@ const IN_STREET: readonly Rect[] = [
 export function standingAt(y: number): readonly Rect[] {
   const zone = zoneOf(y);
   if (zone === 'platform') return ON_PLATFORM;
-  if (zone === 'concourse') return HALL_ROOMS;
+  if (zone === 'concourse') return ON_CONCOURSE;
   return y < SAFE_Y ? IN_STREET : [];
 }
 
@@ -127,13 +138,20 @@ export function streetShift(area: Rect, { eye, target }: CameraPose): Vec3 {
   ];
 }
 
+/** Between two eyes in one room lie no wall, no lower ceiling and nothing solid. Screen doors and the sides of a train do not count: people walk through there. */
+function clearBetween(a: Vector3, b: Vector3): boolean {
+  const solid = a.y < CONCOURSE_Y ? IN_THE_WAY : ON_CONCOURSE;
+  const parts = Math.ceil(a.distanceTo(b) / 0.2);
+  return Array.from({ length: parts }, (_, i) => a.clone().lerp(b, i / parts)).every((at) => roomOf(at) !== null && !solid.some((r) => inRect(r, at.x, at.z, -0.2)));
+}
+
 /**
  * Points from an eye to its place on the safe-height leg. In the box's platform level or public concourse that
- * is out through the side of the box; from a passage, a slab or outside, straight up (the cutaway hides the
+ * is out through the nearer side of the box, away from what stands in the middle; from a passage, a slab or outside, straight up (the cutaway hides the
  * passage ceiling and the street once the eye has left the room).
  */
-function climb(eye: Vec3, side: number): Vector3[] {
-  const [x, y, z] = eye;
+function climb([x, y, z]: Vec3): Vector3[] {
+  const side = z < 0 ? -1 : 1;
   const start = new Vector3(x, y, z);
   if (y >= SAFE_Y) return [start];
   const room = roomOf(start);
@@ -176,8 +194,8 @@ function roundedPath(waypoints: Vector3[]): Curve<Vector3> {
 }
 
 /**
- * Eased pose at t in [0, 1]. A flight within one room, or above the street, is straight, but one from or to a street view
- * beside the road goes over the road. Otherwise it leaves
+ * Eased pose at t in [0, 1]. A flight within one room where nothing stands in between, or above the street, is straight, but one
+ * from or to a street view beside the road goes over the road. Otherwise it leaves
  * its room (sideways out of the box, or up out of a passage), crosses at SAFE_Y, then comes down the same way
  * into the other, so it never passes through a floor, ceiling or wall of a room it is in.
  */
@@ -187,12 +205,11 @@ export function flightPath(from: CameraPose, to: CameraPose): (t: number) => Cam
   const room = roomOf(a);
   const streets = (streetAt(from) ?? streetAt(to)) !== null && a.distanceTo(b) > STREET_MAX_M;
   const [off, on] = streets ? [toRoad(from.eye), toRoad(to.eye)] : [[], []];
-  const straight = !off.length && !on.length && (room !== null ? room === roomOf(b) : zoneOf(a.y) === 'above' && zoneOf(b.y) === 'above');
-  const side = b.z < 0 ? -1 : 1;
+  const straight = !off.length && !on.length && (room !== null ? room === roomOf(b) && clearBetween(a, b) : zoneOf(a.y) === 'above' && zoneOf(b.y) === 'above');
   const curve =
     straight || a.equals(b)
       ? new LineCurve3(a, b)
-      : roundedPath([...climb(from.eye, side), ...off, ...on, ...climb(to.eye, side).reverse()]);
+      : roundedPath([...climb(from.eye), ...off, ...on, ...climb(to.eye).reverse()]);
   const targetFrom = new Vector3(...from.target);
   const targetTo = new Vector3(...to.target);
 

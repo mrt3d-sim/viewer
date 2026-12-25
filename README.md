@@ -68,12 +68,12 @@ The GIFs show the Indonesian UI. All of it is the peak-hour recording, but for t
 
 | First visit | Desktop, 40 Mbit/s | Phone, throttled 4G |
 |---|---|---|
-| Ready to use after | 1.7 s (was 13.4 s) | 4.7 s (was 22.7 s) |
-| Downloaded in all | 12.6 MB (was 19.3 MB) | 9.6 MB (was 19.3 MB) |
+| Ready to use after | 1.1 s (was 13.4 s) | 3.2 s (was 22.7 s) |
+| Downloaded in all | 11.2 MB (was 19.3 MB) | 8.3 MB (was 19.3 MB) |
 
-The first useful frame needs about 2.4 MB; people and furniture follow. "Was" is before the station was loaded in stages. Measured in December 2026
-in Chrome on a MacBook Air M1 with a local server, medians of three runs. The phone is a phone-sized window on that Mac with a slower line and
-processor, not a real phone, and the live site was not measured again after the change. How it works: [Loading order](docs/notes.md#loading-order).
+Until the first useful frame about 2.6 MB arrive on the desktop and 1.6 MB on the phone; people and furniture follow. "Was" is before the station
+was loaded in stages. Measured in December 2026 in Chrome on a MacBook Air M1 with a local server, medians of eight runs. The phone is a
+phone-sized window on that Mac with a slower line and processor, not a real phone, and the live site was not measured again after the change. How it works: [Loading order](docs/notes.md#loading-order).
 
 ## Run it
 

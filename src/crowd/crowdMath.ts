@@ -12,7 +12,7 @@ import {
   type Rect,
   type Track,
 } from '../scene/layout';
-import { PRESETS } from '../camera/presets';
+import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { TOKENS } from '../styles/tokens';
 
 export const CROWD_MAX = 600;
@@ -59,9 +59,9 @@ function clearOf(rects: readonly Rect[], x: number, z: number): boolean {
   return rects.every((r) => !inRect(r, x, z, -FIGURE_RADIUS));
 }
 
-function sample(pick: () => [number, number], ok: (x: number, z: number) => boolean): [number, number] {
+function sample(pick: (tries: number) => [number, number], ok: (x: number, z: number) => boolean): [number, number] {
   for (let t = 0; t < TRIES; t++) {
-    const [x, z] = pick();
+    const [x, z] = pick(t);
     if (ok(x, z)) return [x, z];
   }
   throw new Error('no clear crowd slot');
@@ -72,7 +72,7 @@ function sample(pick: () => [number, number], ok: (x: number, z: number) => bool
  * or in the EYE_AHEAD_M strip toward the target.
  */
 export const EYE_CLEAR_M = 1.0;
-export const EYE_NEAR_M = 2.2;
+export const EYE_NEAR_M = 3;
 /** Cosine of 40°, just past half the 16:10 picture. */
 const IN_VIEW = 0.77;
 export const EYE_AHEAD_M = 8;
@@ -91,9 +91,12 @@ export function eyeBlocks(eye: readonly number[], target: readonly number[], x: 
   return ahead > 0 && ahead < EYE_AHEAD_M && side < EYE_STRIP_HALF_M;
 }
 
+/** Every view, on a wide window and on an upright phone. */
+const POSES = (Object.keys(PRESETS) as PresetId[]).flatMap((id) => [presetPose(id, false), presetPose(id, true)]);
+
 /** Eyes at or above the concourse floor concern concourse figures; lower ones concern platform figures. */
 const clearOfEyes = (concourse: boolean) => (x: number, z: number): boolean =>
-  Object.values(PRESETS).every((p) => p.eye[1] >= CONCOURSE_Y !== concourse || !eyeBlocks(p.eye, p.target, x, z));
+  POSES.every((p) => p.eye[1] >= CONCOURSE_Y !== concourse || !eyeBlocks(p.eye, p.target, x, z));
 const clearOfPlatformEyes = clearOfEyes(false);
 const clearOfConcourseEyes = clearOfEyes(true);
 
@@ -109,7 +112,11 @@ export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
   const side = track === 1 ? -1 : 1;
   const cells = Array.from({ length: CROWD_MAX }, (_, i) =>
     sample(
-      () => [-SLOT_X_HALF + ((i + rand()) / CROWD_MAX) * 2 * SLOT_X_HALF, side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))],
+      (tries) => {
+        // A column and the view of a camera beside it can take the whole width: the cell then grows along the platform.
+        const cell = Math.min(CROWD_MAX, Math.max(0, i + rand() + (rand() - 0.5) * tries * 0.05));
+        return [-SLOT_X_HALF + (cell / CROWD_MAX) * 2 * SLOT_X_HALF, side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))];
+      },
       (x, z) => clearOf(PLATFORM_BLOCKED, x, z) && clearOfPlatformEyes(x, z),
     ),
   );

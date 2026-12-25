@@ -93,7 +93,7 @@ for (const viewport of VIEWPORTS) {
       await openUndrawn(page);
       await goPreset(page, 'platform');
 
-      // TS-13 stands at track 2, beside platform 2: the one Peron sees since layout v2.
+      // TS-13 stands at track 2, beside platform 2.
       const train = state.trains.find((t) => t.id === 'TS-13')!;
       await clickTrain(page, train.id, train.track);
       await expect(popup(page, 'train:TS-13').locator('.popup-title')).toHaveText('Kereta TS-13');

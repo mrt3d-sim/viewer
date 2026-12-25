@@ -50,6 +50,7 @@ const HIDDEN = [
 const GHOSTED = [
   'SHELL-concourse-floor',
   'SHELL-concourse-walls',
+  'SHELL-concourse-columns',
   'SHELL-platform-walls',
   'SHELL-passage-floor',
   'SHELL-passage-walls',
@@ -57,17 +58,19 @@ const GHOSTED = [
   'SHELL-tactile',
 ];
 
-/** y range of each shell part, in the shape of dist/shell.glb (layout v2): a box across the station. */
+/** y range of each shell part, in the shape of dist/shell.glb: a box across the station, or one column. */
 const PARTS: Record<string, [number, number]> = {
-  'SHELL-baffles': [12.3, 12.5],
-  'SHELL-concourse-ceiling': [12.5, 15.5],
-  'SHELL-platform-ceiling': [4.95, 4.99],
-  'SHELL-led-strips': [4.92, 4.95],
+  'SHELL-baffles': [3.3, 3.4],
+  'SHELL-concourse-ceiling': [11.1, 15.5],
+  'SHELL-platform-ceiling': [3.4, 4.99],
+  'SHELL-led-strips': [3.37, 3.4],
   'SHELL-concourse-floor': [7, 8],
   'SHELL-concourse-walls': [8, 8.1],
+  'SHELL-concourse-columns': [7.99, 11.11],
   'SHELL-platform-walls': [2.9, 3],
+  'SHELL-platform-columns': [-0.01, 3.41],
   'SHELL-platform-floor': [-1.15, 0],
-  'SHELL-passage-ceiling': [12.5, 15.5],
+  'SHELL-passage-ceiling': [11.2, 15.5],
   'SHELL-passage-floor': [7.5, 8],
   'SHELL-passage-walls': [8.1, 8.2],
   'SHELL-wells': [15.5, 17.7],
@@ -91,7 +94,8 @@ function makeShell(): Shell {
     const lit = new MeshStandardMaterial({ lightMap: new Texture(), lightMapIntensity: Math.PI, envMapIntensity: 0 });
     // The glTF loader gives a node with several primitives one mesh per material.
     const material = name === 'SHELL-concourse-walls' ? [lit, new MeshStandardMaterial()] : lit;
-    const geometry = new BoxGeometry(400, top - bottom, 120);
+    const [length, width] = name.endsWith('columns') ? [1, 1] : [400, 120];
+    const geometry = new BoxGeometry(length, top - bottom, width);
     if (Array.isArray(material)) {
       geometry.clearGroups();
       geometry.addGroup(0, 18, 0);
@@ -142,6 +146,8 @@ describe('createCutaway', () => {
         const original = originals[i]!;
         expect(ghost, name).not.toBe(original);
         expect([ghost.opacity, ghost.transparent, ghost.depthWrite], name).toEqual([0.12, true, false]);
+        // A wall and the side of the track bed lie in one plane: the solid one wins, so nothing flickers. The strips lie on their floor.
+        expect(ghost.polygonOffset && Math.sign(ghost.polygonOffsetFactor), name).toBe(name === 'SHELL-tactile' ? -1 : 1);
         expect([original.opacity, original.transparent, original.depthWrite], name).toEqual([1, false, true]);
         expect(ghost.lightMap, name).toBe(original.lightMap);
         expect([ghost.lightMapIntensity, ghost.envMapIntensity]).toEqual([original.lightMapIntensity, original.envMapIntensity]);
@@ -289,10 +295,10 @@ describe('one floor under a cut (VIEW-21)', () => {
   it.each([
     [
       'concourse',
-      ['SHELL-concourse-floor', 'SHELL-concourse-walls', 'SHELL-passage-floor', 'SHELL-passage-walls', 'SHELL-tactile'],
+      ['SHELL-concourse-floor', 'SHELL-concourse-walls', 'SHELL-concourse-columns', 'SHELL-passage-floor', 'SHELL-passage-walls', 'SHELL-tactile'],
       ['SHELL-concourse-walls', 'SHELL-passage-walls'],
     ],
-    ['platform', ['SHELL-platform-walls', 'SHELL-platform-floor', 'SHELL-tactile'], ['SHELL-platform-walls']],
+    ['platform', ['SHELL-platform-walls', 'SHELL-platform-columns', 'SHELL-platform-floor', 'SHELL-tactile'], ['SHELL-platform-walls']],
   ] as const)('%s: its floor is solid, its walls are faint, the rest is away; both restore exactly', (floor, seen, ghosts) => {
     const shell = makeShell();
     const cutaway = cutawayOf(shell.root);
@@ -309,7 +315,16 @@ describe('one floor under a cut (VIEW-21)', () => {
       setShellView(view);
       return cutPlane.constant;
     });
-    expect(heights).toEqual([1000, 1000, 1000, 12.3, 4.9, 1000]);
+    expect(heights).toEqual([1000, 1000, 1000, 11.15, 3.45, 1000]);
+  });
+
+  it('cuts right over the columns, whose ends are closed: under that one would look into them', () => {
+    for (const [floor, part] of [['concourse', 'SHELL-concourse-columns'], ['platform', 'SHELL-platform-columns']] as const) {
+      setShellView(floor);
+      const [, top] = PARTS[part]!;
+      expect(cutPlane.constant).toBeGreaterThan(top);
+      expect(cutPlane.constant).toBeLessThan(top + 0.1);
+    }
   });
 
   it('leaves out what is on another floor, and lets go of its popup and outline', () => {
@@ -354,8 +369,8 @@ describe('one floor under a cut (VIEW-21)', () => {
     cutaway.set('platform');
     expect(faces()).toHaveLength(1);
     const box = new Box3().setFromObject(faces()[0]!);
-    // Steps five to eight reach over 4.9 m.
-    expect([box.min.x, box.max.x, box.max.y].map((v) => +v.toFixed(3))).toEqual([x, x + length / 2, 4.899].map((v) => +v.toFixed(3)));
+    // Steps four to eight reach over 3.45 m.
+    [x - length / 8, x + length / 2, 3.449].forEach((v, i) => expect([box.min.x, box.max.x, box.max.y][i]).toBeCloseTo(v, 4));
     expect(box.max.z - box.min.z).toBeCloseTo(width);
     cutaway.set('concourse');
     expect(faces(), 'they end under the concourse').toEqual([]);
