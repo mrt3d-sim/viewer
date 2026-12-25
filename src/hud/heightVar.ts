@@ -13,7 +13,7 @@ export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string | 
     write();
     if (typeof ResizeObserver !== 'function') return;
     const ro = new ResizeObserver(write);
-    ro.observe(el);
+    ro.observe(el, { box: 'border-box' });
     return () => {
       ro.disconnect();
       root.style.removeProperty(name);
