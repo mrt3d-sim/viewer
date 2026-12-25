@@ -284,7 +284,7 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   are 9 s at 25 fps that loop, in real time: beside the rails a train pulls in, then its doors open on the platform.
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
 - The files that are there now (2026-12-25, after the second bake; `entrance-dusk.png` and the landing page's four times of day after the first; the film of the landing page and its first frame 2026-12-24) do not come from this script but from two outside the repos, with the cameras of
-  this one, but the arriving train is seen from the tour's own view (`arrival-1`): those in `docs/media` play the peak-hour recording that both apps ship (`?replay=`), those of the landing page the afternoon below,
+  this one: those in `docs/media` play the peak-hour recording that both apps ship (`?replay=`), and their arriving train is seen from the tour's own view (`arrival-1`); those of the landing page play the afternoon below,
   with the doors at normal speed. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
 - `node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]`: the files in `docs/media`, HUD on:
   `demo-light.gif` (800×500: a train arrives and opens its doors, escalator 2 stops, its alert and its card, the dashboard alert and
