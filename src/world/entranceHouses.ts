@@ -2,7 +2,7 @@ import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeome
 import { facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
 import type { Furnishing } from './furniture';
 import { placing, SHINE, Solid, type P3 } from './solid';
-import { CROSSING, PAVEMENT_Y } from './thamrin';
+import { PAVEMENT_Y } from './thamrin';
 
 /** Over the ground of the streets: the floor of an entrance, and the upper end of the walls round a stairwell in the station file. */
 const FLOOR = 0.8;
@@ -338,6 +338,8 @@ const [HUB, ARCH, PITCH] = [0.35, 0.78, 0.9];
 const RACK_M = 2 * ARCH + 4 * PITCH;
 /** Where the rack beside the lift between D and E begins. */
 const RACK_LIFT = { x: SHAFT.x[0] - 0.9, z: middle(SHAFT.z) + 0.9 } as const;
+/** And the one along the hedge between the crossing and the people before the steps of Entrance A (owner, 26 December 2026). */
+const RACK_A = { x: -177.8, z: -26.3 } as const;
 /** The pavement that this rack, the tower and its ramp take. */
 export const AT_LIFT: Rect = { x: [RACK_LIFT.x - RACK_M, SHAFT.x[1] + 0.4 + RAMP_LIFT_M], z: [middle(SHAFT.z) - 1.95, middle(SHAFT.z) + 1.95] };
 
@@ -402,6 +404,6 @@ export function entranceHouses(): Furnishing {
   add(all, buildingB());
   add(all, liftTower());
   add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, RACK_LIFT.x, RACK_LIFT.z);
-  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, CROSSING.x - 5.5, -20.6);
+  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, RACK_A.x, RACK_A.z);
   return all;
 }

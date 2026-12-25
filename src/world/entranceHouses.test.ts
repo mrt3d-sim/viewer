@@ -1,9 +1,12 @@
-import { Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { Box3, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, containsRect, FACILITY_LAYOUT, facilityRect, grow, WELLS, type Rect } from '../scene/layout';
+import { fovFor } from '../camera/fov';
+import { presetPose, START_VIEW } from '../camera/presets';
+import { FIGURE_RADIUS } from '../crowd/crowdMath';
+import { CONCOURSE_Y, containsRect, ENTRANCE_PEOPLE, FACILITY_LAYOUT, facilityRect, grow, inRect, WELLS, type Rect } from '../scene/layout';
 import { busStation } from './busStation';
 import { BLOCK_B, DOORS_B, entranceHouses } from './entranceHouses';
-import { groundAt, MEDIAN_Y, PAVEMENT_Y } from './thamrin';
+import { CROSSING, groundAt, MEDIAN_Y, PAVEMENT_Y, WALKS } from './thamrin';
 
 const FLOOR = 0.8;
 const { solid, glass, lamps } = entranceHouses();
@@ -98,6 +101,23 @@ describe('the houses of the entrances', () => {
       expect(under([x + out, y, z], [x - out, y, z]), `${x} ${z}`).toBeGreaterThan(0);
     }
     for (let x = x0 + 0.5; x < x1; x += 1) expect(under([x, groundAt(x, back - 0.4) + 0.05, back - 1.3], [x, groundAt(x, back - 0.4) + 0.05, back + 0.5]), `${x}`).toBeGreaterThan(0);
+  });
+
+  it('the bicycle rack of A stands along the hedge between the crossing and the people before the steps, beside the start view and not in it', () => {
+    const { position } = parts.attributes;
+    const points = Array.from({ length: position!.count }, (_, i) => new Vector3().fromBufferAttribute(position!, i));
+    // Nothing else of the houses stands on this pavement south of Entrance A.
+    const { min, max } = new Box3().setFromPoints(points.filter(({ x, z }) => x < -171 && x > -215 && z < -15));
+    expect([min.x > CROSSING.x + CROSSING.half, max.x < -177, min.z > WALKS[0] + 0.3, max.z < WALKS[0] + 1.2]).toEqual([true, true, true, true]);
+    expect(ENTRANCE_PEOPLE.filter(({ position: [x, , z] }) => inRect({ x: [min.x, max.x], z: [min.z, max.z] }, x, z, -2 * FIGURE_RADIUS))).toEqual([]);
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      const { eye, target } = presetPose(START_VIEW, height > width);
+      const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 100);
+      camera.position.set(...eye);
+      camera.lookAt(...target);
+      camera.updateMatrixWorld();
+      for (const x of [min.x, max.x]) expect(Math.abs(new Vector3(x, max.y, max.z).project(camera).x), `${width}, ${x}`).toBeGreaterThan(0.6);
+    }
   });
 
   it('a wheelchair can roll up the ramp of B, straight to the door of the lift', () => {
