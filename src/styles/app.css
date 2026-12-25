@@ -2661,14 +2661,131 @@ html[data-tour='6'] .cam-views {
   gap: var(--space-3);
 }
 
-.splash-player {
+/*
+ * The project mark over a track: the word from left to right (0.8 s), the bar under it (0.4 s), the track with the train (0.8 s), "Sim" (0.4 s), then
+ * a dot runs along the track. Only moves and fades, which go on while the page starts up. Each part rests where it ends.
+ */
+.splash-mark {
+  position: relative;
   width: 200px;
   height: 200px;
+  /* The train comes in from outside. */
+  overflow: hidden;
 }
 
-.splash-player canvas {
+.splash-mark svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+/* A window that comes in from the left over a drawing that stands still. */
+.mark-wipe {
+  position: absolute;
+  left: calc(100% * 38 / 480);
+  width: calc(100% * 404 / 480);
+  height: calc(100% * 12 / 480);
+  overflow: hidden;
+  color: var(--accent);
+  animation: mark-window 0.8s cubic-bezier(0.33, 0, 0.2, 1) backwards;
+}
+
+.mark-wipe svg {
+  animation: mark-still 0.8s cubic-bezier(0.33, 0, 0.2, 1) backwards;
+}
+
+@keyframes mark-window {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes mark-still {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.mark-word {
+  top: calc(100% * 141 / 480);
+  width: calc(100% * 256 / 480);
+  height: calc(100% * 58 / 480);
+  color: inherit;
+}
+
+.mark-bar {
+  top: calc(100% * 210 / 480);
+}
+
+.mark-bar,
+.mark-bar svg {
+  animation-delay: 0.8s;
+  animation-duration: 0.4s;
+}
+
+.mark-track {
+  top: calc(100% * 392 / 480);
+}
+
+.mark-track,
+.mark-track svg {
+  animation-delay: 1.2s;
+}
+
+.mark-sim {
+  animation: mark-fade 0.4s cubic-bezier(0.33, 0, 0.2, 1) 2s backwards;
+}
+
+.mark-train {
+  animation:
+    mark-train 0.8s cubic-bezier(0.33, 0, 0.2, 1) 1.2s backwards,
+    mark-fade 0.2s linear 1.2s backwards;
+}
+
+.mark-lights {
+  fill: var(--accent);
+}
+
+.mark-dot {
+  opacity: 0;
+  animation: mark-dot 1.6s linear 2.4s infinite;
+}
+
+@keyframes mark-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mark-train {
+  from {
+    transform: translateX(calc(-100% * 320 / 480));
+  }
+}
+
+@keyframes mark-dot {
+  from {
+    opacity: 0;
+    transform: none;
+  }
+  12.5% {
+    opacity: 1;
+  }
+  79.2% {
+    opacity: 1;
+  }
+  91.7%,
+  to {
+    opacity: 0;
+    transform: translateX(calc(100% * 400 / 480));
+  }
+}
+
+:root[data-motion='less'] .splash-mark * {
+  animation: none;
 }
 
 .splash-progress-text {

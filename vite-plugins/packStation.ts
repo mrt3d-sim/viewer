@@ -110,7 +110,8 @@ export function packStation(src: string, out: string): void {
       Object.assign(lod, put(lod.path, data));
     }
   }
-  cpSync(src, out, { recursive: true, filter: (file) => extname(file) !== '.glb' });
+  // The loading screen draws the mark itself (index.html).
+  cpSync(src, out, { recursive: true, filter: (file) => !['.glb', '.lottie'].includes(extname(file)) });
   writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest));
 }
 

@@ -1,14 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import { ASSETS_MANIFEST, expect, gotoViewer, holdRequests, MOBILE_VIEWPORT, pixels, pixelsOf, test, waitHooks, waitOpen, waitScene, type Point } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-const markers = JSON.parse(readFileSync(new URL('../src/splash/splash-markers.json', import.meta.url), 'utf8')) as {
-  markers: { name: string; start: number; end: number }[];
-};
-/** Longer than the intro at 30 fps or faster, so a loop segment would be playing by then. */
-const PAST_INTRO_MS = (markers.markers.find((m) => m.name === 'intro')!.end / 30) * 1000 + 300;
+/** The mark is drawn (app.css, `.splash-mark`); from here on only the dot runs along the track. */
+const DRAWN_MS = 2400;
 
 const frame = (el: Locator) => el.screenshot().then((b) => b.toString('base64'));
 
@@ -83,7 +80,6 @@ for (const [name, setup] of [
     await page.emulateMedia({ colorScheme: setup.colorScheme });
     if (setup.stored) await page.addInitScript((t) => localStorage.setItem('theme', t), setup.stored);
     const release = await holdRequests(page, '**/assets/manifest.json');
-    const lottie = page.waitForRequest((r) => /splash-(light|dark)\.lottie$/.test(r.url()));
     // At DOMContentLoaded the stylesheet is in: the inline head script (stored) or tokens.css (system) gives the ground.
     await page.goto('/?testHooks=1', { waitUntil: 'domcontentloaded' });
     const first = await page.evaluate(() => ({
@@ -92,8 +88,8 @@ for (const [name, setup] of [
     }));
     expect(first.theme).toBe(setup.stored);
     expect(first.bg).toBe('rgb(16, 21, 20)');
-    expect((await lottie).url()).toMatch(/splash-dark\.lottie$/);
     await expect(page.locator('.splash')).toHaveCSS('background-color', 'rgb(16, 21, 20)');
+    await expect(page.locator('.mark-train'), '--text of the dark theme').toHaveCSS('fill', 'rgb(229, 236, 233)');
     release();
     await waitScene(page);
   });
@@ -113,14 +109,36 @@ test(`loading screen is gone (NFR-03 smoke, ${CI ? 'log only (CI), must finish w
   if (!CI) expect(ms).toBeLessThanOrEqual(NFR03_LIMIT_MS);
 });
 
-test('splash loops while the scene loads', async ({ page }) => {
+test('the drawing shows with the first paint, goes on when the app takes over, and its dot runs while the scene loads', async ({ page }) => {
+  // The drawing at each picture: the element, its place on its own clock, and the elements it had before.
+  await page.addInitScript(() => {
+    const seen: { app: boolean; at: number }[] = [];
+    Object.assign(window, { __drawing: seen });
+    const look = () => {
+      const mark = document.querySelector('.splash-mark');
+      const at = mark?.getAnimations({ subtree: true })[0]?.currentTime;
+      if (typeof at === 'number') seen.push({ app: document.querySelector('.splash [role="status"]') !== null, at: performance.now() - at });
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const asked: string[] = [];
+  page.on('request', (r) => void asked.push(r.url()));
   const release = await holdRequests(page, '**/assets/manifest.json');
   await gotoViewer(page);
-  const canvas = page.locator('.splash-player canvas');
-  await expect(canvas).toBeVisible();
-  await page.waitForTimeout(PAST_INTRO_MS);
-  const before = await frame(canvas);
-  await expect.poll(() => frame(canvas), { intervals: [100], timeout: 5000 }).not.toBe(before);
+  await page.locator('.splash-progress-text [role="status"]').waitFor();
+  await page.waitForTimeout(200);
+  const seen = await page.evaluate(() => (window as unknown as { __drawing: { app: boolean; at: number }[] }).__drawing);
+  const [before, after] = [seen.filter((s) => !s.app), seen.filter((s) => s.app)];
+  expect(before.length, 'drawn before React').toBeGreaterThan(0);
+  expect(after.length).toBeGreaterThan(0);
+  expect(Math.abs(after.at(-1)!.at - before[0]!.at), 'the app goes on where index.html stands (ms)').toBeLessThan(40);
+
+  await page.waitForTimeout(DRAWN_MS);
+  const mark = page.locator('.splash-mark');
+  const first = await frame(mark);
+  await expect.poll(() => frame(mark), { intervals: [100], timeout: 5000 }).not.toBe(first);
+  expect(asked.filter((url) => /lottie|\.wasm/.test(url) && !url.includes('basis'))).toEqual([]);
   release();
   await waitScene(page);
 });
@@ -128,20 +146,15 @@ test('splash loops while the scene loads', async ({ page }) => {
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('no loop segment, progress bar visible', async ({ page }, testInfo) => {
+  test('the drawing is whole and at rest, progress bar visible', async ({ page }, testInfo) => {
     const release = await holdRequests(page, '**/assets/manifest.json');
-    const wasm = page.waitForResponse((r) => /\/dotlottie-player-[\w-]+\.wasm$/.test(r.url()));
     await gotoViewer(page);
-    expect((await wasm).status()).toBe(200);
-    const canvas = page.locator('.splash-player canvas');
-    await expect(canvas).toBeVisible();
-    await page.waitForTimeout(1000);
-    const still = await frame(canvas);
-    const until = Date.now() + PAST_INTRO_MS + 1000;
-    while (Date.now() < until) {
-      expect(await frame(canvas), 'splash frame under reduced motion').toBe(still);
-      await page.waitForTimeout(250);
-    }
+    const mark = page.locator('.splash-mark');
+    await expect(mark).toBeVisible();
+    await page.locator('.splash-progress-text [role="status"]').waitFor();
+    expect(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    for (const part of ['.mark-word', '.mark-bar', '.mark-sim', '.mark-track', '.mark-train']) await expect(page.locator(part), part).toHaveCSS('opacity', '1');
+    await expect(page.locator('.mark-dot')).toHaveCSS('opacity', '0');
     await expect(page.locator('.splash-progress')).toBeVisible();
     await expect(page.locator('.splash-progress-text')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('splash-reduced.png') });

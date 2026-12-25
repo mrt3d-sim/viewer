@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
 import { useChoice } from './a11y/choices';
-import { lessMotion } from './a11y/motion';
 import type { StationFiles } from './assets/stationFiles';
 import type { LoadStep } from './assets/useStationAssets';
 import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
@@ -304,7 +303,6 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
           progress={ready ? 1 : progress.progress}
           ready={ready}
           failed={loadFailed}
-          reducedMotion={lessMotion()}
           onRetry={onRetryLoad}
           onDone={() => {
             // In one commit with the end of loading, so the fly-in itself goes to the focused object.

@@ -1,9 +1,8 @@
 Copyright (c) 2026 didapatria
 
 The documentation in this repository (the `docs/` folder and the Markdown files) and generated
-assets (the built app in `dist/`, the recordings `public/mock/*.ndjson`, the splash
-`public/splash-*.lottie` with `src/splash/splash-markers.json`, and the project mark in
-`src/assets/brand/`) are licensed under the Creative Commons Attribution 4.0 International License
+assets (the built app in `dist/`, the recordings `public/mock/*.ndjson`, and the project mark in
+`src/assets/brand/` and in the loading screen of `index.html`) are licensed under the Creative Commons Attribution 4.0 International License
 (CC BY 4.0).
 
 Summary: https://creativecommons.org/licenses/by/4.0/
