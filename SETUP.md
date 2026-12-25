@@ -87,5 +87,7 @@ addresses in `.env.example` are fixed when an image is built, so this one is bui
   decoder (Basis Universal, from three.js) builds functions from strings inside its workers. Without them the loading screen
   never ends.
 - The files in `/app/` and `/assets/h/` (the 3D station) have a content hash in their names and may be cached for good.
+  Each model lies there a second time as `.glb.gz`; the container sends that one to every client that takes gzip, without a
+  `Vary` header, so a shared cache in front of it has to add one.
   `/assets/manifest.json`, which lists the station files, the rest of `/assets/`, `/mock/` and the files in the root keep
   their names when they change.
