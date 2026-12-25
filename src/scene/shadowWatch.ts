@@ -12,9 +12,9 @@ function reaches(mesh: Mesh, [low, high]: readonly [low: number, high: number]):
 }
 
 /**
- * Tells whether anything that throws a shadow is another than at the last call: it came, went or moved. To be asked when the renderer has worked
- * out every place, so that no part of the scene has to say that it moved. What is changed in place inside a geometry or a material goes unseen.
- * `heights`: those that count, all without.
+ * Tells whether something that throws a shadow came, went or moved since the last call. Call it when three.js has worked out the matrices: then no
+ * part of the scene has to say that it moved. A change inside a geometry or a material goes unseen.
+ * `heights`: only what reaches between them counts; with null everything does.
  */
 export function shadowWatch(): (scene: Object3D, heights: readonly [low: number, high: number] | null) => boolean {
   const seen: number[] = [];

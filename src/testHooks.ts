@@ -46,6 +46,8 @@ export interface ViewerTestHooks {
   pictureDpr(): number;
   /** The street is drawn: false in the cutaway and on the station's own floors. */
   streetShown(): boolean;
+  /** The light that throws the shadows. */
+  sun(): DirectionalLight;
   /** Something at this place threw a shadow on the last rendered frame. */
   casts(at: Vec3): boolean;
   /** How many of a group's figures are drawn; the platform sides are '1' and '2'. */
@@ -150,10 +152,8 @@ export function TestHooks(props: Props) {
       camera: () => ({ eye: camera.position.toArray(), dir: camera.getWorldDirection(new Vector3()).toArray() }),
       pictureDpr: () => gl.getPixelRatio(),
       streetShown: () => scene.getObjectByName('SHELL-street')?.visible ?? false,
-      casts(at: Vec3) {
-        const { shadow } = scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight;
-        return shadow.getFrustum().containsPoint(new Vector3(...at));
-      },
+      sun: () => scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight,
+      casts: (at: Vec3) => hooks.sun().shadow.getFrustum().containsPoint(new Vector3(...at)),
       figures(group: string) {
         const root = scene.getObjectByName(`crowd-${group}`);
         if (!root?.visible) return 0;
