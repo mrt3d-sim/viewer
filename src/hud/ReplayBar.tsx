@@ -30,10 +30,11 @@ function Bar({ text, action, onAction }: { text: string; action: string; onActio
 }
 
 /** Top of the scene on the live site: says that this is the recording, or that the station is quiet now, with the way to the other one. */
-export function ReplayBar({ config, onLive, onPeak }: { config: AppConfig; onLive(): void; onPeak(): void }) {
+export function ReplayBar({ config }: { config: AppConfig }) {
   const { t } = useI18n();
+  const { worlds } = useModePopover();
   const key = useStation(notice);
   if (config.mockMode || key === null) return null;
   const replay = key === 'replay.on';
-  return <Bar text={t(key)} action={t(replay ? 'replay.to_live' : 'replay.to_peak')} onAction={replay ? onLive : onPeak} />;
+  return <Bar text={t(key)} action={t(replay ? 'replay.to_live' : 'replay.to_peak')} onAction={replay ? worlds.seeLive : worlds.seePeak} />;
 }

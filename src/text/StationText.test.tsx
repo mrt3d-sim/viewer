@@ -52,7 +52,7 @@ function mountTextView(over: Partial<Snapshot> | null, of: AppConfig = config) {
   return mount(
     over,
     <SelectionProvider store={createSelectionStore()}>
-      <TextView config={of} source={{ retry: none, opened: none, seeLive: none, seePeak: none, toArrival: none }} />
+      <TextView config={of} source={{ retry: none, seeLive: none, seePeak: none, toArrival: none }} />
     </SelectionProvider>,
   );
 }

@@ -6,23 +6,25 @@ import id from '../i18n/id.json';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
+import type { Snapshot } from '../contracts/types';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { makeSnapshot } from '../state/testMessages';
 import { Tour } from './Tour';
 import { useTour } from './useTour';
 
 const selection = createSelectionStore();
 
-function Page({ ready = true, onStep = () => undefined }: { ready?: boolean; onStep?: (step: number) => void }) {
+function Page({ ready = true, onStep = () => undefined, onPeak, store = createStationStore() }: { ready?: boolean; onStep?: (step: number) => void; onPeak?: () => void; store?: ReturnType<typeof createStationStore> }) {
   const tour = useTour(ready);
   return (
     <I18nProvider initialLang="id">
-      <StoreProvider store={createStationStore()}>
+      <StoreProvider store={store}>
         <SelectionProvider store={selection}>
           <button type="button" onClick={tour.start}>
             help
           </button>
-          {tour.open ? <Tour onStep={onStep} onClose={tour.close} /> : null}
+          {tour.open ? <Tour onStep={onStep} onClose={tour.close} onPeak={onPeak} /> : null}
         </SelectionProvider>
       </StoreProvider>
     </I18nProvider>
@@ -101,6 +103,65 @@ describe('the tour', () => {
     expect(tour()).toBeNull();
     expect(help).toHaveFocus();
     expect(document.documentElement).not.toHaveAttribute('data-tour');
+  });
+
+  describe('the trains of step 2', () => {
+    const platforms = (...times: string[]) =>
+      [1, 2].map((track, i) => ({ track, waiting: 0, occupancy: 0, crowd_level: 'normal', ...(times[i] && { next_departure: times[i] }) })) as Snapshot['platforms'];
+    const train = { id: 'TS-01', track: 1, state: 'approaching', load: 0, delay_s: 0, position_m: 0, scheduled_departure: '12:12:00' } as Snapshot['trains'][number];
+    const peak = () => screen.queryByRole('button', { name: id['replay.to_peak'] });
+    const second = async (at: Partial<Snapshot>, withPeak = true) => {
+      const user = userEvent.setup();
+      const store = createStationStore();
+      const onStep = vi.fn();
+      const onPeak = vi.fn();
+      store.receive(makeSnapshot(1, at));
+      render(<Page store={store} onStep={onStep} {...(withPeak && { onPeak })} />);
+      await user.click(screen.getByRole('button', { name: 'help' }));
+      expect(peak(), 'only where the trains are').toBeNull();
+      await user.click(screen.getByRole('button', { name: id['tour.next'] }));
+      return { user, store, onStep, onPeak };
+    };
+
+    it('none near: says when the next one leaves, and offers the peak hour, whose arrival it then shows', async () => {
+      const { user, store, onStep, onPeak } = await second({ sim_time: '05:10:00', platforms: platforms('05:26:00', '05:20:00') });
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.wait'].replace('{t}', '05.20'));
+      await user.click(peak()!);
+      expect(onPeak).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: id['tour.next'] })).toHaveFocus();
+      onStep.mockClear();
+      act(() => {
+        store.restart(1);
+        store.receive(makeSnapshot(1, { sim_time: '07:22:30', platforms: platforms('07:28:00', '07:24:00') }));
+      });
+      expect(onStep.mock.calls.flat()).toEqual([2]);
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.body']);
+      expect(peak()).toBeNull();
+      await user.click(screen.getByRole('button', { name: id['tour.next'] }));
+      act(() => store.restart(null));
+      act(() => store.restart(2));
+      expect(onStep.mock.calls.flat(), 'the camera goes nowhere in the other steps').toEqual([2, 3]);
+    });
+
+    it('closed: says so, and offers the peak hour', async () => {
+      await second({ sim_time: '00:30:00', platforms: platforms() });
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.closed']);
+      expect(peak()).toBeInTheDocument();
+    });
+
+    it('one is on its way in: as ever, also when that is so only after a while', async () => {
+      const { store } = await second({ sim_time: '12:00:00', platforms: platforms('12:12:00', '12:20:00') });
+      expect(peak()).toBeInTheDocument();
+      act(() => void store.receive(makeSnapshot(2, { sim_time: '12:02:20', platforms: platforms('12:12:00', '12:20:00'), trains: [train] })));
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.body']);
+      expect(peak()).toBeNull();
+    });
+
+    it('without a recording to go to: as ever', async () => {
+      await second({ sim_time: '00:30:00', platforms: platforms() }, false);
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.body']);
+      expect(peak()).toBeNull();
+    });
   });
 
   it('names the gestures of a touch screen there', async () => {

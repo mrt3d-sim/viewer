@@ -25,9 +25,9 @@ front ends (with the dashboard), fed by the simulator through the api; see the o
   the camera, and the eye stays above the ground.
 - **Floor switch.** "Jalan / Concourse / Peron / Semua" (Street / Concourse / Platform / All) shows one floor at a time from above, like
   the floor map of a shopping centre. Page Up and Page Down go one floor up or down.
-- **Peak-hour recording.** The station keeps Jakarta time. When it is quiet or closed, the page opens on a recording of a weekday
-  morning, 06:55 to 07:50. A bar says so, and its button "Lihat waktu nyata" / "See real time" leads to the station as it is now; while that is
-  quiet, "Lihat jam sibuk" / "See the peak hour" leads back.
+- **Real time, or the peak hour.** The station keeps Jakarta time. Press the clock for "Lihat jam sibuk" / "See the peak hour", a recording of a
+  weekday morning from 06:55 to 07:50, and for the way back, "Lihat waktu nyata" / "See real time". While the station is quiet or closed, and while the
+  recording plays, a bar over the scene says so and has the same button.
 - **Guided tour.** Six steps on the first visit, from the entrance to the platform and round the station; again from "Bantuan" / "Help".
 
 | Floor switch | Guided tour, first steps (the way to the platform is sped up 1.5x) |
@@ -93,8 +93,8 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
   (port 5173). These links work only while those apps run too.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the recording at 10x; the "Rekaman" popover shows the rate.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
-- Live site: `/?replay=off` always shows real time, `/?replay=<unix seconds>` always the recording of the peak hour, at the same second in
-  every tab. The links between this view and the dashboard carry it.
+- Live site: `/?replay=<unix seconds>` opens on the recording of the peak hour, at the same second in every tab. The links between this view and the
+  dashboard carry it.
 - Deep links: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`; `/?floor=concourse` (or `street`,
   `platform`, `all`) opens on one floor.
 - `/?world=0` leaves out the streets round the station: [docs/notes.md](docs/notes.md#the-streets-round-the-station).

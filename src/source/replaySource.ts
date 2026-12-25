@@ -35,8 +35,6 @@ const unixNow = (): number => Date.now() / 1000;
 export const startNow = (): number => Math.floor(unixNow()) - START_S;
 
 export interface ReplaySource extends DataSource {
-  /** Runs a recording that waits at its start. */
-  release(): void;
   /** Forward to where the next train rolls in, unless none does within five minutes. */
   toArrival(): void;
 }
@@ -44,15 +42,14 @@ export interface ReplaySource extends DataSource {
 /**
  * Plays the recording in the browser at 1×, placed by the clock alone: every tab with the same `t0` shows the same second,
  * also one that slept. All of it up to there is applied first, so the chart and the key figures have their history.
- * Without `t0` it stands at START_S until `release`.
  */
-export function createReplaySource({ recording, store, t0: from }: { recording: Recording; store: StationStore; t0: number | null }): ReplaySource {
+export function createReplaySource({ recording, store, t0: from }: { recording: Recording; store: StationStore; t0: number }): ReplaySource {
   const { messages, at, length } = recording;
   let t0 = from;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let next = 0;
   let played = 0;
-  const position = (): number => (t0 === null ? START_S : positionAt(t0, unixNow(), length));
+  const position = (): number => positionAt(t0, unixNow(), length);
 
   function step(): void {
     const to = position();
@@ -60,32 +57,25 @@ export function createReplaySource({ recording, store, t0: from }: { recording: 
     if (to < played - 1) next = 0;
     played = to;
     while (next < messages.length && at[next]! <= to) store.receive(messages[next++]!);
-    if (t0 !== null) timer = setTimeout(step, Math.ceil(((at[next] ?? length) - to) * 1000));
-  }
-
-  function moveTo(start: number): void {
-    t0 = start;
-    store.setReplay(start);
-    clearTimeout(timer);
-    step();
+    timer = setTimeout(step, Math.ceil(((at[next] ?? length) - to) * 1000));
   }
 
   return {
     start() {
-      store.restart(t0 ?? startNow());
+      store.restart(t0);
       step();
     },
     stop: () => clearTimeout(timer),
     retry() {},
-    release() {
-      if (t0 === null) moveTo(startNow());
-    },
     toArrival() {
-      if (t0 === null) return;
       const i = messages.findIndex((m, k) => k >= next && m.trains?.some((t) => t.state === 'arriving' && t.position_m <= ROLL_IN_M));
       const ahead = i < 0 ? 0 : Math.floor(at[i]! - position());
       // Messages come once a second: one second ahead means it rolls in already.
-      if (ahead > 1 && ahead <= MAX_JUMP_S) moveTo(t0 - ahead);
+      if (ahead <= 1 || ahead > MAX_JUMP_S) return;
+      t0 -= ahead;
+      store.setReplay(t0);
+      clearTimeout(timer);
+      step();
     },
   };
 }

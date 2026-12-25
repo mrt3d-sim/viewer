@@ -110,19 +110,17 @@ describe('readConfig', () => {
   });
 
   it.each([
-    ['?replay=off', 'off'],
     ['?replay=1797900000&focus=TS-16', 1797900000],
     ['', null],
+    ['?replay=off', null],
     ['?replay=', null],
     ['?replay=on', null],
     ['?replay=-5', null],
     ['?replay=1.5', null],
     ['?replay=1e9', null],
     ['?replay=999999999999', null],
-    // An object of the live station, and the capture orbit.
-    ['?focus=TS-16', 'off'],
-    ['?capture=1&replay=1797900000', 'off'],
-  ])('replay: %s', (search, replay) => {
+    ['?capture=1&replay=1797900000', null],
+  ])('replay: %s; without a moment of the recording it is real time', (search, replay) => {
     expect(readConfig({}, search).replay).toBe(replay);
   });
 

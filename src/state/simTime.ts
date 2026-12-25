@@ -26,6 +26,16 @@ export function isClosed(s: Snapshot): boolean {
   return s.trains.length === 0 && s.platforms.length > 0 && s.platforms.every((p) => !p.next_departure);
 }
 
+const GONE: readonly string[] = ['departing', 'departed'];
+
+/** When the next train leaves; null while one stands at the platform or comes in (the simulator shows it 160 s before its doors open), and when the station is closed. */
+export function nextLeaves(s: Pick<Snapshot, 'sim_time' | 'trains' | 'platforms'>): string | null {
+  if (s.trains.some((t) => !GONE.includes(t.state))) return null;
+  const now = seconds(s.sim_time);
+  const times = s.platforms.flatMap((p) => p.next_departure ?? []);
+  return times.sort((a, b) => near(a, now) - near(b, now))[0] ?? null;
+}
+
 /** Worth seeing as it is: the morning peak of a weekday, or an incident. Everything else is quiet; the simulated evening most of all. */
 export function isBusy(s: Pick<Snapshot, 'sim_time' | 'clock' | 'incidents'>): boolean {
   return (s.clock.day_type === 'weekday' && s.sim_time >= '07:00:00' && s.sim_time < '09:00:00') || s.incidents.some((i) => !i.cleared_at);

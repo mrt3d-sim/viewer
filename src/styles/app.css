@@ -646,6 +646,7 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+.mode-choice,
 .mode-return {
   display: flex;
   align-items: center;
@@ -1515,6 +1516,11 @@ kbd {
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: 18px;
+}
+
+.tour-peak {
+  min-height: var(--target-min);
+  margin-top: var(--space-3);
 }
 
 .tour-buttons {

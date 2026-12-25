@@ -34,7 +34,6 @@ export function useDataSource(config: AppConfig, store: StationStore): SourceCon
   return useMemo(
     () => ({
       retry: () => site.current?.retry(),
-      opened: () => site.current?.opened(),
       seeLive: () => site.current?.seeLive(),
       seePeak: () => site.current?.seePeak(),
       toArrival: () => site.current?.toArrival(),

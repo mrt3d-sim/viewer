@@ -24,8 +24,8 @@ export interface AppConfig {
   world: boolean;
   /** `?cinema=1`: plays the shot at the roundabout once the page is open. Not without the streets, and `focus` wins. */
   cinema: boolean;
-  /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at, or real time ('off'). Null: the viewer chooses at the first snapshot. */
-  replay: number | 'off' | null;
+  /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at. Null: real time. */
+  replay: number | null;
   /** Short hash of the commit this was built from; 'dev' for a build that was not told. */
   version: string;
 }
@@ -48,10 +48,9 @@ function parseMockRate(search: string): number {
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
-/** Anything but `off` and whole seconds is as if absent. */
+/** Anything but whole seconds is as if absent, `off` too, which the dashboard writes for real time. */
 function parseReplay(search: string): AppConfig['replay'] {
   const raw = new URLSearchParams(search).get('replay') ?? '';
-  if (raw === 'off') return raw;
   return /^\d{1,11}$/.test(raw) ? Number(raw) : null;
 }
 
@@ -78,8 +77,7 @@ export function readConfig(env: Record<string, string | undefined>, search: stri
     floor: capture || focus ? null : parseFloor(new URLSearchParams(search).get('floor')),
     world,
     cinema: world && !capture && !focus && new URLSearchParams(search).get('cinema') === '1',
-    // An object somebody links to is one of the live station.
-    replay: capture ? 'off' : (parseReplay(search) ?? (focus ? 'off' : null)),
+    replay: capture ? null : parseReplay(search),
     version: nonEmpty(env['VITE_VERSION'], 'dev').slice(0, 7),
   };
 }

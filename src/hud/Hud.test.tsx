@@ -42,22 +42,21 @@ const config: AppConfig = {
 const NO_TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
 
 function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {
-  return { current: 'overview', orbiting: false, command: () => undefined, pose: () => null, onPreset: () => undefined, onFly: () => undefined, onLive: () => undefined, onPeak: () => undefined, tour: NO_TOUR, ...over };
+  return { current: 'overview', orbiting: false, command: () => undefined, pose: () => null, onPreset: () => undefined, onFly: () => undefined, worlds: { seeLive: () => undefined, seePeak: () => undefined }, tour: NO_TOUR, ...over };
 }
 
 const OPERATOR = { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null } as unknown as SessionUser;
 
-function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus, client: SessionClient | null = null) {
+function mount(over: Partial<AppConfig> = {}, status?: ConnectionStatus, client: SessionClient | null = null, props: Parameters<typeof hudProps>[0] = {}) {
   const store = createStationStore();
   store.receive(makeSnapshot(100, { clock: { day_type: 'weekday', multiplier: 60, paused: false, seed: 42 } }));
   if (status) store.setConnection(status);
-  const onPreset = () => undefined;
   const view = render(
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <SelectionProvider store={createSelectionStore()}>
           <SessionContext value={client}>
-            <Hud config={{ ...config, ...over }} {...hudProps({ onPreset })} />
+            <Hud config={{ ...config, ...over }} {...hudProps(props)} />
           </SessionContext>
         </SelectionProvider>
       </StoreProvider>
@@ -79,7 +78,7 @@ describe('Hud', () => {
     render(
       <I18nProvider initialLang={lang}>
         <StoreProvider store={store}>
-          <ModePopoverProvider>
+          <ModePopoverProvider worlds={hudProps().worlds}>
             <Clock config={config} />
           </ModePopoverProvider>
         </StoreProvider>
@@ -112,7 +111,7 @@ describe('Hud', () => {
     expect(dialog.textContent).toContain(id['mode.golive']);
     expect(dialog.textContent).toContain(id['mode.note']);
     expect(dialog.textContent).toContain(id['daytype.weekday']);
-    expect(screen.queryByRole('button', { name: id['mode.return'] })).toBeNull();
+    expect(dialog.querySelector('button')).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Rekaman' })).toHaveFocus();
@@ -121,7 +120,7 @@ describe('Hud', () => {
   const clockButton = () => screen.getByRole('button', { name: /^Jam / });
   const REALTIME = { clock: { ...CLOCK, multiplier: 1, mode: 'realtime' } } as const;
 
-  it('real time: the clock opens the popover with the day type and the note, no action', () => {
+  it('real time: the clock opens the popover with the day type and the note; nothing in it changes the simulation', () => {
     const { store } = mount({}, 'connected');
     act(() => void store.receive(makeSnapshot(101, REALTIME)));
     expect(clockButton().getAttribute('aria-expanded')).toBe('false');
@@ -131,12 +130,39 @@ describe('Hud', () => {
     expect(dialog).toHaveFocus();
     expect(dialog.textContent).toContain(id['daytype.weekday']);
     expect(dialog.textContent).toContain(id['mode.note']);
-    expect(dialog.querySelector('button')).toBeNull();
+    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual([id['replay.to_peak']]);
     act(() => void store.receive(makeSnapshot(102, { sim_time: '00:00:00', clock: { ...REALTIME.clock, day_type: 'weekend_holiday' } })));
     expect(dialog.textContent).toContain(id['daytype.weekend_holiday']);
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(clockButton()).toHaveFocus();
+  });
+
+  it.each([
+    ['at the peak hour', { sim_time: '07:30:00', clock: REALTIME.clock }],
+    ['at a quiet hour', { sim_time: '12:00:00', clock: REALTIME.clock }],
+    ['in a demo', { sim_time: '12:00:00', clock: { ...CLOCK, mode: 'simulated' } }],
+  ] as const)('%s the popover leads to the peak hour, and from there back; the focus stays on the clock', (_name, state) => {
+    const worlds = { seeLive: vi.fn(), seePeak: vi.fn() };
+    const { store } = mount({}, 'connected', null, { worlds });
+    act(() => void store.receive(makeSnapshot(101, state)));
+    const choose = (name: string) => {
+      fireEvent.click(clockButton());
+      const button = within(screen.getByRole('dialog')).getByRole('button', { name });
+      act(() => button.focus());
+      fireEvent.click(button);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(clockButton()).toHaveFocus();
+    };
+    choose(id['replay.to_peak']);
+    expect(worlds.seePeak).toHaveBeenCalledTimes(1);
+    act(() => {
+      store.restart(1797900000);
+      store.receive(makeSnapshot(0, { clock: { ...CLOCK, multiplier: 1, mode: 'recording' } }));
+    });
+    choose(id['replay.to_live']);
+    expect(worlds.seeLive).toHaveBeenCalledTimes(1);
+    expect(worlds.seePeak).toHaveBeenCalledTimes(1);
   });
 
   it('the chip and the clock share one popover, anchored to the clock; a press on the chip also closes it', () => {
@@ -206,7 +232,7 @@ describe('Hud', () => {
       ['a person without the permission', { ...OPERATOR, permissions: [] }],
     ])('%s sees no action and no word about it, here or in the header', async (_name, user) => {
       const { dialog } = await openAs(user);
-      expect(within(dialog).queryAllByRole('button')).toEqual([]);
+      expect(within(dialog).queryAllByRole('button').map((b) => b.textContent), 'only the way to the recording').toEqual([id['replay.to_peak']]);
       expect(within(dialog).queryAllByRole('link')).toEqual([]);
       expect(within(dialog).getByRole('status')).toBeEmptyDOMElement();
       expect(screen.getAllByRole('link').map((a) => new URL(a.getAttribute('href')!).host)).toEqual(['web', 'dash']);
@@ -488,15 +514,15 @@ describe('Hud', () => {
     // Decision 132: the mark only, no product label beside it.
     expect(brand.textContent).toBe('');
     const dashboard = screen.getByRole('link', { name: id['nav.dashboard'] });
-    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=system&lang=id&replay=off');
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=system&lang=id');
     fireEvent.click(screen.getByRole('button', { name: 'Bahasa: Bahasa Indonesia' }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: en['lang.en'] }));
     act(() => setTheme('dark'));
-    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=dark&lang=en&replay=off');
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=dark&lang=en');
     expect(brand.getAttribute('href')).toBe('http://web/?theme=dark&lang=en');
     act(() => setTheme('sim'));
     // "Follow simulated day/night" is the viewer's own: the link sends what shows (light until the first clock).
-    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=light&lang=en&replay=off');
+    expect(dashboard.getAttribute('href')).toBe('http://dash/?theme=light&lang=en');
     act(() => setTheme('system'));
   });
 

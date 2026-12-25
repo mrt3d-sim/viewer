@@ -19,7 +19,14 @@ const RESULT: Record<ControlOutcome, { key: MessageKey; tone: string }> = {
   forbidden: { key: 'control.forbidden', tone: 'crit' },
 };
 
+/** The way between real time and the recording. */
+export interface Worlds {
+  seeLive(): void;
+  seePeak(): void;
+}
+
 interface ModePopoverState {
+  worlds: Worlds;
   id: string;
   open: boolean;
   close(): void;
@@ -35,7 +42,7 @@ interface ModePopoverState {
 const ModePopoverContext = createContext<ModePopoverState | null>(null);
 
 /** One popover for the clock and every mode chip (decision 113). */
-export function ModePopoverProvider({ children }: { children: ReactNode }) {
+export function ModePopoverProvider({ worlds, children }: { worlds: Worlds; children: ReactNode }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLElement>(null);
@@ -57,7 +64,7 @@ export function ModePopoverProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
-  const value = useMemo(() => ({ id, open, close, toggle, press, trigger, clock, keepFocus }), [id, open, close, toggle, press, keepFocus]);
+  const value = useMemo(() => ({ worlds, id, open, close, toggle, press, trigger, clock, keepFocus }), [worlds, id, open, close, toggle, press, keepFocus]);
   return <ModePopoverContext value={value}>{children}</ModePopoverContext>;
 }
 
@@ -126,6 +133,25 @@ function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
   );
 }
 
+/** The other world, at any hour: also when the bar at the top of the scene has nothing to say. */
+function WorldChoice() {
+  const { t } = useI18n();
+  const { worlds, close } = useModePopover();
+  const replaying = useStation((s) => s.replay !== null);
+  const choose = () => {
+    if (replaying) worlds.seeLive();
+    else worlds.seePeak();
+    close();
+  };
+  return (
+    <div className="mode-choice">
+      <button type="button" className="btn-small" onClick={choose}>
+        {t(replaying ? 'replay.to_live' : 'replay.to_peak')}
+      </button>
+    </div>
+  );
+}
+
 /** Explains the mode, the day type and that the data is simulated (DESIGN "Mode chip + explainer"). */
 export function ModePopover({ config, onRetry }: { config: AppConfig; onRetry?: (() => void) | undefined }) {
   const { t } = useI18n();
@@ -149,6 +175,7 @@ export function ModePopover({ config, onRetry }: { config: AppConfig; onRetry?: 
           <dd>{t(`daytype.${clock.day_type}`)}</dd>
         </dl>
       ) : null}
+      {config.mockMode ? null : <WorldChoice />}
       {kind === 'recording' ? <p>{t('mode.golive')}</p> : null}
       {kind === 'simulated' || kind === 'paused' || kind === 'realtime' ? <ReturnAction config={config} done={kind === 'realtime'} /> : null}
       <p className="mode-note">{t('mode.note')}</p>

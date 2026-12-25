@@ -85,16 +85,13 @@ describe('the floor of this session', () => {
     expect(floorToOpen()).toBe(floor);
   });
 
-  it('a floor that is chosen ends the object in the address, and leaves real time or the moment of the recording', () => {
+  it('a floor that is chosen ends the object in the address, and leaves the moment of the recording', () => {
     history.replaceState(null, '', '/?focus=ESC-P2&world=0');
     storeFloor('concourse');
-    expect([location.search, floorToOpen()]).toEqual(['?world=0&replay=off&floor=concourse', 'concourse']);
+    expect([location.search, floorToOpen()]).toEqual(['?world=0&floor=concourse', 'concourse']);
     history.replaceState(null, '', '/?focus=ESC-P2&replay=600');
     storeFloor('street');
     expect(location.search).toBe('?replay=600&floor=street');
-    history.replaceState(null, '', '/?focus=%3Cimg%3E');
-    storeFloor('platform');
-    expect(location.search, 'it was no object, so the recording could play').toBe('?floor=platform');
   });
 
   const blocked = (): never => {

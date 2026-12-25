@@ -20,15 +20,15 @@ const noPose = () => null;
 export function TextView({ config, source }: { config: AppConfig; source: SourceControls }) {
   const { t } = useI18n();
   const floor = useFloor();
-  const { retry, seeLive, seePeak } = source;
+  const { retry } = source;
   const { kind } = useMode(config);
   const at = useStation((s) => s.station?.snapshot.sim_time ?? null);
   return (
-    <ModePopoverProvider>
+    <ModePopoverProvider worlds={source}>
       <div className="app">
         <Header config={config} onRetry={retry} />
         <main className="text-view">
-          <ReplayBar config={config} onLive={seeLive} onPeak={seePeak} />
+          <ReplayBar config={config} />
           {kind === 'disconnected' ? <StaleNotice at={at} onRetry={retry} /> : null}
           <StationText config={config}>
             <div className="help-actions" role="group" aria-label={t('floor.group')}>
