@@ -9,7 +9,6 @@ import {
   RAIL_Y,
   HALL_COLUMNS,
   HALL_ROOMS,
-  PARTITIONS,
   PLATFORM_COLUMNS,
   PLATFORM_EDGE,
   PLATFORM_ENDS,
@@ -102,7 +101,7 @@ export const STREET_MAX_M = 40;
 /** The sides of a train at the platform, 1.41 m from the middle of its track (../assets ratangga-middle). */
 const TRAIN_SIDES: readonly Rect[] = Object.values(TRACK_Z).flatMap((z) => [z - 1.41, z + 1.41].map((side) => ({ x: [-60, 60], z: [side - 0.1, side + 0.1] })));
 /** What a flight along the platform goes round. */
-const IN_THE_WAY: readonly Rect[] = [...PLATFORM_FACILITIES, ...PARTITIONS, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS];
+const IN_THE_WAY: readonly Rect[] = [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS];
 const ON_PLATFORM: readonly Rect[] = [...IN_THE_WAY, ...PLATFORM_SIDES, ...TRAIN_SIDES];
 const ON_CONCOURSE: readonly Rect[] = [...HALL_ROOMS, ...HALL_COLUMNS];
 /** The bus station, as wide as its leaning walls are at eye height, the houses of Entrances A and B, and Plaza Indonesia beside A. */

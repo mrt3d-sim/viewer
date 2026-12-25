@@ -252,7 +252,7 @@ const at = (x: number, y: number, z: number, yawDeg: number): Pose => ({ positio
 /** placements.json `repeat`: `count` copies `dx` apart along X. */
 const row = (x: number, y: number, z: number, yawDeg: number, count: number, dx: number): Pose[] =>
   Array.from({ length: count }, (_, i) => at(x + i * dx, y, z, yawDeg));
-/** A platform-bench row on both partition faces: +Z face yaw 0, −Z face yaw 180. */
+/** Two platform-bench rows back to back on the centreline, each looking at its track. */
 const benches = (x: number, count: number): Pose[] => [...row(x, 0, 0.56, 0, count, 3), ...row(x, 0, -0.56, 180, count, 3)];
 
 /** Along X from the lift of the platform to its door: −1 when its anchor turns the door +Z to −X (−90). */
@@ -362,9 +362,6 @@ export function facilityRect(id: FacilityId): Rect {
   return footprint(centre[0], centre[2], [size[0], size[2]]);
 }
 
-/** The walls in the middle of the platform (assets README "Partition"): 0.3 m thick, 0.05 m spare. */
-export const PARTITIONS: readonly Rect[] = [rect(-52.5, -38.2, -0.2, 0.2)];
-
 const GATE_X = [FACILITY_LAYOUT['GATE-1'].position[0], FACILITY_LAYOUT['GATE-2'].position[0]] as const;
 /** shell.yaml columns.pairs_between_gates and pairs_beyond_gates; `assumption`, pending the owner's count. */
 const PAIRS_BETWEEN_GATES = 5;
@@ -382,11 +379,20 @@ export const PLATFORM_COLUMNS = inPairs(COLUMN_X.filter((x) => Math.abs(x) < PLA
 export const PLATFORM_ENDS: readonly Rect[] = [-1, 1].map((side) => footprint(side * (PLATFORM_LENGTH / 2 - 0.15), 0, [0.3, 2 * PLATFORM_EDGE]));
 export const PLATFORM_SIDES: readonly Rect[] = Object.values(PSD_Z).map((z) => footprint(0, z, [PLATFORM_LENGTH, 0.3]));
 
-const PLATFORM_FACILITY_IDS = (Object.keys(FACILITY_LAYOUT) as FacilityId[]).filter(
-  (id) => FACILITY_LAYOUT[id].position[1] === PLATFORM_Y && FACILITY_LAYOUT[id].kind !== 'psd',
-);
-/** The stairs, the escalators and the lift from the floor of the platform up. */
-export const PLATFORM_FACILITIES: readonly Rect[] = PLATFORM_FACILITY_IDS.map(facilityRect);
+/** shell.py stair_walls: as thick as the gap between the stairs and the columns. */
+const STAIR_WALL_M = 0.125;
+/**
+ * The stairs and escalators of the platform by group, each inside a wall from the floor to the ceiling, along both sides and across the
+ * end under the head: only the front is open.
+ */
+export const STAIR_GROUPS: readonly Rect[] = ([['ESC-P1', 'STR-P1'], ['ESC-P2', 'STR-P2'], ['STR-P3']] as const).map((ids) => {
+  const units = ids.map(facilityRect);
+  const [foot, head] = FACILITY_LAYOUT[ids[0]].rotationDeg === 180 ? [0, STAIR_WALL_M] : [STAIR_WALL_M, 0];
+  const across = Math.max(...units.flatMap(({ z }) => z.map(Math.abs))) + STAIR_WALL_M;
+  return rect(Math.min(...units.map(({ x }) => x[0])) - head, Math.max(...units.map(({ x }) => x[1])) + foot, -across, across);
+});
+/** What stands on the platform from its floor up, besides the columns: the walled stairs and the lift. */
+export const PLATFORM_FACILITIES: readonly Rect[] = [...STAIR_GROUPS, facilityRect('LFT-1')];
 const CONCOURSE_FACILITY_IDS = (Object.keys(FACILITY_LAYOUT) as FacilityId[]).filter(
   (id) => FACILITY_LAYOUT[id].position[1] === CONCOURSE_Y,
 );
@@ -417,9 +423,8 @@ const EXIT_CLEAR_RECTS: Rect[] = (Object.keys(FACILITY_LAYOUT) as FacilityId[])
 
 /** Where no platform figure may stand (assumption, layout v2 phase 1). */
 export const PLATFORM_OBSTACLES: readonly Rect[] = [
-  // shell.yaml facilities: ESC-P, STR-P and LFT-1 footprints plus 0.4 m approach.
+  // The walled stairs and the lift plus 0.4 m approach.
   ...PLATFORM_FACILITIES.map((r) => grow(r, 0.4)),
-  ...PARTITIONS,
   ...PLATFORM_COLUMNS,
   ...PLATFORM_ENDS,
   ...PLATFORM_SIDES,

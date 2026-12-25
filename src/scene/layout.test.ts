@@ -14,7 +14,6 @@ import {
   FACILITY_LAYOUT,
   HALL_COLUMNS,
   HALL_ROOMS,
-  PARTITIONS,
   PASSAGES,
   PLATFORM_COLUMNS,
   PLATFORM_EDGE,
@@ -22,6 +21,7 @@ import {
   PSD_YAW,
   PSD_Z,
   RAIL_Y,
+  STAIR_GROUPS,
   STREET_Y,
   TRACKBED_Z,
   TRACK_Z,
@@ -121,6 +121,16 @@ describe('layout', () => {
     }
   });
 
+  it('has walls from the side of every opening over the platform stairs to the columns, and across the end under the head', () => {
+    expect(STAIR_GROUPS.map(({ x, z }) => [...x, ...z].map((v) => +v.toFixed(3)))).toEqual([
+      [-35.6, -17.975, -1.925, 1.925],
+      [-14.1, 3.525, -1.925, 1.925],
+      [10.275, 27.5, -1.925, 1.925],
+    ]);
+    STAIR_GROUPS.forEach(({ z }, i) => expect(z[1] - VOIDS[i]!.z[1]).toBeCloseTo(0.125));
+    expect(Math.min(...PLATFORM_COLUMNS.map((c) => Math.min(...c.z.map(Math.abs))))).toBeCloseTo(STAIR_GROUPS[0]!.z[1]);
+  });
+
   it('opens the concourse floor over the stairs and escalators whose heads are in line, and round the lift', () => {
     const groups: StationFacilityId[][] = [['ESC-P1', 'STR-P1'], ['ESC-P2', 'STR-P2'], ['STR-P3'], ['LFT-1']];
     expect(VOIDS).toHaveLength(groups.length);
@@ -172,8 +182,7 @@ describe('layout', () => {
   });
 
   it('places the v2 ambient props from placements.json', () => {
-    // Five benches on each side of the partition, every 3.0 m from its south end.
-    expect(PARTITIONS).toEqual([{ x: [-52.5, -38.2], z: [-0.2, 0.2] }]);
+    // Five benches on each side of the centreline, back to back, every 3.0 m.
     expect(AMBIENT_PROPS['platform-bench'].map(({ position: [x, , z] }) => [+x.toFixed(2), Math.abs(z)]).sort(([a], [b]) => a! - b!)).toEqual(
       [-51.35, -48.35, -45.35, -42.35, -39.35].flatMap((x) => [[x, 0.56], [x, 0.56]]),
     );

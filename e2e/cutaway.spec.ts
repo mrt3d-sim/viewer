@@ -207,7 +207,7 @@ const cabinets = (gate: 'GATE-1' | 'GATE-2'): Vec3[] =>
 /** GATE-2's outage glow on its −Z end cabinet, seen from Peron over the solid ceiling beside the openings. */
 const GATE2_OUTAGE: Vec3 = [27.2, 8.8, -6.75];
 
-/** Platform floor between the trains. Platform 2 shows from the overview beside and beyond the partition; elsewhere the stairs stand in front of it. */
+/** Platform floor between the trains. Platform 2 shows from the overview beyond the benches; elsewhere the stairs and their walls stand in front of it. */
 const FLOOR_AIM = { 'platform:1': [-16.5, 0.05, -2.5], 'platform:2': [-58.5, 0.05, 2.5] } as const satisfies Record<string, Vec3>;
 
 /**
