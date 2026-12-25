@@ -319,14 +319,14 @@ for (const viewport of VIEWPORTS) {
         const changed = (await changes(page, before, after, points)).filter((d) => d > least);
         expect(changed.length, `${name} is visible`).toBeGreaterThanOrEqual(Math.ceil(points.length / 2));
       }
-      // Figures at waist height on platform 1's first slots, where the overview sees that platform.
+      // Figures at waist height on platform 1's first slots beside the points it shows; nearer the edge the train hides them.
       const slots = crowdSlots(1);
-      const seen = PLATFORM_SHOWN[1].map(([x]) => x);
       const waists: Vec3[] = [];
       for (let i = 0; i < CROWD_FULL && waists.length < 24; i++) {
         const [x, z] = [slots[i * 2]!, slots[i * 2 + 1]!];
-        if (seen.some((s) => Math.abs(s - x) < 3)) waists.push([x, 0.9, z]);
+        if (PLATFORM_SHOWN[1].some((s) => Math.abs(s[0] - x) < 3 && Math.abs(s[2] - z) < 0.7)) waists.push([x, 0.9, z]);
       }
+      expect(waists.length).toBeGreaterThanOrEqual(12);
       // Owner review v2 hid the crowd-level rings unless a platform is selected: the figures themselves are what
       // changes. Small and pale at 121 m, so any change counts; a static empty slot changes by 0.
       const moved = (await changes(page, before, after, waists.map((w) => screenPoint(page, overview, w)))).filter((d) => d > 5);
