@@ -238,9 +238,9 @@ const OVERVIEW_AIM = {
   'facility:PSD-2': [-50, 1.5, 4.8],
 } as const satisfies Record<string, Vec3>;
 
-/** Points along ESC-C1 and STR-C1 (both rising toward −X) seen from the Entrance A view: the stair's handrail hides the top of the escalator. */
+/** Points along ESC-C1, on its treads (30°), and STR-C1, both rising toward −X, seen from the Entrance A view: the stair's handrail hides the top of the escalator. */
 const ENTRANCE_A_AIM: Record<'ESC-C1' | 'STR-C1', Vec3[]> = {
-  'ESC-C1': [-156.8, -154.8, -152.8, -150.8].map((x) => [x, 12, -23.66]),
+  'ESC-C1': [-154, -152, -150, -148].map((x) => [x, 13.1 + (-153.8 - x) * Math.tan(Math.PI / 6), -23.66]),
   'STR-C1': [-159.3, -156.3, -153.3, -150.3].map((x) => [x, 12, -21.46]),
 };
 
