@@ -91,6 +91,14 @@ describe('a turn by the toolbar or the keys', () => {
     }
   });
 
+  it.each(cases)('from "%s" (portrait %s) has no column before what it looks at, neither at once nor after one press', (id, portrait) => {
+    const view = presetPose(id, portrait);
+    for (const { eye, target } of [view, turnPose(view, ROTATE_STEP), turnPose(view, -ROTATE_STEP)]) {
+      const between = Array.from({ length: 50 }, (_, i) => new Vector3(...eye).lerp(new Vector3(...target), i / 50));
+      expect(between.filter(({ x, y, z }) => (y < CONCOURSE_Y ? PLATFORM_COLUMNS : HALL_COLUMNS).some((r) => inRect(r, x, z)))).toEqual([]);
+    }
+  });
+
   it('stops at the side of the train too for an eye that is nearer to it than the gap', () => {
     let pose: CameraPose = { eye: [18.97, 1.6, -7.81], target: [13.6, 1.47, -6.4] };
     for (let press = 0; press < 24; press++) {

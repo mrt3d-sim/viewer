@@ -44,7 +44,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   'floor-concourse': { eye: [-76, 50, -39], target: [-12, 8, 0] },
   'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
   // At the head of ESC-P1: the way down, the columns under their vaults, the GATE-1 line on both sides of its office.
-  concourse: { eye: [-13.2, 10.3, -4.4], target: [-21.1, 9.82, -2.48] },
+  concourse: { eye: [-13.2, 10.3, -4.7], target: [-16.1, 10.12, -3.97] },
   // Before the foot of ESC-P1, along the lane between the columns and the screen doors of track 1.
   platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
   // The GATE-1 line from outside: the ticket office in it and the gates beside it, with the hall behind them.
@@ -94,7 +94,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'floor-concourse': { eye: [-94, 48, -7], target: [-18, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
   // Nearer to the screen doors: from the place of the wide view the first column fills the middle.
-  platform: { eye: [-41.4, 1.7, -3.9], target: [-39.41, 1.62, -3.69] },
+  platform: { eye: [-41.4, 1.7, -3.9], target: [-38.42, 1.58, -3.59] },
   // More of the gates beside the office.
   paid: { eye: [-45.6, 10, -6.2], target: [-39, 9.5, -4.6] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.
