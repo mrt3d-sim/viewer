@@ -1,8 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { packStation, splitLightmaps } from './packStation';
+import { HASHED_DIR, packStation, splitLightmaps } from './packStation';
 
 function glb(json: object, bin: Buffer): Buffer {
   const pad = (b: Buffer, fill: number) => Buffer.concat([b, Buffer.alloc(-b.length & 3, fill)]);
@@ -70,6 +71,25 @@ describe('splitLightmaps', () => {
       [false, 'lightmap-platform'],
       [true, undefined],
     ]);
+  });
+});
+
+describe('packStation', () => {
+  it('puts a gzip twin beside each model, for the web server of the image', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'packed-'));
+    try {
+      mkdirSync(join(dir, 'in'));
+      writeFileSync(join(dir, 'in/shell.glb'), shell());
+      writeFileSync(join(dir, 'in/manifest.json'), JSON.stringify({ assets: [{ kind: 'shell', lods: [{ path: 'shell.glb', bytes: 0 }] }] }));
+      packStation(join(dir, 'in'), join(dir, 'out'));
+      const files = join(dir, 'out', HASHED_DIR);
+      const [model, twin, lightmap] = readdirSync(files).sort((a, b) => Number(a.endsWith('.ktx2')) - Number(b.endsWith('.ktx2')) || a.length - b.length);
+      expect(twin).toBe(`${model}.gz`);
+      expect(lightmap, 'KTX2 is packed inside already').toMatch(/\.ktx2$/);
+      expect(gunzipSync(readFileSync(join(files, twin!))).equals(readFileSync(join(files, model!)))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

@@ -313,14 +313,15 @@ The same command gives the same file except `emitted_at`, which starts at the ti
 
 The scene loads glTF through `/assets/manifest.json`. In dev, preview and build, `vite-plugins/stationAssets.ts`
 serves `../assets/dist` at `/assets` (override the folder with `ASSETS_DIR`), packed by `packStation.ts`: each model is
-`/assets/h/<name>.<hash>.glb`, and the baked lightmaps of the shell are lifted out into files of their own. Nothing in
-`assets` changes. The `.glb` files there are stored with Git LFS; the README has the download command for the part the
+`/assets/h/<name>.<hash>.glb`, and the baked lightmaps of the shell are lifted out into files of their own. Beside each model
+lies a gzip twin (`….glb.gz`): the web server of the image, busybox httpd, sends it to every browser that takes gzip, and the
+first frame waits for 0.47 instead of 1.07 MB of models. Dev and preview send the plain file. Nothing in `assets` changes. The `.glb` files there are stored with Git LFS; the README has the download command for the part the
 viewer needs (`dist/**`).
 
 ### Loading order
 
 1. `station.ts`, the first module of the page, asks through `stationFiles.ts` for the manifest and the files of the first
-   view: shell without lightmaps, signs, screen doors, gates, escalators, trains (about 1 MB), and the texture decoder.
+   view: shell without lightmaps, signs, screen doors, gates, escalators, trains (1.07 MB, 0.47 with gzip), and the texture decoder.
    React and three start once these requests are out, because starting them holds the page. Files with a hash are kept
    in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is deleted once
    the station is whole.

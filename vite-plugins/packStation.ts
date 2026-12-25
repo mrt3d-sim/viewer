@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 /** Folder of the files whose name holds a hash of their content: Caddy sends them as immutable, the viewer keeps them in Cache Storage. */
 export const HASHED_DIR = 'h';
@@ -93,6 +94,9 @@ export function packStation(src: string, out: string): void {
     const hash = createHash('sha256').update(data).digest('hex').slice(0, 10);
     const path = `${HASHED_DIR}/${basename(name, ext)}.${hash}${ext}`;
     writeFileSync(join(out, path), data);
+    // Meshopt leaves the last packing to the transport, and Caddy does not pack models. The web server of the image (busybox httpd) sends this twin to
+    // whoever takes gzip: 0.6 MB less before the first frame.
+    if (ext === '.glb') writeFileSync(join(out, `${path}.gz`), gzipSync(data));
     return { path, bytes: data.length };
   };
   for (const asset of manifest.assets) {
