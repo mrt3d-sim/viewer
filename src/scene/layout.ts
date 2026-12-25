@@ -366,6 +366,9 @@ export function facilityRect(id: FacilityId): Rect {
   return footprint(centre[0], centre[2], [size[0], size[2]]);
 }
 
+/** The wall in the middle of the platform (assets README "Partition"): 0.3 m thick, 0.05 m spare. */
+export const PARTITION: readonly Rect[] = ([[-60, -42.51], [-19.41, -14.73], [8.37, 15.36], [44.22, 60]] as const).map(([x0, x1]) => rect(x0, x1, -0.2, 0.2));
+
 const PLATFORM_FACILITY_IDS = (Object.keys(FACILITY_LAYOUT) as FacilityId[]).filter(
   (id) => FACILITY_LAYOUT[id].position[1] === PLATFORM_Y && FACILITY_LAYOUT[id].kind !== 'psd',
 );
@@ -404,8 +407,7 @@ const EXIT_CLEAR_RECTS: Rect[] = (Object.keys(FACILITY_LAYOUT) as FacilityId[])
 export const PLATFORM_OBSTACLES: readonly Rect[] = [
   // shell.yaml facilities: ESC-P, STR-P and LFT-1 footprints plus 0.4 m approach.
   ...PLATFORM_FACILITY_IDS.map((id) => grow(facilityRect(id), 0.4)),
-  // assets README "Partition": spans on the centreline (0.3 m thick, 0.05 m spare).
-  ...([[-60, -42.51], [-19.41, -14.73], [8.37, 15.36], [44.22, 60]] as const).map(([x0, x1]) => rect(x0, x1, -0.2, 0.2)),
+  ...PARTITION,
   // placements.json platform-bench and waste-bin (y 0); WHEELCHAIRS are kept apart (WHEELCHAIR_RECTS).
   ...ambientRects((y) => y === PLATFORM_Y),
 ];
@@ -444,6 +446,16 @@ const PAID_FENCE_Z = -6.74;
 const FENCE_HALF = 0.3;
 const GATE_X = [FACILITY_LAYOUT['GATE-1'].position[0], FACILITY_LAYOUT['GATE-2'].position[0]] as const;
 
+/** shell.yaml ticket_offices (4.0 × 2.4 m + 0.35 m counter), amenities and retail_units: rooms on the walls of the hall. */
+export const HALL_ROOMS: readonly Rect[] = [
+  rect(-69, -66.25, -1.5, 2.5),
+  rect(66.21, 68.96, -4.2, -0.2),
+  rect(-16.5, 1.5, 6.0, 9.7),
+  rect(1.5, 7.5, 6.0, 9.7),
+  rect(-98, -92, -9.7, -7.2),
+  rect(-90, -84, -9.7, -7.2),
+];
+
 /** Where no concourse figure may stand (assumption, layout v2 phase 1; `shell.yaml` = ../assets/params/shell.yaml). */
 export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   // The voids and the glass railings round them.
@@ -454,13 +466,7 @@ export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   // The wells (street escalators and stairs) plus 0.4 m, and the gates before Entrance C's stair, which has no ID.
   ...WELLS.map((r) => grow(r, 0.4)),
   grow(BUS_GATES, 0.6),
-  // shell.yaml ticket_offices (4.0 × 2.4 m + 0.35 m counter), amenities and retail_units: rooms on the walls.
-  rect(-69, -66.25, -1.5, 2.5),
-  rect(66.21, 68.96, -4.2, -0.2),
-  rect(-16.5, 1.5, 6.0, 9.7),
-  rect(1.5, 7.5, 6.0, 9.7),
-  rect(-98, -92, -9.7, -7.2),
-  rect(-90, -84, -9.7, -7.2),
+  ...HALL_ROOMS,
   // shell.yaml kiosks (vending 1.0 × 0.8, atm 0.8 × 0.8, topup 0.6 × 0.5) and info_points (1.6 × 0.6), 0.05 m off the wall.
   rect(-126.5, -125.5, -9.65, -8.85),
   rect(-125.3, -124.3, -9.65, -8.85),

@@ -44,7 +44,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
   'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
   concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
-  platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
+  platform: { eye: [-45, 1.8, 3.5], target: [-39.4, 1.48, 1.7] },
   // Owner review v2 shot 14 (eye 0.5 m north, clear of the D/E connector's x range): the GATE-1 line and wide gate,
   // so it also serves as the wide-gate detail view (the near-duplicate "Gate lebar" pose was merged into it).
   paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },

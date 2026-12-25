@@ -44,7 +44,7 @@ describe('presets', () => {
       'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
       'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
       concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
-      platform: { eye: [-45, 1.8, 3.5], target: [-31, 1.0, -1] },
+      platform: { eye: [-45, 1.8, 3.5], target: [-39.4, 1.48, 1.7] },
       paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
       'ent-a': { eye: [-132.8, 9.6, -21], target: [-143.3, 10.8, -21.5] },
       'ent-b': { eye: [31.4, 9.9, -18.3], target: [31.2, 10.55, -25.15] },

@@ -226,7 +226,7 @@ describe('what stands in the streets', () => {
     }
   });
 
-  it.each(['street-a', 'street-b'] as const)('no press of a turn from "%s" takes the eye through the bus station or a house', (id) => {
+  it.each(['street-a', 'street-b'] as const)('no press of a turn from "%s" takes the eye through the bus station or a house, or into a building', (id) => {
     const walls = (objects.group.children as Mesh<BufferGeometry>[]).filter((m) => !m.name && !(m instanceof InstancedMesh)).map((m) => new Mesh(m.geometry, new MeshBasicMaterial({ side: DoubleSide })));
     expect(walls.length).toBeGreaterThan(1);
     const ray = new Raycaster();
@@ -241,7 +241,9 @@ describe('what stands in the streets', () => {
           ray.far = way.length() + 0.1;
           ray.set(from, way.normalize());
           const hit = ray.intersectObjects(walls)[0];
-          expect(hit?.point.toArray().map((v) => +v.toFixed(1)), `${portrait ? 'phone' : 'desktop'} ${dir > 0 ? 'right' : 'left'}, press ${press}`).toBeUndefined();
+          const at = `${portrait ? 'phone' : 'desktop'} ${dir > 0 ? 'right' : 'left'}, press ${press}`;
+          expect(hit?.point.toArray().map((v) => +v.toFixed(1)), at).toBeUndefined();
+          expect(blocks.some((b) => within(next.eye, b)), at).toBe(false);
           pose = next;
         }
       }

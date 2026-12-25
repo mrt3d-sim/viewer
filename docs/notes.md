@@ -194,9 +194,10 @@ Mouse: left-drag pans, right-drag rotates around the target, scroll zooms toward
 cursor; touch is unchanged (one finger orbits, two fingers pan and zoom). Opening one HUD popover, menu or sheet
 closes any other that is open (`useDismiss`, one shared registry), also when it is opened by a key.
 
-The two turn buttons and Q and E swing the eye 15° round what it looks at, and end that before a wall, a screen door, a stair on the platform,
-the side of the train, the bus station or a house of Entrance A or B would come between (`turnPose` in `src/camera/nudge.ts`; `standingAt` in
-`src/camera/flight.ts` has the places). So the target of an indoor view lies near its eye: round one farther off, a press would end at once.
+The two turn buttons and Q and E swing the eye 15° round what it looks at, and stop before it would go into a wall, a room, a screen door, a stair
+on the platform, the side of the train, the bus station or a building at Entrance A or B, and before a corner hides what it looks at (`turnPose` in
+`src/camera/nudge.ts`; `standingAt` in `src/camera/flight.ts` has the places). In the cut-away station, whose walls are not drawn, nothing stops it.
+In a narrow place the target of a view lies near the eye: round one farther off, a press would end at once.
 
 In a street view (Entrance A, where the page opens, and Entrance B) the street stays while somebody moves the camera, with the pointer, a
 finger, the toolbar or the keys: the eye never goes below 1.15 m over the pavement, the view stays by the entrance, and zooming out stops

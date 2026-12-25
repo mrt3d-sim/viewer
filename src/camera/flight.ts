@@ -7,6 +7,8 @@ import {
   CONCOURSE_Y,
   PASSAGES,
   RAIL_Y,
+  HALL_ROOMS,
+  PARTITION,
   STREET_Y,
   TRACK_Z,
   VOIDS,
@@ -90,20 +92,23 @@ export const STREET_EYE_Y: [number, number] = [STREET_Y + 0.7, STREET_Y + 3.5];
 export const STREET_MAX_M = 40;
 
 /** The sides of a train at the platform, 1.41 m from the middle of its track (../assets ratangga-middle). */
-const TRAIN_SIDES: readonly Rect[] = Object.values(TRACK_Z).flatMap((z) => [z - 1.41, z + 1.41].map((side) => ({ x: [-60, 60], z: [side, side] })));
-const ON_PLATFORM: readonly Rect[] = [...VOIDS, facilityRect('PSD-1'), facilityRect('PSD-2'), ...TRAIN_SIDES];
-/** The bus station, as wide as its leaning walls are before an eye there, and the houses of Entrances A and B. */
+const TRAIN_SIDES: readonly Rect[] = Object.values(TRACK_Z).flatMap((z) => [z - 1.41, z + 1.41].map((side) => ({ x: [-60, 60], z: [side - 0.1, side + 0.1] })));
+const ON_PLATFORM: readonly Rect[] = [...VOIDS, ...PARTITION, facilityRect('PSD-1'), facilityRect('PSD-2'), ...TRAIN_SIDES];
+/** The bus station, as wide as its leaning walls are at eye height, the houses of Entrances A and B, and Plaza Indonesia beside A. */
 const IN_STREET: readonly Rect[] = [
   { x: [-291, -152], z: [-2.95, 2.15] },
   { x: [-166.1, -142.3], z: [-25.1, -19.6] },
   { x: [23.1, 39.3], z: [-51.2, -23.8] },
+  { x: [-194.1, -161.2], z: [-54, -27] },
+  { x: [-161.2, -125.7], z: [-54, -32.5] },
 ];
 
 /** What stands in the way of an eye at this height, besides the walls of its room. */
 export function standingAt(y: number): readonly Rect[] {
   const zone = zoneOf(y);
   if (zone === 'platform') return ON_PLATFORM;
-  return zone === 'above' && y < SAFE_Y ? IN_STREET : [];
+  if (zone === 'concourse') return HALL_ROOMS;
+  return y < SAFE_Y ? IN_STREET : [];
 }
 
 /** The pavement whose street view this is: an eye at a pedestrian's height there, looking at something near on it; null for any other pose. */

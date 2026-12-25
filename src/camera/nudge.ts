@@ -50,7 +50,7 @@ const SIGHT_PARTS = 50;
 
 const round = (gap: number): [number, number][] => [[0, 0], [gap, 0], [-gap, 0], [0, gap], [0, -gap]];
 
-/** What a turn does not end, where it holds before. */
+/** What stays true during a turn, if it was true before it: by the full gap, else at least without one. */
 const KEPT: readonly ((p: CameraPose) => boolean)[] = [
   ...[WALL_GAP_M, 0].flatMap((gap) => [
     // The eye is in a room, that far off its walls,

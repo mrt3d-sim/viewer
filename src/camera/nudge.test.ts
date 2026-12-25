@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { lerpPose, MAX_DISTANCE, MIN_DISTANCE } from './driver';
 import { FACILITY_IDS } from '../assets/facilityIds';
 import { ENTRANCE_VIEWS, INSIDE_VIEWS, MAIN_VIEWS } from '../hud/views';
-import { FACILITY_BOXES, facilityRect, inRect, STREET_Y, TRACK_Z, VOIDS } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, facilityRect, HALL_ROOMS, inRect, PARTITION, STREET_Y, TRACK_Z, VOIDS } from '../scene/layout';
 import { roomOf, streetAt } from './flight';
 import { frameFacility, framePose, PAN_STEP, panPose, ROTATE_STEP, rotatePose, turnPose, zoomPose } from './nudge';
 import { presetPose, type CameraPose, type PresetId } from './presets';
@@ -71,6 +71,8 @@ describe('a turn by the toolbar or the keys', () => {
   const INDOORS: PresetId[] = [...[...MAIN_VIEWS, ...ENTRANCE_VIEWS, ...INSIDE_VIEWS].map((v) => v.id).filter((id) => id !== 'overview'), 'incident', 'arrival-1', 'arrival-2', 'train-1', 'train-2'];
   const cases = INDOORS.flatMap((id) => [false, true].map((portrait) => [id, portrait] as const));
 
+  const ON_PLATFORM = [...VOIDS, ...PARTITION, facilityRect('PSD-1'), facilityRect('PSD-2')];
+
   it.each(cases)('from "%s" (portrait %s) stops before a wall, a screen door, a stair and the side of the train, on both sides', (id, portrait) => {
     for (const dir of [1, -1]) {
       let pose = presetPose(id, portrait);
@@ -82,10 +84,18 @@ describe('a turn by the toolbar or the keys', () => {
           const at = `${dir > 0 ? 'right' : 'left'}, press ${press}: ${eye.map((v) => v.toFixed(1)).join(' ')}`;
           for (const [a, b] of [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]] as const) expect(roomOf(new Vector3(eye[0] + a, eye[1], eye[2] + b)), at).not.toBeNull();
           if (id.startsWith('train')) expect(Math.abs(Math.abs(eye[2]) - TRACK_Z[2]), at).toBeLessThan(1.3);
-          if (eye[1] < 5) expect([...VOIDS, facilityRect('PSD-1'), facilityRect('PSD-2')].some((r) => inRect(r, eye[0], eye[2], -0.1)), at).toBe(false);
+          expect((eye[1] < CONCOURSE_Y ? ON_PLATFORM : HALL_ROOMS).some((r) => inRect(r, eye[0], eye[2], -0.1)), at).toBe(false);
         }
         pose = next;
       }
+    }
+  });
+
+  it('stops at the side of the train too for an eye that is nearer to it than the gap', () => {
+    let pose: CameraPose = { eye: [18.97, 1.6, -7.81], target: [13.6, 1.47, -6.4] };
+    for (let press = 0; press < 24; press++) {
+      pose = turnPose(pose, ROTATE_STEP);
+      expect(Math.abs(pose.eye[2] - TRACK_Z[1]), `press ${press + 1}`).toBeLessThan(1.41);
     }
   });
 

@@ -25,6 +25,12 @@ export function floorAt(pose: CameraPose, id: PresetId | null = null): Floor {
   return room ? floorOf(room) : streetAt(pose) ? 'street' : 'all';
 }
 
+/** Whether the walls round an eye there are drawn. In the cut-away station they are not, and a turn may go through. */
+export function amongWalls(chosen: Floor, eye: Vector3, street: boolean): boolean {
+  const { shell } = viewAt(chosen, eye, { street, room: roomOf(eye), cutaway: false, flying: false });
+  return shell === 'solid' || shell === 'street';
+}
+
 /** Whether the station or one of its entrances lies under this place. */
 export function overStation({ x, z }: Vector3): boolean {
   return Math.abs(x - BOX_CENTRE_X) < BOX_LENGTH / 2 + 5 && z > -60 && z < 45;
