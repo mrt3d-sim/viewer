@@ -80,6 +80,7 @@ describe('platform preset', () => {
 describe('columns', () => {
   const indoors = (Object.keys(PRESETS) as PresetId[]).filter((id) => PRESETS[id].eye[1] < 11);
 
+  // By angles, not with project(): a column beside the eye has one of its edges behind it.
   it.each(indoors)('from "%s" none takes a fifth of the width of a wide window', (id) => {
     const { eye, target } = PRESETS[id];
     const ahead = new Vector2(target[0] - eye[0], target[2] - eye[2]).angle();
