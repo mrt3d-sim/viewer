@@ -50,17 +50,17 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
   // The GATE-1 line from outside: the ticket office in it and the gates beside it, with the hall behind them.
   paid: { eye: [-45.2, 10, -7.2], target: [-39.6, 9.6, -3.8] },
-  // The entrances: each target lies near the foot of the way up.
-  'ent-a': { eye: [-132.8, 9.6, -21], target: [-143.3, 10.8, -21.5] },
+  // The entrances: each target lies near the foot of the way up, and the eye so near that the top of it shows under the ceiling, with daylight.
+  'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22] },
   // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
   'ent-b': { eye: [31.4, 9.9, -18.3], target: [31.2, 10.55, -25.15] },
   // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
   // So near the stair that the sign over the mouth of the link, blank from here, stays out of the picture on the right.
-  'ent-c': { eye: [-122.8, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
+  'ent-c': { eye: [-127.1, 9.7, 1.1], target: [-132.5, 10.6, 1.1] },
   // Entrance D strip, z 19.24…24.6, from the way in to the foot of ESC-C3 (x −63.9).
-  'ent-d': { eye: [-57.2, 10, 20.2], target: [-64.22, 9.79, 20.59] },
+  'ent-d': { eye: [-59.6, 9.6, 21.2], target: [-64.4, 10.4, 21.4] },
   // Between LFT-2's door (x −37.8) and the foot of STR-C3 and ESC-C4 (x −25.7).
-  'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-25.85, 10.1, 21.75] },
+  'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 21.9] },
   // Entrance F: where the way in turns, before the foot of the street stair (x 43.5).
   'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
@@ -82,10 +82,10 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // The target is near, so that a turn round it stays in the car.
   'train-1': { eye: [18.5, 1.6, -7.1], target: [13, 1.467, -6.8] },
   'train-2': { eye: [18.5, 1.6, 7.1], target: [13, 1.467, 6.8] },
-  // Guided tour: 10 m past the place where the train stops (its nose at x 60). It comes head-on; from the outer wall one sees past the
-  // end wall of the platform (x 62.5) that its doors stand beside the platform.
-  'arrival-1': { eye: [70, 1.9, -8.4], target: [58, 1.65, -6.9] },
-  'arrival-2': { eye: [70, 1.9, 8.4], target: [58, 1.65, 6.9] },
+  // Guided tour: 6 m past the place where the train stops (its nose at x 60). It comes head-on; from the outer wall, so near the end
+  // wall of the platform (x 62.5) that this stays out of the picture, one sees the platform through its doors.
+  'arrival-1': { eye: [66, 1.9, -8.4], target: [56, 1.6, -6.9] },
+  'arrival-2': { eye: [66, 1.9, 8.4], target: [56, 1.6, 6.9] },
 };
 
 /** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, the whole entrance, and down on the rails. */
@@ -105,8 +105,9 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [12.5, 20.6, -6.2], target: [29.5, 18.8, -21.6] },
   roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
-  'arrival-1': { eye: [74, 2.6, -8.2], target: [59, 1.4, -6.95] },
-  'arrival-2': { eye: [74, 2.6, 8.2], target: [59, 1.4, 6.95] },
+  // The train shows below the floor switch while it is far off, and fits in when it stands.
+  'arrival-1': { eye: [69, 2.2, -8.5], target: [59, 1.55, -7.3] },
+  'arrival-2': { eye: [69, 2.2, 8.5], target: [59, 1.55, 7.3] },
 };
 
 export function presetPose(id: PresetId, portrait: boolean): CameraPose {

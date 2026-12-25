@@ -181,7 +181,7 @@ Views menu, key C, or the link, which waits for the end of the loading screen (`
   with `?focus=`, `?cinema=1` or `?capture=1`, not when the scene failed, not where storage is blocked, and not in a browser driven by a script
   (`navigator.webdriver`), so tests, `scripts/capture.ts` and the video never see it. To see it again as a first visit, delete that key.
 - `App.tsx` flies the camera per step through the same functions as the Views menu and the station panel. Step 2
-  stands over the rails, 10 m past the place where the train stops (`arrival-1` / `arrival-2`, in no menu), on the track of the
+  stands beside the rails, 6 m past the place where the train stops (`arrival-1` / `arrival-2`, in no menu), on the track of the
   train that arrives, else of one that stands (`arrivalView`); without a train it is the platform view. In the recording it first
   jumps forward, at most five minutes, to 5 s before the next train stops. In real time nothing jumps. Step 4 opens the popup of
   the train with its doors open, else of the platform lift, and closes it when the step ends.

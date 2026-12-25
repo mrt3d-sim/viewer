@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITIONS, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITIONS, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, STREET_Y, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { easeInOutCubic, flightPath, FLY_IN_MS, PRESET_MS, roomOf, shaftOf, streetAt } from './flight';
 import { approach, FLY_IN_START, presetPose, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
@@ -47,11 +47,11 @@ describe('presets', () => {
       concourse: { eye: [-13.2, 10.3, -4.7], target: [-19, 9.94, -3.24] },
       platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
       paid: { eye: [-45.2, 10, -7.2], target: [-39.6, 9.6, -3.8] },
-      'ent-a': { eye: [-132.8, 9.6, -21], target: [-143.3, 10.8, -21.5] },
+      'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22] },
       'ent-b': { eye: [31.4, 9.9, -18.3], target: [31.2, 10.55, -25.15] },
-      'ent-c': { eye: [-122.8, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
-      'ent-d': { eye: [-57.2, 10, 20.2], target: [-64.22, 9.79, 20.59] },
-      'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-25.85, 10.1, 21.75] },
+      'ent-c': { eye: [-127.1, 9.7, 1.1], target: [-132.5, 10.6, 1.1] },
+      'ent-d': { eye: [-59.6, 9.6, 21.2], target: [-64.4, 10.4, 21.4] },
+      'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 21.9] },
       'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
       scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
       incident: { eye: [-17.6, 1.8, -1.8], target: [-13.7, 1.75, -1.2] },
@@ -62,11 +62,20 @@ describe('presets', () => {
       roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [13, 1.467, -6.8] },
       'train-2': { eye: [18.5, 1.6, 7.1], target: [13, 1.467, 6.8] },
-      'arrival-1': { eye: [70, 1.9, -8.4], target: [58, 1.65, -6.9] },
-      'arrival-2': { eye: [70, 1.9, 8.4], target: [58, 1.65, 6.9] },
+      'arrival-1': { eye: [66, 1.9, -8.4], target: [56, 1.6, -6.9] },
+      'arrival-2': { eye: [66, 1.9, 8.4], target: [56, 1.6, 6.9] },
     });
     expect(FLY_IN_START).toEqual({ eye: [-300, 80, 0], target: [-56.8, 18, 0] });
     expect(SAFE_Y).toBe(22);
+  });
+
+  // Entrance B has three ways up in a row: its view stands farther off, to show them all.
+  it.each([['ent-a', 0], ['ent-c', 3], ['ent-d', 4], ['ent-e', 5], ['ent-f', 6]] as const)('from "%s" the top of the way up shows under the edge of the ceiling', (id, well) => {
+    for (const { eye } of [PRESETS[id], presetPose(id, true)]) {
+      const [foot, head] = [...WELLS[well]!.x].sort((m, n) => Math.abs(m - eye[0]) - Math.abs(n - eye[0])) as [number, number];
+      const atEdge = eye[1] + ((STREET_Y - eye[1]) * (foot - eye[0])) / (head - eye[0]);
+      expect(atEdge).toBeLessThan(11.1);
+    }
   });
 
   it('starts the fly-in above and behind the south end of the box and descends to the overview', () => {
