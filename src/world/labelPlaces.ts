@@ -93,7 +93,7 @@ export const LABELS: readonly Label[] = [
     const foot = Math.min(...parts.map((p) => p.from));
     return [{ id, name, en, known, spots: parts.filter((p) => p.top > top * 0.9).flatMap((p) => spots(p, foot)) }];
   }),
-  { id: MONUMENT, name: 'Monumen Selamat Datang', en: 'Selamat Datang Monument', known: true, spots: spots(pillar(COLUMN.tip)) },
+  { id: MONUMENT, name: 'Monumen Selamat Datang · patung tidak dimodelkan', en: 'Selamat Datang Monument · statue not modelled', known: true, spots: spots(pillar(COLUMN.tip)) },
   // Without the sponsor in its real name (decisions 602, 612 and 650).
   { id: STATION, name: 'Halte Bundaran HI', en: 'Bundaran HI bus station', known: true, spots: SHOP_BOXES.flatMap((box) => spots(rough(box))) },
 ];
@@ -156,7 +156,7 @@ const BARS = {
   ],
 } as const;
 /** Narrower than this it is a phone, as in app.css. */
-const NARROW_PX = 600;
+export const NARROW_PX = 600;
 /** Of a low picture the bars take this share at most: it has names too. */
 const MOST = 0.42;
 /** An eye at least this far over the ground of the streets is out of doors. */
@@ -165,8 +165,11 @@ const OUTSIDE_M = 1;
 const EDGE_ON = 0.2;
 /** Metres: names farther off do not show. */
 const FAR_M = 520;
-/** CSS pixels: how high a name is, how far over its place it stands, how much of its building shows under that, and the least room between two. */
-export const LABEL_PX = { height: 24, lift: 6, under: 12, gap: 6 } as const;
+/** CSS pixels: how high a name is and how much a second line adds, how far over its place it stands, how much of its building shows under that, and the least room between two. */
+export const LABEL_PX = { height: 24, line: 16, lift: 6, under: 12, gap: 6 } as const;
+/** The lines of a name in a picture this wide: on a phone what is said about a building goes under its name. */
+export const labelLines = (name: string, width: number): string[] => (width < NARROW_PX ? name.split(' · ') : [name]);
+export const labelHeight = (lines: readonly string[]): number => LABEL_PX.height + (lines.length - 1) * LABEL_PX.line;
 /** CSS pixels from one look at what lies behind a name to the next. */
 const LOOK_PX = 24;
 /** So much nearer to the middle, in halves of the picture, another place must be to take a name away from the one where it stands. */
@@ -191,9 +194,9 @@ const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 /**
  * Where each name stands for this camera: on the middle of what is to be seen of its building, at its roof or, when that is over the
  * picture, as high as the picture goes; from there to the side until nothing nearer lies behind it, and no house of an entrance or roof of a side stop at all.
- * In CSS pixels: the size of the picture, `widths`, and how much of it an open panel covers on the right. `last`: the places of the look before.
+ * In CSS pixels: the size of the picture, `sizes` (width and height of each name), and how much of it an open panel covers on the right. `last`: the places of the look before.
  */
-export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera, width: number, height: number, widths: readonly number[], panel = 0, last: readonly Place[] = []): Place[] {
+export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera, width: number, height: number, sizes: readonly (readonly [width: number, height: number])[], panel = 0, last: readonly Place[] = []): Place[] {
   const m = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(GROUND).elements;
   const eye: Point = [camera.position.x, camera.position.y - GROUND_Y, camera.position.z];
   const bars = (width < NARROW_PX ? BARS.narrow : BARS.wide).map(({ top, bottom, left, right }) => ({
@@ -215,16 +218,16 @@ export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera,
   const under = (2 * LABEL_PX.under) / height;
   const gap = (2 * LABEL_PX.gap) / width;
   /** Whether the plate of a name lies over nothing nearer than its building, and over none of what stands apart at all. */
-  const free = (id: string, px: number, { at, x, y, w }: Stand): boolean => {
+  const free = (id: string, [px, high]: readonly [number, number], { at, x, y, w }: Stand): boolean => {
     const half = px / width;
-    const plate: Piece = { left: x - half - gap, right: x + half + gap, low: y - under, high: y + (2 * (LABEL_PX.lift + LABEL_PX.height)) / height };
+    const plate: Piece = { left: x - half - gap, right: x + half + gap, low: y - under, high: y + (2 * (LABEL_PX.lift + high)) / height };
     const over = (p: { id?: string | undefined; seen: Seen }): boolean => p.id !== id && !beside(p.seen, plate);
     if (apart.some(over)) return false;
     const near = walls.filter(over);
     const steps = Math.ceil(px / LOOK_PX);
     const [right, up] = [(half * w) / lens[0]!, (2 * w) / height / lens[5]!];
     for (let k = -steps; k <= steps; k += 2) {
-      for (const lift of [LABEL_PX.lift, LABEL_PX.lift + LABEL_PX.height]) {
+      for (const lift of [LABEL_PX.lift, LABEL_PX.lift + high]) {
         const [r, u] = [(k / steps) * right, lift * up];
         if (hidden(eye, [at[0] + axes[0]! * r + axes[4]! * u, at[1] + axes[1]! * r + axes[5]! * u, at[2] + axes[2]! * r + axes[6]! * u], near)) return false;
       }
@@ -232,7 +235,9 @@ export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera,
     return true;
   };
   const found = labels.map(({ id, spots: list }, i) => {
-    const half = widths[i]! / width;
+    const half = sizes[i]![0] / width;
+    /** A second line needs room under the bars too. */
+    const second = (2 * (sizes[i]![1] - LABEL_PX.height)) / height;
     const seen: Stand[] = [];
     for (const { x, z, nx, nz, foot, top } of list) {
       const [dx, dz] = [eye[0] - x, eye[2] - z];
@@ -241,13 +246,16 @@ export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera,
       const [a, b, c, d] = [m[1]! * x + m[9]! * z + m[13]!, m[5]!, m[3]! * x + m[11]! * z + m[15]!, m[7]!];
       const upTo = (y: number): number => (y * c - a) / (b - y * d);
       for (const { roof, floor, left, right } of bars) {
-        const high = Math.min(top, upTo(roof));
+        const high = Math.min(top, upTo(roof - second));
         const w = c + d * high;
         const y = (a + b * high) / w;
         if (w <= 0 || y < floor) continue;
         const low = upTo(y - under);
+        // The monument has its pond round its foot: where the bars leave no other room, its name lies on the water.
+        const k = eye[1] / (eye[1] - low);
+        const water = id === MONUMENT && Math.hypot(eye[0] + (x - eye[0]) * k - POND.x, eye[2] + (z - eye[2]) * k - POND.z) < POND.r;
         // The bus station has its name over its roof only: lower down it would lie on a ceiling.
-        if (low < foot || (id === STATION && high < top)) continue;
+        if ((low < foot && !water) || (id === STATION && high < top)) continue;
         const across = (m[0]! * x + m[4]! * high + m[8]! * z + m[12]!) / w;
         if (across - half < left || across + half > right) continue;
         // Asked a little before the wall, which would hide it otherwise.
@@ -261,14 +269,14 @@ export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera,
     const kept = last[i]?.show ? last[i]!.at : null;
     // Of two places as good as each other each would have the name in turns.
     const far = ({ at, x }: Stand): number => Math.abs(x - middle) - (at[0] === kept?.[0] && at[2] === kept[2] ? HOLD : 0);
-    const best = seen.sort((p, q) => far(p) - far(q)).find((stand) => free(id, widths[i]!, stand));
+    const best = seen.sort((p, q) => far(p) - far(q)).find((stand) => free(id, sizes[i]!, stand));
     return best ? { ...best, i, metres: Math.hypot(best.at[0] - eye[0], best.at[1] - eye[1], best.at[2] - eye[2]) } : null;
   });
   const places: Place[] = labels.map((_, i) => ({ at: found[i]?.at ?? [0, 0, 0], show: 0 }));
-  const taken: { x: number; y: number; half: number }[] = [];
+  const taken: { x: number; y: number; half: number; high: number }[] = [];
   for (const f of found.filter((q) => q !== null).sort((q, r) => q.metres - r.metres)) {
-    const box = { x: (f.x * width) / 2, y: (f.y * height) / 2, half: widths[f.i]! / 2 };
-    if (f.metres > FAR_M || taken.some((t) => Math.abs(t.x - box.x) < t.half + box.half + LABEL_PX.gap && Math.abs(t.y - box.y) < LABEL_PX.height + LABEL_PX.gap)) continue;
+    const box = { x: (f.x * width) / 2, y: (f.y * height) / 2, half: sizes[f.i]![0] / 2, high: sizes[f.i]![1] + LABEL_PX.gap };
+    if (f.metres > FAR_M || taken.some((t) => Math.abs(t.x - box.x) < t.half + box.half + LABEL_PX.gap && t.y < box.y + box.high && box.y < t.y + t.high)) continue;
     taken.push(box);
     places[f.i]!.show = 1;
   }
