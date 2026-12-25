@@ -131,8 +131,12 @@ async function hero(browser: Browser, theme: Theme): Promise<void> {
   rmSync(frames, { recursive: true });
 }
 
-/** The landing page's "3D view" picture: the platform cut open, people on both floors, a train at the platform. */
-const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-30, 7, 17], target: [4, 2.2, -1.5] } };
+/**
+ * The landing page's "3D view" picture: the platform cut open, people on both floors, a train at the platform. The eye is almost as high as the
+ * see-through floor of the ticket hall, so that who stands on it does not seem to hover. The next joint of two cars in the picture, which flickers
+ * near by, is 21 m further along the track.
+ */
+const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-21.2, 7.8, 18.4], target: [5, 1, -2.5] } };
 
 async function viewPicture(browser: Browser): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 1600, height: 978 }, deviceScaleFactor: 2, colorScheme: 'light' });
@@ -236,17 +240,18 @@ async function demo(browser: Browser): Promise<void> {
     return page;
   };
 
-  // 1. A train arrives on track 1 and its doors open (16:28:30). 2. The alert (16:30:00), and the pointer on its way to "Lihat".
+  // 1. A train arrives on track 1 and its doors open (16:28:30). 2. A cut to escalator 2: it stops (16:30:00), and the pointer on its way to "Lihat".
   const viewer = await viewerAt(DOORS, '16:28:15');
   await runTo(viewer, '16:28:21');
   await shoot(viewer, 2.7);
-  await runTo(viewer, '16:29:58');
-  await shoot(viewer, 1.4);
+  await preset(viewer, 'incident');
+  await runTo(viewer, '16:29:54');
+  await shoot(viewer, 2.1);
   const show = await centre(viewer, '.toast .btn-small');
   await shoot(viewer, 0.7, glide(viewer, { x: 640, y: 380 }, show));
   await viewer.mouse.move(show.x, show.y);
   await shoot(viewer, 0.2, () => pointer(viewer, show.x, show.y, true));
-  // 3. The fly-in to the red escalator.
+  // 3. Its card.
   await viewer.mouse.click(show.x, show.y);
   await pointer(viewer, -50, -50);
   await shoot(viewer, 2.1);

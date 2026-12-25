@@ -68,12 +68,13 @@ The GIFs show the Indonesian UI. All of it is the peak-hour recording, but for t
 
 | First visit | Desktop, 40 Mbit/s | Phone, throttled 4G |
 |---|---|---|
-| Ready to use after | 1.1 s (was 13.4 s) | 3.2 s (was 22.7 s) |
+| Ready to use after | 1.7 s (was 13.4 s) | 4.7 s (was 22.7 s) |
 | Downloaded in all | 11.2 MB (was 19.3 MB) | 8.3 MB (was 19.3 MB) |
 
 Until the first useful frame about 2.6 MB arrive on the desktop and 1.6 MB on the phone; people and furniture follow. "Was" is before the station
-was loaded in stages. Measured in December 2026 in Chrome on a MacBook Air M1 with a local server, medians of eight runs. The phone is a
-phone-sized window on that Mac with a slower line and processor, not a real phone, and the live site was not measured again after the change. How it works: [Loading order](docs/notes.md#loading-order).
+was loaded in stages. The times were measured side by side on 22 December 2026, with other programs running; on a quiet computer the version of
+25 December is ready after 1.1 s and 3.2 s. All of it in Chrome on a MacBook Air M1 with a local server. The phone is a phone-sized window on that
+Mac with a slower line and processor, not a real phone, and the live site was not measured again after the change. How it works: [Loading order](docs/notes.md#loading-order).
 
 ## Run it
 
@@ -82,7 +83,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - Standalone: `pnpm install && pnpm dev:mock`, open http://localhost:5174 in desktop Chrome (1280×800 or larger, or
   about 720 px wide beside the dashboard). No API needed. Without the `assets` repo you see a placeholder scene of simple
   boxes, and a chip on screen says so; for the real station, clone `assets` next to `viewer`, then restart the viewer.
-  From the folder that holds `viewer/` (about 15.5 MB, needs [Git LFS](https://git-lfs.com)):
+  From the folder that holds `viewer/` (about 15 MB, needs [Git LFS](https://git-lfs.com)):
 
   ```bash
   GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/mrt3d-sim/assets && cd assets && git lfs pull -I "dist/**"
