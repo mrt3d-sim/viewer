@@ -2,7 +2,7 @@ import { Box3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2,
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { markerPosition } from '../alerts/outages';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PSD_Z, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, WHEELCHAIRS, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -121,6 +121,20 @@ describe('incident preset', () => {
       const edge = marker.clone().addScaledVector(across, side);
       const between = Array.from({ length: 100 }, (_, i) => from.clone().lerp(edge, i / 100));
       expect(between.some(({ x, z }) => PLATFORM_COLUMNS.some((r) => inRect(r, x, z))), `${side} m from its middle`).toBe(false);
+    }
+  });
+});
+
+describe('lift preset', () => {
+  it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('has both who wait and the door of the lift in the picture and nothing before them, in %s', (_, width, height) => {
+    const view = presetPose('lift', height > width);
+    const camera = cameraAt(view, width, height);
+    const { x } = facilityRect('LFT-1');
+    const waiting = WHEELCHAIRS.slice(0, 2).map(({ position: [px, , pz] }) => new Vector3(px, 1, pz));
+    for (const at of [...waiting, new Vector3(x[0], 1, 0)]) {
+      const between = Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100));
+      expect(between.some((p) => [...PLATFORM_COLUMNS, ...PLATFORM_FACILITIES].some((r) => inRect(r, p.x, p.z))), `z ${at.z}`).toBe(false);
+      expect(Math.abs(at.clone().project(camera).x), `z ${at.z}`).toBeLessThan(0.75);
     }
   });
 });

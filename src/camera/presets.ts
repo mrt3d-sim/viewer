@@ -69,8 +69,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   incident: { eye: [-20.3, 1.75, -2.3], target: [-16.34, 1.85, -1.74] },
   // The south end: the benches along the mirrored partition.
   benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
-  // The door of the platform lift and who waits before it, from the lane of track 1.
-  lift: { eye: [2, 2, -4.4], target: [4.71, 1.35, -1.59] },
+  // The door of the platform lift and who waits before it, from the lane of track 2: from the other one they stand against the light.
+  lift: { eye: [3.5, 2, 4.4], target: [4.72, 1.1, 1] },
   // Entrance A as you walk to it: over the crossing, then right. Entrance B from the road, where its doors are: the target lies before
   // the ramp, not under the flat roof, so that a view tilted down over it shows the ramp and the pavement too. The eye is between the bus lane and the cars.
   'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },

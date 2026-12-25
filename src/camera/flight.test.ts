@@ -56,7 +56,7 @@ describe('presets', () => {
       scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
       incident: { eye: [-20.3, 1.75, -2.3], target: [-16.34, 1.85, -1.74] },
       benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
-      lift: { eye: [2, 2, -4.4], target: [4.71, 1.35, -1.59] },
+      lift: { eye: [3.5, 2, 4.4], target: [4.72, 1.1, 1] },
       'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
       'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },
       roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
