@@ -231,7 +231,7 @@ function planters(s: Solid, side: Side): void {
 /** Clipped hedges behind the pavements: before the hotel and the mall in the west, before the two buildings in the east (from … to is an `assumption`). */
 export const HEDGES: readonly { side: Side; x: readonly [number, number] }[] = [
   { side: -1, x: [-292, -228] },
-  { side: -1, x: [-184, -132] },
+  { side: -1, x: [-186.4, -132] },
   { side: 1, x: [-289, -258] },
   { side: 1, x: [-246, -148] },
 ];
