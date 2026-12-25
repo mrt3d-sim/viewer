@@ -12,5 +12,5 @@ it.each([
   vi.stubGlobal('innerHeight', height);
   const from = presetPose('overview', portrait);
   expect(viewOf({ kind: 'facility', id: 'ESC-P2' }, from)).toEqual({ id: 'incident', pose: presetPose('incident', portrait) });
-  expect(viewOf({ kind: 'platform', id: '1' }, from)).toEqual({ id: 'platform', pose: presetPose('platform', portrait) });
+  expect(viewOf({ kind: 'platform', track: 1 }, from)).toEqual({ id: 'platform', pose: presetPose('platform', portrait) });
 });
