@@ -50,7 +50,8 @@ for (const [viewport, lang, form] of [
         await expect.poll(() => cameraEye(page)).not.toEqual(before);
         await page.waitForTimeout(500);
         const view = await click(how);
-        expect(eyeOf(view)).toEqual(rounded(await cameraEye(page)));
+        // Not by rounding: q and then e lead back to a place on the edge between two hundredths.
+        for (const [i, metres] of (await cameraEye(page)).entries()) expect(eyeOf(view)[i]).toBeCloseTo(metres, 1);
         expect(eyeOf(view)).not.toEqual(rounded(before));
       }
 
