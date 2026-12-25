@@ -133,9 +133,9 @@ async function hero(browser: Browser, theme: Theme): Promise<void> {
 
 /**
  * The landing page's "3D view" picture: the platform cut open, people on both floors, a train at the platform. The eye is almost as high as the
- * see-through floor of the ticket hall, so that who stands on it does not seem to hover, and 18 m from the next joint of two cars, which flickers near by.
+ * see-through floor of the ticket hall, so that who stands on it does not seem to hover, and 21 m from the next joint of two cars, which flickers near by.
  */
-const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-18.5, 7.8, 18], target: [8, 1.6, -2] } };
+const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-21.2, 7.8, 18.4], target: [5, 1, -2.5] } };
 
 async function viewPicture(browser: Browser): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 1600, height: 978 }, deviceScaleFactor: 2, colorScheme: 'light' });
