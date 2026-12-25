@@ -144,7 +144,6 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
       await page.keyboard.press('Escape');
       await expect(page.locator(SELECTED)).toHaveCount(0);
 
-      // Platform 1 is behind group 1 from Peron since layout v2: the floor click is on platform 2.
       await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
       await expect(popup(page, 'platform:2')).toHaveCount(1);
       await page.keyboard.press('Escape');
