@@ -53,7 +53,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // The entrances: each target lies near the foot of the way up, and the eye so near that the top of it shows under the ceiling, with daylight.
   'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22] },
   // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
-  'ent-b': { eye: [31.4, 9.9, -18.3], target: [31.2, 10.55, -25.15] },
+  'ent-b': { eye: [31.4, 9.6, -18.3], target: [31.2, 9.9, -25.15] },
   // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
   // So near the stair that the sign over the mouth of the link, blank from here, stays out of the picture on the right.
   'ent-c': { eye: [-127.1, 9.7, 1.1], target: [-132.5, 10.6, 1.1] },
@@ -64,12 +64,13 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Entrance F: where the way in turns, before the foot of the street stair (x 43.5).
   'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
-  // Demo incident: ESC-P2 from under the heads of the south group, past the column before it, the outage marker free of it.
-  incident: { eye: [-17.6, 1.8, -1.8], target: [-13.7, 1.75, -1.2] },
+  // Demo incident: ESC-P2 and the stair beside it from under the heads of the south group. The column before them stands to the left, the outage
+  // marker is free of it. Farther back the closed side of STR-P1 (z −0.1, up to x −18.1) comes into the picture.
+  incident: { eye: [-20.3, 1.75, -2.3], target: [-16.34, 1.85, -1.74] },
   // The south end: the benches along the mirrored partition.
   benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
-  // The door of the platform lift, from under the head of ESC-P2.
-  lift: { eye: [2.9, 1.65, -3.6], target: [5.7, 1.2, -0.4] },
+  // The door of the platform lift and who waits before it, from the lane of track 1.
+  lift: { eye: [2, 2, -4.4], target: [4.71, 1.35, -1.59] },
   // Entrance A as you walk to it: over the crossing, then right. Entrance B from the road, where its doors are: the target lies before
   // the ramp, not under the flat roof, so that a view tilted down over it shows the ramp and the pavement too. The eye is between the bus lane and the cars.
   'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
@@ -82,22 +83,26 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // The target is near, so that a turn round it stays in the car.
   'train-1': { eye: [18.5, 1.6, -7.1], target: [13, 1.467, -6.8] },
   'train-2': { eye: [18.5, 1.6, 7.1], target: [13, 1.467, 6.8] },
-  // Guided tour: 6 m past the place where the train stops (its nose at x 60). It comes head-on; from the outer wall, so near the end
+  // Guided tour: a few steps past the place where the train stops (its nose at x 60). It comes head-on; from the outer wall, so near the end
   // wall of the platform (x 62.5) that this stays out of the picture, one sees the platform through its doors.
-  'arrival-1': { eye: [66, 1.9, -8.4], target: [56, 1.6, -6.9] },
-  'arrival-2': { eye: [66, 1.9, 8.4], target: [56, 1.6, 6.9] },
+  'arrival-1': { eye: [63.6, 1.9, -9.1], target: [54, 1.6, -6.3] },
+  'arrival-2': { eye: [63.6, 1.9, 9.1], target: [54, 1.6, 6.3] },
 };
 
 /** On an upright phone (`isPortrait`) these views need another place: along the box, not across it, the whole entrance, and down on the rails. */
 const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   overview: { eye: [-215, 75, -12], target: [-80, 0, 0] },
   'floor-street': { eye: [-268, 60, 14], target: [-150, 18, -8] },
-  'floor-concourse': { eye: [-94, 48, -7], target: [-18, 8, 0] },
+  // The closed rooms south of the hall lie under the sheet.
+  'floor-concourse': { eye: [-82, 46, -6.5], target: [-8, 8, 0] },
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
+  // The ticket office and the gates beside it: from the place of the wide view a column stands before them.
+  concourse: { eye: [-17.6, 10.4, -7], target: [-23.06, 10, -5.74] },
   // Nearer to the screen doors: from the place of the wide view the first column fills the middle.
   platform: { eye: [-41.4, 1.7, -3.9], target: [-38.42, 1.58, -3.59] },
-  // Farther up and to the right: the marker lies between the toolbar, the floor switch and the alert.
-  incident: { eye: [-17.6, 1.8, -1.8], target: [-13.7, 2.05, -1.1] },
+  // Farther to the right and up: the marker lies between the toolbar, the floor switch and the alert. Not under the head of ESC-P1 (z −1.8), which
+  // counts as standing there.
+  incident: { eye: [-20.5, 1.8, -2.1], target: [-16.58, 2, -1.3] },
   // More of the gates beside the office.
   paid: { eye: [-45.6, 10, -6.2], target: [-39, 9.5, -4.6] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.

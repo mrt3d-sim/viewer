@@ -1,16 +1,15 @@
-import { Box3, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
+import { Box3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { markerPosition } from '../alerts/outages';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, inRect, PASSAGES, PLATFORM_COLUMNS, PSD_Z, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PSD_Z, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
 import { MIN_DISTANCE } from './driver';
-import { approach, presetPose, PRESETS, START_VIEW, type PresetId } from './presets';
+import { approach, presetPose, PRESETS, START_VIEW, type CameraPose, type PresetId } from './presets';
 
-/** StationCanvas camera; both acceptance viewports are 16:10. */
-const FOV = 50;
+/** Both acceptance viewports are 16:10. */
 const VIEWPORTS = [
   [1280, 800],
   [1440, 900],
@@ -30,13 +29,15 @@ function boxOf(id: Id): Box3 {
   return new Box3().setFromCenterAndSize(new Vector3(...centre), new Vector3(...size));
 }
 
-function platformCamera(width: number, height: number): PerspectiveCamera {
-  const camera = new PerspectiveCamera(FOV, width / height, 0.1, 2000);
+function cameraAt({ eye, target }: CameraPose, width: number, height: number): PerspectiveCamera {
+  const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
   camera.position.set(...eye);
   camera.lookAt(...target);
   camera.updateMatrixWorld();
   return camera;
 }
+
+const platformCamera = (width: number, height: number): PerspectiveCamera => cameraAt({ eye, target }, width, height);
 
 /** Share of the frame whose rays meet the facility's box, an upper bound on what it hides. */
 function cover(id: Id, width: number, height: number): number {
@@ -73,6 +74,34 @@ describe('platform preset', () => {
     expect(y).toBeLessThanOrEqual(1.8);
     for (const id of ids) expect(boxOf(id).containsPoint(new Vector3(x, y, z)), id).toBe(false);
     expect(Math.abs(z)).toBeLessThan(Math.abs(PSD_Z[2]));
+  });
+});
+
+describe('columns', () => {
+  const indoors = (Object.keys(PRESETS) as PresetId[]).filter((id) => PRESETS[id].eye[1] < 11);
+
+  it.each(indoors)('from "%s" none takes a fifth of the width of a wide window', (id) => {
+    const { eye, target } = PRESETS[id];
+    const ahead = new Vector2(target[0] - eye[0], target[2] - eye[2]).angle();
+    const edge = Math.atan(Math.tan((fovFor(1440, 900) * Math.PI) / 360) * (1440 / 900));
+    for (const { x, z } of eye[1] < CONCOURSE_Y ? PLATFORM_COLUMNS : HALL_COLUMNS) {
+      const to = new Vector2((x[0] + x[1]) / 2 - eye[0], (z[0] + z[1]) / 2 - eye[2]);
+      const [off, half] = [Math.atan2(Math.sin(to.angle() - ahead), Math.cos(to.angle() - ahead)), Math.asin((x[1] - x[0]) / 2 / to.length())];
+      const [left, right] = [off - half, off + half].map((a) => Math.tan(MathUtils.clamp(a, -edge, edge)) / Math.tan(edge)) as [number, number];
+      expect((right - left) / 2, `the one at ${x[0].toFixed(1)} ${z[0].toFixed(1)}`).toBeLessThan(0.2);
+    }
+  });
+
+  it('on an upright phone none stands before the ticket office and the gates of the concourse', () => {
+    const view = presetPose('concourse', true);
+    const camera = cameraAt(view, 390, 844);
+    const office = HALL_ROOMS.find((r) => inRect(r, FACILITY_LAYOUT['GATE-1'].position[0], 0))!;
+    for (const z of [office.z[0] + 1.5, office.z[0] - 0.5, office.z[0] - 3.5]) {
+      const at = new Vector3(office.x[1], CONCOURSE_Y + 1, z);
+      const between = Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100));
+      expect(between.some((p) => HALL_COLUMNS.some((r) => inRect(r, p.x, p.z))), `z ${z}`).toBe(false);
+      expect(Math.abs(at.project(camera).x), `z ${z}`).toBeLessThan(0.95);
+    }
   });
 });
 
@@ -132,11 +161,7 @@ describe('approach', () => {
 
 describe('entrance B from inside', () => {
   it.each([['a wide window', 1280, 800], ['an upright phone', 390, 844]])('shows where escalator, lift and stair begin, in %s', (_, width, height) => {
-    const { eye, target } = presetPose('ent-b', height > width);
-    const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
-    camera.position.set(...eye);
-    camera.lookAt(...target);
-    camera.updateMatrixWorld();
+    const camera = cameraAt(presetPose('ent-b', height > width), width, height);
     for (const { x, z } of PASSAGES.B.slice(2)) {
       const at = new Vector3((x[0] + x[1]) / 2, CONCOURSE_Y + 0.9, z[1]).project(camera);
       expect(Math.abs(at.x), `${x}`).toBeLessThan(0.95);
@@ -156,11 +181,7 @@ describe('entrance F from inside', () => {
 
 describe('entrance C from inside', () => {
   it.each([['a window of 16:10', 1440, 900], ['a wide window', 1920, 950], ['a very wide one', 3440, 1300], ['an upright phone', 390, 844]])('does not show the back of the sign in the mouth of its link, in %s', (_, width, height) => {
-    const { eye, target } = presetPose('ent-c', height > width);
-    const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 2000);
-    camera.position.set(...eye);
-    camera.lookAt(...target);
-    camera.updateMatrixWorld();
+    const camera = cameraAt(presetPose('ent-c', height > width), width, height);
     // SIGN-entrance-C of ../assets/params/signage.yaml: 1.6 m wide, it faces the corridor, and its back is blank.
     for (const x of [-125.36, -123.76]) {
       const at = new Vector3(x, 10.75, -2.5).project(camera);
@@ -189,14 +210,18 @@ describe('entrance B from the street', () => {
 
 describe('upright phone', () => {
   it('sees the station along its length: over more than half the height, inside the width', () => {
-    const { eye, target } = presetPose('overview', true);
-    const camera = new PerspectiveCamera(fovFor(390, 844), 390 / 844, 0.1, 2000);
-    camera.position.set(...eye);
-    camera.lookAt(...target);
-    camera.updateMatrixWorld();
+    const camera = cameraAt(presetPose('overview', true), 390, 844);
     // The floor of the platform level at both ends of the box, and the gates.
     const [south, north, gates] = [[-150, 0, 0], [143, 0, 0], FACILITY_BOXES['GATE-1'].centre].map((p) => new Vector3(...(p as [number, number, number])).project(camera));
     for (const p of [north!, gates!]) expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(0.9);
     expect(north!.y - south!.y, 'more than half of the 2 units the view is high').toBeGreaterThan(1);
+  });
+
+  it('has the closed rooms south of the hall under the sheet when it shows the concourse, and both gate lines above it', () => {
+    const camera = cameraAt(presetPose('floor-concourse', true), 390, 844);
+    const y = (x: number, z: number): number => new Vector3(x, CONCOURSE_Y, z).project(camera).y;
+    // The rig lifts the picture for the sheet (CameraRig, offsetY), so its edge lies here at −0.63.
+    for (const z of [-2, 9]) expect(y(-49.7, z)).toBeLessThan(-0.63);
+    for (const gate of ['GATE-1', 'GATE-2'] as const) expect(Math.abs(y(FACILITY_LAYOUT[gate].position[0], 0)), gate).toBeLessThan(0.5);
   });
 });
