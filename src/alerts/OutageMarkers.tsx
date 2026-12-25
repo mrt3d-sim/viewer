@@ -22,7 +22,7 @@ import { PickGeometry } from '../scene/PickGeometry';
 import { outlineRegistry } from '../scene/picking';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { useStation } from '../state/StoreProvider';
-import { markerFrame, markerPosition, outageKey, parseOutageKey } from './outages';
+import { markerFrame, markerPosition, markerScale, outageKey, parseOutageKey } from './outages';
 import { TOKENS } from '../styles/tokens';
 
 /** Light `--crit-signal` ring; the icon is dark `--crit-text` on an ink plate (light `--text`), the dark-ground pair. */
@@ -185,7 +185,7 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
           depthWrite={false}
         />
       </mesh>
-      <Billboard position={markerPosition(id, onConcourse)}>
+      <Billboard position={markerPosition(id, onConcourse)} scale={markerScale(id)}>
         <mesh ref={ringRef} renderOrder={RING_ORDER} raycast={noRaycast}>
           <planeGeometry args={[RING_SIZE_M, RING_SIZE_M]} />
           <meshBasicMaterial map={ring} transparent opacity={0} blending={AdditiveBlending} depthWrite={false} />
