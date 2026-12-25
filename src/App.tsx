@@ -42,7 +42,7 @@ import { trainDoorsOpen } from './trains/doors';
 import { WorldCredit } from './world/WorldCredit';
 
 /** The streets round the station. When they do not come, the page is as without them. */
-const World = lazy<ComponentType<{ light: boolean; bare: boolean; onShow(shown: boolean): void; onMissing(): void }>>(() =>
+const World = lazy<ComponentType<{ light: boolean; bare: boolean; onReady(): void; onShow(shown: boolean): void; onMissing(): void }>>(() =>
   import('./world/World').then((m) => ({ default: m.World }), () => ({ default: NoWorld })),
 );
 function NoWorld({ onMissing }: { onMissing(): void }) {
@@ -111,8 +111,11 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const [sceneFailed, setSceneFailed] = useState(false);
   /** The configuration; without the streets when they did not come. */
   const [settings, setSettings] = useState(config);
+  const [worldReady, setWorldReady] = useState(false);
   const [worldShown, setWorldShown] = useState(false);
-  const [cinema, setCinema] = useState(false);
+  /** The shot at the roundabout, and whether the page comes back already. The first is that of the link, when it asks for one. */
+  const [cinema, setCinema] = useState<{ linked: boolean; back: boolean } | null>(null);
+  const linked = useRef(config.cinema);
   const ready = scene !== null;
   const hasData = useStation((s) => s.station !== null);
   const replaying = useStation((s) => s.replay !== null);
@@ -145,12 +148,13 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   };
   const command = useCallback((c: CameraCommand) => commands.current?.run(c), []);
   const pose = useCallback(() => commands.current?.pose() ?? null, []);
-  const lend = useCallback<CameraHandle['lend']>((frame) => commands.current?.lend(frame) ?? (() => undefined), []);
+  const lend = useCallback<CameraHandle['lend']>((frame) => commands.current?.lend(frame) ?? null, []);
   /** Only once it is here: whether it came. */
   const playCinema = () =>
     loadCinema().then(
       () => {
-        setCinema(true);
+        setCinema({ linked: linked.current, back: false });
+        linked.current = false;
         return true;
       },
       (error: unknown) => {
@@ -158,8 +162,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
         return false;
       },
     );
-  const endCinema = useCallback(() => setCinema(false), []);
-  const playing = cinema && settings.world && !sceneFailed;
+  const playing = settings.world && !sceneFailed ? cinema : null;
   const onFly = (target: SelectionTarget) => {
     focus.current = null;
     selection.dispatch({ type: 'open', target });
@@ -236,7 +239,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
             {ready ? <PopupTracker /> : null}
             {settings.world && !loading ? (
               <Suspense fallback={null}>
-                <World light={phone} bare={playing} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
+                <World light={phone} bare={playing !== null && !playing.back} onReady={() => setWorldReady(true)} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
               </Suspense>
             ) : null}
             <SelectionOutline />
@@ -288,13 +291,13 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
       />
       {playing ? (
         <Suspense fallback={null}>
-          <Cinema streets={worldShown} lend={lend} onEnd={endCinema} />
+          <Cinema ready={worldReady} linked={playing.linked} lend={lend} onBack={() => setCinema({ ...playing, back: true })} onEnd={() => setCinema(null)} />
         </Suspense>
       ) : null}
       {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
       {config.capture ? null : <Toasts key={String(replaying)} onFly={onFly} />}
-      {opens && !config.capture ? <Announcer config={config} quiet={playing || (tour.open && !sceneFailed)} /> : null}
+      {opens && !config.capture ? <Announcer config={config} quiet={playing !== null || (tour.open && !sceneFailed)} /> : null}
       {loading && !sceneFailed ? (
         <LoadingScreen
           step={progress.step}

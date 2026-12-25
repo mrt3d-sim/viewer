@@ -6,16 +6,19 @@ import type { PerspectiveCamera } from 'three';
 import { trackPointerTravel } from '../scene/clickGuard';
 import { setOutdoors, setShellView } from '../scene/cutaway';
 import { floorToOpen, getFloor, setFloor, storeFloor, type Floor } from '../scene/floors';
+import { STREET_Y } from '../scene/layout';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { createCameraDriver, type CameraDriver } from './driver';
 import { STREET_EYE_Y } from './flight';
-import { amongWalls, floorAt, overStation, viewAt } from './floorView';
+import { amongWalls, floorAt, overStation, viewAt, type FloorView } from './floorView';
 import { fovFor } from './fov';
 import { NUDGE_MS, ORBIT_MS, panPose, raisePose, rotatePose, ROTATE_STEP, turnPose, ZOOM_STEP, zoomPose, type CameraCommand } from './nudge';
 import type { CameraPose, PresetId } from './presets';
 
 /** DESIGN "Reduced motion rule": presets and fly-in cut with this crossfade. */
 const CROSSFADE_MS = 200;
+/** From a room of the station to the streets over it (owner, 26 December 2026). */
+const MELT_MS = 800;
 /** After OrbitControls' own update (-1), before the scene's readers such as the popup tracker (0). */
 const CAMERA_PRIORITY = -0.5;
 /** After the effect composer (1): the drawing buffer is readable only in the task that rendered it. */
@@ -36,8 +39,18 @@ export interface CameraHandle {
   /** Puts the camera there at once: the views drawn under the loading screen. */
   cut(pose: CameraPose, floor: Floor): void;
   pose(): CameraPose | null;
-  /** Lends the camera over the streets: until it is given back only `frame` moves it, once a frame. What comes back puts view, floor and lens as they were. */
-  lend(frame: (lens: PerspectiveCamera, size: Size) => void): () => void;
+  /** Lends the camera: until it is given back only `frame` moves it, once a frame. Null before there is one. */
+  lend(frame: (lens: PerspectiveCamera, size: Size) => void): Loan | null;
+}
+
+export interface Loan {
+  /** The view that it goes back to, and whether it has the streets in the picture. */
+  home: CameraPose;
+  outside: boolean;
+  /** The next picture is the last of what is drawn now: it melts into the streets, or back into what was drawn before them. */
+  streets(on: boolean): void;
+  /** Gives it back, with view, floor and lens as they were. The last picture melts away in this time. */
+  end(fadeMs: number): void;
 }
 
 /** Capture mode (decision 75): one deterministic orbit turn after the fly-in, then `<html data-capture="done">`. */
@@ -45,18 +58,20 @@ export const CAPTURE_MS = 24_000;
 
 const TWO_PI = Math.PI * 2;
 
+const STREETS: FloorView = { floor: 'street', shell: 'street', outdoors: true };
+
 /** How far a move by hand has to go up: beside the station nothing lies under the streets, so there it stays over them. */
 const lift = (world: boolean, eye: Vector3): number =>
   world && getFloor() === 'street' && !overStation(eye) ? Math.max(0, STREET_EYE_Y[0] - eye.y) : 0;
 
-function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement): void {
+function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement, duration: number): void {
   const context = overlay.getContext('2d');
   if (!context) return;
   for (const a of overlay.getAnimations()) a.cancel();
   overlay.width = source.width;
   overlay.height = source.height;
   context.drawImage(source, 0, 0);
-  const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CROSSFADE_MS });
+  const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration });
   fade.onfinish = () => {
     overlay.width = 0;
     overlay.height = 0;
@@ -99,7 +114,8 @@ export function CameraRig({
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const driver = useRef<CameraDriver>(null);
   const destination = useRef<CameraRequest>(null);
-  const pendingCut = useRef<CameraRequest>(null);
+  /** What happens once the next picture is there, which then melts away. */
+  const pending = useRef<{ ms: number; then(): void }>(null);
   /** In a street view on the last frame, and the floor it goes back to when a move by hand ends it. */
   const street = useRef<{ was: boolean; back: Floor }>({ was: false, back: 'all' });
   const reduced = useReducedMotion();
@@ -123,6 +139,19 @@ export function CameraRig({
     setFloor(floor);
     street.current.was = false;
   }, []);
+
+  const cutTo = useCallback(
+    (to: CameraRequest) => {
+      pending.current = {
+        ms: CROSSFADE_MS,
+        then() {
+          showFloor(to.floor ?? floorAt(to.pose, to.id));
+          driver.current?.cut(to.pose, to.floor !== undefined);
+        },
+      };
+    },
+    [showFloor],
+  );
 
   /** The view offset currently applied, eased toward the goal per frame (a lens change, not a camera move). */
   const shift = useRef({ x: 0, y: 0 });
@@ -158,25 +187,53 @@ export function CameraRig({
       lend: (frame) => {
         const d = driver.current;
         const hand = controls.current;
-        if (!d || !hand) return () => undefined;
+        if (!d || !hand) return null;
         stopOrbit();
-        const back = { pose: d.goal(), floor: getFloor(), outside: d.room === null };
+        // What was to come after the last picture comes now.
+        pending.current?.then();
+        pending.current = null;
+        const [eye, turn] = [camera.position.clone(), camera.quaternion.clone()];
+        const [home, fromAbove] = [d.goal(), d.room === null];
+        // In the middle of a flight, what is to be seen at its end is not what is drawn now.
+        d.cut(home, fromAbove);
+        const there = viewAt(getFloor(), camera.position, d);
+        camera.position.copy(eye);
+        camera.quaternion.copy(turn);
         borrower.current = frame;
         hand.enabled = false;
-        setFloor('street');
-        setShellView('street');
-        setOutdoors(true);
-        return () => {
-          borrower.current = null;
-          hand.enabled = true;
-          setLens();
-          showFloor(back.floor);
-          d.cut(back.pose, back.outside);
+        return {
+          home,
+          outside: there.outdoors && home.eye[1] > STREET_Y,
+          streets: (on) => {
+            pending.current = {
+              ms: MELT_MS,
+              then() {
+                const { floor, shell, outdoors } = on ? STREETS : there;
+                setFloor(floor);
+                setShellView(shell);
+                setOutdoors(outdoors);
+              },
+            };
+          },
+          end: (ms) => {
+            // Nobody moves it in the picture that melts away.
+            borrower.current = () => undefined;
+            pending.current = {
+              ms,
+              then() {
+                borrower.current = null;
+                hand.enabled = true;
+                setLens();
+                showFloor(there.floor);
+                d.cut(home, fromAbove);
+              },
+            };
+          },
         };
       },
       run: (c: CameraCommand) => {
       const d = driver.current;
-      if (!d) return;
+      if (!d || borrower.current) return;
       if (c.type === 'orbit') {
         if (!c.on || reduced.current) return stopOrbit();
         d.cancel();
@@ -192,11 +249,11 @@ export function CameraRig({
           : c.type === 'rotate'
             ? (amongWalls(getFloor(), new Vector3(...goal.eye), d.street) ? turnPose : rotatePose)(goal, c.dir * ROTATE_STEP)
             : panPose(goal, c.x, c.z);
-      pendingCut.current = null;
+      pending.current = null;
       d.glide(raisePose(next, lift(world, new Vector3(...next.eye))), reduced.current ? 0 : NUDGE_MS);
       },
     }),
-    [reduced, stopOrbit, showFloor, setLens, world],
+    [camera, reduced, stopOrbit, showFloor, setLens, world],
   );
 
   useLayoutEffect(() => {
@@ -223,15 +280,15 @@ export function CameraRig({
     if (!started || !driver.current) return;
     stopOrbit();
     destination.current = request;
-    pendingCut.current = null;
+    if (!borrower.current) pending.current = null;
     if (reduced.current) {
       driver.current.cancel();
-      pendingCut.current = request;
+      cutTo(request);
     } else {
       showFloor(request.floor ?? floorAt(request.pose, request.id));
       driver.current.flyTo(request.pose, request.durationMs);
     }
-  }, [started, request, reduced, stopOrbit, showFloor]);
+  }, [started, request, reduced, stopOrbit, showFloor, cutTo]);
 
   // The text view comes instead. Before the start it names the floor asked for, not the one the camera waits on under the loading screen; later the one in view,
   // however that was reached, and "Tampilkan 3D" opens it again.
@@ -248,7 +305,7 @@ export function CameraRig({
     if (borrower.current) return borrower.current(get().camera as PerspectiveCamera, get().size);
     if (d.flying && reduced.current) {
       d.cancel();
-      pendingCut.current = destination.current;
+      cutTo(destination.current!);
     }
     const now = performance.now();
     const o = orbit.current;
@@ -286,12 +343,11 @@ export function CameraRig({
   }, CAMERA_PRIORITY);
 
   useFrame(() => {
-    const to = pendingCut.current;
-    if (!to) return;
-    pendingCut.current = null;
-    if (overlay.current) fadeOutFrame(gl.domElement, overlay.current);
-    showFloor(to.floor ?? floorAt(to.pose, to.id));
-    driver.current?.cut(to.pose, to.floor !== undefined);
+    const next = pending.current;
+    if (!next) return;
+    pending.current = null;
+    if (next.ms > 0 && overlay.current) fadeOutFrame(gl.domElement, overlay.current, next.ms);
+    next.then();
   }, AFTER_RENDER_PRIORITY);
 
   return (
@@ -304,7 +360,7 @@ export function CameraRig({
       touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }}
       onStart={() => {
         driver.current?.cancel();
-        pendingCut.current = null;
+        pending.current = null;
         stopOrbit();
       }}
     />

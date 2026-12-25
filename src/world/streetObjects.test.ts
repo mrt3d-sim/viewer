@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { ROTATE_STEP, rotatePose, turnPose } from '../camera/nudge';
 import { presetPose, PRESETS, type PresetId } from '../camera/presets';
-import { cinemaPose, MOVE_S } from '../cinema/shot';
+import { trip } from '../cinema/trip';
+import { directionOf } from '../cinema/way';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y } from '../scene/Ground';
-import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
+import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { SHADOW_EXTENT, SUN_CENTRES, SUN_DISTANCE } from '../scene/Lighting';
-import { minuteOf, setPictureMinute, skyAt } from '../scene/timeOfDay';
+import { minuteOf, skyAt } from '../scene/timeOfDay';
 import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
 import { LANDMARK_PARTS } from './landmarks';
@@ -28,6 +29,18 @@ function places(name: string): Vector3[] {
   return Array.from({ length: mesh(name).count }, (_, i) => {
     mesh(name).getMatrixAt(i, m);
     return new Vector3().setFromMatrixPosition(m);
+  });
+}
+
+/** Their highest points. */
+function tops(name: string): Vector3[] {
+  const m = new Matrix4();
+  const { geometry } = mesh(name);
+  geometry.computeBoundingBox();
+  const { y } = geometry.boundingBox!.max;
+  return Array.from({ length: mesh(name).count }, (_, i) => {
+    mesh(name).getMatrixAt(i, m);
+    return new Vector3(0, y, 0).applyMatrix4(m);
   });
 }
 
@@ -250,21 +263,36 @@ describe('what stands in the streets', () => {
     }
   });
 
-  it('the shot at the roundabout keeps clear of the ground, of every building and of what would stand right before the lens', () => {
-    for (let t = 0; t <= MOVE_S; t += 0.1) {
-      const { eye, target } = cinemaPose(t, false);
+  it.each((Object.keys(PRESETS) as PresetId[]).flatMap((id) => [false, true].map((upright) => [id, upright] as const)))('the shot at the roundabout, there and back from "%s" (upright %s), keeps clear of the ground, of every building and of what would stand right before the lens', (id, upright) => {
+    const { eye: begins, target: seen } = presetPose(id, upright);
+    const place = { eye: begins, ...directionOf(begins, seen), fov: 35, outside: STREET_VIEWS.includes(id as never) };
+    const { seconds, at: stepAt } = trip(place, place, upright, false);
+    /** Whole metres to the nearest building at that height, up to ten. */
+    const room = ([x, y, z]: Vec3): number => {
+      const round = (m: number): Vec3[] => Array.from({ length: 12 }, (_, i) => [x + m * Math.cos((i * Math.PI) / 6), y, z + m * Math.sin((i * Math.PI) / 6)]);
+      const wall = Array.from({ length: 10 }, (_, i) => i + 1).find((m) => round(m).some((p) => blocks.some((b) => within(p, b))));
+      return wall === undefined ? 10 : wall - 1;
+    };
+    const first = room(begins);
+    for (let t = 0; t <= seconds; t += 0.1) {
+      const { eye, target, streets, own } = stepAt(t);
       const [x, y, z] = eye;
       const at = `second ${t.toFixed(1)}`;
-      expect(y, at).toBeGreaterThan(groundAt(x, z) + GROUND_Y + 4);
-      // Low enough to go through a wall, or within ten metres of one.
-      const near = Array.from({ length: 8 }, (_, i): [number, number, number] => [x + 10 * Math.cos((i * Math.PI) / 4), y, z + 10 * Math.sin((i * Math.PI) / 4)]);
-      expect(blocks.some((b) => [eye, ...near].some((place) => within(place, b))), at).toBe(false);
+      // Where the visitor stood it was before.
+      if (!streets || own > 0.9) continue;
+      expect(y, at).toBeGreaterThan(groundAt(x, z) + GROUND_Y + (own > 0 ? 1.5 : 4));
+      // Low enough to go through a wall, or within ten metres of one: only somebody who stood nearer to one begins and ends there.
+      expect(blocks.some((b) => within(eye, b)), at).toBe(false);
+      expect(room(eye), at).toBeGreaterThanOrEqual(own > 0 ? first : 10);
       const [dx, dz] = [target[0] - x, target[2] - z].map((d) => d / Math.hypot(target[0] - x, target[2] - z)) as [number, number];
       for (const name of STANDING) {
-        for (const place of places(name)) {
+        for (const place of tops(name)) {
+          if (y > GROUND_Y + place.y + 2) continue;
           const ahead = (place.x - x) * dx + (place.z - z) * dz;
           const beside = Math.abs((place.x - x) * dz - (place.z - z) * dx);
-          expect(ahead > 0 && ahead < 8 && beside < ahead, `${at}: ${name} ${place.x.toFixed(1)} ${place.z.toFixed(1)}`).toBe(false);
+          const what = `${at}: ${name} ${place.x.toFixed(1)} ${place.z.toFixed(1)}`;
+          expect(ahead > 0 && ahead < 8 && beside < ahead, what).toBe(false);
+          expect(Math.hypot(ahead, beside), what).toBeGreaterThan(name.startsWith('la') ? 1 : 3);
         }
       }
     }
@@ -319,10 +347,6 @@ describe('the clock', () => {
       const sky = skyAt(minuteOf(time)!);
       expect([shader.uniforms['zenith']!.value, shader.uniforms['horizon']!.value], time).toEqual([sky.zenith, sky.horizon]);
     }
-    setPictureMinute(1080.5);
-    objects.update('17:50:00', 0);
-    setPictureMinute(null);
-    expect(shader.uniforms['horizon']!.value, 'the light of the picture, at the same time').toEqual(skyAt(1080.5).horizon);
   });
 
   it('lights the lamps at night', () => {

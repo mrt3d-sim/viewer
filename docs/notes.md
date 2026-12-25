@@ -156,19 +156,28 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 
 ## The shot at the roundabout: `?cinema=1`
 
-A short film-like shot, 24 s of camera and 2 s at rest, that plays when somebody asks for it: "Putar sinematik" / "Play cinematic shot" beside "Bundaran" in the
-Views menu, key C, or the link, which waits for the end of the loading screen (`src/cinema/`). The view "Bundaran" and the plain orbit are something else and stay.
+A short film-like shot, 24 s of camera and 2 s at rest, with a flight there from wherever the camera is and back again (5 to 7 s each). It plays when somebody asks for it:
+"Putar sinematik" / "Play cinematic shot" beside "Bundaran" in the Views menu, key C, or the link, which waits for the end of the loading screen and begins with the shot
+itself (`src/cinema/`). The view "Bundaran" and the plain orbit are something else and stay.
 
-- `shot.ts` has the whole path, `cinemaPose(seconds, upright)`, and the light, `cinemaMinute(seconds)`. It imports nothing, and there is no second copy: the film tool of
-  the demo videos plays this same shot. Change the path only with its tests: they keep it smooth, over the ground, ten metres from every building and without a
-  lamp post right before the lens. It is no full circle, because towards the south and the east there is little to see.
+- `shot.ts` has the path of the shot, `cinemaPose(seconds, upright)`. It imports nothing, and there is no second copy: the film tool of the demo videos plays this same
+  shot. Change the path only with its tests: they keep it smooth, over the ground, ten metres from every building and without a lamp post right before the lens. The bare
+  top of the column is never in the picture, because people miss the statue there, which is not modelled: the camera looks down at the water while it goes round, and rises
+  past the column, not behind it. It is no full circle, because towards the south and the east there is little to see.
+- `way.ts` is the flight: from a pavement over the car lanes, over the bus station (26 m), round the pond only when that is near, and there with the speed, the turn and the
+  lens that the shot has at that moment. The way back is the way from the last second of the shot, played backwards.
+- `trip.ts` puts them together. With the streets in the picture and nothing before it, it is one flight. From a room, a way down, a train or the open station a straight
+  flight would show the open model and then an empty sky: so the camera begins to move where it is (0.8 s, at most 1.5 m, clear of walls and people), and the picture melts
+  into the same move over that place. The other way round at the end. The floor of the moment stays until the melt (`Loan.streets` in `CameraRig.tsx`).
+- While the streets still load, the camera stays where it is and the lower bar says so.
 - The picture is 2.39:1 between black bars, 4:5 on a window held upright. The bars lie over the canvas, which keeps its size (decision 532). They are as high as their
-  words need, also in a low window: there the picture gets smaller, never another shape. The angle is that of the picture, so the lens of the canvas is wider and
-  shifted (`Cinema.tsx`). The lower bar has the disclaimer and the credit of the map.
-- It is a modal `<dialog>`: the browser makes the rest of the page inert, which the stylesheet also hides, and gives the focus back. The names of the buildings are left out.
-- Light: 17:42 to 18:06, in the picture only (`setPictureMinute` in `timeOfDay.ts`). The clock of the simulation goes on, and the trains with it.
-- `CameraHandle.lend` lends it the camera. However it ends (Esc, a click or tap, leaving the full screen, the last picture, less motion switched on), view, floor, light and
-  lens are as before.
+  words need, also in a low window: there the picture gets smaller, never another shape. They grow in from the edges of the window in 1.5 s, and at the end back to them.
+  The angle is that of the picture, so the lens of the canvas is wider and shifted, the more the nearer the shot (`Cinema.tsx`). The lower bar has the disclaimer and the
+  credit of the map.
+- It is a modal `<dialog>`: the browser makes the rest of the page inert and gives the focus back. The page and the names of the buildings fade with the bars.
+- Light: that of the clock on the page, before, during and after it.
+- `CameraHandle.lend` lends it the camera. However it ends (Esc, a click or tap, leaving the full screen, less motion switched on: with a fade of 0.3 s; or after the way
+  back), view, floor and lens are as before. Asked for in the middle of a flight, it goes back to where that flight was going.
 - With less motion it is off: the menu item is disabled, and key, link and a press on the item say why beside the toolbar. `?world=0`, `?capture=1` and `?focus=` leave
   the link without effect, and without streets it is not offered. With the link the guided tour does not open by itself.
 - Loaded when it is asked for: the first load has only the button. When it does not come, a note beside the toolbar says so and the page stays as it is.

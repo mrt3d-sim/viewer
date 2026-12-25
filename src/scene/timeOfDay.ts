@@ -140,14 +140,3 @@ export function minuteOf(simTime: string | null | undefined): number | null {
   const [h, m] = simTime.split(':').map(Number);
   return Number.isFinite(h) && Number.isFinite(m) ? h! * 60 + m! : null;
 }
-
-let pictureMinute: number | null = null;
-/** Gives the picture a light of its own (`src/cinema/`), whatever the clock says; null: the clock's again. */
-export function setPictureMinute(minute: number | null): void {
-  pictureMinute = minute;
-}
-
-/** The minute of the day whose light the scene has. */
-export function lightMinute(simTime: string | null | undefined): number | null {
-  return pictureMinute ?? minuteOf(simTime);
-}

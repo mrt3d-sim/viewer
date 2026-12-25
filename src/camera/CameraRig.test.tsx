@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cutawayActive, getShellView } from '../scene/cutaway';
+import { cutawayActive, getShellView, outdoorsActive } from '../scene/cutaway';
 import { getFloor, storedFloor, type Floor } from '../scene/floors';
 import { inRect, VOIDS, WELLS } from '../scene/layout';
 import { CameraRig, type CameraHandle, type CameraRequest } from './CameraRig';
@@ -106,7 +106,7 @@ describe('CameraRig lent', () => {
     ['floor-concourse', 0],
     // Beside the open panel.
     ['street-a', 160],
-  ] as const)('over the streets only the borrower moves it; then "%s" is back: view, floor, cut, lens and hand', (id, offsetX) => {
+  ] as const)('only the borrower moves it, over the streets when it says so; then "%s" is back: view, floor, cut, lens and hand', (id, offsetX) => {
     const onOrbit = vi.fn();
     const { frame, go, camera, commands } = mount(false, { width: 720, height: 900 }, true, 'overview', onOrbit, offsetX);
     const now = vi.spyOn(performance, 'now').mockReturnValue(0);
@@ -115,28 +115,75 @@ describe('CameraRig lent', () => {
     now.mockReturnValue(PRESET_MS);
     for (let i = 0; i < 60; i++) frame();
     commands.current!.run({ type: 'orbit', on: true });
-    const seen = () => [camera.position.toArray(), getFloor(), getShellView(), camera.fov, camera.view?.enabled ? camera.view.offsetX : 0, r3f.controls.enabled];
+    const seen = () => [camera.position.toArray(), getFloor(), getShellView(), outdoorsActive(), camera.fov, camera.view?.enabled ? camera.view.offsetX : 0, r3f.controls.enabled];
     const before = seen();
-    expect(before.slice(4)).toEqual([offsetX, true]);
+    expect(before.slice(5)).toEqual([offsetX, true]);
+    const drawn = before.slice(1, 4);
     const borrower = vi.fn((lens: PerspectiveCamera) => {
       lens.position.set(-450, 22, 3);
       lens.fov = 20;
       lens.setViewOffset(720, 900, 0, 40, 720, 900);
     });
-    const giveBack = commands.current!.lend(borrower);
+    const loan = commands.current!.lend(borrower)!;
+    expect(loan).toMatchObject({ home: { eye: PRESETS[id].eye }, outside: id === 'street-a' });
+    expect(seen(), 'nothing has moved').toEqual([...before.slice(0, 6), false]);
     expect(onOrbit).toHaveBeenLastCalledWith(false);
     now.mockReturnValue(PRESET_MS + 5000);
     frame();
     frame();
     expect(borrower).toHaveBeenCalledTimes(2);
     expect(borrower.mock.lastCall).toEqual([camera, { width: 720, height: 900 }]);
-    expect(seen()).toEqual([[-450, 22, 3], 'street', 'street', 20, 0, false]);
+    expect(seen(), 'the floor of the moment stays').toEqual([[-450, 22, 3], ...drawn, 20, 0, false]);
     expect(camera.view).toMatchObject({ enabled: true, offsetY: 40 });
-    giveBack();
+    loan.streets(true);
+    frame();
+    expect(seen().slice(1, 4)).toEqual(['street', 'street', true]);
+    loan.streets(false);
+    frame();
+    expect(seen().slice(1, 4)).toEqual(drawn);
+    const asked = borrower.mock.calls.length;
+    loan.end(300);
+    frame();
     frame();
     expect(seen()).toEqual(before);
-    expect(borrower).toHaveBeenCalledTimes(2);
+    expect(borrower).toHaveBeenCalledTimes(asked);
     now.mockRestore();
+  });
+
+  it('in the middle of a flight it stays where it is, and goes back to where that flight was going', () => {
+    const { frame, go, camera, commands } = mount(false, undefined, true);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    go('street-a');
+    frame();
+    now.mockReturnValue(PRESET_MS);
+    frame();
+    go('concourse');
+    frame();
+    now.mockReturnValue(PRESET_MS * 1.5);
+    frame();
+    const [eye, turn] = [camera.position.clone(), camera.quaternion.clone()];
+    const loan = commands.current!.lend(() => undefined)!;
+    expect([camera.position, camera.quaternion.angleTo(turn)]).toEqual([eye, 0]);
+    expect(loan).toMatchObject({ home: { eye: PRESETS.concourse.eye }, outside: false });
+    loan.streets(true);
+    frame();
+    loan.streets(false);
+    frame();
+    expect([getFloor(), getShellView(), outdoorsActive()]).toEqual(['concourse', 'solid', false]);
+    loan.end(0);
+    frame();
+    expect(camera.position).toEqual(at('concourse'));
+    now.mockRestore();
+  });
+
+  it('lent twice, as React does when it tries an effect: the second has it', () => {
+    const { frame, commands } = mount(false);
+    commands.current!.lend(() => undefined)!.end(300);
+    const borrower = vi.fn();
+    commands.current!.lend(borrower);
+    frame();
+    frame();
+    expect(borrower).toHaveBeenCalledTimes(2);
   });
 });
 

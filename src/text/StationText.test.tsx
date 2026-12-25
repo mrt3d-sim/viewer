@@ -110,7 +110,7 @@ describe('the 3D view in words', () => {
       mount(DAY, <StationText config={config} view="ent-a" {...props} />);
       return screen.getAllByRole('region').at(-1)!.textContent;
     };
-    expect(words({})).toMatch(/Jalan: trotoar .* bundaran dengan kolam air mancur\. Mobil dan bus yang melintas hanya hiasan, bukan data\. Sinematik bundaran, 24 detik: /);
+    expect(words({})).toMatch(/Jalan: trotoar .* bundaran dengan kolam air mancur\. Mobil dan bus yang melintas hanya hiasan, bukan data\. Sinematik bundaran: /);
     document.documentElement.dataset['motion'] = 'less';
     expect(words({}), 'then nobody drives').toMatch(/kolam air mancur\. Sinematik bundaran/);
     delete document.documentElement.dataset['motion'];

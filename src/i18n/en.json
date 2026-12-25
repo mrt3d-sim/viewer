@@ -301,7 +301,7 @@
   "camera.cinema.reduced": "The cinematic shot is off because of the reduce motion setting",
   "camera.cinema.missing": "The cinematic shot did not load. Check your internet connection.",
   "cinema.title": "Cinematic shot of the roundabout",
-  "cinema.about": "Cinematic shot of the roundabout, 24 seconds: the camera starts close to the fountain, goes round to its south side, then rises and looks north over the bus station. Late afternoon turns into evening, while the clock of the simulation goes on as usual.",
+  "cinema.about": "Cinematic shot of the roundabout: the camera flies from where it is now to the fountain, goes round it to its south side in 24 seconds, rises past the column in the middle of the pond and looks north along the road, then flies back to where it was. The time of day and the sky stay those of the clock on the page.",
   "cinema.wait": "Preparing the shot…",
   "cinema.full": "Full screen",
   "cinema.exit": "Exit (Esc)",
