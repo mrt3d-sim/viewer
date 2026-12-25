@@ -145,10 +145,10 @@ function Station({ files, start, look, onFail, onReady, ...loading }: StationPro
 const INTERIOR_BG = '#EEF0F2';
 
 /**
- * Clear colour by camera mode. shell.glb positions are quantized per mesh (~5 mm steps over the 324 m passages), so
- * shared corners can leave sub-pixel gaps. The cutaway void follows the UI theme (F6); light uses `--grid`, one step
- * darker than the page, so the white walls and glass of the cut-away station keep an edge against it. With a sim clock
- * the sky dome covers it (decision 138); the void shows before the first clock message.
+ * Clear colour by camera mode. Where the corner of one face of the shell lies on the edge of another, a single pixel of it
+ * can show. The cutaway void follows the UI theme (F6); light uses `--grid`, one step darker than the page, so the white
+ * walls and glass of the cut-away station keep an edge against it. With a sim clock the sky dome covers it (decision 138);
+ * the void shows before the first clock message.
  */
 const VOID = { light: TOKENS.light.grid, dark: TOKENS.dark.bg } as const;
 

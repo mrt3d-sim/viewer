@@ -429,7 +429,7 @@ export const VOIDS: readonly Rect[] = PLATFORM_FACILITY_IDS.map(facilityRect);
 const RAILING_OUT = 0.15;
 /** shell.yaml railings.height. */
 const RAILING_HEIGHT = 1.1;
-/** dist/shell.glb positions are quantized to about 5 mm. */
+/** dist/shell.glb positions are quantized to about 6 mm. */
 const QUANTIZED = 0.02;
 
 /**
