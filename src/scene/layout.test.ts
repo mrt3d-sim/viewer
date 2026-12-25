@@ -124,11 +124,14 @@ describe('layout', () => {
   it('has walls from the side of every opening over the platform stairs to the columns, and across the end under the head', () => {
     expect(STAIR_GROUPS.map(({ x, z }) => [...x, ...z].map((v) => +v.toFixed(3)))).toEqual([
       [-35.6, -17.975, -1.925, 1.925],
-      [-14.1, 3.525, -1.925, 1.925],
-      [10.275, 27.5, -1.925, 1.925],
+      [-14.196, 3.525, -1.925, 1.925],
+      [10.275, 27.8, -1.925, 1.925],
     ]);
     STAIR_GROUPS.forEach(({ z }, i) => expect(z[1] - VOIDS[i]!.z[1]).toBeCloseTo(0.125));
     expect(Math.min(...PLATFORM_COLUMNS.map((c) => Math.min(...c.z.map(Math.abs))))).toBeCloseTo(STAIR_GROUPS[0]!.z[1]);
+    // A round column touches the wall in one line only, in its middle.
+    for (const { x: [a, b] } of STAIR_GROUPS) for (const middle of PLATFORM_COLUMNS.map((c) => (c.x[0] + c.x[1]) / 2).filter((x) => x > a - 0.6 && x < b + 0.6))
+      expect(middle > a + 0.02 && middle < b - 0.02, `a slit beside the column at ${middle}`).toBe(true);
   });
 
   it('opens the concourse floor over the stairs and escalators whose heads are in line, and round the lift', () => {
