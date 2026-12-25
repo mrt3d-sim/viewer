@@ -94,7 +94,7 @@ describe('window.__viewer', () => {
     expect(Object.isFrozen(h)).toBe(true);
     expect(() => Object.assign(window, { __viewer: {} })).toThrow(TypeError);
     expect(Object.keys(h).sort()).toEqual(
-      ['assetsMode', 'camera', 'casts', 'doorLeaves', 'figures', 'look', 'pictureDpr', 'project', 'psdSlides', 'ready', 'screenGlass', 'simTime', 'startFrameLog', 'preset', 'stepPhase', 'stopFrameLog', 'streetShown', 'themeMix', 'trainX', 'viewOffset'].sort(),
+      ['assetsMode', 'camera', 'casts', 'doorLeaves', 'figures', 'look', 'pictureDpr', 'project', 'psdSlides', 'ready', 'screenGlass', 'simTime', 'startFrameLog', 'preset', 'stepPhase', 'stopFrameLog', 'streetShown', 'sun', 'themeMix', 'trainX', 'viewOffset'].sort(),
     );
   });
 

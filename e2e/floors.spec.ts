@@ -21,6 +21,7 @@ import {
   test,
   waitLandedOn,
   waitScene,
+  waitStartView,
   withOutages,
   type Target,
 } from './helpers';
@@ -99,6 +100,30 @@ test('people and things throw shadows on their own floor, and none through it', 
     await page.evaluate((id) => window.__viewer!.preset(id), view);
     await expect.poll(() => page.evaluate((place) => window.__viewer!.casts([...place]), at), { message: view }).toBe(true);
   }
+});
+
+test('the shadows are kept while nothing that throws one changes', async ({ page }) => {
+  // The escalators run.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  // While the camera walks up, the passengers' models change with the distance.
+  await waitStartView(page);
+  const drawnIn = (frames: number) =>
+    page.evaluate(async (n) => {
+      const { shadow } = window.__viewer!.sun();
+      // Worked out each time the shadows are drawn.
+      const own = shadow.updateMatrices;
+      let drawn = 0;
+      shadow.updateMatrices = (...light) => {
+        drawn++;
+        own.apply(shadow, light);
+      };
+      for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame);
+      shadow.updateMatrices = own;
+      return drawn;
+    }, frames);
+  // Once in a simulated minute the sun moves on.
+  await expect.poll(() => drawnIn(6), { message: 'nothing moves at Entrance A', timeout: 45_000 }).toBeLessThan(2);
 });
 
 test('the floor stays while the camera moves, and a click on it goes back to its view', async ({ page }) => {

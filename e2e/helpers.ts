@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Vector3, type DirectionalLight } from 'three';
 import { fovFor, isPortrait } from '../src/camera/fov';
 import { presetPose, PRESETS, START_VIEW, type CameraPose, type PresetId } from '../src/camera/presets';
 import type { StationFacilityId } from '../src/assets/facilityIds';
@@ -42,6 +42,7 @@ declare global {
       camera(): { eye: Vec3; dir: Vec3 };
       pictureDpr(): number;
       streetShown(): boolean;
+      sun(): DirectionalLight;
       casts(at: Vec3): boolean;
     };
   }
@@ -211,7 +212,7 @@ export async function nextFrames(page: Page, count: number): Promise<void> {
 /**
  * Lets a test skip WebGL draws. On CI's software renderer one Peron frame takes seconds and each DOM read waits
  * for it, while state, projections, picking and DOM do not depend on drawing. Leave drawing on while loading
- * if pixels are read later (the environment map is drawn once), and drawFrames before every pixel check.
+ * if pixels are read later (the environment map is drawn once, the shadows only when they change), and drawFrames before every pixel check.
  */
 export async function installDrawSwitch(page: Page, drawing = true): Promise<void> {
   await page.addInitScript((initial) => {
@@ -254,6 +255,8 @@ export async function drawFrames(page: Page, count = 1): Promise<void> {
           requestAnimationFrame(() => resolve());
         };
         state.drawing = true;
+        // They may have changed while nothing was drawn.
+        window.__viewer!.sun().shadow.needsUpdate = true;
         requestAnimationFrame(rendered);
       }),
     count,
