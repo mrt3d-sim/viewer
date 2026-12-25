@@ -8,9 +8,9 @@ import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { LABELS, type Label } from './labelPlaces';
-import { World } from './World';
+import { PIECES, World } from './World';
 
-vi.mock('../scene/warmUp', () => ({ nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
+vi.mock('../scene/warmUp', () => ({ COME_MS: 600, nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
 vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update: (_: string, seconds: number | null) => (asked.seconds = seconds), dispose() {} }) }));
 const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null }));
 vi.mock('./labelPlaces', async (original) => ({
@@ -35,21 +35,27 @@ afterEach(() => {
 });
 
 const ready = vi.fn();
-async function mountWorld(onShow: (on: boolean) => void = () => {}, bare = false): Promise<void> {
+const model = new Group();
+async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = false, covered = false, station = true } = {}): Promise<void> {
   ready.mockClear();
+  model.clear();
+  const addModel = (): void => void model.add(...STAND_INS.map((name) => Object.assign(new Group(), { name })));
+  if (station) addModel();
+  else come = addModel;
   root = await mountScene(
     <StoreProvider store={createStationStore()}>
-      {STAND_INS.map((name) => (
-        <group key={name} name={name} />
-      ))}
+      <primitive object={model} />
       <I18nProvider>
-        <World light bare={bare} onReady={ready} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
+        <World light bare={bare} covered={covered} onPiece={(done) => pieces.push(done)} onReady={ready} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
       </I18nProvider>
     </StoreProvider>,
     [0, 30, 30],
     [0, 0, 0],
   );
 }
+/** The station of a mount without it comes. */
+let come: () => void;
+const pieces: number[] = [];
 
 /** What is drawn in the next frame: the streets, and how many of the parts of the model that stand in for them. */
 function drawn(view: ShellView, outdoors: boolean): [streets: boolean, standIns: number] {
@@ -57,7 +63,7 @@ function drawn(view: ShellView, outdoors: boolean): [streets: boolean, standIns:
   setOutdoors(outdoors);
   root!.state.advance(0);
   const { scene } = root!.state;
-  return [scene.getObjectByName('world')?.visible ?? false, STAND_INS.filter((name) => scene.getObjectByName(name)!.visible).length];
+  return [scene.getObjectByName('world')?.visible ?? false, STAND_INS.filter((name) => scene.getObjectByName(name)?.visible).length];
 }
 
 it('one street at a time: the streets wherever people see the outdoors, the one of the model elsewhere and until they are there', async () => {
@@ -79,6 +85,24 @@ it('stands whole in the first picture when it was ready before the streets were 
   await vi.waitFor(() => expect(ready).toHaveBeenCalledTimes(1), { timeout: 5000, interval: 5 });
   expect(drawn('platform', false)).toEqual([false, STAND_INS.length]);
   expect(drawn('street', true)).toEqual([true, 0]);
+});
+
+it('stands whole in the first picture under the loading screen, also when the station comes after it', async () => {
+  await mountWorld(undefined, { covered: true, station: false });
+  await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000, interval: 5 });
+  come();
+  expect(drawn('street', true), 'not one picture with both').toEqual([true, 0]);
+  expect(drawn('platform', false), 'the warm-up goes through the floors').toEqual([false, STAND_INS.length]);
+  expect(drawn('street', true)).toEqual([true, 0]);
+});
+
+it('counts the pieces it makes for the bar of the loading screen, up to one', async () => {
+  pieces.length = 0;
+  await mountWorld();
+  await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
+  expect(pieces).toEqual([...pieces].sort((a, b) => a - b));
+  // Without the street objects, which are made elsewhere: src/world/streetObjects.test.ts has the whole count.
+  expect(pieces).toEqual([1, 2, 3, 4].map((n) => n / PIECES));
 });
 
 it('tells the water and the vehicles the seconds since the page was opened, after an hour too; with less motion none', async () => {
@@ -115,7 +139,7 @@ it('names the seven best known from the start; the others have a switch of their
 
 it('names nothing in the shot at the roundabout', async () => {
   const shown = vi.fn();
-  await mountWorld(shown, true);
+  await mountWorld(shown, { bare: true });
   await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
   asked.names = [];
   drawn('street', true);

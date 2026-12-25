@@ -153,7 +153,8 @@ function Signage({ signage }: { signage: Object3D }) {
   return <primitive object={signage} />;
 }
 
-export function StationModel({ assets }: { assets: StationAssets }) {
+/** `covered`: the loading screen lies over it. */
+export function StationModel({ assets, covered }: { assets: StationAssets; covered: boolean }) {
   const { props, anchors } = assets;
   return (
     <group name="station">
@@ -172,7 +173,7 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Lifts platform={props.lift} street={props['lift-street']} anchors={anchors} />
       <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
       <AmbientProps props={props} />
-      {assets.crowd ? <Crowd figures={assets.crowd} /> : null}
+      {assets.crowd ? <Crowd figures={assets.crowd} covered={covered} /> : null}
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (
           <Pickable key={id} target={{ kind: 'facility', id }}>

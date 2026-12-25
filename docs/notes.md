@@ -109,15 +109,18 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.
 - Data: `src/world/street.json`, 32 kB (13 kB gzip); source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
   those of the station: +x north, +z east.
-- `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes
-  are made one piece a frame, so that the opening flight does not stop for them, and fade in when their shaders are ready (reduced motion: they appear).
+- `World.tsx` and the data are one lazy chunk. Where the page opens on the street (`OPENS_OUTSIDE` in `App.tsx`) it is asked for together with the
+  station files, its shapes are the last tenth of the progress bar, and the loading screen stays until they stand whole: the first picture is the
+  finished one. It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
+  fade in over it. Where it opens inside or on "Semua", the chunk is asked for when the loading screen has gone, and nothing waits for it.
+- The shapes are made one piece a frame (`PIECES`), so that nothing stops for them, and shown when their shaders are ready.
   If the chunk does not come or a shape cannot be made, the page is as with `?world=0`, also without that view. The console says why, the page does not.
 - Shown whenever the outdoors is (`outdoorsActive()`): on the floor "Jalan", in the street views, and on the stairs and in the passages of the
   entrances, from where people look up at it. Never in the hall, on another floor or in the cutaway.
 - The street over the station (`thamrin.ts`) is made in code, not from the data, because it has heights. All its measures come from one table
   (`SECTIONS`: medians, kerbs and the width of the bus lanes along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
-  `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for the time before the
-  streets are there: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
+  `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for when the
+  streets do not come: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
   out from the houses, the lift between D and E with its ramp and bicycle rack, and the shelters, so nothing is to be changed when one of them moves.
 - The sun gets into the station only through the stairwells and lifts: a copy of the ground, half a metre lower, throws its shadow and is never drawn itself
@@ -336,8 +339,9 @@ first frame waits for 0.48 instead of 1.09 MB of models. Dev and preview send th
    hash are kept in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is
    deleted once the station is whole.
 2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws six views under the
-   loading screen, so that the first flight does not stop for them. Then the screen goes.
-3. After that, in this order: people from afar (some stand at the entrance), lightmaps (until then an even light stands
+   loading screen, so that the first flight does not stop for them. Then the screen goes; on the street it waits for the
+   streets too ("The streets round the station").
+3. After that, in this order: people from afar (some stand at the entrance; they fade in over 0.6 s), lightmaps (until then an even light stands
    in), furniture, people from close by. They download meanwhile, but decoding and warming them waits until the first view
    is drawn, or it would hold that up. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and
    `__viewer.ready` for everything.

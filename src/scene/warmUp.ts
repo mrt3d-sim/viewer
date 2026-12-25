@@ -1,6 +1,9 @@
 import { DataTexture, DoubleSide, FrontSide, Group, HalfFloatType, InstancedMesh, Mesh, MeshBasicMaterial, PlaneGeometry, WebGLRenderTarget, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { meshPart } from './meshPart';
 
+/** What comes after the first picture comes in softly. DESIGN `--dur-slow` is for the page; a street or people need longer (assumption, by eye). */
+export const COME_MS = 600;
+
 export const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 /** The scene is drawn into the effect composer's half-float buffers; a program for the screen would be another one. */
