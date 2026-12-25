@@ -383,14 +383,16 @@ export const PLATFORM_SIDES: readonly Rect[] = Object.values(PSD_Z).map((z) => f
 const STAIR_WALL_M = 0.125;
 /**
  * The stairs and escalators of the platform by group, each inside a wall from the floor to the ceiling, along both sides and across the
- * end under the head: only the front is open.
+ * end under the head: only the front is open. So far the sides go on past the foot: past the line where the column beside it touches them, or to the end of the handrails.
  */
-export const STAIR_GROUPS: readonly Rect[] = ([['ESC-P1', 'STR-P1'], ['ESC-P2', 'STR-P2'], ['STR-P3']] as const).map((ids) => {
+export const STAIR_GROUPS: readonly Rect[] = ([[['ESC-P1', 'STR-P1'], 0], [['ESC-P2', 'STR-P2'], 0.0958], [['STR-P3'], 0.3]] as const).map(([ids, past]) => {
   const units = ids.map(facilityRect);
-  const [foot, head] = FACILITY_LAYOUT[ids[0]].rotationDeg === 180 ? [0, STAIR_WALL_M] : [STAIR_WALL_M, 0];
+  const [south, north] = FACILITY_LAYOUT[ids[0]].rotationDeg === 180 ? [STAIR_WALL_M, past] : [past, STAIR_WALL_M];
   const across = Math.max(...units.flatMap(({ z }) => z.map(Math.abs))) + STAIR_WALL_M;
-  return rect(Math.min(...units.map(({ x }) => x[0])) - head, Math.max(...units.map(({ x }) => x[1])) + foot, -across, across);
+  return rect(Math.min(...units.map(({ x }) => x[0])) - south, Math.max(...units.map(({ x }) => x[1])) + north, -across, across);
 });
+/** The floor before their open fronts that people leave free. */
+export const STAIR_FRONTS: readonly Rect[] = STAIR_GROUPS.map(({ x: [south, north], z }, i) => ({ x: i < 2 ? [south - 4.5, south] : [north, north + 4.5], z }));
 /** What stands on the platform from its floor up, besides the columns: the walled stairs and the lift. */
 export const PLATFORM_FACILITIES: readonly Rect[] = [...STAIR_GROUPS, facilityRect('LFT-1')];
 const CONCOURSE_FACILITY_IDS = (Object.keys(FACILITY_LAYOUT) as FacilityId[]).filter(

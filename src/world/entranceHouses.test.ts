@@ -6,7 +6,7 @@ import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { CONCOURSE_Y, containsRect, ENTRANCE_PEOPLE, FACILITY_LAYOUT, facilityRect, grow, inRect, WELLS, type Rect } from '../scene/layout';
 import { busStation } from './busStation';
 import { BLOCK_B, DOORS_B, entranceHouses } from './entranceHouses';
-import { CROSSING, groundAt, MEDIAN_Y, PAVEMENT_Y, WALKS } from './thamrin';
+import { CROSSING, groundAt, HEDGES, MEDIAN_Y, PAVEMENT_Y, WALKS } from './thamrin';
 
 const FLOOR = 0.8;
 const { solid, glass, lamps } = entranceHouses();
@@ -110,6 +110,7 @@ describe('the houses of the entrances', () => {
     const { min, max } = new Box3().setFromPoints(points.filter(({ x, z }) => x < -171 && x > -215 && z < -15));
     expect([min.x > CROSSING.x + CROSSING.half, max.x < -177, min.z > WALKS[0] + 0.3, max.z < WALKS[0] + 1.2]).toEqual([true, true, true, true]);
     expect(ENTRANCE_PEOPLE.filter(({ position: [x, , z] }) => inRect({ x: [min.x, max.x], z: [min.z, max.z] }, x, z, -2 * FIGURE_RADIUS))).toEqual([]);
+    expect(HEDGES.some(({ side, x: [from, to] }) => side < 0 && from < min.x && to > max.x), 'before the hedge over its whole length').toBe(true);
     for (const [width, height] of [[1440, 900], [390, 844]] as const) {
       const { eye, target } = presetPose(START_VIEW, height > width);
       const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 100);
