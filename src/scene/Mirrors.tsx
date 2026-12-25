@@ -2,13 +2,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { CubeCamera, HalfFloatType, WebGLCubeRenderTarget, type Material, type MeshStandardMaterial, type Object3D } from 'three';
 import { cutawayActive, drawnOn, drawUnderStreet } from './cutaway';
-import { PARTITION } from './layout';
+import { PARTITIONS } from './layout';
 
 /**
- * In the middle of the partition (layout PARTITION), at eye height: with the partition hidden the camera sees both
+ * In the middle of the first partition (layout PARTITIONS), at eye height: with the partitions hidden the camera sees both
  * platform halves.
  */
-const EYE: [number, number, number] = [(PARTITION.x[0] + PARTITION.x[1]) / 2, 1.6, 0];
+const EYE: [number, number, number] = [PARTITIONS[0] ? (PARTITIONS[0].x[0] + PARTITIONS[0].x[1]) / 2 : 0, 1.6, 0];
 const SIZE_PX = 256;
 /** Moving or transient parts a frozen capture must not keep; the crowd figures stand still, so they stay. */
 const DYNAMIC = ['trains', 'outage-markers'];

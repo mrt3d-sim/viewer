@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { lerpPose, MAX_DISTANCE, MIN_DISTANCE } from './driver';
 import { FACILITY_IDS } from '../assets/facilityIds';
 import { ENTRANCE_VIEWS, INSIDE_VIEWS, MAIN_VIEWS } from '../hud/views';
-import { CONCOURSE_Y, FACILITY_BOXES, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITION, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PLATFORM_ENDS, PLATFORM_SIDES, STREET_Y, TRACK_Z } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITIONS, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PLATFORM_ENDS, PLATFORM_SIDES, STREET_Y, TRACK_Z } from '../scene/layout';
 import { roomOf, streetAt } from './flight';
 import { frameFacility, framePose, PAN_STEP, panPose, ROTATE_STEP, rotatePose, turnPose, zoomPose } from './nudge';
 import { presetPose, type CameraPose, type PresetId } from './presets';
@@ -71,7 +71,7 @@ describe('a turn by the toolbar or the keys', () => {
   const INDOORS: PresetId[] = [...[...MAIN_VIEWS, ...ENTRANCE_VIEWS, ...INSIDE_VIEWS].map((v) => v.id).filter((id) => id !== 'overview'), 'incident', 'arrival-1', 'arrival-2', 'train-1', 'train-2'];
   const cases = INDOORS.flatMap((id) => [false, true].map((portrait) => [id, portrait] as const));
 
-  const ON_PLATFORM = [...PLATFORM_FACILITIES, PARTITION, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS, ...PLATFORM_SIDES];
+  const ON_PLATFORM = [...PLATFORM_FACILITIES, ...PARTITIONS, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS, ...PLATFORM_SIDES];
 
   it.each(cases)('from "%s" (portrait %s) stops before a wall, a column, a screen door, a stair and the side of the train, on both sides', (id, portrait) => {
     for (const dir of [1, -1]) {

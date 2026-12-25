@@ -87,8 +87,7 @@ export function psdBayCentres(): number[] {
   return Array.from({ length: PSD_BAYS }, (_, i) => first + i * PSD_PITCH);
 }
 
-/** Gate cabinets per group (assumption, placements.json: 0.3 m cabinet + 0.6 m lane). */
-export const GATE_CABINETS = 5;
+/** placements.json ticket-gate: 0.3 m cabinet + 0.6 m lane; assumption. */
 export const GATE_PITCH = 0.9;
 
 export type GateId = 'GATE-1' | 'GATE-2';
@@ -100,24 +99,24 @@ export interface Pose {
 }
 
 /**
- * placements.json ticket-gate rows: the first cabinet of each group, the ticket office between them. Passengers walk
- * +X through GATE-1 (yaw 0) and −X through GATE-2 (yaw 180). Assumption.
+ * placements.json ticket-gate rows, west and east of the ticket office: the first cabinet and how many, one more than there
+ * are lanes. Passengers walk +X through GATE-1 (yaw 0) and −X through GATE-2 (yaw 180). Assumption, pending the owner's count.
  */
-const GATE_FIRST: Record<GateId, { z: readonly [number, number]; yaw: number }> = {
-  'GATE-1': { z: [-6.71, 3.15], yaw: 0 },
-  'GATE-2': { z: [-6.75, 3.11], yaw: Math.PI },
+const GATE_ROWS: Record<GateId, { rows: readonly { z: number; cabinets: number }[]; yaw: number }> = {
+  'GATE-1': { rows: [{ z: -6.71, cabinets: 5 }, { z: 3.15, cabinets: 5 }], yaw: 0 },
+  'GATE-2': { rows: [{ z: -6.75, cabinets: 5 }, { z: 3.11, cabinets: 5 }], yaw: Math.PI },
 };
 
 export function gateCabinets(gate: GateId): { position: Vector3; yaw: number }[] {
   const [x] = FACILITY_LAYOUT[gate].position;
-  const { z, yaw } = GATE_FIRST[gate];
-  return z.flatMap((first) =>
-    Array.from({ length: GATE_CABINETS }, (_, i) => ({ position: new Vector3(x, CONCOURSE_Y, first + i * GATE_PITCH), yaw })),
+  const { rows, yaw } = GATE_ROWS[gate];
+  return rows.flatMap(({ z, cabinets }) =>
+    Array.from({ length: cabinets }, (_, i) => ({ position: new Vector3(x, CONCOURSE_Y, z + i * GATE_PITCH), yaw })),
   );
 }
 
-/** placements.json ticket-gate-wide: one per gate line at the +Z end; assumption. */
-export const WIDE_GATES: Record<GateId, Pose> = {
+/** placements.json ticket-gate-wide: one per gate line at the +Z end, or none; assumption. */
+export const WIDE_GATES: Partial<Record<GateId, Pose>> = {
   'GATE-1': { position: [-34.8, CONCOURSE_Y, 8.25], yaw: 0 },
   'GATE-2': { position: [27.2, CONCOURSE_Y, 8.25], yaw: Math.PI },
 };
@@ -256,18 +255,17 @@ const row = (x: number, y: number, z: number, yawDeg: number, count: number, dx:
 /** A platform-bench row on both partition faces: +Z face yaw 0, −Z face yaw 180. */
 const benches = (x: number, count: number): Pose[] => [...row(x, 0, 0.56, 0, count, 3), ...row(x, 0, -0.56, 180, count, 3)];
 
+/** Along X from the lift of the platform to its door: −1 when its anchor turns the door +Z to −X (−90). */
+const LIFT_DOOR_SIDE = Math.sin(FACILITY_LAYOUT['LFT-1'].rotationDeg * DEG);
 /**
- * Wheelchair users (assumption, layout v2 phase 1): two beside LFT-1's door (anchor −90 turns the door +Z to −X),
- * one at each street-lift door (LFT-3 door +Z, LFT-2 door +X) and one on the unpaid side of each
- * wide gate, each facing the door or gate.
+ * Wheelchair users (assumption, layout v2 phase 1): two beside LFT-1's door, one at each street-lift door (LFT-3 door +Z,
+ * LFT-2 door +X) and one on the unpaid side of each wide gate, each facing the door or gate.
  */
 export const WHEELCHAIRS: readonly Pose[] = [
-  at(4.84, PLATFORM_Y, 0.9, 90),
-  at(4.84, PLATFORM_Y, -0.9, 90),
+  ...[0.9, -0.9].map((z) => at(FACILITY_LAYOUT['LFT-1'].position[0] + LIFT_DOOR_SIDE * 2.06, PLATFORM_Y, z, LIFT_DOOR_SIDE * -90)),
   at(30.4, CONCOURSE_Y, -31.4, 180),
   at(-36.2, CONCOURSE_Y, 21.6, -90),
-  at(-37, CONCOURSE_Y, 8.25, 90),
-  at(29.4, CONCOURSE_Y, 8.25, -90),
+  ...Object.values(WIDE_GATES).map(({ position: [x, y, z], yaw }) => at(x - Math.cos(yaw) * 2.2, y, z, Math.cos(yaw) * 90)),
 ];
 
 /** shell.yaml entrance_style: pavement 0.45 m under the street datum, two treads of 0.35 m up to the threshold at x −168.8. */
@@ -364,17 +362,20 @@ export function facilityRect(id: FacilityId): Rect {
   return footprint(centre[0], centre[2], [size[0], size[2]]);
 }
 
-/** The wall in the middle of the platform (assets README "Partition"): 0.3 m thick, 0.05 m spare. */
-export const PARTITION = rect(-52.5, -38.2, -0.2, 0.2);
+/** The walls in the middle of the platform (assets README "Partition"): 0.3 m thick, 0.05 m spare. */
+export const PARTITIONS: readonly Rect[] = [rect(-52.5, -38.2, -0.2, 0.2)];
 
 const GATE_X = [FACILITY_LAYOUT['GATE-1'].position[0], FACILITY_LAYOUT['GATE-2'].position[0]] as const;
-/** shell.yaml columns.pairs_between_gates; `assumption`, pending the owner's count. */
+/** shell.yaml columns.pairs_between_gates and pairs_beyond_gates; `assumption`, pending the owner's count. */
 const PAIRS_BETWEEN_GATES = 5;
+const PAIRS_BEYOND_GATES = 1;
 const COLUMN_PITCH = (GATE_X[1] - GATE_X[0]) / (PAIRS_BETWEEN_GATES + 1);
 const COLUMN_X = Array.from({ length: 41 }, (_, i) => GATE_X[0] + (i - 20) * COLUMN_PITCH);
 const inPairs = (xs: number[]): Rect[] => xs.flatMap((x) => [-2.5, 2.5].map((z) => footprint(x, z, [1.15, 1.15])));
-/** shell.yaml columns: one pair in the hall beyond each gate line and none in it, where its ticket office stands; on the platform up to 2 m before its end walls. */
-export const HALL_COLUMNS = inPairs(COLUMN_X.filter((x) => GATE_X.every((gate) => Math.abs(x - gate) > 1) && x > GATE_X[0] - 1.5 * COLUMN_PITCH && x < GATE_X[1] + 1.5 * COLUMN_PITCH));
+/** From the first to the last pair of the hall, half a pitch more. */
+const HALL_REACH = (PAIRS_BEYOND_GATES + 0.5) * COLUMN_PITCH;
+/** shell.yaml columns: none in a gate line, where its ticket office stands; on the platform up to 2 m before its end walls. */
+export const HALL_COLUMNS = inPairs(COLUMN_X.filter((x) => GATE_X.every((gate) => Math.abs(x - gate) > 1) && x > GATE_X[0] - HALL_REACH && x < GATE_X[1] + HALL_REACH));
 export const PLATFORM_COLUMNS = inPairs(COLUMN_X.filter((x) => Math.abs(x) < PLATFORM_LENGTH / 2 - 2));
 
 /** shell.py platform_walls: a wall across each end of the platform, and its sides from end to end: screen doors and, beyond the last ones, solid pieces. */
@@ -418,7 +419,7 @@ const EXIT_CLEAR_RECTS: Rect[] = (Object.keys(FACILITY_LAYOUT) as FacilityId[])
 export const PLATFORM_OBSTACLES: readonly Rect[] = [
   // shell.yaml facilities: ESC-P, STR-P and LFT-1 footprints plus 0.4 m approach.
   ...PLATFORM_FACILITIES.map((r) => grow(r, 0.4)),
-  PARTITION,
+  ...PARTITIONS,
   ...PLATFORM_COLUMNS,
   ...PLATFORM_ENDS,
   ...PLATFORM_SIDES,
@@ -440,12 +441,11 @@ export const WELLS: readonly Rect[] = [
  * shell.py voids: the openings in the concourse floor. A stair and the escalator beside it share one: it ends at their
  * heads and begins where the platform's ceiling would leave too little headroom on the stair, 1.8 m behind its foot.
  */
-export const VOIDS: readonly Rect[] = [
-  rect(-33.4, -18.1, -1.8, 1.8),
-  rect(-11.9, 3.4, -1.8, 1.8),
-  rect(10.4, 25.7, -1.8, 1.8),
-  facilityRect('LFT-1'),
-];
+const openingOver = (stair: 'STR-P1' | 'STR-P2' | 'STR-P3'): Rect => {
+  const [x0, x1] = facilityRect(stair).x;
+  return FACILITY_LAYOUT[stair].rotationDeg === 180 ? rect(x0, x1 - 1.8, -1.8, 1.8) : rect(x0 + 1.8, x1, -1.8, 1.8);
+};
+export const VOIDS: readonly Rect[] = [openingOver('STR-P1'), openingOver('STR-P2'), openingOver('STR-P3'), facilityRect('LFT-1')];
 
 /** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a floor opening. */
 const RAILING_OUT = 0.15;

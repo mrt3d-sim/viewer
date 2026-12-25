@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITION, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITIONS, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { easeInOutCubic, flightPath, FLY_IN_MS, PRESET_MS, roomOf, shaftOf, streetAt } from './flight';
 import { approach, FLY_IN_START, presetPose, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
@@ -196,7 +196,7 @@ describe('flightPath', () => {
   });
 
   it.each(pairs)('%s passes through no column, stair, lift, partition, end wall or office', (_, from, to) => {
-    const solid = (y: number) => (y < CONCOURSE_Y ? [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, PARTITION, ...PLATFORM_ENDS] : [...HALL_COLUMNS, ...HALL_ROOMS]);
+    const solid = (y: number) => (y < CONCOURSE_Y ? [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, ...PARTITIONS, ...PLATFORM_ENDS] : [...HALL_COLUMNS, ...HALL_ROOMS]);
     const through = sample(from, to).filter(({ eye: [x, y, z] }) => roomOf({ x, y, z }) && solid(y).some((r) => inRect(r, x, z, -0.15)));
     expect(through.map(({ eye }) => eye.map((v) => +v.toFixed(1)).join(' '))).toEqual([]);
   });

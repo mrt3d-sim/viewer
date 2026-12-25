@@ -22,7 +22,7 @@ export function closeGateParts(root: Object3D): void {
 }
 
 /**
- * 10 ticket-gate cabinets and one ticket-gate-wide per GATE-n (GATE-1 yaw 0, GATE-2 yaw 180; placements.json), flaps
+ * The ticket-gate cabinets and the ticket-gate-wide of each GATE-n (GATE-1 yaw 0, GATE-2 yaw 180; placements.json), flaps
  * and leaves closed. They stay closed: the crowd is static, so no figure passes. Each GATE-n is merged: as 102 parts they
  * were over 40 % of the draw calls of the start view, and three draws glass twice.
  */
@@ -37,14 +37,17 @@ export function Gates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) 
           closeGateParts(c);
           return c;
         });
-        const w = wide.clone(true);
-        w.position.set(...WIDE_GATES[gate].position);
-        w.rotation.y = WIDE_GATES[gate].yaw;
-        closeGateParts(w);
-        // The outer flap facing world +Z (the array end) closes no lane: local +Z (flap-a) unless turned by 180°.
-        const end = w.getObjectByName(Math.cos(WIDE_GATES[gate].yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b');
-        if (end) end.visible = false;
-        const meshes = mergeParts([...cabinets, w]);
+        const wides = [WIDE_GATES[gate] ?? []].flat().map(({ position, yaw }) => {
+          const w = wide.clone(true);
+          w.position.set(...position);
+          w.rotation.y = yaw;
+          closeGateParts(w);
+          // The outer flap facing world +Z (the array end) closes no lane: local +Z (flap-a) unless turned by 180°.
+          const end = w.getObjectByName(Math.cos(yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b');
+          if (end) end.visible = false;
+          return w;
+        });
+        const meshes = mergeParts([...cabinets, ...wides]);
         const group = new Group();
         group.name = gate;
         group.add(...meshes);

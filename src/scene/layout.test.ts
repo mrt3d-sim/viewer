@@ -14,7 +14,7 @@ import {
   FACILITY_LAYOUT,
   HALL_COLUMNS,
   HALL_ROOMS,
-  PARTITION,
+  PARTITIONS,
   PASSAGES,
   PLATFORM_COLUMNS,
   PLATFORM_EDGE,
@@ -173,7 +173,7 @@ describe('layout', () => {
 
   it('places the v2 ambient props from placements.json', () => {
     // Five benches on each side of the partition, every 3.0 m from its south end.
-    expect(PARTITION).toEqual({ x: [-52.5, -38.2], z: [-0.2, 0.2] });
+    expect(PARTITIONS).toEqual([{ x: [-52.5, -38.2], z: [-0.2, 0.2] }]);
     expect(AMBIENT_PROPS['platform-bench'].map(({ position: [x, , z] }) => [+x.toFixed(2), Math.abs(z)]).sort(([a], [b]) => a! - b!)).toEqual(
       [-51.35, -48.35, -45.35, -42.35, -39.35].flatMap((x) => [[x, 0.56], [x, 0.56]]),
     );
