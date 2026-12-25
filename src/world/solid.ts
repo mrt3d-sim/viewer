@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
 
 export type P3 = readonly [number, number, number];
 
@@ -71,6 +71,13 @@ export class Solid {
       this.quad(from, [from[0], low, from[2]], [to[0], low, to[2]], to, color);
     });
     return this;
+  }
+
+  /** The dark patch on the road under something so long and wide (halves), softer to its edge: what moves throws no shadow, and seems to float without it. */
+  shade(long: number, wide: number): this {
+    const patch = new PlaneGeometry(2 * long, 2 * wide).rotateX(-Math.PI / 2).translate(0, 0.02, 0);
+    const { uv } = patch.attributes;
+    return this.add(patch, Array.from({ length: uv!.count }, (_, i) => [uv!.getX(i), uv!.getY(i), 0]).flat(), SHINE.shade);
   }
 
   /** The parts of another one, turned and moved; its front, +x, comes to look `degrees` from +x towards +z. */

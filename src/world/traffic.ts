@@ -1,4 +1,4 @@
-import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, PlaneGeometry, Vector3, type MeshStandardMaterial } from 'three';
+import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Vector3, type MeshStandardMaterial } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { ARCHES } from './busStation';
 import { ISLAND } from './fountain';
@@ -23,13 +23,6 @@ function wheels(s: Solid, at: readonly number[], radius: number, wide: number): 
     }
   }
   return s;
-}
-
-/** The dark patch on the road under a vehicle, softer to its edge: they throw no shadow, and seem to float without it. */
-function shade(s: Solid, long: number, wide: number): Solid {
-  const patch = new PlaneGeometry(2 * long + 0.9, 2 * wide + 1).rotateX(-Math.PI / 2).translate(0, 0.02, 0);
-  const { uv } = patch.attributes;
-  return s.add(patch, Array.from({ length: uv!.count }, (_, i) => [uv!.getX(i), uv!.getY(i), 0]).flat(), SHINE.shade);
 }
 
 /** Of a family van of no maker, from its nose to its tail: how far along, its lower edge, the sill of its windows, its top, and half its width there and at the doors. */
@@ -86,14 +79,14 @@ function hull(s: Solid): Solid {
 /** Its body takes the tint; the front looks to +x. */
 export function car(): Solid {
   const { long, wide } = CAR;
-  const s = shade(new Solid(), long, wide).box([-long + 0.25, 0.1, -wide + 0.14], [long - 0.25, 0.36, wide - 0.14], TYRE);
+  const s = new Solid().shade(long + 0.45, wide + 0.5).box([-long + 0.25, 0.1, -wide + 0.14], [long - 0.25, 0.36, wide - 0.14], TYRE);
   return wheels(hull(s), [-1.3, 1.35], 0.32, wide + 0.015);
 }
 
 /** A plain city bus: grey, with a band of windows and no name. */
 export function bus(): Solid {
   const { long, wide } = BUS;
-  const s = shade(new Solid(), long, wide)
+  const s = new Solid().shade(long + 0.45, wide + 0.5)
     .box([-long, 0.32, -wide], [long, 1.35, wide], PAINT)
     .box([-long + 0.03, 1.35, -wide + 0.03], [long - 0.03, 2.55, wide - 0.03], GLASS)
     .box([-long, 2.55, -wide], [long, 3, wide], PAINT)
@@ -107,68 +100,70 @@ export function bus(): Solid {
   return wheels(s, [-3.2, 3.5], 0.48, wide + 0.02);
 }
 
-/** x, then z in the middle of the bus lane, of the lane beside it and of the next one. From north to south; between the two halves lies the ring round the pond. The roads are the map's and the model's. */
-type Row = readonly [x: number, bus: number, inner: number, outer: number];
+/** Across one half of the road: the middle of the bus lane, of the lane beside it and of the next one, then the two edges of what people have when the road is closed to cars. */
+export type Across = readonly [bus: number, inner: number, outer: number, from: number, to: number];
+/** z at an x, from north to south; between the two halves lies the ring round the pond. The roads are the map's and the model's. */
+type Row = readonly [x: number, ...Across];
 const EAST: readonly [readonly Row[], readonly Row[]] = [
   [
-    [300, 16.7, 20, 23.1],
-    [200, 12.1, 15.4, 18.4],
-    [100, 6.2, 9.6, 12.3],
-    [60, 2.95, 7.3, 10.6],
-    [-20, 2.95, 7.3, 10.6],
-    [-100, 2.95, 7.3, 10.6],
-    [-122, 4.05, 8.2, 11.1],
-    [-200, 4.05, 8.2, 11.1],
-    [-275, 4.05, 8.2, 11.1],
-    [-290, 4.2, 9.4, 12.4],
-    [-300, 4.7, 10.7, 14.2],
-    [-310, 7.5, 14.9, 18.7],
-    [-320, 13.5, 21.4, 25.4],
-    [-330, 20.2, 28.2, 32.2],
+    [300, 16.7, 20, 23.1, 19.4, 28],
+    [200, 12.1, 15.4, 18.4, 14.8, 21.5],
+    [100, 6.2, 9.6, 12.3, 8.7, 14.8],
+    [60, 2.95, 7.3, 10.6, 5.7, 15.4],
+    [-20, 2.95, 7.3, 10.6, 5.7, 15.4],
+    [-100, 2.95, 7.3, 10.6, 5.8, 15.4],
+    [-122, 4.05, 8.2, 11.1, 6.6, 15.4],
+    [-200, 4.05, 8.2, 11.1, 6.6, 15.4],
+    [-275, 4.05, 8.2, 11.1, 6.6, 15.4],
+    [-290, 4.2, 9.4, 12.4, 7.3, 15.8],
+    [-300, 4.7, 10.7, 14.2, 9.5, 17.8],
+    [-310, 7.5, 14.9, 18.7, 13.8, 22.4],
+    [-320, 13.5, 21.4, 25.4, 20.2, 29],
+    [-330, 20.2, 28.2, 32.2, 25.4, 34.4],
   ],
   [
-    [-455, 9.6, 17.4, 21.2],
-    [-470, 5.7, 10.8, 14.6],
-    [-500, 5.3, 9.1, 13.2],
-    [-600, 5.5, 9.4, 13.7],
+    [-455, 9.6, 17.4, 21.2, 12.4, 22],
+    [-470, 5.7, 10.8, 14.6, 8, 18.2],
+    [-500, 5.3, 9.1, 13.2, 7.4, 18.4],
+    [-600, 5.5, 9.4, 13.7, 7.6, 18.8],
   ],
 ];
 const WEST: typeof EAST = [
   [
-    [300, -0.5, -4.4, -7.6],
-    [200, -3.9, -6.9, -9.6],
-    [100, -5.5, -9.1, -11.3],
-    [60, -3.75, -8.1, -11.4],
-    [-20, -3.75, -8.1, -11.4],
-    [-100, -3.75, -8.1, -11.4],
-    [-122, -4.85, -9, -11.9],
-    [-200, -4.85, -9, -11.9],
-    [-275, -4.85, -9, -11.9],
-    [-290, -4.85, -8.8, -11.3],
-    [-300, -5.3, -8.9, -11.6],
-    [-310, -7.4, -11.6, -14.8],
-    [-320, -11.9, -17.4, -21.3],
-    [-330, -19.2, -26, -30.3],
+    [300, -0.5, -4.4, -7.6, -3.2, -12],
+    [200, -3.9, -6.9, -9.6, -6.6, -13],
+    [100, -5.5, -9.1, -11.3, -8.1, -14.2],
+    [60, -3.75, -8.1, -11.4, -6.5, -16.2],
+    [-20, -3.75, -8.1, -11.4, -6.5, -16.2],
+    [-100, -3.75, -8.1, -11.4, -6.6, -16.2],
+    [-122, -4.85, -9, -11.9, -7.5, -16.2],
+    [-200, -4.85, -9, -11.9, -7.5, -16.2],
+    [-275, -4.85, -9, -11.9, -7.5, -16.2],
+    [-290, -4.85, -8.8, -11.3, -7.6, -15],
+    [-300, -5.3, -8.9, -11.6, -7.6, -15.6],
+    [-310, -7.4, -11.6, -14.8, -9.9, -19.4],
+    [-320, -11.9, -17.4, -21.3, -14.8, -25.4],
+    [-330, -19.2, -26, -30.3, -22.4, -33.6],
   ],
   [
-    [-455, -8.1, -16.6, -20.4],
-    [-462, -4.4, -12.3, -16.1],
-    [-470, -2.9, -8.9, -12.8],
-    [-500, -2.2, -6.1, -10.2],
-    [-600, -1.4, -5.2, -9.2],
+    [-455, -8.1, -16.6, -20.4, -14.5, -24.6],
+    [-462, -4.4, -12.3, -16.1, -10, -19.8],
+    [-470, -2.9, -8.9, -12.8, -7.4, -16.8],
+    [-500, -2.2, -6.1, -10.2, -4.6, -15.6],
+    [-600, -1.4, -5.2, -9.2, -3.6, -13.8],
   ],
 ];
-/** The same three round the pond: metres from the middle of its island. */
-const RING = [54.8, 58.8, 62.4] as const;
+/** The same round the pond, east and west: metres from the middle of its island. */
+const RING = { 1: [54.8, 57.9, 61.2, 56.6, 63.3], [-1]: [54.8, 57.9, 61.2, 56.6, 65] } as const satisfies Record<-1 | 1, Across>;
 const RING_DEGREES = [55, 73, 91, 109, 127] as const;
 
-/** On the left: southwards in the east, northwards in the west, each half round the pond. */
-function lane(side: -1 | 1, k: 0 | 1 | 2): CatmullRomCurve3 {
+/** On the left: southwards in the east, northwards in the west, each half round the pond. `at`: where across the road. */
+export function lane(side: -1 | 1, at: (across: Across) => number): CatmullRomCurve3 {
   const [north, south] = side < 0 ? WEST : EAST;
-  const point = (row: Row): Vector3 => new Vector3(row[0], 0, row[k + 1]);
+  const point = ([x, ...across]: Row): Vector3 => new Vector3(x, 0, at(across));
   const ring = RING_DEGREES.map((degrees) => {
     const a = side * MathUtils.degToRad(degrees);
-    return new Vector3(ISLAND.x + Math.cos(a) * RING[k], 0, ISLAND.z + Math.sin(a) * RING[k]);
+    return new Vector3(ISLAND.x + Math.cos(a) * at(RING[side]), 0, ISLAND.z + Math.sin(a) * at(RING[side]));
   });
   const line = [...north.map(point), ...ring, ...south.map(point)];
   const curve = new CatmullRomCurve3(side < 0 ? line.reverse() : line);
@@ -253,9 +248,9 @@ export function traffic(material: MeshStandardMaterial): Traffic {
   const flows = ([-1, 1] as const).flatMap((side, i) => {
     const [from, to] = side < 0 ? ARCHES[2] : ARCHES[0];
     return [
-      flow(meshes[1], (i * BUSES) / 2, BUSES / 2, lane(side, 0), 9, (from + to) / 2),
-      flow(meshes[0], (i * CARS) / 2, CARS / 4, lane(side, 1), 11.5),
-      flow(meshes[0], (i * CARS) / 2 + CARS / 4, CARS / 4, lane(side, 2), 10),
+      flow(meshes[1], (i * BUSES) / 2, BUSES / 2, lane(side, ([bus]) => bus), 9, (from + to) / 2),
+      flow(meshes[0], (i * CARS) / 2, CARS / 4, lane(side, ([, inner]) => inner), 11.5),
+      flow(meshes[0], (i * CARS) / 2 + CARS / 4, CARS / 4, lane(side, ([, , outer]) => outer), 10),
     ];
   });
   const [at, along, place] = [new Vector3(), new Vector3(), new Matrix4()];
