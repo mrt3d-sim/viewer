@@ -109,6 +109,8 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   // The escalator, and its sign when it is out of service, away from the edge.
   'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22.6] },
   'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 22.4] },
+  // The door of the lift whole, between the toolbar and the floor switch: from the place of the wide view the switch covers it.
+  lift: { eye: [2.2, 1.95, -4.1], target: [3.76, 1.48, -2.02] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.
   'ent-b': { eye: [42, 10.2, -19], target: [37.7, 10.3, -21.9] },
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },

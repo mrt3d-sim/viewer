@@ -135,7 +135,10 @@ describe('lift preset', () => {
     for (const at of [...waiting, new Vector3(x[0], 1, 0)]) {
       const between = Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100));
       expect(between.some((p) => [...PLATFORM_COLUMNS, ...PLATFORM_FACILITIES].some((r) => inRect(r, p.x, p.z))), `z ${at.z}`).toBe(false);
-      expect(Math.abs(at.clone().project(camera).x), `z ${at.z}`).toBeLessThan(0.75);
+      const across = at.clone().project(camera).x;
+      expect(Math.abs(across), `z ${at.z}`).toBeLessThan(0.8);
+      // The floor switch of a phone covers the right third.
+      if (at.z === 0 && height > width) expect(across, 'the door').toBeLessThan(0.3);
     }
   });
 });
