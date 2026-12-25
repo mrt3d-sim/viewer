@@ -99,40 +99,41 @@ test('when the streets do not load, the page is as without them', async ({ page 
   await expect(roundabout(page), 'no view of what is not there').toHaveCount(0);
 });
 
-test.describe('the Views menu, two rows longer with the streets', () => {
-  test.use({ viewport: { width: 1280, height: 720 } });
-
-  test('its top stays where it is without them, clear of the header', async ({ page }) => {
-    const top = async (query: Record<string, string>): Promise<number> => {
-      await open(page, query);
-      await page.keyboard.press('v');
-      const menu = page.locator('.views-menu');
-      await expect(menu).toBeInViewport({ ratio: 1 });
-      return (await menu.boundingBox())!.y;
-    };
-    const without = await top({ world: '0' });
-    expect(without).toBeGreaterThan((await page.locator('.header').boundingBox())!.height);
-    expect(Math.abs((await top({})) - without)).toBeLessThan(4);
+/** Free room between a menu and header and disclaimer, whichever is less, and the height that shows of the menu. */
+const menuRoom = (page: Page, menu: string) =>
+  page.locator(menu).evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect();
+    const edge = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    return { gap: Math.min(top - edge('.header').bottom, edge('.disclaimer-bar').top - bottom), height: bottom - top };
   });
 
-  // In English, where it is 48 px higher.
-  test('with the largest text all of it is between header and disclaimer', async ({ page }) => {
-    await page.context().addCookies([{ name: 'mrt3d_prefs', value: 'lang=en&text=larger', domain: 'localhost', path: '/' }]);
-    await open(page);
-    for (const [width, height] of [[1024, 640], [1280, 800], [1920, 1080]] as const) {
-      await page.setViewportSize({ width, height });
-      await page.keyboard.press('v');
-      // For a frame after a new window height the toolbar still stands where it was.
-      const gap = () =>
-        page.locator('.views-menu').evaluate((menu) => {
-          const { top, bottom } = menu.getBoundingClientRect();
-          return Math.min(top - document.querySelector('.header')!.getBoundingClientRect().bottom, document.querySelector('.disclaimer-bar')!.getBoundingClientRect().top - bottom);
-        });
-      await expect.poll(gap, `${width}x${height}`).toBeGreaterThanOrEqual(0);
-      await page.keyboard.press('Escape');
+for (const [pointer, sizes] of [
+  ['mouse', [[600, 578], [1280, 578], [1024, 640], [1280, 800], [1920, 1080]]],
+  ['touch', [[320, 200], [320, 256], [390, 664], [600, 700], [1280, 683]]],
+] as const) {
+  test.describe(`${pointer}: the menus of the toolbar`, () => {
+    test.use({ hasTouch: pointer === 'touch', isMobile: pointer === 'touch' });
+
+    // In English they are higher.
+    for (const text of ['usual', 'larger']) {
+      test(`in every window they stay between header and disclaimer, ${text} text`, async ({ page }) => {
+        await page.context().addCookies([{ name: 'mrt3d_prefs', value: `lang=en${text === 'usual' ? '' : `&text=${text}`}`, domain: 'localhost', path: '/' }]);
+        await open(page);
+        for (const [key, menu] of [['v', '.views-menu'], ['?', '.shortcut-sheet']] as const) {
+          for (const [width, height] of sizes) {
+            await page.setViewportSize({ width, height });
+            await page.keyboard.press(key);
+            // For a frame after a new window height the toolbar still stands where it was.
+            await expect.poll(async () => (await menuRoom(page, menu)).gap, `${menu} ${width}x${height}`).toBeGreaterThanOrEqual(8);
+            // At 400 % zoom too there is something to scroll in.
+            expect((await menuRoom(page, menu)).height, `${menu} ${width}x${height}`).toBeGreaterThan(height === 200 ? 60 : 120);
+            await page.keyboard.press('Escape');
+          }
+        }
+      });
     }
   });
-});
+}
 
 test.describe('a window where a popup would lie over the credit', () => {
   test.use({ viewport: { width: 900, height: 520 } });

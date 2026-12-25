@@ -798,6 +798,8 @@ input {
   z-index: 1;
   /* In the middle, or as high as the floor switch over it leaves room. */
   transform: translateY(max(-50%, calc(var(--hud-top-h, 52px) + var(--floor-h, 0px) + 2 * var(--space-3) - 50dvh)));
+  /* The middle between header and disclaimer, for its menus. */
+  --menu-middle: calc(min(50%, 50dvh - var(--hud-top-h, 52px) - var(--floor-h, 0px) - 2 * var(--space-3)) + (var(--hud-top-h, 52px) - var(--disclaimer-h, 32px)) / 2);
 }
 
 /* ---------- floor switch (DESIGN "Floor switch"): top left over the toolbar; top right on phones ---------- */
@@ -883,6 +885,7 @@ input {
   .camera-toolbar-wrap {
     top: calc(50% + (var(--hud-top-h, 52px) - var(--disclaimer-h, 32px)) / 2);
     transform: translateY(-50%);
+    --menu-middle: 50%;
   }
 }
 
@@ -1043,51 +1046,25 @@ kbd {
 }
 
 /* ---------- views menu ---------- */
-.menu.views-menu {
-  top: auto;
+/* Its menu stands beside the toolbar, not beside the button. */
+.menu-root:has(> .cam-views) {
+  position: static;
+}
+
+/* The menus of the toolbar: as high as they need, and never over the header or under the disclaimer. */
+.menu:is(.views-menu, .shortcut-sheet) {
+  top: var(--menu-middle);
   right: auto;
   left: calc(100% + var(--space-2));
-  bottom: -6px;
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
+  overflow-y: auto;
+  /* Not `transform`: that belongs to the animation. */
+  translate: 0 -50%;
+}
+
+.menu.views-menu {
   width: 300px;
-  padding: 6px;
   animation-name: menu-in-side;
-}
-
-/* Two rows longer with the streets round the station. It grows down: above there is only just room for the rest. */
-.menu.views-menu:has([data-view='roundabout']) {
-  margin-bottom: -76px;
-}
-
-/* Too low for the whole menu beside its button: beside the middle of the toolbar, and it scrolls. */
-@media (width >= 600px) and ((height < 578px) or ((pointer: coarse) and (height < 683px))) {
-  .menu-root:has(> .cam-views) {
-    position: static;
-  }
-
-  .menu.views-menu {
-    top: 50%;
-    bottom: auto;
-    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
-    overflow-y: auto;
-    transform: translateY(-50%);
-    animation-name: none;
-  }
-}
-
-/* Larger text makes it higher than what is over its button: in the middle between header and disclaimer, wherever the floor switch has put the toolbar. */
-@media (width >= 600px) and (height >= 578px) and ((pointer: fine) or (height >= 683px)) {
-  :root[data-text] .menu-root:has(> .cam-views) {
-    position: static;
-  }
-
-  :root[data-text] .menu.views-menu {
-    top: calc(min(50%, 50dvh - var(--hud-top-h, 52px) - var(--floor-h, 0px) - 2 * var(--space-3)) + (var(--hud-top-h, 52px) - var(--disclaimer-h, 32px)) / 2);
-    bottom: auto;
-    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
-    overflow-y: auto;
-    transform: translateY(-50%);
-    animation-name: none;
-  }
 }
 
 @keyframes menu-in-side {
@@ -1202,15 +1179,9 @@ kbd {
 
 /* ---------- shortcut sheet ---------- */
 .menu.shortcut-sheet {
-  top: 50%;
-  right: auto;
   left: calc(100% + var(--space-3));
-  box-sizing: border-box;
   width: 340px;
-  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3));
   padding: var(--space-3) var(--space-4) var(--space-4);
-  overflow-y: auto;
-  transform: translateY(-50%);
   animation-name: none;
   cursor: auto;
 }
@@ -2161,21 +2132,18 @@ html[data-tour='6'] .cam-views {
     height: 44px;
   }
 
-  .menu.views-menu {
-    bottom: auto;
+  .menu:is(.views-menu, .shortcut-sheet) {
     top: 0;
+    translate: none;
+  }
+
+  .menu.views-menu {
     width: min(300px, calc(100vw - 80px));
-    /* From its button, 89px down the toolbar, to the disclaimer. */
-    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3) - 89px);
-    overflow-y: auto;
   }
 
   .menu.shortcut-sheet {
-    top: 0;
     left: calc(100% + var(--space-2));
     width: min(340px, calc(100vw - 80px));
-    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 3 * var(--space-3));
-    transform: none;
   }
 
   /* Between the toolbar and the edge, in one row. */
