@@ -2139,6 +2139,10 @@ html[data-tour='6'] .cam-views {
 
   .menu.views-menu {
     width: min(300px, calc(100vw - 80px));
+    /* From its button down, 89px, so that the map credit and the replay bar stay in view; higher up only in a low window. */
+    --down: clamp(0px, 100dvh - 320px, 89px);
+    top: var(--down);
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 2 * var(--space-3) - var(--down));
   }
 
   .menu.shortcut-sheet {
@@ -3509,7 +3513,8 @@ html[data-tour='6'] .cam-views {
     grid-template-columns: 1fr;
   }
 
-  :root[data-text] :is(.views-letters, .shortcut-list > div) {
+  .views-letters,
+  :root[data-text] .shortcut-list > div {
     flex-wrap: wrap;
   }
 }

@@ -32,7 +32,7 @@ async function open(page: Page, query: Record<string, string> = {}): Promise<str
 function touching(page: Page): Promise<string[]> {
   return page.evaluate((credit) => {
     const own = document.querySelector(credit)!.getBoundingClientRect();
-    return ['.header', '.floor-switch', '.camera-toolbar', '.occupancy-strip', '.station-panel', '.bottom-sheet', '.toast', '.popup-box', '.placeholder-chip', '.disclaimer-bar p', '.tour'].filter((selector) =>
+    return ['.header', '.floor-switch', '.camera-toolbar', '.occupancy-strip', '.station-panel', '.bottom-sheet', '.toast', '.popup-box', '.placeholder-chip', '.disclaimer-bar p', '.tour', '.views-menu'].filter((selector) =>
       Array.from(document.querySelectorAll(selector)).some((el) => {
         const r = el.getBoundingClientRect();
         // The stack clips a toast that does not fit.
@@ -108,8 +108,8 @@ const menuRoom = (page: Page, menu: string) =>
   });
 
 for (const [pointer, sizes] of [
-  ['mouse', [[600, 578], [1280, 578], [1024, 640], [1280, 800], [1920, 1080]]],
-  ['touch', [[320, 200], [320, 256], [390, 664], [600, 700], [1280, 683]]],
+  ['mouse', [[1280, 500], [600, 578], [1280, 578], [1024, 640], [1280, 800], [1920, 1080]]],
+  ['touch', [[320, 200], [320, 256], [390, 664], [844, 390], [600, 700], [1280, 683]]],
 ] as const) {
   test.describe(`${pointer}: the menus of the toolbar`, () => {
     test.use({ hasTouch: pointer === 'touch', isMobile: pointer === 'touch' });
@@ -123,10 +123,13 @@ for (const [pointer, sizes] of [
           for (const [width, height] of sizes) {
             await page.setViewportSize({ width, height });
             await page.keyboard.press(key);
-            // For a frame after a new window height the toolbar still stands where it was.
-            await expect.poll(async () => (await menuRoom(page, menu)).gap, `${menu} ${width}x${height}`).toBeGreaterThanOrEqual(8);
-            // At 400 % zoom too there is something to scroll in.
-            expect((await menuRoom(page, menu)).height, `${menu} ${width}x${height}`).toBeGreaterThan(height === 200 ? 60 : 120);
+            // For some frames after a new window size the parts still stand where they were.
+            await expect(async () => {
+              const room = await menuRoom(page, menu);
+              expect(room.gap, `${menu} ${width}x${height}`).toBeGreaterThanOrEqual(8);
+              // At 400 % zoom too there is something to scroll in.
+              expect(room.height, `${menu} ${width}x${height}`).toBeGreaterThan(height === 200 ? 60 : 120);
+            }).toPass({ timeout: 10_000 });
             await page.keyboard.press('Escape');
           }
         }
@@ -166,7 +169,7 @@ async function menuEndsAboveBar(page: Page) {
 }
 
 for (const [pointer, height] of [['mouse', 578], ['touch', 683]] as const) {
-  test.describe(`${pointer}, at the window height where the menu moves to the middle`, () => {
+  test.describe(`${pointer}, at the window height where the toolbar moves to the middle`, () => {
     test.use({ viewport: { width: 1280, height }, hasTouch: pointer === 'touch', isMobile: pointer === 'touch' });
 
     test('the Views menu and its toolbar never go under the disclaimer', async ({ page }) => {
@@ -209,6 +212,7 @@ for (const viewport of [SMALLEST_VIEWPORT, { width: 375, height: 553 }, { width:
       });
       expect(hit, '44 px high').toBe(true);
       await menuEndsAboveBar(page);
+      await clear('Views menu open');
       await page.keyboard.press('Escape');
 
       await page.getByRole('button', { name: 'Bantuan' }).click();
