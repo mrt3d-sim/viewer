@@ -31,7 +31,7 @@ import {
 
 // Owner decision 2026-11-22 (2A): the viewer beside the dashboard, each about 720 px wide.
 
-const STOPPED = snapshotAt('06:58:30');
+const STOPPED = snapshotAt('07:03:00');
 /** The longest words the header can hold. */
 const LONGEST: Snapshot = {
   ...STOPPED,
@@ -139,7 +139,7 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
       await expect(page.locator(SELECTED)).toHaveCount(0);
 
       await goPreset(page, 'platform');
-      await clickTrain(page, train.id, track);
+      await clickTrain(page, train.id);
       await expect(popup(page, `train:${train.id}`)).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(page.locator(SELECTED)).toHaveCount(0);
@@ -163,7 +163,7 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
       await stopDrawing(page);
       await goPreset(page, 'platform');
       const train = STOPPED.trains.find((t) => t.position_m === 150)!;
-      await clickTrain(page, train.id, train.track);
+      await clickTrain(page, train.id);
       await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
       await advanceState(page);
       await expect(page.locator('.toast')).toHaveCount(1);

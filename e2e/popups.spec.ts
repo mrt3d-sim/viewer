@@ -88,24 +88,24 @@ for (const viewport of VIEWPORTS) {
     test.use({ viewport });
 
     test('train, platform and escalator from Peron; a platform takes no popover slot', async ({ page }, testInfo) => {
-      const state = snapshotAt('07:11:30');
+      const state = snapshotAt('07:14:00');
       await serveFixture(page, [state]);
       await openUndrawn(page);
       await goPreset(page, 'platform');
 
-      // TS-13 stands at track 2, beside platform 2.
-      const train = state.trains.find((t) => t.id === 'TS-13')!;
-      await clickTrain(page, train.id, train.track);
-      await expect(popup(page, 'train:TS-13').locator('.popup-title')).toHaveText('Kereta TS-13');
-      expect((await readPopup(page, 'train:TS-13')).rows).toEqual(trainRows(train));
+      // TS-14 stands at track 1, beside platform 1.
+      const train = state.trains.find((t) => t.id === 'TS-14')!;
+      await clickTrain(page, train.id);
+      await expect(popup(page, 'train:TS-14').locator('.popup-title')).toHaveText('Kereta TS-14');
+      expect((await readPopup(page, 'train:TS-14')).rows).toEqual(trainRows(train));
       await drawnShot(page, testInfo, 'train');
 
       // V5: the 1 px teal leader rides on a --surface halo along the same path, and the dot has the same ring.
       // The tracker writes the line on the next frame after the popup mounts.
       await expect
-        .poll(() => popup(page, 'train:TS-13').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
+        .poll(() => popup(page, 'train:TS-14').evaluate((el) => Array.from(el.querySelectorAll('line')).every((l) => l.hasAttribute('x1'))))
         .toBe(true);
-      const leader = await popup(page, 'train:TS-13').evaluate((el) => {
+      const leader = await popup(page, 'train:TS-14').evaluate((el) => {
         const [halo, core] = Array.from(el.querySelectorAll('line'), (l) => ({
           at: ['x1', 'y1', 'x2', 'y2'].map((a) => l.getAttribute(a)),
           width: parseFloat(getComputedStyle(l).strokeWidth),
@@ -122,19 +122,19 @@ for (const viewport of VIEWPORTS) {
 
       // A train stands at this edge: the floor in front of it must still select the platform. A platform has no
       // popover (redesign 1.4): the collapsed station panel opens on Stasiun with the platform's row selected.
-      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform2Floor));
-      await expect(popup(page, 'platform:2')).toHaveCount(1);
+      await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.platform1Floor));
+      await expect(popup(page, 'platform:1')).toHaveCount(1);
       await expect(page.getByRole('tab', { name: /^Stasiun/ })).toHaveAttribute('aria-selected', 'true');
-      expect(await readPlatformRow(page, 2)).toEqual(platformRow(state.platforms.find((p) => p.track === 2)!));
+      expect(await readPlatformRow(page, 1)).toEqual(platformRow(state.platforms.find((p) => p.track === 1)!));
       await expect(page.locator(SELECTED)).toHaveCount(2);
 
       await clickPeronEscalator(page);
       await expect(popup(page, 'facility:ESC-P1').locator('.popup-title')).toHaveText('Eskalator 1, peron');
-      await expect(popup(page, 'train:TS-13')).toHaveCount(1);
+      await expect(popup(page, 'train:TS-14')).toHaveCount(1);
       // A facility picked in 3D reveals its own row (owner decision 1.5); the platform stays selected on Stasiun.
       await expect(page.locator('.panel-row[data-target="facility:ESC-P1"][aria-pressed="true"]')).toHaveCount(1);
       await page.getByRole('tab', { name: /^Stasiun/ }).click();
-      await expect(popup(page, 'platform:2')).toHaveCount(1);
+      await expect(popup(page, 'platform:1')).toHaveCount(1);
       await expect(page.locator(SELECTED)).toHaveCount(3);
       expect((await readPopup(page, 'facility:ESC-P1')).rows).toEqual({
         Jenis: 'Eskalator',
@@ -145,9 +145,9 @@ for (const viewport of VIEWPORTS) {
 
       await page.keyboard.press('Escape');
       await expect(popup(page, 'facility:ESC-P1')).toHaveCount(0);
-      await expect(popup(page, 'platform:2')).toHaveCount(1);
+      await expect(popup(page, 'platform:1')).toHaveCount(1);
       await page.keyboard.press('Escape');
-      await expect(popup(page, 'platform:2')).toHaveCount(0);
+      await expect(popup(page, 'platform:1')).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(page.locator(SELECTED)).toHaveCount(0);
     });
@@ -171,12 +171,12 @@ for (const viewport of VIEWPORTS) {
     });
 
     test('load changes during boarding without reopening', async ({ page }) => {
-      await serveFixture(page, recordingBetween('06:58:15', '06:58:55'));
+      await serveFixture(page, recordingBetween('07:03:26', '07:04:06'));
       await openUndrawn(page, { mockRate: 4 });
       await goPreset(page, 'platform');
-      await clickTrain(page, 'TS-11', 2);
-      const box = popup(page, 'train:TS-11');
-      await expect(box.locator('.popup-title')).toHaveText('Kereta TS-11');
+      await clickTrain(page, 'TS-12');
+      const box = popup(page, 'train:TS-12');
+      await expect(box.locator('.popup-title')).toHaveText('Kereta TS-12');
 
       // The highlight lasts 600 ms, shorter than a slow poll, so it is recorded in the page.
       await box.evaluate((el) => {
@@ -190,16 +190,16 @@ for (const viewport of VIEWPORTS) {
         }).observe(el, { subtree: true, attributes: true, attributeFilter: ['data-changed'] });
       });
 
-      const before = await readPopup(page, 'train:TS-11');
+      const before = await readPopup(page, 'train:TS-12');
       await expect
-        .poll(async () => (await readPopup(page, 'train:TS-11')).rows['Muatan'], { timeout: 20_000 })
+        .poll(async () => (await readPopup(page, 'train:TS-12')).rows['Muatan'], { timeout: 20_000 })
         .not.toBe(before.rows['Muatan']);
       await expect(box).toHaveAttribute('data-e2e-changed', 'true');
       await expect(box).toHaveAttribute('data-e2e-opened', 'true');
 
-      const after = await readPopup(page, 'train:TS-11');
+      const after = await readPopup(page, 'train:TS-12');
       for (const seen of [before, after]) {
-        const stored = snapshotsDuring(seen.time).map((s) => trainRows(s.trains.find((t) => t.id === 'TS-11')!));
+        const stored = snapshotsDuring(seen.time).map((s) => trainRows(s.trains.find((t) => t.id === 'TS-12')!));
         expect(stored, `popup values at ${seen.time}`).toContainEqual(seen.rows);
       }
     });
