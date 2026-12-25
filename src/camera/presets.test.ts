@@ -6,7 +6,8 @@ import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, inRect, PASSAGES, PLATFOR
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
-import { approach, presetPose, PRESETS, START_VIEW } from './presets';
+import { MIN_DISTANCE } from './driver';
+import { approach, presetPose, PRESETS, START_VIEW, type PresetId } from './presets';
 
 /** StationCanvas camera; both acceptance viewports are 16:10. */
 const FOV = 50;
@@ -72,6 +73,13 @@ describe('platform preset', () => {
     expect(y).toBeLessThanOrEqual(1.8);
     for (const id of ids) expect(boxOf(id).containsPoint(new Vector3(x, y, z)), id).toBe(false);
     expect(Math.abs(z)).toBeLessThan(Math.abs(PSD_Z[2]));
+  });
+});
+
+describe('concourse preset', () => {
+  it('has room to zoom in, which the tour invites to do there', () => {
+    const { eye, target } = PRESETS.concourse;
+    expect(new Vector3(...eye).distanceTo(new Vector3(...target)) - MIN_DISTANCE).toBeGreaterThan(3.9);
   });
 });
 

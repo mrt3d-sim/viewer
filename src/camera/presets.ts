@@ -43,8 +43,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   'floor-street': { eye: [-262, 60, 22], target: [-150, 18, -5] },
   'floor-concourse': { eye: [-76, 50, -39], target: [-12, 8, 0] },
   'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
-  // At the head of ESC-P1: the way down, the columns under their vaults, the GATE-1 line on both sides of its office.
-  concourse: { eye: [-13.2, 10.3, -4.7], target: [-16.1, 10.12, -3.97] },
+  // At the head of ESC-P1: the way down, the columns under their vaults, the GATE-1 line on both sides of its office. The target
+  // leaves room to zoom in; farther off, a turn would put a column before it.
+  concourse: { eye: [-13.2, 10.3, -4.7], target: [-19, 9.94, -3.24] },
   // Before the foot of ESC-P1, along the lane between the columns and the screen doors of track 1.
   platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
   // The GATE-1 line from outside: the ticket office in it and the gates beside it, with the hall behind them.
@@ -56,11 +57,11 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Entrance C: from the link, whose side wall holds the foot of its stair (x −131.2); it rises south in an enclosed shaft.
   // So near the stair that the sign over the mouth of the link, blank from here, stays out of the picture on the right.
   'ent-c': { eye: [-122.8, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
-  // Entrance D strip, z 19.24…24.24 (5.0 m), from the way in to the foot of ESC-C3 (x −63.9).
+  // Entrance D strip, z 19.24…24.6, from the way in to the foot of ESC-C3 (x −63.9).
   'ent-d': { eye: [-57.2, 10, 20.2], target: [-64.22, 9.79, 20.59] },
   // Between LFT-2's door (x −37.8) and the foot of STR-C3 and ESC-C4 (x −25.7).
   'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-25.85, 10.1, 21.75] },
-  // Entrance F: where the way in has turned round the wall, before the foot of the street stair (x 43.5).
+  // Entrance F: where the way in turns, before the foot of the street stair (x 43.5).
   'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: ESC-P2 from under the heads of the south group, past the column before it, the outage marker free of it.
