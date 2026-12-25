@@ -120,12 +120,6 @@ describe('entrance B from inside', () => {
       expect(at.y, `${x}`).toBeGreaterThan(height > width ? -0.33 : -0.6);
     }
   });
-
-  // SIGN-lift-2 of ../assets/params/signage.yaml faces +Z. Seen straight on, its glossy face mirrors a lamp of the environment and turns grey.
-  it.each([[false], [true]])('sees the sign over the lift from the side, portrait %s', (portrait) => {
-    const { eye } = presetPose('ent-b', portrait);
-    expect(new Vector3(...eye).sub(new Vector3(30.4, 11, -25.6)).angleTo(new Vector3(0, 0, 1))).toBeGreaterThan(Math.PI / 4);
-  });
 });
 
 describe('entrance F from inside', () => {

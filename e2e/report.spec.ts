@@ -44,13 +44,14 @@ for (const [viewport, lang, form] of [
       expect(time, 'the clock of the HUD').toBe('07:06:00');
 
       // The camera moves on while the sheet is open.
-      for (const how of [() => link.click({ button: 'middle' }), () => link.press('Enter')]) {
+      for (const [key, how] of [['q', () => link.click({ button: 'middle' })], ['e', () => link.press('Enter')]] as const) {
         const before = await cameraEye(page);
-        await page.keyboard.press('q');
+        await page.keyboard.press(key);
         await expect.poll(() => cameraEye(page)).not.toEqual(before);
         await page.waitForTimeout(500);
         const view = await click(how);
-        expect(eyeOf(view)).toEqual(rounded(await cameraEye(page)));
+        // Not by rounding: q and then e lead back to a place on the edge between two hundredths.
+        for (const [i, metres] of (await cameraEye(page)).entries()) expect(eyeOf(view)[i]).toBeCloseTo(metres, 1);
         expect(eyeOf(view)).not.toEqual(rounded(before));
       }
 

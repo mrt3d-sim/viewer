@@ -1,7 +1,7 @@
-import { InstancedMesh, Matrix4, Mesh, OrthographicCamera, Raycaster, ShaderLib, Vector3, type ShaderMaterial, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, Raycaster, ShaderLib, Vector3, type ShaderMaterial, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
-import { rotatePose } from '../camera/nudge';
+import { ROTATE_STEP, rotatePose, turnPose } from '../camera/nudge';
 import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { cinemaPose, MOVE_S } from '../cinema/shot';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
@@ -222,6 +222,30 @@ describe('what stands in the streets', () => {
       for (let degrees = 0; degrees < 360; degrees++) {
         const at = rotatePose({ eye, target }, (degrees * Math.PI) / 180).eye;
         expect(blocks.some((b) => within(at, b)), `${portrait ? 'phone' : 'desktop'} ${degrees}`).toBe(false);
+      }
+    }
+  });
+
+  it.each(['street-a', 'street-b'] as const)('no press of a turn from "%s" takes the eye through the bus station or a house, or into a building', (id) => {
+    const walls = (objects.group.children as Mesh<BufferGeometry>[]).filter((m) => !m.name && !(m instanceof InstancedMesh)).map((m) => new Mesh(m.geometry, new MeshBasicMaterial({ side: DoubleSide })));
+    expect(walls.length).toBeGreaterThan(1);
+    const ray = new Raycaster();
+    for (const portrait of [false, true]) {
+      for (const dir of [1, -1]) {
+        let pose = presetPose(id, portrait);
+        for (let press = 1; press <= 24; press++) {
+          const next = turnPose(pose, dir * ROTATE_STEP);
+          const from = new Vector3(...pose.eye);
+          const way = new Vector3(...next.eye).sub(from);
+          from.y -= GROUND_Y;
+          ray.far = way.length() + 0.1;
+          ray.set(from, way.normalize());
+          const hit = ray.intersectObjects(walls)[0];
+          const at = `${portrait ? 'phone' : 'desktop'} ${dir > 0 ? 'right' : 'left'}, press ${press}`;
+          expect(hit?.point.toArray().map((v) => +v.toFixed(1)), at).toBeUndefined();
+          expect(blocks.some((b) => within(next.eye, b)), at).toBe(false);
+          pose = next;
+        }
       }
     }
   });

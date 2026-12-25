@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Floor } from '../scene/floors';
 import { roomOf } from './flight';
-import { FLOOR_VIEW, floorAt, viewAt } from './floorView';
+import { amongWalls, FLOOR_VIEW, floorAt, viewAt } from './floorView';
 import { FLY_IN_START, presetPose, PRESETS, type PresetId } from './presets';
 
 const OUTSIDE = { street: false, room: null, cutaway: true, flying: false };
@@ -40,6 +40,17 @@ describe('floorAt', () => {
     for (const id of Object.values(FLOOR_VIEW)) {
       for (const portrait of [false, true]) expect(presetPose(id, portrait).eye[1], id).toBeGreaterThan(22);
     }
+  });
+});
+
+describe('amongWalls', () => {
+  it.each([
+    ['platform', 'the platform', [-45, 1.8, 3.5], true],
+    ['street', 'the street before Entrance A', [-186.5, 20.2, -20.8], true],
+    ['platform', 'the concourse, cut away over the platform', [-34.6, 10.5, -6.8], false],
+    ['concourse', 'the street, cut away over the concourse', [-147.1, 19.4, -19], false],
+  ] as const)('floor "%s", an eye in %s', (floor, _, eye, walls) => {
+    expect(amongWalls(floor, new Vector3(...eye), false)).toBe(walls);
   });
 });
 

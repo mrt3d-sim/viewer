@@ -1,6 +1,8 @@
+import { Vector3 } from 'three';
 import type { StationFacilityId } from '../assets/facilityIds';
-import { FACILITY_BOXES, FACILITY_LAYOUT, type Vec3 } from '../scene/layout';
+import { FACILITY_BOXES, FACILITY_LAYOUT, inRect, type Vec3 } from '../scene/layout';
 import { MAX_DISTANCE, MIN_DISTANCE } from './driver';
+import { roomOf, standingAt } from './flight';
 import { SAFE_Y, type CameraPose } from './presets';
 
 /** DESIGN "Camera and input": one step of the toolbar or keyboard. */
@@ -39,6 +41,40 @@ export function rotatePose(p: CameraPose, rad: number): CameraPose {
   const c = Math.cos(rad);
   const s = Math.sin(rad);
   return { eye: add(p.target, [x * c + z * s, y, -x * s + z * c]), target: p.target };
+}
+
+/** A turn ends this far before a wall. */
+const WALL_GAP_M = 0.25;
+const TURN_PARTS = 30;
+const SIGHT_PARTS = 50;
+
+const round = (gap: number): [number, number][] => [[0, 0], [gap, 0], [-gap, 0], [0, gap], [0, -gap]];
+
+/** What stays true during a turn, if it was true before it: by the full gap, else at least without one. */
+const KEPT: readonly ((p: CameraPose) => boolean)[] = [
+  ...[WALL_GAP_M, 0].flatMap((gap) => [
+    // The eye is in a room, that far off its walls,
+    ({ eye: [x, y, z] }: CameraPose) => round(gap).every(([a, b]) => roomOf({ x: x + a, y, z: z + b }) !== null),
+    // and off what stands there.
+    ({ eye: [x, y, z] }: CameraPose) => !standingAt(y).some((r) => inRect(r, x, z, -gap)),
+  ]),
+  // No corner of the room lies before what it looks at.
+  ({ eye, target }) => {
+    const [from, to] = [new Vector3(...eye), new Vector3(...target)];
+    return Array.from({ length: SIGHT_PARTS }, (_, i) => from.clone().lerp(to, i / SIGHT_PARTS)).every((at) => roomOf(at) !== null);
+  },
+];
+
+/** `rotatePose`, but no further than the walls let it. */
+export function turnPose(p: CameraPose, rad: number): CameraPose {
+  const kept = KEPT.filter((holds) => holds(p));
+  let turned = p;
+  for (let i = 1; i <= TURN_PARTS; i++) {
+    const next = rotatePose(p, (rad * i) / TURN_PARTS);
+    if (!kept.every((holds) => holds(next))) break;
+    turned = next;
+  }
+  return turned;
 }
 
 /** Moves eye and target together on the ground plane: `x` to the screen's right, `z` forward, in steps of PAN_STEP × distance. */
