@@ -137,8 +137,8 @@ describe('lift preset', () => {
       expect(between.some((p) => [...PLATFORM_COLUMNS, ...PLATFORM_FACILITIES].some((r) => inRect(r, p.x, p.z))), `z ${at.z}`).toBe(false);
       const across = at.clone().project(camera).x;
       expect(Math.abs(across), `z ${at.z}`).toBeLessThan(0.8);
-      // The floor switch of a phone covers the right third.
-      if (at.z === 0 && height > width) expect(across, 'the door').toBeLessThan(0.3);
+      // The floor switch of a phone covers the right third: with its middle left of the centre, the whole door is free.
+      if (at.z === 0 && height > width) expect(across, 'the door').toBeLessThan(0);
     }
   });
 });
