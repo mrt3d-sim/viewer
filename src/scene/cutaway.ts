@@ -227,6 +227,8 @@ export function createCutaway(shell: Object3D): Cutaway {
       clone.transparent = true;
       clone.opacity = GHOST_OPACITY;
       clone.depthWrite = false;
+      // The platform walls and the sides of the track beds lie in one plane: the solid one wins, or both flicker.
+      if (!clone.polygonOffset) Object.assign(clone, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
       clones.set(material, clone);
     }
     return clone;

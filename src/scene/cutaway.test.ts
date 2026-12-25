@@ -146,6 +146,8 @@ describe('createCutaway', () => {
         const original = originals[i]!;
         expect(ghost, name).not.toBe(original);
         expect([ghost.opacity, ghost.transparent, ghost.depthWrite], name).toEqual([0.12, true, false]);
+        // A wall and the side of the track bed lie in one plane: the solid one wins, so nothing flickers. The strips lie on their floor.
+        expect(ghost.polygonOffset && Math.sign(ghost.polygonOffsetFactor), name).toBe(name === 'SHELL-tactile' ? -1 : 1);
         expect([original.opacity, original.transparent, original.depthWrite], name).toEqual([1, false, true]);
         expect(ghost.lightMap, name).toBe(original.lightMap);
         expect([ghost.lightMapIntensity, ghost.envMapIntensity]).toEqual([original.lightMapIntensity, original.envMapIntensity]);
