@@ -2682,12 +2682,12 @@ html[data-tour='6'] .cam-views {
   fill-rule: evenodd;
 }
 
-/* A window that comes in from the left over a drawing that stands still. */
+/* A window that comes in from the left over a drawing that stands still. On whole pixels, or the browser rounds each part on its own and the word leaves its line. */
 .mark-wipe {
   position: absolute;
-  left: calc(100% * 38 / 480);
-  width: calc(100% * 404 / 480);
-  height: calc(100% * 12 / 480);
+  left: 15px;
+  width: 170px;
+  height: 6px;
   overflow: hidden;
   color: var(--accent);
   animation: mark-window 0.8s cubic-bezier(0.33, 0, 0.2, 1) backwards;
@@ -2710,14 +2710,14 @@ html[data-tour='6'] .cam-views {
 }
 
 .mark-word {
-  top: calc(100% * 141 / 480);
-  width: calc(100% * 256 / 480);
-  height: calc(100% * 58 / 480);
+  top: 58px;
+  width: 108px;
+  height: 25px;
   color: inherit;
 }
 
 .mark-bar {
-  top: calc(100% * 210 / 480);
+  top: 87px;
 }
 
 .mark-bar,
@@ -2727,7 +2727,7 @@ html[data-tour='6'] .cam-views {
 }
 
 .mark-track {
-  top: calc(100% * 392 / 480);
+  top: 163px;
 }
 
 .mark-track,

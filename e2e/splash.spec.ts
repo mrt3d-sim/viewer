@@ -153,7 +153,13 @@ test.describe('reduced motion', () => {
     await expect(mark).toBeVisible();
     await page.locator('.splash-progress-text [role="status"]').waitFor();
     expect(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-    for (const part of ['.mark-word', '.mark-bar', '.mark-sim', '.mark-track', '.mark-train']) await expect(page.locator(part), part).toHaveCSS('opacity', '1');
+    // One point of each part, in the units of the drawing: 480 on 200 px.
+    const points = [['word', 45, 170], ['bar', 240, 216], ['sim', 370, 180], ['track', 60, 398], ['train', 240, 350]] as const;
+    const missing = await mark.evaluate((el, all) => {
+      const { x, y } = el.getBoundingClientRect();
+      return all.filter(([part, u, v]) => !document.elementsFromPoint(x + u / 2.4, y + v / 2.4).some((e) => e.matches(`.mark-${part} :is(path, rect)`)));
+    }, points);
+    expect(missing).toEqual([]);
     await expect(page.locator('.mark-dot')).toHaveCSS('opacity', '0');
     await expect(page.locator('.splash-progress')).toBeVisible();
     await expect(page.locator('.splash-progress-text')).toBeVisible();
