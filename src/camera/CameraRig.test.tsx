@@ -208,7 +208,7 @@ describe('CameraRig floor', () => {
     // Every pose of a film is a cut.
     ['a cut onto the escalator of Entrance A', ESC_C1, [], [['concourse', 'solid']]],
     ['a cut onto the escalator to the platform', ESC_P1, [], [['platform', 'solid']]],
-    ['by hand from the concourse down to the platform', [-31.2, 9, -1.4], [[-31.2, 7, -1.4], ESC_P1, [-31.2, 4.9, -1.4]], [['concourse', 'solid'], ['concourse', 'solid'], ['concourse', 'solid'], ['platform', 'solid']]],
+    ['by hand from the concourse down to the platform', [-31.2, 9, -1.4], [[-31.2, 7, -1.4], ESC_P1, [-31.2, 3.2, -1.4]], [['concourse', 'solid'], ['concourse', 'solid'], ['concourse', 'solid'], ['platform', 'solid']]],
     ['by hand from the concourse into an opening and back', [0, 9, 0], [[0, 7, 0], [0, 9, 0]], [['concourse', 'solid'], ['concourse', 'solid'], ['concourse', 'solid']]],
   ] as const)('stays solid on the stairs: %s', (_, [x, y, z], byHand, shown) => {
     const { frame, show, camera } = mount(true);

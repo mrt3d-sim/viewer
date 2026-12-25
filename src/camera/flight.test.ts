@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITION, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { easeInOutCubic, flightPath, FLY_IN_MS, PRESET_MS, roomOf, shaftOf, streetAt } from './flight';
 import { approach, FLY_IN_START, presetPose, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
@@ -14,19 +14,20 @@ function sample(from: CameraPose, to: CameraPose): CameraPose[] {
 
 const near = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.5;
 
+/** Between a floor and what is over it: the closed ceiling of the platform or the panel over the tracks up to the B1 floor, and the B1 ceiling up to the street. */
+const inCeiling = ([x, y, z]: Vec3) => (y > (Math.abs(x) < 62.5 && Math.abs(z) < 5 ? 3.3 : 4.95) && y < 8) || (y > 11.1 && y < 18);
+
 /**
- * Eyes inside a slab of the box (x −256.8…143.2, |z| < 10): B2 ceiling to B1 floor, and the B1 ceiling up to
- * the street. The vertical leg over or under an end of the flight does not count: an eye that starts in a
+ * Eyes inside a slab of the box (x −256.8…143.2, |z| < 10). The vertical leg over or under an end of the flight does not count: an eye that starts in a
  * slab, or in a passage, goes straight up (see flight.ts climb).
  */
 function inSlab(poses: CameraPose[], ends: Vec3[] = []): Vec3[] {
   return poses
     .map((p) => p.eye)
     .filter((eye) => {
-      const [x, y, z] = eye;
+      const [x, , z] = eye;
       if (x <= -256.8 || x >= 143.2 || Math.abs(z) >= 10) return false;
-      if (ends.some((e) => near(e, eye))) return false;
-      return (y > 4.95 && y < 8) || (y > 12.5 && y < 18);
+      return !ends.some((e) => near(e, eye)) && inCeiling(eye);
     });
 }
 
@@ -37,15 +38,15 @@ const pairs: [string, CameraPose, CameraPose][] = [
 ];
 
 describe('presets', () => {
-  it('holds the layout v2 report and owner review v2 poses', () => {
+  it('holds the poses of the menu', () => {
     expect(PRESETS).toEqual({
       overview: { eye: [-150, 60, -55], target: [-56.8, 6, 0] },
       'floor-street': { eye: [-262, 60, 22], target: [-150, 18, -5] },
-      'floor-concourse': { eye: [-86, 50, -39], target: [-22, 8, 0] },
+      'floor-concourse': { eye: [-76, 50, -39], target: [-12, 8, 0] },
       'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
-      concourse: { eye: [-20, 11, -5], target: [-44.3, 8.5, 1] },
-      platform: { eye: [-45, 1.8, 3.5], target: [-39.4, 1.48, 1.7] },
-      paid: { eye: [-50.5, 9.8, 9.0], target: [-44.3, 8.5, 3] },
+      concourse: { eye: [-13.2, 10.3, -4.4], target: [-21.1, 9.82, -2.48] },
+      platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
+      paid: { eye: [-45.2, 10, -7.2], target: [-39.6, 9.6, -3.8] },
       'ent-a': { eye: [-132.8, 9.6, -21], target: [-143.3, 10.8, -21.5] },
       'ent-b': { eye: [31.4, 9.9, -18.3], target: [31.2, 10.55, -25.15] },
       'ent-c': { eye: [-122.8, 9.8, 1.1], target: [-132.5, 10.7, 1.1] },
@@ -53,16 +54,16 @@ describe('presets', () => {
       'ent-e': { eye: [-32.7, 9.6, 21.6], target: [-25.85, 10.1, 21.75] },
       'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
       scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
-      incident: { eye: [-21, 2.4, -4.4], target: [-7, 3, -1.4] },
-      benches: { eye: [7.2, 1.7, 3.9], target: [14, 0.5, 0.6] },
-      lift: { eye: [13.5, 1.65, 3.6], target: [18.0, 0.8, 0.6] },
+      incident: { eye: [-19.4, 1.9, -3.4], target: [-15.56, 1.82, -1.96] },
+      benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
+      lift: { eye: [2.9, 1.65, -3.6], target: [5.7, 1.2, -0.4] },
       'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
       'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },
       roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [13, 1.467, -6.8] },
       'train-2': { eye: [18.5, 1.6, 7.1], target: [13, 1.467, 6.8] },
-      'arrival-1': { eye: [70, 1.9, -5.8], target: [40, 1.6, -3.6] },
-      'arrival-2': { eye: [70, 1.9, 5.8], target: [40, 1.6, 3.6] },
+      'arrival-1': { eye: [70, 1.9, -8.4], target: [58, 1.65, -6.9] },
+      'arrival-2': { eye: [70, 1.9, 8.4], target: [58, 1.65, 6.9] },
     });
     expect(FLY_IN_START).toEqual({ eye: [-300, 80, 0], target: [-56.8, 18, 0] });
     expect(SAFE_Y).toBe(22);
@@ -137,8 +138,12 @@ describe('roomOf', () => {
     ['beyond the south end wall', [-257, 1, 0], false],
     ['end of the platform level', [140, 1, 0], true],
     ['south end of the platform level', [-255, 1, 0], true],
-    ['beyond the north end of the concourse', [70, 9, 0], false],
+    ['beyond the north end of the concourse', [53, 9, 0], false],
+    ['in a vault of the hall, over its beams', [0, 11.5, 0], false],
     ['back of house on the concourse level', [-100, 9, 5], false],
+    ['under the blades over the platform', [-50, 3.2, -4], true],
+    ['in the closed ceiling over the platform', [-50, 4, -4], false],
+    ['under the panel over the tracks', [-50, 4.8, -7], true],
     ['in the slab', [0, 6, 0], false],
     ['in the roof', [0, 14, 0], false],
     ['under the trackbed', [0, -3, 8], false],
@@ -151,14 +156,13 @@ describe('shaftOf', () => {
   const middle = ({ x, z }: Rect, y: number) => new Vector3((x[0] + x[1]) / 2, y, (z[0] + z[1]) / 2);
 
   it('every opening of the street leads to the passage of its entrance, from its ceiling up to where a street view begins', () => {
-    for (const y of [12.6, 18.6]) expect(WELLS.map((r) => shaftOf(middle(r, y)))).toEqual(['A', 'B', 'B', 'C', 'D', 'E', 'F']);
-    for (const y of [12.4, 18.7]) expect(WELLS.map((r) => shaftOf(middle(r, y)))).toEqual(WELLS.map(() => null));
+    for (const y of [11.2, 18.6]) expect(WELLS.map((r) => shaftOf(middle(r, y)))).toEqual(['A', 'B', 'B', 'C', 'D', 'E', 'F']);
+    for (const y of [11, 18.7]) expect(WELLS.map((r) => shaftOf(middle(r, y)))).toEqual(WELLS.map(() => null));
   });
 
-  it('every opening of the concourse leads to the platform, through the whole slab', () => {
-    expect(VOIDS).toHaveLength(6);
-    for (const y of [5, 7.9]) expect(VOIDS.map((r) => shaftOf(middle(r, y)))).toEqual(VOIDS.map(() => 'platform'));
-    for (const y of [4.9, 8]) expect(VOIDS.map((r) => shaftOf(middle(r, y)))).toEqual(VOIDS.map(() => null));
+  it('every opening of the concourse leads to the platform, through its ceiling and the whole slab', () => {
+    for (const y of [3.4, 7.9]) expect(VOIDS.map((r) => shaftOf(middle(r, y)))).toEqual(VOIDS.map(() => 'platform'));
+    for (const y of [3.2, 8]) expect(VOIDS.map((r) => shaftOf(middle(r, y)))).toEqual(VOIDS.map(() => null));
   });
 
   it('the ground and the slab beside them lead nowhere', () => {
@@ -188,11 +192,13 @@ describe('flightPath', () => {
   });
 
   it.each(pairs)('%s never stands in a room at a slab height', (_, from, to) => {
-    const bad = sample(from, to).filter(({ eye: [x, y, z] }) => {
-      if (!roomOf(new Vector3(x, y, z))) return false;
-      return (y > 4.95 && y < 8) || (y > 12.5 && y < 18);
-    });
-    expect(bad).toEqual([]);
+    expect(sample(from, to).filter(({ eye }) => roomOf(new Vector3(...eye)) && inCeiling(eye))).toEqual([]);
+  });
+
+  it.each(pairs)('%s passes through no column, stair, lift, partition, end wall or office', (_, from, to) => {
+    const solid = (y: number) => (y < CONCOURSE_Y ? [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, PARTITION, ...PLATFORM_ENDS] : [...HALL_COLUMNS, ...HALL_ROOMS]);
+    const through = sample(from, to).filter(({ eye: [x, y, z] }) => roomOf({ x, y, z }) && solid(y).some((r) => inRect(r, x, z, -0.15)));
+    expect(through.map(({ eye }) => eye.map((v) => +v.toFixed(1)).join(' '))).toEqual([]);
   });
 
   it.each(pairs)('%s has no jumps', (_, from, to) => {
@@ -225,7 +231,8 @@ describe('flightPath', () => {
       ({ eye: [, y, z] }) => Math.abs(z) > 4.7 && Math.abs(z) < 8.5 && y < 4.95,
     );
     expect(over.length).toBeGreaterThan(0);
-    for (const p of over) expect(p.eye[1]).toBeGreaterThan(3);
+    // Their rail ends at 2.7, the train at 2.55.
+    for (const p of over) expect(p.eye[1]).toBeGreaterThan(2.8);
   });
 
   it.each([
@@ -247,7 +254,7 @@ describe('flightPath', () => {
   it('keeps every preset flight out of the slabs from any orbited eye', () => {
     const bad: string[] = [];
     for (const x of [-155, -120, -14, 12, 70]) {
-      for (const y of [1, 4.8, 6.2, 9, 12.3, 13, 17, 25]) {
+      for (const y of [1, 3.2, 4.8, 6.2, 9, 11, 13, 17, 25]) {
         for (const z of [-25, -16, -2.5, 0, 12, 25]) {
           for (const [id, to] of Object.entries(PRESETS)) {
             const eye: Vec3 = [x, y, z];

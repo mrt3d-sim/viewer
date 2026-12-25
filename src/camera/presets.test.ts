@@ -19,7 +19,7 @@ const MAX_COVER = 0.1;
 type Id = keyof typeof FACILITY_BOXES;
 
 const ids = Object.keys(FACILITY_BOXES) as Id[];
-/** STR-P1 belongs to group 1, which the v2 platform preset frames (layout v2 report "Suggested camera targets"). */
+/** STR-P1 belongs to group 1, which the platform preset frames. */
 const obstructions = ids.filter((id) => id !== 'STR-P1' && (id === 'LFT-1' || FACILITY_LAYOUT[id].kind === 'stair'));
 const { eye, target } = PRESETS.platform;
 
@@ -139,7 +139,7 @@ describe('entrance C from inside', () => {
     camera.updateMatrixWorld();
     // SIGN-entrance-C of ../assets/params/signage.yaml: 1.6 m wide, it faces the corridor, and its back is blank.
     for (const x of [-125.36, -123.76]) {
-      const at = new Vector3(x, 11, -2.5).project(camera);
+      const at = new Vector3(x, 10.75, -2.5).project(camera);
       expect(at.z > 1 || Math.abs(at.x) > 1, `${x} at ${at.x}`).toBe(true);
     }
   });

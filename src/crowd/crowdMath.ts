@@ -59,9 +59,9 @@ function clearOf(rects: readonly Rect[], x: number, z: number): boolean {
   return rects.every((r) => !inRect(r, x, z, -FIGURE_RADIUS));
 }
 
-function sample(pick: () => [number, number], ok: (x: number, z: number) => boolean): [number, number] {
+function sample(pick: (tries: number) => [number, number], ok: (x: number, z: number) => boolean): [number, number] {
   for (let t = 0; t < TRIES; t++) {
-    const [x, z] = pick();
+    const [x, z] = pick(t);
     if (ok(x, z)) return [x, z];
   }
   throw new Error('no clear crowd slot');
@@ -109,7 +109,11 @@ export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
   const side = track === 1 ? -1 : 1;
   const cells = Array.from({ length: CROWD_MAX }, (_, i) =>
     sample(
-      () => [-SLOT_X_HALF + ((i + rand()) / CROWD_MAX) * 2 * SLOT_X_HALF, side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))],
+      (tries) => {
+        // A column and the view of a camera beside it can take the whole width: the cell then grows along the platform.
+        const cell = Math.min(CROWD_MAX, Math.max(0, i + rand() + (rand() - 0.5) * tries * 0.05));
+        return [-SLOT_X_HALF + (cell / CROWD_MAX) * 2 * SLOT_X_HALF, side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))];
+      },
       (x, z) => clearOf(PLATFORM_BLOCKED, x, z) && clearOfPlatformEyes(x, z),
     ),
   );

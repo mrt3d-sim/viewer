@@ -95,21 +95,21 @@ describe('markerFrame', () => {
 describe('markerPosition', () => {
   it('floats over the lower landing of an escalator, on its level', () => {
     const at = (id: 'ESC-P2' | 'ESC-C1' | 'ESC-C2') => markerPosition(id).map((v) => +v.toFixed(6));
-    expect(at('ESC-P2')).toEqual([-10.63, 3, -1.4]);
+    expect(at('ESC-P2')).toEqual([-12.6, 2.1, -1]);
     // 180: rises −X, lower end +X. 90: rises −Z, lower end +Z.
-    expect(at('ESC-C1')).toEqual([-144.8, 11, -23.66]);
-    expect(at('ESC-C2')).toEqual([27.8, 11, -27]);
+    expect(at('ESC-C1')).toEqual([-144.8, 10.1, -23.66]);
+    expect(at('ESC-C2')).toEqual([27.8, 10.1, -27]);
   });
 
   it('floats over the centre of other facilities', () => {
-    expect(markerPosition('LFT-1')).toEqual([19.36, 3, 0]);
-    expect(markerPosition('LFT-2')).toEqual([-38.8, 11, 21.6]);
+    expect(markerPosition('LFT-1')).toEqual([6.9, 2.1, 0]);
+    expect(markerPosition('LFT-2')).toEqual([-38.8, 10.1, 21.6]);
   });
 
   it('stands on the concourse where something comes up from the platform, while that floor is in view', () => {
     const at = (id: 'ESC-P2' | 'LFT-1' | 'ESC-C1') => markerPosition(id, true).map((v) => +v.toFixed(6));
-    expect(at('ESC-P2')).toEqual([3.87, 11, -1.4]);
-    expect(at('LFT-1')).toEqual([19.36, 11, 0]);
-    expect(at('ESC-C1'), 'its foot is there').toEqual([-144.8, 11, -23.66]);
+    expect(at('ESC-P2')).toEqual([1.9, 10.1, -1]);
+    expect(at('LFT-1')).toEqual([6.9, 10.1, 0]);
+    expect(at('ESC-C1'), 'its foot is there').toEqual([-144.8, 10.1, -23.66]);
   });
 });

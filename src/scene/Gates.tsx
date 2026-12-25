@@ -22,7 +22,7 @@ export function closeGateParts(root: Object3D): void {
 }
 
 /**
- * 9 ticket-gate cabinets and one ticket-gate-wide per GATE-n (GATE-1 yaw 0, GATE-2 yaw 180; placements.json), flaps
+ * 10 ticket-gate cabinets and one ticket-gate-wide per GATE-n (GATE-1 yaw 0, GATE-2 yaw 180; placements.json), flaps
  * and leaves closed. They stay closed: the crowd is static, so no figure passes. Each GATE-n is merged: as 102 parts they
  * were over 40 % of the draw calls of the start view, and three draws glass twice.
  */

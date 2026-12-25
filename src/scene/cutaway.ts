@@ -34,17 +34,21 @@ const HIDDEN: Record<OpenView, ReadonlySet<string>> = {
     'SHELL-trackbed-2',
     'SHELL-platform-floor',
     'SHELL-platform-walls',
+    'SHELL-platform-columns',
   ]),
   platform: new Set([
     ...ROOF,
     'SHELL-wells',
     'SHELL-concourse-floor',
     'SHELL-concourse-walls',
+    'SHELL-concourse-columns',
     'SHELL-passage-floor',
     'SHELL-passage-walls',
     'SHELL-kiosks',
     'SHELL-staff-door-1',
     'SHELL-staff-door-2',
+    'SHELL-staff-door-3',
+    'SHELL-staff-door-4',
   ]),
 };
 /** Ghosts. The passages and wells stay as ghosts so the entrances read in the overview. */
@@ -52,6 +56,7 @@ const FAINT: Record<OpenView, ReadonlySet<string>> = {
   all: new Set([
     'SHELL-concourse-floor',
     'SHELL-concourse-walls',
+    'SHELL-concourse-columns',
     'SHELL-platform-walls',
     'SHELL-passage-floor',
     'SHELL-passage-walls',
@@ -66,8 +71,8 @@ const NONE: ReadonlySet<string> = new Set();
 const setFor = (sets: Record<OpenView, ReadonlySet<string>>, view: ShellView) => (view === 'solid' || view === 'street' ? NONE : sets[view]);
 const inAny = (sets: Record<OpenView, ReadonlySet<string>>, name: string) => Object.values(sets).some((names) => names.has(name));
 
-/** Under each floor's ceiling, over its trains, figures and signs (research floors.md). */
-const CUT_Y = { concourse: 12.3, platform: 4.9 };
+/** Over each floor's trains, figures and signs (research floors.md), and right over the closed ends of its columns. */
+const CUT_Y = { concourse: 11.15, platform: 3.45 };
 const cutOf = (view: ShellView): number | undefined => (view === 'concourse' || view === 'platform' ? CUT_Y[view] : undefined);
 const NO_CUT_Y = 1000;
 const SECTION = new MeshBasicMaterial({ color: '#2B323C' });

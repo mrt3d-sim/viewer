@@ -76,8 +76,8 @@ export function markerFrame(elapsedMs: number, severity: Severity, reducedMotion
   return { ...STEADY, glow, pulsing: false };
 }
 
-/** Marker height above the facility's level floor (inside the 5 m platform hall). */
-const MARKER_HEIGHT_M = 3;
+/** Marker height above the facility's level floor: its ring ends under the blades over the platform (3.3 m). */
+const MARKER_HEIGHT_M = 2.1;
 /** Escalators and stairs: the marker stands this far in from the lower end, over the landing, not in the truss. */
 const LANDING_IN_M = 1.5;
 
