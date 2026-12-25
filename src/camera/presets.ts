@@ -63,8 +63,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Entrance F: where the way in has turned round the wall, before the foot of the street stair (x 43.5).
   'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
-  // Demo incident: ESC-P2 from the track 1 side of the platform, past the column before it, its foot and outage marker in view.
-  incident: { eye: [-19.4, 1.9, -3.4], target: [-15.56, 1.82, -1.96] },
+  // Demo incident: ESC-P2 from under the heads of the south group, past the column before it, the outage marker free of it.
+  incident: { eye: [-17.6, 1.8, -1.8], target: [-13.7, 1.75, -1.2] },
   // The south end: the benches along the mirrored partition.
   benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
   // The door of the platform lift, from under the head of ESC-P2.
@@ -95,6 +95,8 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'floor-platform': { eye: [-85, 38, -6], target: [-22, 0, 0] },
   // Nearer to the screen doors: from the place of the wide view the first column fills the middle.
   platform: { eye: [-41.4, 1.7, -3.9], target: [-38.42, 1.58, -3.59] },
+  // Farther up and to the right: the marker lies between the toolbar, the floor switch and the alert.
+  incident: { eye: [-17.6, 1.8, -1.8], target: [-13.7, 2.05, -1.1] },
   // More of the gates beside the office.
   paid: { eye: [-45.6, 10, -6.2], target: [-39, 9.5, -4.6] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.

@@ -1,7 +1,8 @@
 import { Box3, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, PASSAGES, PSD_Z, type Vec3 } from '../scene/layout';
+import { markerPosition } from '../alerts/outages';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, inRect, PASSAGES, PLATFORM_COLUMNS, PSD_Z, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -71,6 +72,19 @@ describe('platform preset', () => {
     expect(y).toBeLessThanOrEqual(1.8);
     for (const id of ids) expect(boxOf(id).containsPoint(new Vector3(x, y, z)), id).toBe(false);
     expect(Math.abs(z)).toBeLessThan(Math.abs(PSD_Z[2]));
+  });
+});
+
+describe('incident preset', () => {
+  it.each([false, true])('has no column before the outage marker of ESC-P2, 1.4 m wide (portrait %s)', (portrait) => {
+    const from = new Vector3(...presetPose('incident', portrait).eye);
+    const marker = new Vector3(...markerPosition('ESC-P2'));
+    const across = marker.clone().sub(from).setY(0).normalize().cross(new Vector3(0, 1, 0));
+    for (const side of [-0.7, 0, 0.7]) {
+      const edge = marker.clone().addScaledVector(across, side);
+      const between = Array.from({ length: 100 }, (_, i) => from.clone().lerp(edge, i / 100));
+      expect(between.some(({ x, z }) => PLATFORM_COLUMNS.some((r) => inRect(r, x, z))), `${side} m from its middle`).toBe(false);
+    }
   });
 });
 
