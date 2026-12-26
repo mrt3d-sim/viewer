@@ -126,10 +126,10 @@ enough to run, test and build. The requirements (VIEW-01 to VIEW-26) are listed 
 
 ## Capture
 
-`scripts/capture.ts` makes the pictures from recordings, in three modes. `hero` films the clips of the landing page
+`scripts/capture.ts` makes the pictures from recordings, in four modes. `hero` films the clips of the landing page
 without the HUD: a train arrives and opens its doors, light and dark. `readme` makes the GIF and the screenshots above,
-with the HUD and one shot of the dashboard. `dusk` takes the entrance at dusk. Usage and the recording commands:
-[docs/notes.md](docs/notes.md#capture).
+with the HUD and one shot of the dashboard. `dusk` takes the entrance at dusk, `sign-in` the two pictures of the sign-in
+page. Usage and the recording commands: [docs/notes.md](docs/notes.md#capture).
 
 ## Links
 
