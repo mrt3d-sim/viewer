@@ -158,7 +158,7 @@ for (const width of [360, 390]) {
         ['recording', { replay: 1 }, 'mode.peak', 'replay.on'],
         ['quiet', {}, 'mode.realtime', 'replay.quiet'],
       ] as const) {
-        await open(page, NOON, query);
+        await open(page, NOON, { ...query, world: 1 });
         await expect(bar(page)).toContainText(text[words]!);
         await expect(page.locator('.mode-label:visible')).toHaveText(text[chip]!);
         const cut = await page.evaluate(() =>

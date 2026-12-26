@@ -13,6 +13,8 @@ point to documents in the private companion repo `platform` (members only).
   including `false` and `0`, means log-only. The local acceptance run is `env -u CI pnpm e2e`; its log line reads
   `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends `log only (CI)`, so the
   recorded number shows which mode produced it.
+- CI has no graphics chip, and the first picture of the streets takes software drawing 10 to 20 s. There only the tests about the streets ask for them
+  (`world: 1`); every other one runs with `?world=0` (`address` in `e2e/helpers.ts`). With a graphics chip every test has them, as people do.
 - `PW_MOCK_PORT` (default 4175, not the 5174 of a running viewer) moves the mock preview to a free port. No run reuses a
   server that it did not start. `session.spec.ts` runs against a second build without mock mode on `PW_LIVE_PORT`
   (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in place of auth and the api's control endpoint; `replay.spec.ts`
@@ -111,6 +113,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   finished one. It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
   fade in over it. Where it opens inside or on "Semua", the chunk is asked for when the loading screen has gone, and nothing waits for it.
 - The shapes are made one piece a frame (`PIECES`), so that nothing stops for them, and shown when their shaders are ready.
+  Under the loading screen a frame takes as many as fit into 30 ms (`SLICE_MS`), and the finished streets are drawn once and then rest until it goes:
+  a slow graphics chip has the station to take in there.
   If the chunk does not come or a shape cannot be made, the page is as with `?world=0`, also without that view. The console says why, the page does not.
 - Shown whenever the outdoors is (`outdoorsActive()`): on the floor "Jalan", in the street views, and on the stairs and in the passages of the
   entrances, from where people look up at it. Never in the hall, on another floor or in the cutaway.

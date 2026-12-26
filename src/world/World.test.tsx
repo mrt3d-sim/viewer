@@ -1,7 +1,8 @@
 import { act } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { buildingNames, otherNames } from '../hud/stored';
+import { buildingNames, otherNames, storedSwitch } from '../hud/stored';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { setOutdoors, setShellView, type ShellView } from '../scene/cutaway';
 import { mountScene, type TestRoot } from '../scene/testRoot';
@@ -10,9 +11,14 @@ import { StoreProvider } from '../state/StoreProvider';
 import { LABELS, type Label } from './labelPlaces';
 import { PIECES, World } from './World';
 
-vi.mock('../scene/warmUp', () => ({ COME_MS: 600, nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
+vi.mock('../scene/warmUp', () => ({
+  COME_MS: 600,
+  nextFrame: () => Promise.resolve(void asked.frames++),
+  startPrograms() {},
+  programsReady: () => Promise.resolve(),
+}));
 vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update: (_: string, seconds: number | null) => (asked.seconds = seconds), dispose() {} }) }));
-const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null }));
+const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null, frames: 0 }));
 vi.mock('./labelPlaces', async (original) => ({
   ...(await original<typeof import('./labelPlaces')>()),
   placeLabels(labels: readonly Label[]) {
@@ -36,8 +42,13 @@ afterEach(() => {
 
 const ready = vi.fn();
 const model = new Group();
+/** The loading screen lies over it. */
+const cover = storedSwitch('cover', false);
+const Streets = (props: Omit<ComponentProps<typeof World>, 'covered'>) => <World covered={cover.use()} {...props} />;
 async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = false, covered = false, station = true } = {}): Promise<void> {
   ready.mockClear();
+  asked.frames = 0;
+  cover.set(covered);
   model.clear();
   const addModel = (): void => void model.add(...STAND_INS.map((name) => Object.assign(new Group(), { name })));
   if (station) addModel();
@@ -46,7 +57,7 @@ async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = fal
     <StoreProvider store={createStationStore()}>
       <primitive object={model} />
       <I18nProvider>
-        <World light bare={bare} covered={covered} onPiece={(done) => pieces.push(done)} onReady={ready} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
+        <Streets light bare={bare} onPiece={(done) => pieces.push(done)} onReady={ready} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
       </I18nProvider>
     </StoreProvider>,
     [0, 30, 30],
@@ -87,13 +98,28 @@ it('stands whole in the first picture when it was ready before the streets were 
   expect(drawn('street', true)).toEqual([true, 0]);
 });
 
-it('stands whole in the first picture under the loading screen, also when the station comes after it', async () => {
+it('is drawn once under the loading screen, to be on the graphics chip, and rests until that goes: then it stands whole, also when the station came after it', async () => {
   await mountWorld(undefined, { covered: true, station: false });
   await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000, interval: 5 });
+  expect(drawn('street', true), 'at rest').toEqual([false, 0]);
   come();
-  expect(drawn('street', true), 'not one picture with both').toEqual([true, 0]);
+  expect(drawn('street', true), 'nor the street of the model').toEqual([false, 0]);
   expect(drawn('platform', false), 'the warm-up goes through the floors').toEqual([false, STAND_INS.length]);
+  expect(drawn('street', true)).toEqual([false, 0]);
+  act(() => cover.set(false));
   expect(drawn('street', true)).toEqual([true, 0]);
+  expect(drawn('street', true)).toEqual([true, 0]);
+});
+
+it('makes one piece a frame, and several under the loading screen: a slow graphics chip needs long for a frame', async () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(60_000);
+  for (const [covered, frames] of [[true, 1], [false, 4]] as const) {
+    await mountWorld(undefined, { covered });
+    await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
+    expect(asked.frames).toBe(frames);
+    root!.unmount();
+  }
+  clock.mockRestore();
 });
 
 it('counts the pieces it makes for the bar of the loading screen, up to one', async () => {
