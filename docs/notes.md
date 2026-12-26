@@ -106,8 +106,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.
 - Data: `src/world/street.json`, 32 kB (13 kB gzip); source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
   those of the station: +x north, +z east.
-- `World.tsx` and the data are one lazy chunk. Where the page opens on the street (`OPENS_OUTSIDE` in `App.tsx`) it is asked for together with the
-  station files, its shapes are the last tenth of the progress bar, and the loading screen stays until they stand whole: the first picture is the
+- `World.tsx` and the data are one lazy chunk. Where the page opens on the street (`opensOutside` in `station.ts`) it is asked for right before the
+  station files, so that its shapes are made while those come (0.3 s sooner on a phone); they are the last tenth of the progress bar, and the loading screen stays until they stand whole: the first picture is the
   finished one. It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
   fade in over it. Where it opens inside or on "Semua", the chunk is asked for when the loading screen has gone, and nothing waits for it.
 - The shapes are made one piece a frame (`PIECES`), so that nothing stops for them, and shown when their shaders are ready.
