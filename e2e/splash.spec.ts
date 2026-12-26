@@ -138,6 +138,11 @@ test('the drawing shows with the first paint, goes on when the app takes over, a
   expect(Math.abs(after.at(-1)!.at - before[0]!.at), 'the app goes on where index.html stands (ms)').toBeLessThan(40);
   expect(after.at(-1)!.top, 'and at the same place').toBe(before[0]!.top);
 
+  // A small phone held sideways.
+  await page.setViewportSize({ width: 667, height: 290 });
+  const edges = await page.evaluate(() => ['.splash-progress', '.disclaimer-bar'].map((part) => document.querySelector(part)!.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
+  expect(edges[0]!.bottom, 'the bar of the progress ends above the disclaimer').toBeLessThanOrEqual(edges[1]!.top);
+
   await page.waitForTimeout(DRAWN_MS);
   const mark = page.locator('.splash-mark');
   const first = await frame(mark);
