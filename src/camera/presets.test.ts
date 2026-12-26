@@ -257,11 +257,21 @@ describe('side exit preset', () => {
       const between = Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100));
       expect(between.some((p) => HALL_COLUMNS.some((r) => inRect(r, p.x, p.z)))).toBe(false);
       const { x, y } = at.clone().project(camera);
-      expect(x).toBeGreaterThan(phone ? PHONE_FREE.left : -0.8);
+      expect(x).toBeGreaterThan(phone ? (y > PHONE_FREE.switchBottom ? PHONE_FREE.left : -0.95) : -0.8);
       expect(x).toBeLessThan(phone && y > PHONE_FREE.switchBottom ? PHONE_FREE.right : right);
       // Over the strip and under the bar.
       expect(y).toBeGreaterThan(phone ? PHONE_FREE.bottom : -0.64);
       expect(y).toBeLessThan(0.86);
+    }
+  });
+
+  // In a lower window the picture gets smaller, but the toolbar and the floor switch do not. They end 242 px from the top; the sheet lifts the picture by 129 px.
+  it.each([[390, 664], [375, 667], [360, 780], [360, 640]])('has the whole sign between the toolbar and the floor switch, or under them, on a phone of %i x %i px', (width, height) => {
+    const camera = cameraAt(presetPose('side-exit', true), width, height);
+    camera.setViewOffset(width, height, 0, 129, width, height);
+    for (const { x, y } of sign.map((at) => at.clone().project(camera))) {
+      const across = ((1 + x) * width) / 2;
+      expect(((1 - y) * height) / 2 > 242 || (across > 62 && across < width - 124), `${across.toFixed()} px`).toBe(true);
     }
   });
 });

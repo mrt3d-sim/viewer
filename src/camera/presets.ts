@@ -120,8 +120,8 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 22.4] },
   // All four from the south end of the row: from the place of the wide view only two fit in, one of them under the toolbar.
   benches: { eye: [-60.7, 1.8, -1], target: [-56.55, 0.7, -0.15] },
-  // From before the lift: nearer, not all of the gates fit in. The sign lies below the floor switch.
-  'side-exit': { eye: [3.8, 10.2, -0.3], target: [0.53, 10.33, -2.92] },
+  // From before the lift: nearer, not all of the gates fit in. The sign is clear of the floor switch, in low windows too.
+  'side-exit': { eye: [3.8, 10.2, -0.3], target: [0.72, 10.33, -3.14] },
   // The door of the lift whole, between the toolbar and the floor switch: from the place of the wide view the switch covers it.
   lift: { eye: [3.1, 1.85, -4.2], target: [4.28, 1.47, -2.14] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.
