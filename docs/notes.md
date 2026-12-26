@@ -114,6 +114,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   finished one. It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
   fade in over it. Where it opens inside or on "Semua", the chunk is asked for when the loading screen has gone, and nothing waits for it.
 - The shapes are made one piece a frame (`PIECES`), so that nothing stops for them, and shown when their shaders are ready.
+  Under the loading screen a frame takes as many as fit into 30 ms (`SLICE_MS`), and the finished streets are drawn once and then rest until it goes:
+  a slow graphics chip has the station to take in there.
   If the chunk does not come or a shape cannot be made, the page is as with `?world=0`, also without that view. The console says why, the page does not.
 - Shown whenever the outdoors is (`outdoorsActive()`): on the floor "Jalan", in the street views, and on the stairs and in the passages of the
   entrances, from where people look up at it. Never in the hall, on another floor or in the cutaway.
