@@ -319,6 +319,7 @@ describe('the drawing', () => {
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
     expect(drawn(made.group, /./)).toBe(2 * motorcycles.length);
+    for (const { visible, count: used, instanceMatrix } of made.group.children as InstancedMesh[]) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
     made.dispose();
   });
 

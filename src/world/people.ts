@@ -4,7 +4,7 @@ import { mulberry32 } from '../crowd/crowdMath';
 import { meshPart } from '../scene/meshPart';
 import { nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
-import { Bodies, canWalk, type Dress } from './figures';
+import { Bodies, canWalk, sendUsed, type Dress } from './figures';
 import { ISLAND, ISLAND_Y, POND } from './fountain';
 import { BICYCLE, boarding, CAMERA, cycle, cycling, GLIDE_M, kneeling, lookUp, photographing, POSE_SIZE, posing, riding, RUN, SHORT_STEPS, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
 import { barrier, bicycle, board, camera, cone, motorcycle, skate } from './rides';
@@ -483,10 +483,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       who.standing.forEach((stander, i) => {
         if (presence.standing[i] && inView(stander.at)) draw(stander, stander.at, 0, presence.standing[i]!);
       });
-      for (const mesh of Object.values(things)) {
-        mesh.visible = mesh.count > 0;
-        mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
-      }
+      for (const mesh of Object.values(things)) sendUsed(mesh, mesh.instanceColor!);
       for (const body of bodies.flat()) body.send();
     },
     dispose() {
