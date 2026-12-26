@@ -202,6 +202,8 @@ test.describe('1280x800', () => {
   });
 
   test('the clock leads to the car-free Sunday, which has a link of its own and no part in the dashboard', async ({ page }, testInfo) => {
+    // The streets twice, in software on CI: before and after the choice.
+    test.setTimeout(180_000);
     const recordings = askedFor(page);
     await open(page, NOON, { world: 1 });
     await page.getByRole('button', { name: /^Jam / }).click();
@@ -214,8 +216,10 @@ test.describe('1280x800', () => {
     expect(await search(page)).toBeNull();
     expect(await dashboardReplay(page)).toBeNull();
     expect(recordings.map((url) => url.split('/').at(-1))).toEqual(['bhi-sunday-car-free.ndjson']);
+    // The placeholder scene of CI has no figures.
+    if (await page.evaluate(() => window.__viewer!.assetsMode === 'manifest')) await expect.poll(() => page.evaluate(() => window.__viewer!.streets().people), 'people are on the road').toBeGreaterThan(10);
     await page.screenshot({ path: testInfo.outputPath('sunday.png') });
-    await page.reload();
+    await gotoViewer(page, { carfree: t0! });
     await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Minggu');
     expect(await search(page, 'carfree')).toBe(t0);
     await bar(page).getByRole('button', { name: 'Lihat waktu nyata' }).click();
