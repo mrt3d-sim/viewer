@@ -78,6 +78,9 @@ const coveredTools = (page: Page) =>
     return tools.filter((tool) => tool.getBoundingClientRect().top < top || tool.getBoundingClientRect().bottom > bottom).map((tool) => tool.getAttribute('aria-label'));
   });
 
+/** The messages whose first words are above their room. */
+const cutMessages = (page: Page) => page.locator('.toast:visible').evaluateAll((toasts) => toasts.filter((toast) => (toast as HTMLElement).offsetTop < 0).map((toast) => toast.textContent));
+
 /** Parts of the page that lie over each other, and text that is cut off or leaves the window. */
 function crowded(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -527,7 +530,7 @@ test('axe finds nothing on the whole page, with the panel open and high contrast
   }
 });
 
-for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 360 }, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1024, height: 768 }]) {
+for (const viewport of [{ width: 320, height: 640 }, { width: 360, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 360 }, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1024, height: 768 }]) {
   const phone = viewport.width < 600;
   for (const lang of ['id', 'en'] as const) {
     test.describe(`${viewport.width}x${viewport.height} ${lang}`, () => {
@@ -553,6 +556,13 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
           await page.locator(`${selector}:visible`).click();
         };
         const tab = (name: string) => page.locator('.station-panel').getByRole('tab', { name: says[`panel.tab.${name}`] }).click();
+        const sheet = async (snap: string) => {
+          while ((await page.locator('.bottom-sheet').getAttribute('data-snap')) !== snap) await dock.click();
+        };
+        const openTour = async () => {
+          await press(says['help.title']!);
+          await press(says['tour.open']!);
+        };
         const states: [string, () => Promise<void>][] = [
           ['start', async () => {}],
           ['panel', () => page.locator('.a11y-button:visible').click()],
@@ -573,24 +583,28 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
           [
             'popup',
             async () => {
-              await press(says['help.title']!);
-              await press(says['tour.open']!);
+              await openTour();
               for (let step = 1; step < 4; step++) await page.locator('.tour-next').click();
               await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
             },
           ],
           // Back to the street, where the credit of its map stands.
-          [
-            'tour',
-            async () => {
-              await press(says['help.title']!);
-              await press(says['tour.open']!);
-            },
-          ],
+          ['tour', openTour],
           ['dock', () => dock.click()],
           ...(phone ? [['full', () => dock.click()] as [string, () => Promise<void>]] : []),
           ...['trains', 'facilities', 'incidents'].map((name): [string, () => Promise<void>] => [name, () => tab(name)]),
         ];
+        // From its row in the pulled-up sheet, over which no place is free.
+        if (phone)
+          states.push([
+            'row',
+            async () => {
+              await sheet('full');
+              await tab('trains');
+              await page.locator('.train-row').first().click();
+              await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
+            },
+          ]);
         // What a small window has no room for at the normal size either is not the larger text's doing.
         const before = new Map<string, string[]>();
         for (const [text, read] of [['', ''], ['large', ''], ['larger', ''], ['', 'easy'], ['larger', 'easy']]) {
@@ -613,8 +627,9 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
             if (what === 'start') await expect.soft(page.getByRole('link', { name: CREDIT })).toBeInViewport({ ratio: 1 });
             if (what === 'start') await expect.soft.poll(() => coveredTools(page), `${look}: every tool of the camera is free`).toEqual([]);
             if (what === 'full') await expect.soft(page.getByRole('link', { name: CREDIT }), 'covered with the scene, so it goes with it').toHaveCount(0);
-            if (look && phone && ['dock', 'full'].includes(what)) {
-              await page.mouse.move(viewport.width / 2, viewport.height / 2);
+            if (look) await expect.soft.poll(() => cutMessages(page), `${look}, ${what}: a message keeps its first words`).toEqual([]);
+            if (look && (phone ? ['dock', 'full'] : ['facilities']).includes(what)) {
+              await page.locator('.station-panel').hover();
               await page.mouse.wheel(0, 5000);
               await expect.soft(page.locator('.panel-body .panel-row').last(), `${look}, ${what}: the end of the list can be reached`).toBeInViewport({ ratio: 1 });
             }
@@ -625,7 +640,9 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
           // Half, full, and down again; the panel folds at once.
           if (!phone) await page.locator('.panel-collapse').click();
           else {
-            while ((await page.locator('.bottom-sheet').getAttribute('data-snap')) !== 'peek') await dock.click();
+            await sheet('peek');
+            await openTour();
+            await page.keyboard.press('Escape');
             for (const height of [700, 740, 780]) {
               await page.setViewportSize({ width: viewport.width, height });
               await expect.soft.poll(async () => (await crowded(page)).filter((c) => c.includes('.bottom-sheet')), `${look}, ${height} px: the sheet at rest leaves the tools free`).toEqual([]);

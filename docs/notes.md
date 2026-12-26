@@ -351,7 +351,7 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 - Larger text and the wider space of "Mudah dibaca": the block at the end of `src/styles/app.css`, all of it under `:root[data-text]` or
   `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x360 and 640x400 (laptops at 200 % zoom). On a low phone the
   chart in the sheet waits until the sheet is pulled up, and with both the day type and the number of those who wait. Pulled up, the whole sheet
-  scrolls, not only its list. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
+  scrolls, not only its list, and so does the panel beside the scene in a low window. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
   under the words, and a popup or a menu that is higher than the window scrolls.
 - In a low window, in every look, the eight tools of the camera share what the header and the disclaimer leave, and the four floors what the header and
   the strip leave: their buttons get lower, down to 24 px, before one of them lies under something.
