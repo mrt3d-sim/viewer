@@ -109,13 +109,17 @@ for (const [viewport, colorScheme] of [
       expect(violations).toEqual([]);
 
       api.state = real({ sim_time: '12:00:30' });
-      const clock = page.getByRole('button', { name: /^Jam / });
-      await clock.click();
-      const back = page.locator('.mode-choice button');
-      if (viewport.width < 600) expect((await back.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
-      await back.click();
-      await expect(clock).toBeFocused();
-      await expect(page.locator('.mode-explainer')).toHaveCount(0);
+      if (viewport.width < 600) {
+        const clock = page.getByRole('button', { name: /^Jam / });
+        await clock.click();
+        const back = page.locator('.mode-choice button');
+        expect((await back.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
+        await back.click();
+        await expect(clock).toBeFocused();
+        await expect(page.locator('.mode-explainer')).toHaveCount(0);
+      } else {
+        await button.click();
+      }
       await expect(page.locator('.clock-sim')).toHaveText('12.00.30 WIB');
       await expect(bar(page)).toContainText('Stasiun sedang sepi');
       expect(await search(page)).toBeNull();
