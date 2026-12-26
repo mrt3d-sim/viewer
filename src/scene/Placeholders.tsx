@@ -183,7 +183,7 @@ export function createPlaceholderAssets(): StationAssets {
     'ticket-gate-wide': block('ticket-gate-wide', [2, 1, 1.5], 'stainless'),
     'ratangga-head': car('ratangga-head'),
     'ratangga-middle': car('ratangga-middle'),
-    'platform-bench': block('platform-bench', [1.8, 0.9, 0.7], 'stainless'),
+    'platform-bench': block('platform-bench', [1.8, 0.49, 0.7], 'stainless'),
     tvm: block('tvm', [1.0, 1.9, 0.9], 'wallPanel'),
     'service-booth': block('service-booth', [1.95, 2.5, 1.6], 'wallPanel'),
     'waste-bin': block('waste-bin', [0.6, 0.95, 0.5], 'stainless'),

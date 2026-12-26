@@ -2,7 +2,7 @@ import { Box3, Line3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, V
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { markerPosition, markerScale } from '../alerts/outages';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, SECURITY_CHECKS, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
+import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, SECURITY_CHECKS, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -209,6 +209,24 @@ describe('security preset', () => {
   it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('is not in the picture of the gates behind it, in %s', (_, width, height) => {
     const camera = cameraAt(presetPose('paid', height > width), width, height);
     for (const at of [...sides, bag, ...heads].map((point) => point.clone().project(camera))) expect(at.z > 1 || Math.abs(at.x) > 1).toBe(true);
+  });
+});
+
+describe('benches preset', () => {
+  it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('has at least two benches whole in the picture and nothing before them, the nearest over a quarter of its width, in %s', (_, width, height) => {
+    const phone = height > width;
+    const view = presetPose('benches', phone);
+    const camera = cameraAt(view, width, height);
+    const [length, depth] = AMBIENT_FOOTPRINT['platform-bench'];
+    const widths = AMBIENT_PROPS['platform-bench'].flatMap(({ position: [x, , z] }) => {
+      const corners = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [0, 0.49].map((y) => new Vector3(x + a * length, y, z + b * depth))));
+      const hidden = corners.some((at) => Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100)).some((p) => [...PLATFORM_COLUMNS, ...PLATFORM_FACILITIES].some((r) => inRect(r, p.x, p.z))));
+      const seen = corners.map((at) => at.project(camera));
+      const free = seen.every((at) => at.z < 1 && at.y > (phone ? PHONE_FREE.bottom : -0.6) && at.x > (phone ? PHONE_FREE.left : -0.8) && at.x < (phone && at.y > PHONE_FREE.switchBottom ? PHONE_FREE.right : 0.95));
+      return hidden || !free ? [] : [(Math.max(...seen.map((at) => at.x)) - Math.min(...seen.map((at) => at.x))) / 2];
+    });
+    expect(widths.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...widths)).toBeGreaterThan(0.25);
   });
 });
 
