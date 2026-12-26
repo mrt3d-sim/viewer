@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { closest } from '../assets/closeUp';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
+import { SKIN } from './figures';
 import { RUN, SHORT_STEPS, stepping, WALK, type Joints } from './gait';
 import { ISLAND, POND } from './fountain';
 import { people, Presence, roster, markOf, type Mover, type Placed, type Roster, type Spot } from './people';
@@ -30,6 +31,8 @@ const corners = ({ x, z, dx, dz, long, wide }: Taken): [number, number][] => [[1
 const touch = (a: Taken, b: Taken): boolean =>
   Math.hypot(a.x - b.x, a.z - b.z) < 9 &&
   [[a, b], [b, a]].some(([p, q]) => corners(p!).some(([x, z]) => Math.abs((x - q!.x) * q!.dx + (z - q!.z) * q!.dz) < q!.long && Math.abs((z - q!.z) * q!.dx - (x - q!.x) * q!.dz) < q!.wide));
+
+const inEyes = (color: Color): Vector3 => new Vector3().setFromColor(color.clone().convertLinearToSRGB());
 
 const spot = (): Spot => ({ x: 0, y: 0, z: 0, dx: 1, dz: 0 });
 /** Without those who come in or go out just now, at the ends of the road. */
@@ -121,6 +124,8 @@ describe.each(EVERYBODY)('the people on %s', (_, who) => {
     const all = [...who.walking, ...who.standing, ...who.motorcycles].flatMap((p) => (p.person ? { ...p, person: p.person } : []));
     expect(new Set(all.map(({ person }) => person.figure)).size).toBe(CROWD_IDS.length);
     expect(new Set(all.map(({ person }) => person.dress.shirt.getHex())).size).toBeGreaterThan(9);
+    // In the colour of the skin they look as if they wore none.
+    for (const { person: { dress } } of all) for (const cloth of [dress.shirt, dress.trousers]) expect(inEyes(cloth).distanceTo(inEyes(new Color(SKIN))), cloth.getHexString()).toBeGreaterThan(0.2);
     const packs = ['crowd-casual', 'crowd-student'].map((id) => CROWD_IDS.indexOf(id as CrowdId));
     for (const { person, line } of who.walking) if (line.speed > 2) expect(packs).not.toContain(person.figure);
     for (const { person } of who.motorcycles) expect(person.dress.helmet).toBeGreaterThan(0);

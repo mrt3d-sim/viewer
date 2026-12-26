@@ -12,7 +12,7 @@ export interface Dress {
 }
 const HELMETS = ['#22262B', '#D9DADB', '#8E2B2B'] as const;
 const VEST = '#E3742C';
-const SKIN = '#D6906A';
+export const SKIN = '#D6906A';
 const EYE = '#2A1C14';
 
 /**
