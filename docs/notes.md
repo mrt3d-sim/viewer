@@ -135,7 +135,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   streets do not come: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
   out from the houses, the lift between D and E with its ramp and bicycle rack, and the shelters, so nothing is to be changed when one of them moves.
-  The rack before Entrance A stands beside it, with more than 0.6 m free: there it goes straight on.
+  The rack before Entrance A stands beside it, with more than 0.6 m free on the side of its bicycle too: there it goes straight on.
 - The sun gets into the station only through the stairwells and lifts: a copy of the ground, half a metre lower, throws its shadow and is never drawn itself
   (`cover` in `streetObjects.ts`). The ground cannot, or it would get stripes; the shell throws none at all. The cover comes with the streets: with `?world=0`, and
   until they have loaded, the sun still shines in. Its map has to hold the passages and the ground over them also when the sun is low (`SUN_DISTANCE` in `Lighting.tsx`).
@@ -156,7 +156,11 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   middle one. Its real flights turn back half way; ours are straight and rise away from the road, so people walk past the stairwell and turn back to its
   top step, and the house is 27 m deep (`assumption`).
 - Two bicycle racks, each one tube bent into a wave between two wheels (`rack` in `entranceHouses.ts`): by the lift between D and E, and in the middle of the pavement before
-  Entrance A, where the start view looks past it, so that one has more sides.
+  Entrance A, where the start view looks past it, so that one has more sides. A BMX is parked in it (`bmx` in `rides.ts`): one plain yellow, no brand. It leans against the
+  tube, as it has no stand. Wheelbase (0.91 m), chain stay, angles, low top tube and bottom bracket are those of a
+  [GT Pro Performer 20](https://gtbicycles.com/products/pro-performer-20), the bars (0.73 m wide, 0.23 m high) and the tyres (6 cm) those of a
+  [Sunday Blueprint 20](https://epicbmx.com/products/sunday-blueprint-20), as a web search showed them on 26 December 2026. The rest is an `assumption`: saddle (0.64 m
+  over the ground), fork, pedals, 18 spokes a wheel (half as many as usual), 7° of lean.
 - The clock is that of the simulation, in real time and in a replay: the lamps and some windows of the blocks come on slowly between 17:45 and
   18:10 and go out between 05:20 and 05:45 (`lampLevel`). Both shipped recordings are of daytime, so the night shows in real time or with a night
   hour in the simulation. No real light is added, because that would build every shader of the station again.

@@ -1,6 +1,7 @@
 import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
 import type { Furnishing } from './furniture';
+import { bmx } from './rides';
 import { placing, SHINE, Solid, type P3 } from './solid';
 import { PAVEMENT_Y } from './thamrin';
 
@@ -411,5 +412,7 @@ export function entranceHouses(): Furnishing {
   add(all, liftTower());
   add(all, { solid: new Solid().put(rack(false), [0, PAVEMENT_Y, 0]) }, RACK_LIFT.x, RACK_LIFT.z);
   add(all, { solid: new Solid().put(rack(true), [0, PAVEMENT_Y, 0]) }, RACK_A.x, RACK_A.z);
+  // It stands across the rack in the second dip from the north, its front wheel to the road, and leans against the tube there.
+  all.solid.put(bmx(), [RACK_A.x - ARCH - 1.5 * PITCH + 0.08, PAVEMENT_Y, RACK_A.z - 0.1], 90);
   return all;
 }

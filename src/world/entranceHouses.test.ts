@@ -1,4 +1,4 @@
-import { Box3, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3, type BufferGeometry } from 'three';
+import { Box3, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { fovFor, isPortrait } from '../camera/fov';
@@ -105,26 +105,39 @@ describe('the houses of the entrances', () => {
     for (let x = x0 + 0.5; x < x1; x += 1) expect(under([x, groundAt(x, back - 0.4) + 0.05, back - 1.3], [x, groundAt(x, back - 0.4) + 0.05, back + 0.5]), `${x}`).toBeGreaterThan(0);
   });
 
-  describe('the bicycle rack of A', () => {
-    const { position } = parts.attributes;
+  describe('the bicycle rack of A and the bicycle in it', () => {
+    const { position, color } = parts.attributes;
     const corner = (i: number): Vector3 => new Vector3().fromBufferAttribute(position!, i);
     // Nothing else of the houses stands on this pavement south of Entrance A.
     const there = Array.from({ length: parts.index!.count }, (_, i) => parts.index!.getX(i)).filter((i) => position!.getX(i) < -171 && position!.getX(i) > -215 && position!.getZ(i) < -15);
     const points = there.map(corner);
     const { min, max } = new Box3().setFromPoints(points);
 
-    it('stands in the middle of the pavement between the crossing and the people before the steps, 0.6 m clear of the strip for blind people', () => {
+    it('stand in the middle of the pavement between the crossing and the people before the steps, 0.6 m clear of the strip for blind people', () => {
       // The paint of the crossing reaches 2.5 m from its middle.
       expect([min.x > CROSSING.x + 2.5, max.x < -177, min.z > WALKS[0] + 2, min.y > PAVEMENT_Y - 0.01]).toEqual([true, true, true, true]);
       expect(ENTRANCE_PEOPLE.filter(({ position: [x, , z] }) => inRect({ x: [min.x, max.x], z: [min.z, max.z] }, x, z, -2 * FIGURE_RADIUS))).toEqual([]);
       const beside = guideStrip().filter(({ x, z }) => z[1] < 0 && x[1] > min.x && x[0] < max.x);
-      expect(beside, 'the strip goes straight past it').toHaveLength(1);
+      expect(beside, 'the strip goes straight past them').toHaveLength(1);
       expect(beside[0]!.z[1] - beside[0]!.z[0]).toBeLessThan(0.31);
       expect(beside[0]!.z[0] - max.z).toBeGreaterThan(0.6);
     });
 
+    it('the bicycle goes through no tube of the rack', () => {
+      const of = (...colors: string[]): number[] => there.filter((i) => colors.includes(`#${new Color().fromBufferAttribute(color!, i).getHexString()}`.toUpperCase()));
+      const rack = of('#27365F', '#DADBD7');
+      const tubes = new Mesh(new BufferGeometry().setFromPoints(rack.map(corner)), new MeshBasicMaterial({ side: DoubleSide }));
+      const bicycle = points.filter((_, i) => !rack.includes(there[i]!));
+      expect([rack.length, bicycle.length].map((n) => n > 1000)).toEqual([true, true]);
+      const through = bicycle.filter((from, i) => {
+        const way = bicycle[i % 3 === 2 ? i - 2 : i + 1]!.clone().sub(from);
+        return new Raycaster(from, way.clone().normalize(), 0, way.length()).intersectObject(tubes).length > 0;
+      });
+      expect(through.map((p) => p.toArray().map((v) => v.toFixed(2)).join(' '))).toEqual([]);
+    });
+
     // What the page lays over the picture from below, in CSS pixels: the strip with the trains, or the sheet of a phone, which lifts the picture by half its height.
-    it.each([[1920, 1080, 898, 0], [1440, 900, 741, 0], [1366, 650, 504, 0], [1280, 720, 574, 0], [1024, 768, 622, 0], [768, 1024, 849, 0], [412, 915, 625, 129], [390, 844, 554, 129], [360, 640, 350, 128]])('stands whole at the left in front in the start view of %i x %i px, over what covers it from %i px on, and hides neither the way in nor the people', (width, height, covered, lift) => {
+    it.each([[1920, 1080, 898, 0], [1440, 900, 741, 0], [1366, 650, 504, 0], [1280, 720, 574, 0], [1024, 768, 622, 0], [768, 1024, 849, 0], [412, 915, 625, 129], [390, 844, 554, 129], [360, 640, 350, 128]])('stand whole at the left in front in the start view of %i x %i px, over what covers it from %i px on, and hide neither the way in nor the people', (width, height, covered, lift) => {
       const { eye, target } = presetPose(START_VIEW, isPortrait(width, height));
       const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 100);
       camera.position.set(...eye);
@@ -202,6 +215,6 @@ describe('the houses of the entrances', () => {
   });
 
   it('is light enough', () => {
-    expect(triangles(parts) + triangles(glass.geometry())).toBeLessThanOrEqual(8500);
+    expect(triangles(parts) + triangles(glass.geometry())).toBeLessThanOrEqual(10_200);
   });
 });
