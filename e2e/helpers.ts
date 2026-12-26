@@ -7,7 +7,7 @@ import { fovFor, isPortrait } from '../src/camera/fov';
 import { presetPose, PRESETS, START_VIEW, type CameraPose, type PresetId } from '../src/camera/presets';
 import type { StationFacilityId } from '../src/assets/facilityIds';
 import type { Alert, Snapshot, StreamMessage } from '../src/contracts/types';
-import { markerPosition } from '../src/alerts/outages';
+import { markerPosition, markerScale } from '../src/alerts/outages';
 import { FACILITY_BOXES, type Vec3 } from '../src/scene/layout';
 import { applyMessage, type StationState } from '../src/state/reducer';
 
@@ -559,11 +559,11 @@ export const PERON_ESCALATOR = 'ESC-P1';
 
 /**
  * Points on parts visible from the Peron preset. The pick points of the platforms, of a stopped train and of ESC-P1 are hidden from
- * there by the stairs and the columns, as they would be for a person clicking: a train shows through its screen doors.
+ * there by the stairs and the columns, as they would be for a person clicking: a train shows through its screen doors, and only
+ * one at track 1, because walls stand round the stairs between the two tracks.
  */
 export const PERON_AIM = {
-  trainBody: (trainX: number, track: number): Vec3 =>
-    track === 1 ? [trainX - 34, 1.7, -5.19] : [trainX - 28, 1.7, 5.19],
+  trainBody: (trainX: number): Vec3 => [trainX - 34, 1.7, -5.19],
   platform1Floor: [-35, 0.05, -3.5] as Vec3,
   platform2Floor: [-36.6, 0.05, 0.5] as Vec3,
   escalatorFoot: [-33.89, 0.6, -1] as Vec3,
@@ -580,10 +580,10 @@ export async function clickScene(page: Page, p: Point): Promise<void> {
   await page.mouse.click(p.x, p.y);
 }
 
-export async function clickTrain(page: Page, id: string, track: number): Promise<void> {
+export async function clickTrain(page: Page, id: string): Promise<void> {
   const x = await page.evaluate((t) => window.__viewer?.trainX(t) ?? null, id);
   expect(x, `trainX(${id})`).not.toBeNull();
-  await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.trainBody(x!, track)));
+  await clickScene(page, screenPoint(page, PRESETS.platform, PERON_AIM.trainBody(x!)));
 }
 
 /** PERON_ESCALATOR at its foot, or a few steps higher while a popup covers that. */
@@ -671,7 +671,7 @@ function markerProbe(page: Page, id: MarkedEscalator): { points: Point[]; stroke
   // The marker hangs over the escalator's lower landing.
   const world = markerPosition(id);
   const c = screenPoint(page, pose, world);
-  const u = pixelsPerMetre(page, pose, world) * ICON_SIZE_M * ICON_UNIT;
+  const u = pixelsPerMetre(page, pose, world) * ICON_SIZE_M * markerScale(id) * ICON_UNIT;
   const at = (dx: number, dy: number): Point => ({ x: c.x + dx * u, y: c.y + dy * u });
   const stroke = [at(0, 0), at(-2, -2), at(2, -2), at(-2, 2), at(2, 2), at(0, -10), at(0, 10), at(-10, 0), at(10, 0)];
   const plate = [at(0, -6), at(0, 6), at(-6, 0), at(6, 0)];

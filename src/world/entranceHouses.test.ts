@@ -1,5 +1,6 @@
 import { Box3, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
+import { GROUND_Y } from '../scene/Ground';
 import { fovFor } from '../camera/fov';
 import { presetPose, START_VIEW } from '../camera/presets';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
@@ -108,16 +109,17 @@ describe('the houses of the entrances', () => {
     const points = Array.from({ length: position!.count }, (_, i) => new Vector3().fromBufferAttribute(position!, i));
     // Nothing else of the houses stands on this pavement south of Entrance A.
     const { min, max } = new Box3().setFromPoints(points.filter(({ x, z }) => x < -171 && x > -215 && z < -15));
-    expect([min.x > CROSSING.x + CROSSING.half, max.x < -177, min.z > WALKS[0] + 0.3, max.z < WALKS[0] + 1.2]).toEqual([true, true, true, true]);
+    // The paint of the crossing reaches 2.5 m from its middle.
+    expect([min.x > CROSSING.x + 2.5, max.x < -177, min.z > WALKS[0] + 0.3, max.z < WALKS[0] + 1.2]).toEqual([true, true, true, true]);
     expect(ENTRANCE_PEOPLE.filter(({ position: [x, , z] }) => inRect({ x: [min.x, max.x], z: [min.z, max.z] }, x, z, -2 * FIGURE_RADIUS))).toEqual([]);
     expect(HEDGES.some(({ side, x: [from, to] }) => side < 0 && from < min.x && to > max.x), 'before the hedge over its whole length').toBe(true);
-    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const) {
       const { eye, target } = presetPose(START_VIEW, height > width);
       const camera = new PerspectiveCamera(fovFor(width, height), width / height, 0.1, 100);
       camera.position.set(...eye);
       camera.lookAt(...target);
       camera.updateMatrixWorld();
-      for (const x of [min.x, max.x]) expect(Math.abs(new Vector3(x, max.y, max.z).project(camera).x), `${width}, ${x}`).toBeGreaterThan(0.6);
+      for (const x of [min.x, max.x]) expect(Math.abs(new Vector3(x, GROUND_Y + max.y, max.z).project(camera).x), `${width}, ${x}`).toBeGreaterThan(1);
     }
   });
 
