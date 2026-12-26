@@ -1,12 +1,14 @@
 import { act } from '@testing-library/react';
-import { BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, ShaderLib, Vector3, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
+import { inRect, SECURITY_CHECKS, SECURITY_RECTS } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { makeSnapshot } from '../state/testMessages';
 import { Crowd } from './Crowd';
 
 const programs = vi.hoisted(() => ({ ready: () => {} }));
@@ -28,9 +30,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mountCrowd(covered: boolean): Promise<void> {
+async function mountCrowd(covered: boolean, store = createStationStore()): Promise<void> {
   root = await mountScene(
-    <StoreProvider store={createStationStore()}>
+    <StoreProvider store={store}>
       <SelectionProvider store={createSelectionStore()}>
         <Crowd figures={figures} covered={covered} />
       </SelectionProvider>
@@ -57,7 +59,7 @@ it('people who come after the first picture come in softly, and then stand there
   await at(1700);
   expect(await at(1700)).toEqual([true, 1, true]);
   expect(own.transparent).toBe(false);
-  expect(free, 'every copy is given back').toHaveBeenCalledTimes(CROWD_IDS.length * CROWD_LODS.length);
+  expect(free, 'every copy is given back').toHaveBeenCalledTimes((CROWD_IDS.length + 1) * CROWD_LODS.length);
 });
 
 it('nobody comes in softly under the loading screen, or with less motion', async () => {
@@ -67,4 +69,32 @@ it('nobody comes in softly under the loading screen, or with less motion', async
   document.documentElement.dataset['motion'] = 'less';
   await mountCrowd(false);
   expect(await at(1000)).toEqual([true, 1, true]);
+});
+
+it('at each security check stand a guard in clothes of his own and three others, and nobody while the station is closed', async () => {
+  const store = createStationStore();
+  store.receive(makeSnapshot(1));
+  await mountCrowd(true, store);
+  const matrix = new Matrix4();
+  const atChecks = (): { at: Vector3; dark: boolean }[] =>
+    (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
+      .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), { at: new Vector3().setFromMatrixPosition(matrix), dark: mesh.material !== own })))
+      .filter(({ at }) => SECURITY_RECTS.some((r) => inRect(r, at.x, at.z)));
+  await at(1000);
+  expect(atChecks()).toHaveLength(8);
+  const guards = SECURITY_CHECKS.map(({ people }) => people.find((p) => p.figure === 'guard')!.position);
+  expect(atChecks().filter(({ dark }) => dark).map(({ at }) => at.toArray().map((v) => +v.toFixed(3)))).toEqual(guards.map((p) => p.map((v) => +v.toFixed(3))));
+  store.receive(makeSnapshot(2, { platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting: 0 }] }));
+  await at(1000);
+  expect(atChecks()).toEqual([]);
+});
+
+it('the guard gets his dark clothes in the shader, where three has the places for them', async () => {
+  await mountCrowd(true);
+  const guard = (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).map((mesh) => mesh.material as MeshStandardMaterial).find((material) => material !== own)!;
+  const shader = { fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
+  guard.onBeforeCompile(shader, {} as WebGLRenderer);
+  const order = ['varying vec3 vViewPosition;', '#include <map_fragment>', 'float high = ', 'diffuseColor.rgb = mix(', '#include <lights_physical_fragment>'].map((line) => shader.fragmentShader.indexOf(line));
+  expect(order, 'a place three has renamed').toEqual([...order].sort((a, b) => a - b));
+  expect(order).not.toContain(-1);
 });

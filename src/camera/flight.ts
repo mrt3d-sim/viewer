@@ -5,6 +5,7 @@ import {
   BOX_WIDTH,
   CONCOURSE_PUBLIC,
   CONCOURSE_Y,
+  DETECTORS,
   PASSAGES,
   RAIL_Y,
   HALL_COLUMNS,
@@ -103,7 +104,7 @@ const TRAIN_SIDES: readonly Rect[] = Object.values(TRACK_Z).flatMap((z) => [z - 
 /** What a flight along the platform goes round. */
 const IN_THE_WAY: readonly Rect[] = [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS];
 const ON_PLATFORM: readonly Rect[] = [...IN_THE_WAY, ...PLATFORM_SIDES, ...TRAIN_SIDES];
-const ON_CONCOURSE: readonly Rect[] = [...HALL_ROOMS, ...HALL_COLUMNS];
+const ON_CONCOURSE: readonly Rect[] = [...HALL_ROOMS, ...HALL_COLUMNS, ...DETECTORS];
 /** The bus station, as wide as its leaning walls are at eye height, the houses of Entrances A and B, and Plaza Indonesia beside A. */
 const IN_STREET: readonly Rect[] = [
   { x: [-291, -152], z: [-2.95, 2.15] },
