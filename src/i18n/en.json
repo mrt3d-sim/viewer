@@ -323,8 +323,9 @@
   "tour.1.body": "This is a 3D simulation of Bundaran HI station. Six short steps show you the platform, the concourse and how to use this view. All data is simulated.",
   "tour.2.title": "Trains at the platform",
   "tour.2.body": "Trains arrive and leave on two tracks, one on each side of the platform. The crowd follows how full the platform is, from Normal to Crowded.",
-  "tour.2.wait": "The next train leaves at {t}. The recording of the peak hour shows one that arrives right now, and a busy platform.",
-  "tour.2.closed": "The station is closed, so there is no train now. The recording of the peak hour shows trains arrive and leave on two tracks, and a busy platform.",
+  "tour.2.wait": "The next train arrives at {t}. In the recording of the peak hour, one arrives right now.",
+  "tour.2.closed": "The station is closed, so there is no train now. In the recording of the peak hour, one arrives right now.",
+  "tour.2.none": "Not connected to the simulator yet, so there is no train. In the recording of the peak hour, one arrives right now.",
   "tour.3.title": "Concourse and ticket gates",
   "tour.3.body": "Passengers pass the ticket gates, then go down to the platform. Look around: drag to pan, right-drag to rotate, scroll to zoom.",
   "tour.3.body.touch": "Passengers pass the ticket gates, then go down to the platform. Look around: one finger rotates, two fingers pan and zoom.",
@@ -332,6 +333,7 @@
   "tour.4.body": "Trains, gates, lifts, stairs and escalators can be chosen in the picture; one is open as an example. The same list is in the station panel.",
   "tour.5.title": "Clock and mode",
   "tour.5.body": "You see the station in real time or as a recording, and this clock follows it. Press the clock to see which one, and to go to the peak hour or back to real time.",
+  "tour.5.body.mock": "You see the station as a recording, and this clock follows it. Press the clock to see what is played, and what it means.",
   "tour.6.title": "Change the view",
   "tour.6.body": "The Views menu takes you to the entrances, the concourse, the platform or inside a train. Open this tour again from Help, the last button in this column."
 }

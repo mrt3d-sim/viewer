@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeSnapshot } from '../state/testMessages';
-import type { Train } from '../contracts/types';
+import type { Snapshot, Train } from '../contracts/types';
 import { activeIncidentView, arrivalView, dockedTrainView } from './views';
 
 describe('activeIncidentView', () => {
@@ -35,10 +35,13 @@ describe('dockedTrainView', () => {
 });
 
 describe('arrivalView', () => {
-  it('is the track of the arriving train, else of a standing one, else the platform', () => {
+  it('is the track of the arriving train, else of a standing one, else of the next to come; the platform when none does', () => {
     expect(arrivalView(at([1, 'boarding'], [2, 'arriving']))).toBe('arrival-2');
     expect(arrivalView(at([2, 'approaching'], [1, 'doors_closed']))).toBe('arrival-1');
-    expect(arrivalView(at([2, 'approaching'], [1, 'departing']))).toBe('platform');
+    expect(arrivalView(at([2, 'approaching'], [1, 'departing']))).toBe('arrival-2');
+    const platforms = [1, 2].map((track) => ({ track, waiting: 0, occupancy: 0, crowd_level: 'normal', next_departure: `12:${10 * (3 - track)}:00` })) as Snapshot['platforms'];
+    expect(arrivalView(makeSnapshot(1, { sim_time: '12:00:00', platforms })), 'no train in sight').toBe('arrival-2');
+    expect(arrivalView(at([1, 'departed']))).toBe('platform');
     expect(arrivalView(null)).toBe('platform');
   });
 });

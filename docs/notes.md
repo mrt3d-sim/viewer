@@ -199,10 +199,11 @@ itself (`src/cinema/`). The view "Bundaran" and the plain orbit are something el
   (`navigator.webdriver`), so tests, `scripts/capture.ts` and the video never see it. To see it again as a first visit, delete that key.
 - `App.tsx` flies the camera per step through the same functions as the Views menu and the station panel. Step 2
   stands beside the rails, a few steps past the place where the train stops (`arrival-1` / `arrival-2`, in no menu), on the track of the
-  train that arrives, else of one that stands (`arrivalView`); without a train it is the platform view. In the recording it first
-  jumps forward, at most five minutes, to 5 s before the next train stops. In real time nothing jumps: when no train stands there or comes in
-  (`nextLeaves`; the simulator shows one 160 s before its doors open), the card says when the next one leaves, or that the station is closed, and
-  offers the recording, whose next arrival it then shows. Step 4 opens the popup of
+  train that arrives, else of one that stands, else of the next one to come (`arrivalView`); when the station is closed it is the platform view.
+  In the recording it first jumps forward, at most five minutes, to 5 s before the next train stops. In real time nothing jumps: when no train stands
+  there or comes within two minutes, the card says when the next one does (`nextTrain`: 7 minutes before it leaves, `assumption`), or that the station
+  is closed or not connected yet, and offers the recording, whose next arrival it then shows. That is decided when the step opens and stays until it
+  ends, so that nothing moves while one reads. Step 4 opens the popup of
   the train with its doors open, else of the platform lift, and closes it when the step ends.
 - Esc closes an open menu first, then the tour, then the popups.
 

@@ -294,6 +294,24 @@ test.describe('1280x800', () => {
     await page.screenshot({ path: testInfo.outputPath('step-2-doors.png') });
   });
 
+  test('the tour with no train near says when the next one comes and looks at its track; the card stays as it is when it does', async ({ page }, testInfo) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+    const platforms = BASE.platforms.map((p) => ({ ...p, next_departure: p.track === 1 ? '12:20:00' : '12:13:30' }));
+    const api = await open(page, real({ sim_time: '12:03:20', trains: [], platforms }));
+    const card = page.locator('.tour');
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.locator('.tour-next').click();
+    await expect(card).toContainText('Kereta berikutnya tiba pukul 12.06.');
+    await expect.poll(() => cameraEye(page)).toEqual(PRESETS['arrival-2'].eye);
+    const before = await card.boundingBox();
+    await page.screenshot({ path: testInfo.outputPath('step-2-wait.png') });
+    const trains = [{ ...BASE.trains[0]!, id: 'TS-30', track: 2 as const, state: 'approaching' as const, scheduled_departure: '12:13:30' }];
+    api.sockets[0]!.send(JSON.stringify(real({ sim_time: '12:05:00', seq: BASE.seq + 1, trains, platforms })));
+    await expect(page.locator('.clock-sim')).toHaveText('12.05.00 WIB');
+    expect(await card.boundingBox()).toEqual(before);
+    await expect(card.getByRole('button', { name: 'Lihat jam sibuk' })).toBeVisible();
+  });
+
   test('title in both languages; the icons are there', async ({ page }) => {
     await open(page, PEAK);
     await expect(page).toHaveTitle('Tampilan 3D · Bundaran HI · MRT3D Sim');

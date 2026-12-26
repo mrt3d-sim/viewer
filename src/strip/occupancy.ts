@@ -1,9 +1,7 @@
 import type { FacilityId, IncidentType, Snapshot, Track, TrainState } from '../contracts/types';
-import { near, rebuilt, seconds } from '../state/simTime';
+import { DWELL_S, near, rebuilt, seconds } from '../state/simTime';
 import type { StationStore } from '../state/store';
 
-/** Dwell between arrival and departure: `assumption`, simulator `internal/config/assumptions.json` `dwell_s`. */
-export const DWELL_S = 420;
 export const WINDOW_BACK_S = 30 * 60;
 export const WINDOW_AHEAD_S = 10 * 60;
 

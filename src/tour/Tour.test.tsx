@@ -110,12 +110,12 @@ describe('the tour', () => {
       [1, 2].map((track, i) => ({ track, waiting: 0, occupancy: 0, crowd_level: 'normal', ...(times[i] && { next_departure: times[i] }) })) as Snapshot['platforms'];
     const train = { id: 'TS-01', track: 1, state: 'approaching', load: 0, delay_s: 0, position_m: 0, scheduled_departure: '12:12:00' } as Snapshot['trains'][number];
     const peak = () => screen.queryByRole('button', { name: id['replay.to_peak'] });
-    const second = async (at: Partial<Snapshot>, withPeak = true) => {
+    const second = async (at: Partial<Snapshot> | null, withPeak = true) => {
       const user = userEvent.setup();
       const store = createStationStore();
       const onStep = vi.fn();
       const onPeak = vi.fn();
-      store.receive(makeSnapshot(1, at));
+      if (at) store.receive(makeSnapshot(1, at));
       render(<Page store={store} onStep={onStep} {...(withPeak && { onPeak })} />);
       await user.click(screen.getByRole('button', { name: 'help' }));
       expect(peak(), 'only where the trains are').toBeNull();
@@ -123,9 +123,9 @@ describe('the tour', () => {
       return { user, store, onStep, onPeak };
     };
 
-    it('none near: says when the next one leaves, and offers the peak hour, whose arrival it then shows', async () => {
+    it('none near: says when the next one comes, and offers the peak hour, whose arrival it then shows', async () => {
       const { user, store, onStep, onPeak } = await second({ sim_time: '05:10:00', platforms: platforms('05:26:00', '05:20:00') });
-      expect(tour()).toHaveAccessibleDescription(id['tour.2.wait'].replace('{t}', '05.20'));
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.wait'].replace('{t}', '05.13'));
       await user.click(peak()!);
       expect(onPeak).toHaveBeenCalledTimes(1);
       expect(screen.getByRole('button', { name: id['tour.next'] })).toHaveFocus();
@@ -149,18 +149,32 @@ describe('the tour', () => {
       expect(peak()).toBeInTheDocument();
     });
 
-    it('one is on its way in: as ever, also when that is so only after a while', async () => {
-      const { store } = await second({ sim_time: '12:00:00', platforms: platforms('12:12:00', '12:20:00') });
+    it('nothing changes while one reads; the step opened again tells the news', async () => {
+      const { user, store } = await second({ sim_time: '12:00:00', platforms: platforms('12:12:00', '12:20:00') });
+      const wait = id['tour.2.wait'].replace('{t}', '12.05');
+      act(() => void store.receive(makeSnapshot(2, { sim_time: '12:03:30', platforms: platforms('12:12:00', '12:20:00'), trains: [train] })));
+      expect(tour()).toHaveAccessibleDescription(wait);
       expect(peak()).toBeInTheDocument();
-      act(() => void store.receive(makeSnapshot(2, { sim_time: '12:02:20', platforms: platforms('12:12:00', '12:20:00'), trains: [train] })));
+      await user.click(screen.getByRole('button', { name: id['tour.back'] }));
+      await user.click(screen.getByRole('button', { name: id['tour.next'] }));
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.body']);
+      act(() => void store.receive(makeSnapshot(3, { sim_time: '12:13:00', platforms: platforms('12:24:00', '12:20:00') })));
       expect(tour()).toHaveAccessibleDescription(id['tour.2.body']);
       expect(peak()).toBeNull();
     });
 
-    it('without a recording to go to: as ever', async () => {
-      await second({ sim_time: '00:30:00', platforms: platforms() }, false);
+    it('no data yet: says so, and offers the peak hour, which needs no connection', async () => {
+      await second(null);
+      expect(tour()).toHaveAccessibleDescription(id['tour.2.none']);
+      expect(peak()).toBeInTheDocument();
+    });
+
+    it('without a recording to go to: as ever, and step 5 promises none', async () => {
+      const { user } = await second({ sim_time: '00:30:00', platforms: platforms() }, false);
       expect(tour()).toHaveAccessibleDescription(id['tour.2.body']);
       expect(peak()).toBeNull();
+      for (let n = 0; n < 3; n++) await user.click(screen.getByRole('button', { name: id['tour.next'] }));
+      expect(tour()).toHaveAccessibleDescription(id['tour.5.body.mock']);
     });
   });
 

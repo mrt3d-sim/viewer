@@ -1,5 +1,6 @@
 import { FACILITY_PRESET, type PresetId } from '../camera/presets';
-import type { Snapshot } from '../contracts/types';
+import type { Snapshot, TrainState } from '../contracts/types';
+import { nextTrain } from '../state/simTime';
 import { trainDoorsOpen } from '../trains/doors';
 import { asTrack } from '../trains/trackMath';
 import type { MessageKey } from '../i18n/I18nProvider';
@@ -42,9 +43,10 @@ export function dockedTrainView(s: Snapshot | null): PresetId | null {
   return null;
 }
 
-/** Guided tour: the track where a train arrives, else where one stands; without one the platform. */
+/** Guided tour: the track where a train arrives, else where one stands, else where the next one comes; without one the platform. */
 export function arrivalView(s: Snapshot | null): PresetId {
-  const train = s?.trains.find((t) => t.state === 'arriving') ?? s?.trains.find((t) => trainDoorsOpen(t.state) || t.state === 'doors_closed');
+  const first = (...states: TrainState[]) => s?.trains.find((t) => states.includes(t.state));
+  const train = first('arriving') ?? first('doors_open', 'boarding', 'doors_closed') ?? first('approaching') ?? (s && nextTrain(s));
   const track = train && asTrack(train.track);
   return track ? `arrival-${track}` : 'platform';
 }

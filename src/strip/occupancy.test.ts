@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Train } from '../contracts/types';
 import { makeSnapshot } from '../state/testMessages';
-import { createOccupancyBuffer, DWELL_S, formatHeadway, placeLabels, recordRuns, stripModel } from './occupancy';
+import { DWELL_S } from '../state/simTime';
+import { createOccupancyBuffer, formatHeadway, placeLabels, recordRuns, stripModel } from './occupancy';
 
 const h = (t: string) => t.split(':').reduce((a, x, i) => a + Number(x) * [3600, 60, 1][i]!, 0);
 const train = (id: string, sd: string, state: Train['state'], delay_s = 0, track: 1 | 2 = 1): Train => ({
