@@ -3534,7 +3534,8 @@ html[data-tour='6'] .cam-views {
 }
 
 /* ---------- the shot at the roundabout (VIEW-25) ---------- */
-/* Black bars over the canvas, which keeps its size. Each is at least as high as what stands in it; the picture takes the rest, in its own shape. */
+/* Black bars over the canvas, which keeps its size. Each is at least as high as what stands in it; the picture takes the rest, in its own shape.
+   They grow in from the edges of the window (`Cinema.tsx`), and at the end back to them; the page goes and comes with them. */
 .cinema {
   --focus: #5BC4C9;
   position: fixed;
@@ -3561,9 +3562,6 @@ html[data-tour='6'] .cam-views {
 }
 
 .cinema-picture {
-  position: relative;
-  display: grid;
-  place-items: center;
   height: 100%;
   aspect-ratio: 2.39;
   /* The bars, and black at the sides of a low window; forced colours would take them away. */
@@ -3580,28 +3578,6 @@ html[data-tour='6'] .cam-views {
   .cinema-picture {
     aspect-ratio: 4 / 5;
   }
-}
-
-.cinema-picture::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #000000;
-}
-
-.cinema-picture[data-on='true']::after {
-  animation: cinema-in 600ms var(--ease-standard) forwards;
-}
-
-@keyframes cinema-in {
-  to {
-    opacity: 0;
-  }
-}
-
-.cinema-picture p {
-  z-index: 1;
-  margin: 0;
 }
 
 .cinema-bar {
@@ -3656,7 +3632,40 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+/* Its words come once their bar is there. */
+.cinema[data-part='in'] .cinema-bar {
+  transition: opacity 900ms 600ms;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+/* As slowly as the page with its own comes back: the disclaimer and the credit are always in view. */
+.cinema[data-part='back'] .cinema-bar {
+  opacity: 0;
+  transition: opacity 1.5s ease-in-out;
+}
+
+.cinema[data-part='out'] {
+  opacity: 0;
+  transition: opacity 300ms;
+}
+
 /* As long as it plays there is only the scene, which the dialog makes inert. */
-.app:has(> .cinema[open]) > :not(.scene-slot, .cinema) {
+.app:has(> .cinema) > :not(.scene-slot, .cinema) {
+  transition: opacity 1.5s ease-in-out, visibility 1.5s;
+}
+
+.app:has(> .cinema:is([data-part='in'], [data-part='link'])) > :not(.scene-slot, .cinema) {
   visibility: hidden;
+  opacity: 0;
+}
+
+.app:has(> .cinema[data-part='link']) > :not(.scene-slot, .cinema) {
+  transition: none;
+}
+
+.app:has(> .cinema[data-part='out']) > :not(.scene-slot, .cinema) {
+  transition-duration: 300ms;
 }

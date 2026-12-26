@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cutawayActive, getShellView } from '../scene/cutaway';
+import { cutawayActive, getShellView, outdoorsActive } from '../scene/cutaway';
 import { getFloor, storedFloor, type Floor } from '../scene/floors';
 import { inRect, VOIDS, WELLS } from '../scene/layout';
 import { CameraRig, type CameraHandle, type CameraRequest } from './CameraRig';
@@ -53,11 +53,10 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined, offsetX = 0) {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined, offsetX = 0, overlay: { current: HTMLCanvasElement | null } = { current: null }) {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
-  const overlay = { current: null };
   const commands: { current: CameraHandle | null } = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
@@ -73,13 +72,19 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
   };
-  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor, started = true) => act(() => view.rerender(ui(started, { id, pose, floor, durationMs: PRESET_MS })));
+  let asking: CameraRequest = first;
+  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor, started = true) => act(() => view.rerender(ui(started, (asking = { id, pose, floor, durationMs: PRESET_MS }))));
   const go = (id: PresetId, floor?: Floor) => show(PRESETS[id], id, floor);
   const resize = (next: { width: number; height: number }) => {
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));
   };
-  return { frame, show, go, camera, resize, commands, unmount: view.unmount };
+  /** The panel beside the picture changes. */
+  const dock = (px: number) => {
+    offsetX = px;
+    act(() => view.rerender(ui(true, asking)));
+  };
+  return { frame, show, go, camera, resize, dock, commands, unmount: view.unmount };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
@@ -104,9 +109,11 @@ describe('CameraRig lent', () => {
   it.each([
     ['platform', 0],
     ['floor-concourse', 0],
+    // Under the street, though the streets are in the picture.
+    ['ent-a', 0],
     // Beside the open panel.
     ['street-a', 160],
-  ] as const)('over the streets only the borrower moves it; then "%s" is back: view, floor, cut, lens and hand', (id, offsetX) => {
+  ] as const)('only the borrower moves it, over the streets when it says so; then "%s" is back: view, floor, cut, lens and hand', (id, offsetX) => {
     const onOrbit = vi.fn();
     const { frame, go, camera, commands } = mount(false, { width: 720, height: 900 }, true, 'overview', onOrbit, offsetX);
     const now = vi.spyOn(performance, 'now').mockReturnValue(0);
@@ -115,28 +122,142 @@ describe('CameraRig lent', () => {
     now.mockReturnValue(PRESET_MS);
     for (let i = 0; i < 60; i++) frame();
     commands.current!.run({ type: 'orbit', on: true });
-    const seen = () => [camera.position.toArray(), getFloor(), getShellView(), camera.fov, camera.view?.enabled ? camera.view.offsetX : 0, r3f.controls.enabled];
+    const seen = () => [camera.position.toArray(), getFloor(), getShellView(), outdoorsActive(), camera.fov, camera.view?.enabled ? camera.view.offsetX : 0, r3f.controls.enabled];
     const before = seen();
-    expect(before.slice(4)).toEqual([offsetX, true]);
+    expect(before.slice(5)).toEqual([offsetX, true]);
+    const drawn = before.slice(1, 4);
     const borrower = vi.fn((lens: PerspectiveCamera) => {
       lens.position.set(-450, 22, 3);
       lens.fov = 20;
       lens.setViewOffset(720, 900, 0, 40, 720, 900);
     });
-    const giveBack = commands.current!.lend(borrower);
+    const loan = commands.current!.lend(borrower)!;
+    expect(loan).toMatchObject({ home: { eye: PRESETS[id].eye }, outside: id === 'street-a' });
+    expect(seen(), 'nothing has moved').toEqual([...before.slice(0, 6), false]);
     expect(onOrbit).toHaveBeenLastCalledWith(false);
     now.mockReturnValue(PRESET_MS + 5000);
     frame();
     frame();
     expect(borrower).toHaveBeenCalledTimes(2);
     expect(borrower.mock.lastCall).toEqual([camera, { width: 720, height: 900 }]);
-    expect(seen()).toEqual([[-450, 22, 3], 'street', 'street', 20, 0, false]);
+    expect(seen(), 'the floor of the moment stays').toEqual([[-450, 22, 3], ...drawn, 20, 0, false]);
     expect(camera.view).toMatchObject({ enabled: true, offsetY: 40 });
-    giveBack();
+    loan.streets(true);
+    frame();
+    expect(seen().slice(1, 4)).toEqual(['street', 'street', true]);
+    loan.streets(false);
+    frame();
+    expect(seen().slice(1, 4)).toEqual(drawn);
+    const asked = borrower.mock.calls.length;
+    loan.end(300);
+    frame();
     frame();
     expect(seen()).toEqual(before);
-    expect(borrower).toHaveBeenCalledTimes(2);
+    expect(borrower).toHaveBeenCalledTimes(asked);
     now.mockRestore();
+  });
+
+  it('in the middle of a flight it stays where it is, and goes back to where that flight was going', () => {
+    const { frame, go, camera, commands } = mount(false, undefined, true);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    go('street-a');
+    frame();
+    now.mockReturnValue(PRESET_MS);
+    frame();
+    go('concourse');
+    frame();
+    now.mockReturnValue(PRESET_MS * 1.5);
+    frame();
+    const [eye, turn] = [camera.position.clone(), camera.quaternion.clone()];
+    const loan = commands.current!.lend(() => undefined)!;
+    expect([camera.position, camera.quaternion.angleTo(turn)]).toEqual([eye, 0]);
+    expect(loan).toMatchObject({ home: { eye: PRESETS.concourse.eye }, outside: false });
+    loan.streets(true);
+    frame();
+    loan.streets(false);
+    frame();
+    expect([getFloor(), getShellView(), outdoorsActive()]).toEqual(['concourse', 'solid', false]);
+    loan.end(0);
+    frame();
+    expect(camera.position).toEqual(at('concourse'));
+    now.mockRestore();
+  });
+
+  it('the panel changes meanwhile: it comes back beside the new one', () => {
+    const { frame, go, dock, camera, commands } = mount(false, undefined, true, 'overview', undefined, 160);
+    go('platform');
+    for (let i = 0; i < 60; i++) frame();
+    expect(camera.view?.offsetX).toBe(160);
+    const loan = commands.current!.lend(() => undefined)!;
+    expect(loan.offset()).toEqual({ x: 160, y: 0 });
+    dock(40);
+    expect(loan.offset()).toEqual({ x: 40, y: 0 });
+    loan.end(0);
+    frame();
+    expect(camera.view?.offsetX).toBe(40);
+  });
+
+  it.each(['a key', 'a view asked for'])('%s between its end and the next picture does not keep it', (what) => {
+    const { frame, go, commands } = mount(false, undefined, true);
+    go('platform');
+    frame();
+    commands.current!.lend(() => undefined)!.end(300);
+    if (what === 'a key') commands.current!.run({ type: 'zoom', dir: 1 });
+    else go('concourse');
+    frame();
+    expect(r3f.controls.enabled).toBe(true);
+  });
+
+  it('the scene goes while it is over the streets: the page keeps the floor from before', () => {
+    const { frame, go, commands, unmount } = mount(false, undefined, true);
+    go('platform');
+    for (let i = 0; i < 3; i++) frame();
+    const loan = commands.current!.lend(() => undefined)!;
+    loan.streets(true);
+    frame();
+    expect(getFloor()).toBe('street');
+    loan.end(300);
+    unmount();
+    expect([getFloor(), storedFloor()]).toEqual(['platform', 'platform']);
+    sessionStorage.clear();
+  });
+
+  it('ended while one picture melts into the next, it fades from what is on the screen', () => {
+    const drawn: (string | number)[] = [];
+    const overlay = document.createElement('canvas');
+    const context = { globalAlpha: 1, drawImage: () => drawn.push(context.globalAlpha) };
+    const melt = { cancel: vi.fn(() => void (overlay.style.opacity = '0')) };
+    const animate = vi.fn(() => ({}));
+    Object.assign(overlay, { getContext: () => context, getAnimations: () => [melt], animate });
+    document.body.append(overlay);
+    let width = 0;
+    // Setting it empties a canvas.
+    Object.defineProperty(overlay, 'width', { get: () => width, set: (px: number) => drawn.push(`${(width = px)} px`) });
+    const { frame, go, commands } = mount(false, undefined, true, 'overview', undefined, 0, { current: overlay });
+    go('platform');
+    frame();
+    const loan = commands.current!.lend(() => undefined)!;
+    loan.streets(true);
+    frame();
+    expect(drawn).toEqual(['300 px', 1]);
+    expect(animate).toHaveBeenLastCalledWith([{ opacity: 1 }, { opacity: 0 }], { duration: 800 });
+    // A quarter of the way.
+    overlay.style.opacity = '0.75';
+    loan.end(300);
+    frame();
+    expect(drawn.slice(2)).toEqual([0.25]);
+    expect(animate).toHaveBeenLastCalledWith([{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
+    overlay.remove();
+  });
+
+  it('lent twice, as React does when it tries an effect: the second has it', () => {
+    const { frame, commands } = mount(false);
+    commands.current!.lend(() => undefined)!.end(300);
+    const borrower = vi.fn();
+    commands.current!.lend(borrower);
+    frame();
+    frame();
+    expect(borrower).toHaveBeenCalledTimes(2);
   });
 });
 

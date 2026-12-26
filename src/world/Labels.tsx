@@ -116,11 +116,15 @@ export function createLabels(labels: readonly Label[], lang: Lang) {
   let look = 0;
   return {
     mesh,
-    /** `k`: how much of the way to the new places it goes, 0 … 1. */
-    update(camera: PerspectiveCamera, width: number, height: number, dt: number, k: number): void {
+    /** `k`: how much of the way to the new places it goes, 0 … 1; `gone`: to nothing, where they are. */
+    update(camera: PerspectiveCamera, width: number, height: number, dt: number, k: number, gone = false): void {
       const cut = camera.position.distanceTo(eye) > CUT_M;
       eye.copy(camera.position);
-      if (cut) names.forEach((_, i) => place.setW(i, 0));
+      if (cut || gone) names.forEach((_, i) => place.setW(i, cut ? 0 : place.getW(i) * (1 - k)));
+      if (gone) {
+        place.needsUpdate = true;
+        return;
+      }
       look -= dt;
       if (cut || look <= 0 || page.x !== width || page.y !== height) {
         look = LOOK_S;
@@ -146,9 +150,11 @@ export function createLabels(labels: readonly Label[], lang: Lang) {
 
 /** Per second: names come, go and slide along their walls in about a fifth of a second. */
 const PACE = 14;
+/** And with the page, before the shot at the roundabout: in the time that its bars take (assumption, by eye). */
+const GONE_PACE = 3;
 
 /** The names of the buildings (decision 602): the best known ones, the others, or both. Part of the streets, so never in a room or on another floor. */
-export function Labels({ known, others }: { known: boolean; others: boolean }) {
+export function Labels({ known, others, gone }: { known: boolean; others: boolean; gone: boolean }) {
   const { lang } = useI18n();
   const { width, height } = useThree((s) => s.size);
   const reduced = useReducedMotion();
@@ -156,7 +162,7 @@ export function Labels({ known, others }: { known: boolean; others: boolean }) {
   useEffect(() => () => labels.dispose(), [labels]);
   useFrame(({ camera }, dt) => {
     if (!labels.mesh.parent?.visible) return;
-    labels.update(camera as PerspectiveCamera, width, height, dt, reduced.current ? 1 : 1 - Math.exp(-dt * PACE));
+    labels.update(camera as PerspectiveCamera, width, height, dt, reduced.current ? 1 : 1 - Math.exp(-dt * (gone ? GONE_PACE : PACE)), gone);
   });
   return <primitive object={labels.mesh} />;
 }

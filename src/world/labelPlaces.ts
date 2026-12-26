@@ -128,6 +128,20 @@ export function hidden([ex, ey, ez]: Point, [ax, ay, az]: Point, by = BUILDINGS)
   });
 }
 
+/** What a flight must not go through: the buildings, the bus station and the houses of the entrances. */
+const SOLID: readonly Prism[] = [
+  ...WALLS,
+  ...HOUSE_HULLS.map((hull) => {
+    const [xs, ys, zs] = [0, 1, 2].map((axis) => hull.map((p) => p[axis]!)) as [number[], number[], number[]];
+    return rough({ x: [Math.min(...xs), Math.max(...xs)], z: [Math.min(...zs), Math.max(...zs)], top: Math.max(...ys) });
+  }),
+];
+/** Whether a way through the air over the streets, as places in the world, goes through nothing. */
+export const isFree = (way: readonly Point[]): boolean => {
+  const over = way.map(([x, y, z]): Point => [x, y - GROUND_Y, z]);
+  return over.slice(1).every((at, i) => !hidden(over[i]!, at, SOLID));
+};
+
 /** A piece of the picture, from -1 to 1 like the picture. */
 interface Piece {
   left: number;

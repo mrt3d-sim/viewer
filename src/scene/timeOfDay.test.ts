@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lightMinute, minuteOf, NIGHT_DIM, setPictureMinute, skyAt, SUNRISE_MIN, SUNSET_MIN } from './timeOfDay';
+import { minuteOf, NIGHT_DIM, skyAt, SUNRISE_MIN, SUNSET_MIN } from './timeOfDay';
 
 describe('time of day (D1)', () => {
   it('rises in the east at 05:40, stands high at noon, sets in the west at 17:50', () => {
@@ -20,13 +20,6 @@ describe('time of day (D1)', () => {
       expect(Math.hypot(...a.map((v, i) => v - b[i]!)), `${min}`).toBeLessThan(0.03);
     }
     expect(skyAt(SUNSET_MIN + 30).sunDir).toEqual(skyAt(0).sunDir.map((v) => expect.closeTo(v)));
-  });
-
-  it('a picture may have a light of its own', () => {
-    setPictureMinute(1070.5);
-    expect([lightMinute('07:08:58'), lightMinute(null)]).toEqual([1070.5, 1070.5]);
-    setPictureMinute(null);
-    expect([lightMinute('07:08:58'), lightMinute(null)]).toEqual([428, null]);
   });
 
   it('day between sunrise and sunset, a dimmer bluish key light at night that is never black', () => {

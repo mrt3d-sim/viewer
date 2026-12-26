@@ -34,14 +34,16 @@ afterEach(() => {
   setOutdoors(false);
 });
 
+const ready = vi.fn();
 async function mountWorld(onShow: (on: boolean) => void = () => {}, bare = false): Promise<void> {
+  ready.mockClear();
   root = await mountScene(
     <StoreProvider store={createStationStore()}>
       {STAND_INS.map((name) => (
         <group key={name} name={name} />
       ))}
       <I18nProvider>
-        <World light bare={bare} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
+        <World light bare={bare} onReady={ready} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
       </I18nProvider>
     </StoreProvider>,
     [0, 30, 30],
@@ -69,6 +71,14 @@ it('one street at a time: the streets wherever people see the outdoors, the one 
   expect(drawn('solid', true), 'back on the stairs').toEqual([true, 0]);
   expect(drawn('all', false), 'in the cutaway').toEqual([false, STAND_INS.length]);
   expect(shown).toEqual([true, false, true, false]);
+});
+
+it('stands whole in the first picture when it was ready before the streets were in view', async () => {
+  await mountWorld();
+  expect(drawn('platform', false)).toEqual([false, STAND_INS.length]);
+  await vi.waitFor(() => expect(ready).toHaveBeenCalledTimes(1), { timeout: 5000, interval: 5 });
+  expect(drawn('platform', false)).toEqual([false, STAND_INS.length]);
+  expect(drawn('street', true)).toEqual([true, 0]);
 });
 
 it('tells the water and the vehicles the seconds since the page was opened, after an hour too; with less motion none', async () => {

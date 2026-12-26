@@ -5,7 +5,7 @@ import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
 import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
-import { lightMinute } from '../scene/timeOfDay';
+import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
@@ -97,7 +97,7 @@ async function build(light: boolean) {
     },
     update(simTime: string | undefined, seconds: number | null): void {
       objects.update(simTime, seconds);
-      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(lightMinute(simTime) ?? 720);
+      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(simTime) ?? 720);
     },
     dispose(): void {
       for (const part of [fade, storey, windows, flat, blocks, landmarks.geometry, landmarks.material, objects, paint, walls]) part.dispose();
@@ -111,19 +111,23 @@ const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canop
 /**
  * The streets round the station (none with `?world=0`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
  * with the street of the model: outside, and on the stairs and in the passages, from where people look up at it. Never in the hall, in the
- * cutaway or on another floor. `light`: for a phone; `bare`: without the names.
+ * cutaway or on another floor. `light`: for a phone; `bare`: without the names. `onReady`: they can stand whole in the next picture.
  */
-export function World({ light, bare, onShow, onMissing }: { light: boolean; bare: boolean; onShow(shown: boolean): void; onMissing(): void }) {
+export function World({ light, bare, onReady, onShow, onMissing }: { light: boolean; bare: boolean; onReady(): void; onShow(shown: boolean): void; onMissing(): void }) {
   const get = useThree((s) => s.get);
   const store = useStationStore();
   const group = useRef<Group>(null);
-  const state = useRef({ ready: false, shown: false, whole: false, since: 0, opacity: 0 });
+  const state = useRef({ ready: false, shown: false, late: false, whole: false, since: 0, opacity: 0 });
   const reduced = useReducedMotion();
   const names = buildingNames.use();
   const others = otherNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
 
   const missing = useEffectEvent(onMissing);
+  const isReady = useEffectEvent(() => {
+    state.current.ready = true;
+    onReady();
+  });
   useEffect(() => {
     let live = true;
     const building = build(light);
@@ -148,7 +152,7 @@ export function World({ light, bare, onShow, onMissing }: { light: boolean; bare
     const { gl, scene, camera } = get();
     startPrograms(gl, group.current!, camera, scene);
     void programsReady(gl).then(() => {
-      if (live) state.current.ready = true;
+      if (live) isReady();
     });
     return () => {
       live = false;
@@ -173,20 +177,25 @@ export function World({ light, bare, onShow, onMissing }: { light: boolean; bare
 
   useFrame(() => {
     const s = state.current;
-    const shown = parts !== null && s.ready && outdoorsActive();
+    const outside = outdoorsActive();
+    const shown = parts !== null && s.ready && outside;
+    // Until they come, the street of the model is in the picture: over that they fade in.
+    if (!shown) s.late = outside;
     if (shown !== s.shown) {
       s.shown = shown;
       group.current!.visible = shown;
       onShow(shown);
     }
+    if (shown) {
+      const now = performance.now();
+      parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? null : now / 1000);
+      if (s.opacity < 1) {
+        s.since ||= now;
+        s.opacity = reduced.current || !s.late ? 1 : Math.min(1, (now - s.since) / FADE_MS);
+        parts.setOpacity(s.opacity);
+      }
+    }
     setWhole(shown && s.opacity === 1);
-    if (!shown) return;
-    const now = performance.now();
-    parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? null : now / 1000);
-    if (s.opacity === 1) return;
-    s.since ||= now;
-    s.opacity = reduced.current ? 1 : Math.min(1, (now - s.since) / FADE_MS);
-    parts.setOpacity(s.opacity);
   });
 
   return (
@@ -196,7 +205,7 @@ export function World({ light, bare, onShow, onMissing }: { light: boolean; bare
           <mesh geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
           <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
           <primitive object={parts.landmarks} />
-          {!bare && (names || others) ? <Labels known={names} others={others} /> : null}
+          {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />
         </>
       ) : null}

@@ -301,7 +301,7 @@
   "camera.cinema.reduced": "Sinematik nonaktif karena pengaturan kurangi gerakan",
   "camera.cinema.missing": "Sinematik tidak bisa dimuat. Periksa koneksi internet.",
   "cinema.title": "Sinematik bundaran",
-  "cinema.about": "Sinematik bundaran, 24 detik: kamera mulai di dekat air mancur, mengitarinya sampai sisi selatan, lalu naik dan memandang ke utara di atas halte bus. Sore berubah menjadi malam, sedangkan jam simulasi berjalan seperti biasa.",
+  "cinema.about": "Sinematik bundaran: kamera terbang dari tempatnya sekarang ke air mancur, mengitarinya sampai sisi selatan selama 24 detik, naik melewati kolom di tengah kolam dan memandang ke utara di sepanjang jalan, lalu kembali ke tempat semula. Waktu dan langit tetap mengikuti jam di halaman.",
   "cinema.wait": "Menyiapkan sinematik…",
   "cinema.full": "Layar penuh",
   "cinema.exit": "Keluar (Esc)",

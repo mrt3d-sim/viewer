@@ -3,7 +3,7 @@ import { mulberry32 } from '../crowd/crowdMath';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
 import { SUN_CENTRES } from '../scene/Lighting';
-import { lightMinute, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
+import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { nextFrame } from '../scene/warmUp';
 import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
@@ -189,7 +189,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
       // For the shader, whose numbers get coarse when they are large.
       pond.time.value = (seconds ?? STILL_S) % 3600;
       vehicles.move(seconds);
-      const minute = lightMinute(simTime) ?? 720;
+      const minute = minuteOf(simTime) ?? 720;
       if (minute === shown) return;
       shown = minute;
       const night = lampLevel(minute);

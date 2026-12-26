@@ -2,11 +2,14 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { cameraEye, catalog, DISCLAIMER_ID, expect, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, openViewer, popup, test, waitLanded, waitScene } from './helpers';
 
-/** The shot at the roundabout (VIEW-25). Its path, light and end are unit-tested (src/cinema); here is what only a browser knows, without a picture. */
+/** The shot at the roundabout (VIEW-25). Its way there, its path and its end are unit-tested (src/cinema); here is what only a browser knows, without a picture. */
 const id = catalog('id');
 const shot = (page: Page) => page.getByRole('dialog', { name: id['cinema.title']! });
-/** The shaders of the streets take a while without a GPU; the shot waits for them in the dark. */
-const plays = (page: Page) => expect(page.locator('.cinema-picture[data-on="true"]')).toBeAttached({ timeout: 30_000 });
+/** The shaders of the streets take a while without a GPU; the camera waits for them where it is. */
+const plays = async (page: Page) => {
+  await expect(shot(page)).toBeVisible();
+  await expect(shot(page).getByRole('status')).toHaveCount(0, { timeout: 30_000 });
+};
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -26,7 +29,7 @@ test('from the menu: only the scene is left; Esc puts view, floor and focus back
     await page.keyboard.press('Tab');
     expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement!.closest('.cinema') !== null)).toBe(true);
   }
-  await expect.poll(async () => (await cameraEye(page))[0]).toBeLessThan(-300);
+  await expect.poll(async () => (await cameraEye(page))[0], { timeout: 20_000 }).toBeLessThan(-300);
   await page.keyboard.press('Escape');
   await expect(shot(page)).toHaveCount(0);
   await expect(page.locator('.header')).toBeVisible();
