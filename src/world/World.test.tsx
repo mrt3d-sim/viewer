@@ -228,7 +228,7 @@ it('on the way from a recording to real time the road stays as it was until the 
 });
 
 it('names the seven best known from the start; the others have a switch of their own', async () => {
-  const known = ['Plaza Indonesia', 'Grand Hyatt Jakarta', 'Wisma Nusantara', 'Pullman Jakarta', 'Plaza Bank Index', 'Monumen Selamat Datang · patung tidak dimodelkan', 'Halte Bundaran HI'];
+  const known = ['Plaza Indonesia', 'Grand Hyatt Jakarta', 'Wisma Nusantara', 'Pullman Jakarta', 'Plaza Bank Index', 'Monumen Selamat Datang', 'Halte Bundaran HI'];
   const all = LABELS.map((l) => l.name);
   const named = (): string[] => {
     asked.names = [];
