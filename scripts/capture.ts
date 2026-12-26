@@ -265,7 +265,8 @@ async function demo(browser: Browser): Promise<void> {
 
   // 4. The dashboard: the same alert, and the click on "Lihat di 3D".
   const dashboard = await newPage(DEMO.dashboard);
-  (await serveFrom(dashboard, '16:30:25'))();
+  // From its start, where the past ends: the chart counts people, and would have a hole up to 16:30:25.
+  (await serveFrom(dashboard, '16:28:00'))();
   await dashboard.route('**/v1/session', (r) =>
     r.fulfill({ json: { state: 'signed_out', user: null }, headers: { 'access-control-allow-origin': new URL(second!).origin, 'access-control-allow-credentials': 'true' } }),
   );
@@ -278,7 +279,8 @@ async function demo(browser: Browser): Promise<void> {
   await play.click();
   await dashboard.evaluate(() => (location.hash = '#station'));
   const link = '.alert-row .alert-actions a.btn';
-  while ((await dashboard.locator(link).count()) === 0) {
+  const time = dashboard.locator('.clock-sim');
+  while ((await time.count()) === 0 || (await time.innerText()) < '16.30.25') {
     await dashboard.clock.runFor(50);
     await dashboard.waitForTimeout(10);
   }
