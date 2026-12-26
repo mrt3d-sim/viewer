@@ -266,8 +266,10 @@ describe('what stands in the streets', () => {
     }
   });
 
-  it.each((Object.keys(PRESETS) as PresetId[]).flatMap((id) => [false, true].map((upright) => [id, upright] as const)))('the shot at the roundabout, there and back from "%s" (upright %s), keeps clear of the ground, of every building and of what would stand right before the lens', (id, upright) => {
-    const { eye: begins, target: seen } = presetPose(id, upright);
+  /** Every view, and round the pond, as that one turns by itself or by key. */
+  const starts = [...(Object.keys(PRESETS) as PresetId[]).map((id) => [id, 0] as const), ...Array.from({ length: 11 }, (_, i) => ['roundabout', (i + 1) * 30] as const)];
+  it.each(starts.flatMap((start) => [false, true].map((upright) => [...start, upright] as const)))('the shot at the roundabout, there and back from "%s" turned by %s degrees (upright %s), keeps clear of the ground, of every building and of what would stand right before the lens', (id, degrees, upright) => {
+    const { eye: begins, target: seen } = rotatePose(presetPose(id, upright), (degrees * Math.PI) / 180);
     const place = { eye: begins, ...directionOf(begins, seen), fov: 35, outside: STREET_VIEWS.includes(id as never) };
     const { seconds, at: stepAt } = trip(place, place, upright, false);
     /** Whole metres to the nearest building at that height, up to ten. */
@@ -281,8 +283,8 @@ describe('what stands in the streets', () => {
       const { eye, target, streets, own } = stepAt(t);
       const [x, y, z] = eye;
       const at = `second ${t.toFixed(1)}`;
-      // Where the visitor stood it was before.
-      if (!streets || own > 0.9) continue;
+      // Where the visitor stood it was before; and the shot itself is the same from everywhere.
+      if (!streets || own > 0.9 || (own === 0 && (degrees || id !== 'roundabout'))) continue;
       expect(y, at).toBeGreaterThan(groundAt(x, z) + GROUND_Y + (own > 0 ? 1.5 : 4));
       // Low enough to go through a wall, or within ten metres of one: only somebody who stood nearer to one begins and ends there.
       expect(blocks.some((b) => within(eye, b)), at).toBe(false);
@@ -293,8 +295,11 @@ describe('what stands in the streets', () => {
           if (y > GROUND_Y + place.y + 2) continue;
           const ahead = (place.x - x) * dx + (place.z - z) * dz;
           const beside = Math.abs((place.x - x) * dz - (place.z - z) * dx);
+          // Farther than both limits: a sentence for each would take most of the time.
+          if (Math.hypot(ahead, beside) > 12) continue;
           const what = `${at}: ${name} ${place.x.toFixed(1)} ${place.z.toFixed(1)}`;
-          expect(ahead > 0 && ahead < 8 && beside < ahead, what).toBe(false);
+          // From a turned view it may pass over the head of a lamp.
+          if (!degrees) expect(ahead > 0 && ahead < 8 && beside < ahead, what).toBe(false);
           expect(Math.hypot(ahead, beside), what).toBeGreaterThan(name.startsWith('la') ? 1 : 3);
         }
       }

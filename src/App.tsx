@@ -116,9 +116,8 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const [streets, setStreets] = useState(0);
   /** The first picture still lacks the streets. */
   const [lacking, setLacking] = useState(OPENS_OUTSIDE);
-  /** The shot at the roundabout, and whether the page comes back already. The first is that of the link, when it asks for one. */
+  /** The shot at the roundabout, and whether the names of the buildings may come back already. */
   const [cinema, setCinema] = useState<{ linked: boolean; back: boolean } | null>(null);
-  const linked = useRef(config.cinema);
   const ready = scene !== null;
   /** The first picture is drawn: the loading screen may go. */
   const drawn = ready && !lacking;
@@ -164,11 +163,10 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const pose = useCallback(() => commands.current?.pose() ?? null, []);
   const lend = useCallback<CameraHandle['lend']>((frame) => commands.current?.lend(frame) ?? null, []);
   /** Only once it is here: whether it came. */
-  const playCinema = () =>
+  const playCinema = (linked: boolean) =>
     loadCinema().then(
       () => {
-        setCinema({ linked: linked.current, back: false });
-        linked.current = false;
+        setCinema({ linked, back: false });
         return true;
       },
       (error: unknown) => {

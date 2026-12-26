@@ -52,11 +52,15 @@ describe('the way into the shot and back', () => {
     expect(Math.max(...views.slice(1).map((v, i) => v.angleTo(views[i]!) / DT)), 'radians a second').toBeLessThan(1.8);
   });
 
-  it('from the pavement at Entrance A turns over the road, not past the wall behind it', () => {
-    const { seconds, at } = way(stand(presetPose('street-a', false)), 0, false);
-    const east = every(seconds, 0.1).map((t) => at(t)).map(({ eye, target }) => Math.sin((directionOf(eye, target).yaw * Math.PI) / 180));
-    expect(Math.max(...east)).toBeGreaterThan(0.9);
-    expect(Math.min(...east.slice(0, 25))).toBeGreaterThan(-0.2);
+  /** From the station it goes south, and on the way back it looks north: these views look the other way. */
+  const behind = ways.filter(([, from, second]) => from.eye[0] > -300 && Math.abs(turned(from.yaw - (second ? 0 : 180))) > 160);
+  it.each(behind)('from %s: turns over the road, not past the wall behind it, and looks down there', (_, from, second, upright) => {
+    const { seconds, at } = way(from, second, upright);
+    const looks = every(seconds * 0.6, 0.1).map((t) => at(t)).map(({ eye, target }) => directionOf(eye, target));
+    const road = looks.map(({ yaw }) => Math.sin((yaw * Math.PI) / 180) * (from.eye[2] > 13 ? -1 : 1));
+    expect(Math.max(...road)).toBeGreaterThan(0.9);
+    expect(Math.min(...road)).toBeGreaterThan(-0.3);
+    expect(Math.min(...looks.map(({ pitch }) => pitch))).toBeLessThan(-20);
   });
 
   it.each(ways)('from %s: high over the bus station and beside it', (_, from, second, upright) => {

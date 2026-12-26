@@ -67,9 +67,15 @@ const lift = (world: boolean, eye: Vector3): number =>
 function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement, duration: number): void {
   const context = overlay.getContext('2d');
   if (!context) return;
+  // What is left of a picture that is still melting away: the new one goes over it, so that the screen does not jump.
+  let left = Number(getComputedStyle(overlay).opacity);
   for (const a of overlay.getAnimations()) a.cancel();
-  overlay.width = source.width;
-  overlay.height = source.height;
+  if (left === 0 || overlay.width !== source.width || overlay.height !== source.height) {
+    left = 0;
+    overlay.width = source.width;
+    overlay.height = source.height;
+  }
+  context.globalAlpha = 1 - left;
   context.drawImage(source, 0, 0);
   const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration });
   fade.onfinish = () => {
@@ -294,6 +300,8 @@ export function CameraRig({
   // however that was reached, and "Tampilkan 3D" opens it again.
   const [first] = useState(request);
   const leave = useEffectEvent(() => {
+    // No picture comes any more: a borrower that goes with it gives the floor back here.
+    pending.current?.then();
     if (!started) setFloor(request === first ? floorToOpen() : (request.floor ?? floorAt(request.pose, request.id)));
     if (getFloor() !== floorToOpen()) storeFloor(getFloor());
   });
