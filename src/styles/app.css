@@ -2635,8 +2635,11 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* In normal flow inside the splash and the app fallback, which lay it out as their last row. */
-.splash .disclaimer-bar,
+/*
+ * In normal flow under a message, which needs the room above it. The drawing of the loading screen stands in the middle of the window whatever
+ * the height of the bar is: index.html does not know that yet.
+ */
+.splash[aria-busy='false'] .disclaimer-bar,
 .app-fallback .disclaimer-bar {
   position: static;
 }
