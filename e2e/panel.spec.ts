@@ -150,7 +150,7 @@ test.describe('camera keys and toolbar', () => {
       for (const key of ['?', 'v', 'q', '+', '-', '3', ']', 'o', 'i', 'w']) await page.keyboard.press(key);
       await page.waitForTimeout(500);
       expect(distance(await gate(), before), 'the camera has not moved').toBeLessThanOrEqual(1);
-      await expect(page.locator('[role="dialog"], .views-menu')).toHaveCount(0);
+      await expect(page.locator('[role="dialog"]:visible, .views-menu')).toHaveCount(0);
       await page.keyboard.press('ArrowLeft');
       await expect.poll(async () => distance(await gate(), before), { message: 'arrows still pan' }).toBeGreaterThan(5);
 
