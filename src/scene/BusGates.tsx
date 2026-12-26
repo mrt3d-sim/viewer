@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Mesh, Quaternion, Shape, Vector2, Vector3, type BufferGeometry, type Object3D } from 'three';
+import { sideExit } from './Gates';
 import { BUS_GATES, CONCOURSE_Y, type Vec3 } from './layout';
 import { mergeParts } from './mergeParts';
 
@@ -53,11 +54,12 @@ export function busGates(cabinet: Object3D): Mesh[] {
   return mergeParts(parts);
 }
 
-export function BusGates({ cabinet }: { cabinet: Object3D }) {
-  const meshes = useMemo(() => busGates(cabinet), [cabinet]);
+/** Those and the gates of the side exit, none of them a facility: one mesh for each material of both. The side exit throws a shadow, so it goes first. */
+export function PlainGates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) {
+  const meshes = useMemo(() => mergeParts([...sideExit(cabinet, wide), ...busGates(cabinet)]), [cabinet, wide]);
   useEffect(() => () => meshes.forEach((mesh) => mesh.geometry.dispose()), [meshes]);
   return (
-    <group name="bus-gates">
+    <group name="plain-gates">
       {meshes.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}

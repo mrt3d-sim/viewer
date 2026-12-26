@@ -4,9 +4,10 @@ import { BufferGeometry, Float32BufferAttribute, Matrix3, Mesh, Vector3, type Ma
  * One mesh for each material of `roots`, as they stand and as far as they show. For small things that never move: there the
  * draw calls cost more than the triangles. The new geometries belong to the caller; texture coordinates are left out. Glass is
  * then one thing, no longer drawn from far to near: that shows as soon as its panes differ in colour.
+ * Materials with one name are one: each file of the station brings its own `mat.stainless`. A copy that looks different needs another name.
  */
 export function mergeParts(roots: readonly Object3D[]): Mesh[] {
-  const merged = new Map<Material, { first: Mesh; position: number[]; normal: number[]; index: number[] }>();
+  const merged = new Map<Material | string, { material: Material; first: Mesh; position: number[]; normal: number[]; index: number[] }>();
   const at = new Vector3();
   const turn = new Matrix3();
   for (const root of roots) {
@@ -15,8 +16,8 @@ export function mergeParts(roots: readonly Object3D[]): Mesh[] {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
       const material = [mesh.material].flat()[0]!;
-      const into = merged.get(material) ?? { first: mesh, position: [], normal: [], index: [] };
-      merged.set(material, into);
+      const into = merged.get(material.name || material) ?? { material, first: mesh, position: [], normal: [], index: [] };
+      merged.set(material.name || material, into);
       const { index, attributes } = mesh.geometry;
       const position = attributes['position']!;
       const before = into.position.length / 3;
@@ -28,7 +29,7 @@ export function mergeParts(roots: readonly Object3D[]): Mesh[] {
       for (let i = 0; i < (index ?? position).count; i++) into.index.push(before + (index ? index.getX(i) : i));
     });
   }
-  return [...merged].map(([material, { first, position, normal, index }]) => {
+  return [...merged.values()].map(({ material, first, position, normal, index }) => {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
     geometry.setAttribute('normal', new Float32BufferAttribute(normal, 3));

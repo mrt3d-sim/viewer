@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Group, MathUtils, type Object3D } from 'three';
-import { gateCabinets, WIDE_GATES, type GateId } from './layout';
+import { gateCabinets, SIDE_EXIT, WIDE_GATES, type GateId } from './layout';
 import { mergeParts } from './mergeParts';
 import { registerOutline } from './picking';
 
@@ -21,6 +21,23 @@ export function closeGateParts(root: Object3D): void {
   });
 }
 
+/** A gate where it stands, flaps and leaves closed, but for the flap `end`: it closes no lane. */
+function closed(prop: Object3D, { position, yaw }: { position: Iterable<number>; yaw: number }, end?: string): Object3D {
+  const gate = prop.clone(true);
+  gate.position.fromArray([...position]);
+  gate.rotation.y = yaw;
+  closeGateParts(gate);
+  const flap = end && gate.getObjectByName(end);
+  if (flap) flap.visible = false;
+  return gate;
+}
+
+/** The gates of the side exit. Their two outer flaps close no lane. */
+export const sideExit = (cabinet: Object3D, wide: Object3D): Object3D[] => [
+  ...SIDE_EXIT.cabinets.map((at, i) => closed(cabinet, at, i === 0 ? 'ticket-gate-flap-b' : undefined)),
+  closed(wide, SIDE_EXIT.wide, 'ticket-gate-wide-flap-a'),
+];
+
 /**
  * The ticket-gate cabinets and the ticket-gate-wide of each GATE-n (GATE-1 yaw 0, GATE-2 yaw 180; placements.json), flaps
  * and leaves closed. They stay closed: the crowd is static, so no figure passes. Each GATE-n is merged: as 102 parts they
@@ -30,23 +47,9 @@ export function Gates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) 
   const gates = useMemo(
     () =>
       GATES.map((gate) => {
-        const cabinets = gateCabinets(gate).map(({ position, yaw }) => {
-          const c = cabinet.clone(true);
-          c.position.copy(position);
-          c.rotation.y = yaw;
-          closeGateParts(c);
-          return c;
-        });
-        const wides = [WIDE_GATES[gate] ?? []].flat().map(({ position, yaw }) => {
-          const w = wide.clone(true);
-          w.position.set(...position);
-          w.rotation.y = yaw;
-          closeGateParts(w);
-          // The outer flap facing world +Z (the array end) closes no lane: local +Z (flap-a) unless turned by 180°.
-          const end = w.getObjectByName(Math.cos(yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b');
-          if (end) end.visible = false;
-          return w;
-        });
+        const cabinets = gateCabinets(gate).map((at) => closed(cabinet, at));
+        // The outer flap faces world +Z (the array end): local +Z (flap-a) unless turned by 180°.
+        const wides = [WIDE_GATES[gate] ?? []].flat().map((at) => closed(wide, at, Math.cos(at.yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b'));
         const meshes = mergeParts([...cabinets, ...wides]);
         const group = new Group();
         group.name = gate;

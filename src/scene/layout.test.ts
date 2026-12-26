@@ -21,6 +21,8 @@ import {
   PSD_YAW,
   PSD_Z,
   RAIL_Y,
+  SIDE_EXIT,
+  SIDE_EXIT_RECT,
   STAIR_GROUPS,
   STREET_Y,
   TRACKBED_Z,
@@ -102,6 +104,18 @@ describe('layout', () => {
     expect(WIDE_GATES['GATE-1']).toEqual({ position: [-34.8, 8, 8.25], yaw: 0 });
     expect(WIDE_GATES['GATE-2']).toEqual({ position: [27.2, 8, 8.25], yaw: Math.PI });
     for (const { position: { x, z } } of [...g1, ...g2]) expect(HALL_ROOMS.some((r) => inRect(r, x, z, -0.4)), `${x} ${z}`).toBe(false);
+  });
+
+  it('has three gates and a wide one at the side exit, turned so that one walks into the passage, and none of them in it', () => {
+    const rects = [...SIDE_EXIT.cabinets, SIDE_EXIT.wide].map(({ position: [x, y, z], yaw }, i) => {
+      expect([y, yaw]).toEqual([CONCOURSE_Y, Math.PI / 2]);
+      return footprint(x, z, i < 3 ? [1.6, 0.3] : [2, 1.5], yaw);
+    });
+    const ends = (axis: 'x' | 'z') => [Math.min(...rects.map((r) => r[axis][0])), Math.max(...rects.map((r) => r[axis][1]))].map((v) => +v.toFixed(3));
+    expect({ x: ends('x'), z: ends('z') }).toEqual(SIDE_EXIT_RECT);
+    // From one to the next as in the gate lines: a lane of 0.6 m, and the rail of the fence is as far out as they are.
+    rects.slice(1).forEach(({ x }, i) => expect(x[0] - rects[i]!.x[1]).toBeCloseTo(0.6));
+    expect(SIDE_EXIT_RECT.z[0]).toBe(-7.225);
   });
 
   it('stands columns in pairs from gate line to gate line, on the platform right under those of the hall, clear of the stairs, gates and offices', () => {
