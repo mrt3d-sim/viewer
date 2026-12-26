@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../contracts/types';
-import { carFreeAt, crowdedness } from './carFree';
+import { carFreeAt, crowdedness, roadNow } from './carFree';
 
 const snapshot = (sim_time: string, day_type: Snapshot['clock']['day_type'], mode: Snapshot['clock']['mode'], emitted_at = '2026-12-27T00:30:00Z') =>
   ({ sim_time, emitted_at, clock: { mode, day_type, multiplier: 1, paused: false, seed: 42 } }) as Pick<Snapshot, 'sim_time' | 'emitted_at' | 'clock'>;
@@ -30,6 +30,30 @@ describe('carFreeAt', () => {
   it.each(['simulated', 'recording'] as const)('%s: without a date a weekend counts as Sunday, a weekday never does', (mode) => {
     expect(carFreeAt(snapshot('07:30:00', 'weekend_holiday', mode, '2026-12-23T00:30:00Z'))).toBe(true);
     expect(carFreeAt(snapshot('07:30:00', 'weekday', mode))).toBe(false);
+  });
+});
+
+describe('roadNow', () => {
+  const sunday = (sim_time: string) => snapshot(sim_time, 'weekend_holiday', 'simulated');
+
+  it('without a snapshot the road is open, as on any other day', () => {
+    expect(roadNow(undefined, undefined)).toMatchObject({ closed: false, jump: true });
+  });
+
+  it('nobody saw how things came to be: at the first look, and when the clock goes to another hour or day', () => {
+    const seven = sunday('07:00:00');
+    expect(roadNow(seven, undefined).jump).toBe(true);
+    expect(roadNow(seven, seven).jump).toBe(false);
+    expect(roadNow(sunday('07:00:01'), seven)).toEqual({ closed: true, minute: 420, fast: false, jump: false });
+    expect(roadNow(sunday('09:58:00'), seven).jump).toBe(true);
+    expect(roadNow(sunday('06:59:00'), seven).jump).toBe(true);
+    expect(roadNow(snapshot('07:00:01', 'weekday', 'simulated'), seven)).toMatchObject({ closed: false, jump: true });
+    expect(roadNow(snapshot('07:00:01', 'weekend_holiday', 'recording'), seven).jump).toBe(true);
+  });
+
+  it('a clock that runs ahead is faster than people walk', () => {
+    const s = sunday('07:00:00');
+    expect(roadNow({ ...s, clock: { ...s.clock, multiplier: 10 } }, s).fast).toBe(true);
   });
 });
 

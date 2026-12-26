@@ -108,7 +108,7 @@ const EAST: readonly [readonly Row[], readonly Row[]] = [
   [
     [300, 16.7, 20, 23.1, 19.4, 28],
     [200, 12.1, 15.4, 18.4, 14.8, 21.5],
-    [100, 6.2, 9.6, 12.3, 8.7, 14.8],
+    [100, 6.2, 9.4, 12.5, 8.7, 14.8],
     [60, 2.95, 7.3, 10.6, 5.7, 15.4],
     [-20, 2.95, 7.3, 10.6, 5.7, 15.4],
     [-100, 2.95, 7.3, 10.6, 5.8, 15.4],
@@ -122,7 +122,7 @@ const EAST: readonly [readonly Row[], readonly Row[]] = [
     [-330, 20.2, 28.2, 32.2, 25.4, 34.4],
   ],
   [
-    [-455, 9.6, 17.4, 21.2, 12.4, 22],
+    [-455, 9.6, 16.6, 20.3, 12.4, 22],
     [-470, 5.7, 10.8, 14.6, 8, 18.2],
     [-500, 5.3, 9.1, 13.2, 7.4, 18.4],
     [-600, 5.5, 9.4, 13.7, 7.6, 18.8],
@@ -131,16 +131,16 @@ const EAST: readonly [readonly Row[], readonly Row[]] = [
 const WEST: typeof EAST = [
   [
     [300, -0.5, -4.4, -7.6, -3.2, -12],
-    [200, -3.9, -6.9, -9.6, -6.6, -13],
-    [100, -5.5, -9.1, -11.3, -8.1, -14.2],
+    [200, -3.9, -6.9, -10, -6.6, -13],
+    [100, -5.5, -8.9, -12, -8.1, -14.2],
     [60, -3.75, -8.1, -11.4, -6.5, -16.2],
     [-20, -3.75, -8.1, -11.4, -6.5, -16.2],
     [-100, -3.75, -8.1, -11.4, -6.6, -16.2],
     [-122, -4.85, -9, -11.9, -7.5, -16.2],
     [-200, -4.85, -9, -11.9, -7.5, -16.2],
     [-275, -4.85, -9, -11.9, -7.5, -16.2],
-    [-290, -4.85, -8.8, -11.3, -7.6, -15],
-    [-300, -5.3, -8.9, -11.6, -7.6, -15.6],
+    [-290, -4.85, -8.8, -11.9, -7.6, -15],
+    [-300, -5.3, -8.9, -12.1, -7.6, -15.6],
     [-310, -7.4, -11.6, -14.8, -9.9, -19.4],
     [-320, -11.9, -17.4, -21.3, -14.8, -25.4],
     [-330, -19.2, -26, -30.3, -22.4, -33.6],
@@ -179,10 +179,29 @@ const TINTS = ['#E4E4E1', '#E4E4E1', '#A9ADB1', '#6B7075', '#33363A', '#8C8375']
 /** Over this many metres a vehicle comes in and goes out at the ends of the road, far off. */
 const FADE_M = 18;
 
+/** Who goes along a line comes in and goes out at its ends alone: whether somebody is there is asked when a new turn begins, or `atOnce`. */
+export class Turns {
+  private readonly turn: Float64Array;
+  private readonly on: Uint8Array;
+
+  constructor(many: number) {
+    this.turn = new Float64Array(many).fill(NaN);
+    this.on = new Uint8Array(many);
+  }
+
+  there(i: number, turn: number, wanted: boolean, atOnce: boolean): boolean {
+    if (atOnce || turn !== this.turn[i]) {
+      this.turn[i] = turn;
+      this.on[i] = wanted ? 1 : 0;
+    }
+    return this.on[i] === 1;
+  }
+}
+
 export interface Traffic {
   meshes: InstancedMesh[];
-  /** Where everybody is `seconds` after the start; null: nobody is there. */
-  move(seconds: number | null): void;
+  /** Where everybody is `seconds` after the start; null: nobody is there. `open`: cars may come, else those on the road drive out; `atOnce`: the clock has jumped, nobody saw them drive. Whether a car is on the road. */
+  move(seconds: number | null, open?: boolean, atOnce?: boolean): boolean;
 }
 
 /** A bus stands so many seconds at the bus station, and slows down and speeds up by so many metres a second each second. */
@@ -208,6 +227,8 @@ function metresTo(x: number, curve: CatmullRomCurve3, length: number): number {
   return (points.findIndex((p, i) => i > 0 && (p.x - x) * (points[i - 1]!.x - x) <= 0) / 4000) * length;
 }
 
+const NOBODY = new Matrix4().makeScale(0, 0, 0);
+
 /** Of a lane: metres a second, where buses stop, the seconds from end to end, and how many of them each is ahead at the start. All drive by one formula, so nobody ever drives into another. */
 interface Flow {
   curve: CatmullRomCurve3;
@@ -216,6 +237,8 @@ interface Flow {
   stop: number | undefined;
   takes: number;
   ahead: number[];
+  /** Of cars; buses always drive. */
+  turns: Turns | null;
   mesh: InstancedMesh;
   /** The number of its first vehicle in the mesh. */
   first: number;
@@ -243,7 +266,7 @@ export function traffic(material: MeshStandardMaterial): Traffic {
     const takes = length / speed + (stop === undefined ? 0 : STOP_S + speed / RAMP);
     // Two buses are always much farther apart than one stands.
     const spread = stop === undefined ? 0.6 : 0.3;
-    return { mesh, first, curve, length, speed, stop, takes, ahead: Array.from({ length: count }, (_, i) => ((i + rand() * spread) * takes) / count) };
+    return { mesh, first, curve, length, speed, stop, takes, turns: mesh === meshes[0] ? new Turns(count) : null, ahead: Array.from({ length: count }, (_, i) => ((i + rand() * spread) * takes) / count) };
   };
   const flows = ([-1, 1] as const).flatMap((side, i) => {
     const [from, to] = side < 0 ? ARCHES[2] : ARCHES[0];
@@ -256,11 +279,19 @@ export function traffic(material: MeshStandardMaterial): Traffic {
   const [at, along, place] = [new Vector3(), new Vector3(), new Matrix4()];
   return {
     meshes: [...meshes],
-    move(seconds) {
+    move(seconds, open = true, atOnce = false) {
+      let cars = false;
       for (const mesh of meshes) mesh.visible = seconds !== null;
-      if (seconds === null) return;
-      for (const { mesh, first, curve, length, speed, stop, takes, ahead } of flows) {
+      if (seconds === null) return cars;
+      for (const { mesh, first, curve, length, speed, stop, takes, ahead, turns } of flows) {
         ahead.forEach((start, i) => {
+          if (turns) {
+            if (!turns.there(i, Math.floor((start + seconds) / takes), open, atOnce)) {
+              mesh.setMatrixAt(first + i, NOBODY);
+              return;
+            }
+            cars = true;
+          }
           const gone = Math.min(metres((start + seconds) % takes, speed, stop), length);
           curve.getPointAt(gone / length, at);
           curve.getTangentAt(gone / length, along);
@@ -270,6 +301,8 @@ export function traffic(material: MeshStandardMaterial): Traffic {
         });
         mesh.instanceMatrix.needsUpdate = true;
       }
+      meshes[0].visible = cars;
+      return cars;
     },
   };
 }

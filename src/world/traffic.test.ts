@@ -1,4 +1,4 @@
-import { InstancedMesh, Matrix4, Vector2, Vector3 } from 'three';
+import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { presetPose } from '../camera/presets';
 import { GROUND_Y } from '../scene/Ground';
@@ -6,9 +6,10 @@ import street from './street.json';
 import { ARCHES } from './busStation';
 import { SHINE } from './solid';
 import { createStreetObjects } from './streetObjects';
-import { busLaneAt, DIVIDER, ISLAND, kerbAt, medianAt, ROAD } from './thamrin';
+import { onRoad } from './testRoad';
+import { ROAD } from './thamrin';
 import { BUS, CAR, STOP_S } from './traffic';
-import { corners, ROAD_ORDER } from './worldGeometry';
+import { ROAD_ORDER } from './worldGeometry';
 
 const { group, update } = await createStreetObjects(street, true);
 const cars = group.getObjectByName('cars') as InstancedMesh;
@@ -41,22 +42,6 @@ function at(seconds: number): Vehicle[] {
       return { name: `${mesh.name} ${i} at ${seconds} s`, half, high, own, corners: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, z]) => new Vector3(x! * (half.long - swing), 0, z! * (half.wide - swing)).applyMatrix4(place)) };
     }),
   );
-}
-
-const inside = (x: number, z: number, ring: readonly { x: number; y: number }[]): boolean =>
-  ring.reduce((odd, a, i) => {
-    const b = ring[(i + 1) % ring.length]!;
-    return a.y > -z !== b.y > -z && x < ((b.x - a.x) * (-z - a.y)) / (b.y - a.y) + a.x ? !odd : odd;
-  }, false);
-const roads = [...street.road, ...street.busway].map((rings) => rings.map(corners));
-const islands = [ISLAND, DIVIDER].map((line) => line.map(([x, z]) => new Vector2(x, -z)));
-
-function onRoad(x: number, z: number, bus: boolean): boolean {
-  if (islands.some((line) => inside(x, z, line))) return false;
-  if (x < ROAD.x[0] || x > ROAD.x[1]) return roads.some(([outline, ...holes]) => inside(x, z, outline!) && !holes.some((hole) => inside(x, z, hole)));
-  const side = z < 0 ? -1 : 1;
-  const [median, lane, kerb] = [medianAt(side, x), busLaneAt(side, x), kerbAt(side, x)].map(Math.abs) as [number, number, number];
-  return bus ? Math.abs(z) > median && Math.abs(z) < lane : Math.abs(z) > lane && Math.abs(z) < kerb;
 }
 
 /** Long enough for each to come where the next one began. */
@@ -176,6 +161,45 @@ describe('the traffic', () => {
     expect([cars.visible, buses.visible]).toEqual([false, false]);
     update('12:00:01', 7);
     expect([cars.visible, buses.visible]).toEqual([true, true]);
+  });
+
+  describe('when the road is closed to cars', () => {
+    const sizes = (mesh: InstancedMesh): number[] => Array.from({ length: mesh.count }, (_, i) => Math.hypot(mesh.instanceMatrix.array[i * 16]!, mesh.instanceMatrix.array[i * 16 + 2]!));
+    const step = 1 / 4;
+    /** The biggest one that was there in one look and not in the next, or the other way round. */
+    const drive = (open: boolean, from: number, until: number): { gone: number; left: number } => {
+      let [gone, last] = [0, sizes(cars)];
+      for (let t = from; t < until; t += step) {
+        update('05:30:00', t, open);
+        const now = sizes(cars);
+        now.forEach((size, i) => {
+          if ((size === 0) !== (last[i] === 0)) gone = Math.max(gone, size, last[i]!);
+        });
+        last = now;
+      }
+      return { gone, left: last.filter((size) => size > 0).length };
+    };
+
+    it('those on the road drive out, and later they come in as they went: at the ends, small and far off', () => {
+      expect(update('05:29:59', 50, true, true)).toBe(true);
+      const out = drive(false, 50, 170);
+      expect(out.left).toBe(0);
+      expect(out.gone, 'size of the biggest that went').toBeLessThan(0.2);
+      expect(update('05:32:00', 170, false)).toBe(false);
+      expect(cars.visible).toBe(false);
+      expect(sizes(buses).filter((size) => size > 0.99).length, 'the buses go on').toBeGreaterThan(3);
+      const back = drive(true, 170, 290);
+      expect(back.left).toBeGreaterThan(28);
+      expect(back.gone, 'size of the biggest that came').toBeLessThan(0.2);
+    });
+
+    it('after a jump of the clock it is empty at once, and full again at once', () => {
+      update('05:00:00', 300, true, true);
+      expect(update('07:00:00', 300.02, false, true)).toBe(false);
+      expect(sizes(cars).every((size) => size === 0)).toBe(true);
+      expect(update('11:00:00', 300.04, true, true)).toBe(true);
+      expect(sizes(cars).filter((size) => size > 0.99).length).toBeGreaterThan(25);
+    });
   });
 
   it('costs two draws and few triangles', () => {

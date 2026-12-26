@@ -1,4 +1,4 @@
-import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, type BufferGeometry, type Matrix4 } from 'three';
+import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, type BufferGeometry, type IUniform, type Matrix4 } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
@@ -75,8 +75,10 @@ function instanced(name: string, geometry: BufferGeometry, material: MeshStandar
 export interface StreetObjects {
   group: Group;
   setOpacity(opacity: number): void;
-  /** `simTime` HH:MM:SS sets the lamps, `seconds` moves the water and the traffic; null where people ask for less motion. */
-  update(simTime: string | undefined, seconds: number | null): void;
+  /** How bright what shines at night is. */
+  night: IUniform<number>;
+  /** `simTime` HH:MM:SS sets the lamps, `seconds` moves the water and the traffic; null where people ask for less motion. `open` and `atOnce` as in `Traffic`. Whether a car is on the road. */
+  update(simTime: string | undefined, seconds: number | null, open?: boolean, atOnce?: boolean): boolean;
   dispose(): void;
 }
 
@@ -180,17 +182,18 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   let shown = NaN;
   return {
     group,
+    night: lit,
     setOpacity(opacity) {
       material.opacity = pond.mesh.material.opacity = opacity;
       pane.opacity = opacity * PANE;
       for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
     },
-    update(simTime, seconds) {
+    update(simTime, seconds, open, atOnce) {
       // For the shader, whose numbers get coarse when they are large.
       pond.time.value = (seconds ?? STILL_S) % 3600;
-      vehicles.move(seconds);
+      const cars = vehicles.move(seconds, open, atOnce);
       const minute = minuteOf(simTime) ?? 720;
-      if (minute === shown) return;
+      if (minute === shown) return cars;
       shown = minute;
       const night = lampLevel(minute);
       lit.value = night * 2.4;
@@ -200,6 +203,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       pond.light.value.setRGB(0.92, 0.97, 1).multiplyScalar(Math.max(sky.env, night * 0.5));
       pond.zenith.value.copy(sky.zenith);
       pond.horizon.value.copy(sky.horizon);
+      return cars;
     },
     dispose() {
       for (const mesh of group.children as Mesh<BufferGeometry, MeshStandardMaterial | ShaderMaterial>[]) {
