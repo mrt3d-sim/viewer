@@ -89,6 +89,7 @@ function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement, dur
 /** Orbit camera, fly-in once `started`, a flight per request and the shell mode that goes with the view (VIEW-11). */
 export function CameraRig({
   start,
+  floor,
   started,
   request,
   overlay,
@@ -99,8 +100,9 @@ export function CameraRig({
   offsetX = 0,
   offsetY = 0,
 }: {
-  /** Where it waits until `started`. */
+  /** Where it waits until `started`, and on which floor. */
   start: CameraPose;
+  floor: Floor;
   started: boolean;
   request: CameraRequest;
   overlay: RefObject<HTMLCanvasElement | null>;
@@ -269,9 +271,9 @@ export function CameraRig({
   useLayoutEffect(() => {
     if (!controls.current) return;
     driver.current = createCameraDriver(camera, controls.current, () => ['street', 'all'].includes(getFloor()));
-    setFloor(floorAt(start));
+    setFloor(floor);
     driver.current.cut(start);
-  }, [camera, start]);
+  }, [camera, start, floor]);
 
   useEffect(() => trackPointerTravel(gl.domElement), [gl]);
 
