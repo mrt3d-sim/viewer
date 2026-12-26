@@ -19,6 +19,13 @@ export function near(t: string, now: number): number {
   return s + DAY_S * Math.round((now - s) / DAY_S);
 }
 
+export const WIB_S = 7 * 3600;
+
+/** The clock of the HUD in Unix seconds. It has no date: the day is the one nearest to when the message was made. */
+export function unixTime({ sim_time, emitted_at }: Pick<Snapshot, 'sim_time' | 'emitted_at'>): number {
+  return near(sim_time, Date.parse(emitted_at) / 1000 + WIB_S) - WIB_S;
+}
+
 /** The clock left the old run (a jump either way, the recording looping, the return to real time); midnight is no jump. */
 export function rebuilt(prev: Pick<Snapshot, 'sim_time' | 'clock'>, next: Pick<Snapshot, 'sim_time' | 'clock'>): boolean {
   const step = (seconds(next.sim_time) - seconds(prev.sim_time) + DAY_S) % DAY_S;

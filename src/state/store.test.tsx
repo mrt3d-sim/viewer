@@ -28,8 +28,8 @@ describe('station store', () => {
     store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
     store.setRecording('loading');
     const version = store.getVersion();
-    store.restart(1000);
-    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: 1000, recording: null });
+    store.restart({ show: 'peak', t0: 1000 });
+    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: { show: 'peak', t0: 1000 }, recording: null });
     expect(store.getVersion()).toBeGreaterThan(version);
     store.restart(null);
     expect(store.getState()).toEqual({ station: null, connection: 'connecting', replay: null, recording: null });

@@ -30,12 +30,12 @@ export function Tour({ onStep, onClose, onPeak }: { onStep(step: TourStep): void
   const next = useRef<HTMLButtonElement>(null);
   const last = step === STEPS.length;
   const store = useStationStore();
-  const replaying = useStation((s) => s.replay !== null);
+  const show = useStation((s) => s.replay?.show);
   /** Decided when step 2 opens, so that nothing moves under the hand while one reads; another world has its own trains. */
   const [without, setWithout] = useState<ReturnType<typeof noTrain>>(null);
-  const [world, setWorld] = useState(replaying);
-  if (world !== replaying) {
-    setWorld(replaying);
+  const [world, setWorld] = useState(show);
+  if (world !== show) {
+    setWorld(show);
     setWithout(null);
   }
   useHeightVar(card, '--tour-h');
@@ -60,8 +60,8 @@ export function Tour({ onStep, onClose, onPeak }: { onStep(step: TourStep): void
     if (step === 2) onStep(2);
   });
   useEffect(() => {
-    if (replaying) toTrain();
-  }, [replaying]);
+    if (show) toTrain();
+  }, [show]);
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;

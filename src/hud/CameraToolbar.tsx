@@ -308,7 +308,7 @@ export function CameraToolbar({
           <p className="menu-hint">{t('keys.mouse')}</p>
           {world ? (
             <p className="menu-hint">
-              {reduced ? null : t('world.traffic')} {t('world.source')} <MapCredit />
+              {t('world.traffic')} {t('world.source')} <MapCredit />
             </p>
           ) : null}
         </div>

@@ -29,25 +29,35 @@ point to documents in the private companion repo `platform` (members only).
 - CI deals the browser tests out one by one over twelve jobs. A push to `main` takes about 8.5 minutes (December 2026). When only documents
   have changed since the last green `main` (Markdown in the root, `LICENSE*`, `docs/`, `.claude/`), the browser tests and the image are skipped.
 
-## The peak-hour recording on the live site: `?replay=`
+## The two recordings on the live site: `?replay=` and `?carfree=`
 
-A live build shows the stream of the api at every hour, also when the station is quiet or closed. The recording of the peak hour,
-`public/mock/bhi-weekday-am-peak.ndjson`, is a choice (`src/source/siteSource.ts`), and nothing of it is loaded before.
+A live build shows the stream of the api at every hour, also when the station is quiet or closed. Two recordings are a choice
+(`src/source/siteSource.ts`), and nothing of them is loaded before. Both run from 06:55 to 07:50: the peak hour of a weekday
+(`public/mock/bhi-weekday-am-peak.ndjson`) and a Sunday on car-free day (`public/mock/bhi-sunday-car-free.ndjson`).
 
-| `replay` | Shows |
+| In the address | Shows |
 |---|---|
-| absent, `off` or anything else | Real time; `?capture=1` always |
-| `<unix seconds>` | The recording. The number is when its first message would have played: the place in it is (now − number) mod 3301 s, at 1x. Every tab with the same number shows the same second, in the dashboard too |
+| neither, `replay=off` or anything else | Real time; `?capture=1` always |
+| `replay=<unix seconds>` | The peak hour. The number is when its first message would have played: the place in it is (now − number) mod 3301 s, at 1x. Every tab with the same number shows the same second, in the dashboard too |
+| `carfree=<unix seconds>` | The Sunday, in the same way. The dashboard does not have it: its link leads to real time |
 
-- The popover of the clock leads to the recording at any hour, and from there back to real time. The bar at the top of the scene does the same where it
-  shows: it names the recording, or says that the station is quiet or closed. Busy, and without a bar, is a weekday from 07:00 to 09:00, or an active
-  incident (`isBusy`).
-- The choice writes the number into the address, real time takes it out. The link to the dashboard carries it too.
-- The choice starts the recording at 07:22:30, when TS-16 has just opened its doors. All messages before that moment are applied first, so the chart
-  and the key figures have their history. The stream runs on until the recording is there. Every press shares one download; the bar says that it is on
-  its way, or for 8 s that it did not come (`recording` in the store), at any hour.
+- The popover of the clock leads to both recordings at any hour, from one to the other and back to real time. The bar at the top of the scene leads to
+  the peak hour or back where it shows: it names the recording, or says that the station is quiet or closed, or that the road is car-free. Busy, and
+  without a bar, is a weekday from 07:00 to 09:00, or an active incident (`isBusy`). In a demo the bar says only that the road is car-free, without a button.
+- The choice writes the number into the address, real time takes it out. The link to the dashboard carries `replay` too.
+- The choice starts a recording at 07:22:30: at the peak hour TS-16 has just opened its doors, on Sunday TS-12 is about to leave. All messages before that
+  moment are applied first, so the chart and the key figures have their history. The stream runs on until the recording is there. Every press
+  shares one download; the bar says that it is on its way, or for 8 s that it did not come (`recording` in the store), at any hour.
 - A change of source empties the store (`restart`): nothing of the other world stays in the chart, figures, alerts, toasts or announcements.
-- Mock mode (`VITE_MOCK_MODE`) has none of this: no bar, no `replay`.
+- Mock mode (`VITE_MOCK_MODE`) has none of this: no bar, neither word.
+
+The Sunday is recorded with the simulator, in `../simulator`. Its trains come every ten minutes and nothing breaks down:
+
+```bash
+go run ./cmd/simulator --record ../viewer/public/mock/bhi-sunday-car-free.ndjson --seed 42 --day-type weekend_holiday \
+  --start 06:55:00 --until 07:50:00 --multiplier 1 --fast
+go run ./cmd/validate ../viewer/public/mock/bhi-sunday-car-free.ndjson
+```
 
 ## Deep link: `?focus=<facility id | train id>`
 
@@ -147,17 +157,42 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The clock is that of the simulation, in real time and in a replay: the lamps and some windows of the blocks come on slowly between 17:45 and
   18:10 and go out between 05:20 and 05:45 (`lampLevel`). Both shipped recordings are of daytime, so the night shows in real time or with a night
   hour in the simulation. No real light is added, because that would build every shader of the station again.
-- The crossing by Entrance A is one that people on foot switch with a button. Nobody walks in the model, so cars always have green and people wait.
-- Cars and buses drive by (`traffic.ts`): decoration, not data, and generic, without the colours of a brand or an operator. One table has the lanes, on the left of the
-  road and in two halves round the pond; `traffic.test.ts` checks that every corner stays on a road and that nobody touches another. Where each is follows from the
+- The crossing by Entrance A is one that people on foot switch with a button. While the road is open nobody walks on it, so cars always have green and people wait.
+- Cars, motorcycles and buses drive by (`traffic.ts`, `people.ts`): decoration, not data, and generic, without the colours of a brand or an operator. One table has the
+  lanes, on the left of the road and in two halves round the pond; tests check that every corner stays on a road and that nobody touches another. Where each is follows from the
   time alone, which is the clock of the page: like the water they go on while the simulation is paused, and they are no faster at 60x. A bus stands for ten seconds behind the arch of the bus station that lies farthest ahead; all buses of a lane drive by one formula, and the next one
   comes more than ten seconds after it has left. Two draws in the material of the rest, with a dark patch on the road under each instead of a shadow (`SHINE.shade`), so
   they come after the road (`renderOrder`). With reduced motion there are none.
+- Every Sunday from 05:30 to 10:00 the road and the roundabout are closed to cars and motorcycles, and the buses go on: [the car-free Sunday](#the-car-free-sunday).
 - The water moves by its shaders. With reduced motion it stands still, and so do the jets. It mirrors the sky dome of the hour, not the light panels
   that everything else in the station mirrors: those made the pond a white sheet from the west.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The
   licence asks for it: do not hide it, and keep it in every picture that shows them. On a phone it stands between the toolbar and the
   floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it.
+
+## The car-free Sunday
+
+Jalan Sudirman-Thamrin with the roundabout is closed to cars and motorcycles every Sunday from 05:30 to 10:00, while the buses go on: the hours that the
+transport agency of Jakarta set from 7 June 2026 ([RRI](https://rri.co.id/nasional/2474707/jam-cfd-jakarta-berubah-catat-jadwal-terbaru-hbkb-per-7-juni-2026)).
+The streets follow that. All of it is decoration, not data, like the traffic.
+
+- **When** (`carFree.ts`): in real time the date in Jakarta tells, because `weekend_holiday` is Saturday too, and Saturday has none. A demo and a recording have no
+  date, there `weekend_holiday` counts as Sunday. Nothing of it is in the contracts.
+- **Cars and motorcycles** leave the road at its ends and come back there: whether one is on the road is asked only when its line begins anew (`Turns`). People come
+  when the last car has gone, cars when the last person has gone. Where the clock jumps or shows its first second, everything is as it belongs at once. On a clock
+  that runs faster than life people come and go where they are, in 0.6 s; cars still drive at the speed of life, so by such a clock the change takes longer.
+- **Who has which part of the road** (`assumption`): from the bus lane outwards wheels, runners, walkers, each on two lines at one speed a line, the second against
+  the traffic. Bicycles beside the busway, runners left of them and walkers outside is how
+  [Kompas](https://megapolitan.kompas.com/read/2020/06/21/06242831/car-free-day-sudirman-thamrin-kembali-digelar-simak-segala-info-yang?page=all) described an
+  earlier car-free day. The bus lane stays free. How many there are at which minute is an `assumption` too: few at 05:30, all from 06:30 to 09:00, few again towards 10:00.
+- **Everybody's place is a formula of the time** (`people.ts`), as in the traffic, so nobody runs into anybody, a post, a barrier or a bus: `people.test.ts` checks
+  every half second of ten minutes. Photographers at the edge and groups before the fountain stand still, and come and go where nobody sees it.
+- **They are the six figures of the station** (`figures.ts`, `gait.ts`), without a skeleton: every vertex knows its part of the body (`_part`, written once by
+  `scripts/body-parts.ts` in `assets`), and hip, knee, shoulder and elbow swing in the vertex shader. Files without it show nobody. Their clothes are coloured by the
+  part of the body, so each person has a shirt of its own. Bicycles, skates, boards, cameras, helmets, cones and barriers are made in code (`rides.ts`).
+- **How many:** 198 people on a desktop and 83 on a phone; the finer figures only nearer than 45 m, on a phone 20 m. A dark patch under each, no shadows. On all
+  other days 32 motorcycles, on a phone 20, drive between and beside the cars with a rider in a helmet.
+- With reduced motion people stand still on the road, and nobody drives.
 
 ## The shot at the roundabout: `?cinema=1`
 

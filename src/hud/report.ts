@@ -3,20 +3,13 @@ import { appUrl, type AppConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
 import type { Lang } from '../i18n/I18nProvider';
 import type { Floor } from '../scene/floors';
-import { near } from '../state/simTime';
-
-const WIB_S = 7 * 3600;
+import { unixTime } from '../state/simTime';
 
 /** What is on screen; null is not known, and left out. */
 export interface ReportedView {
   floor: Floor;
   pose: CameraPose | null;
   snapshot: Pick<Snapshot, 'sim_time' | 'emitted_at'> | null;
-}
-
-/** The clock of the HUD in Unix seconds. It has no date: the day is the one nearest to when the message was made. */
-function unixTime({ sim_time, emitted_at }: Pick<Snapshot, 'sim_time' | 'emitted_at'>): number {
-  return near(sim_time, Date.parse(emitted_at) / 1000 + WIB_S) - WIB_S;
 }
 
 /** The feedback form of `web` for something that looks wrong here (VIEW-23): `FeedbackView` in ../platform/contracts/cms/openapi.yaml. */

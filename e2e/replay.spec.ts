@@ -4,7 +4,7 @@ import { PRESETS } from '../src/camera/presets';
 import type { Schemas, Snapshot } from '../src/contracts/types';
 import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, setLang, snapshotAt, test, toSeconds, waitScene, waitSimTime } from './helpers';
 
-// Live build: real time without a click at any hour, and the way to the recording of the peak hour and back.
+// Live build: real time without a click at any hour, and the way to the recordings, of the peak hour and of a car-free Sunday, and back.
 
 const BASE = snapshotAt('07:16:30');
 const real = (over: Partial<Snapshot>, clock: Partial<Schemas['Clock']> = {}): Snapshot => ({ ...BASE, clock: { ...BASE.clock, mode: 'realtime', ...clock }, ...over });
@@ -40,7 +40,7 @@ function askedFor(page: Page): string[] {
   return urls;
 }
 
-const search = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('replay'));
+const search = (page: Page, name = 'replay') => page.evaluate((n) => new URLSearchParams(location.search).get(n), name);
 const bar = (page: Page) => page.locator('.replay-bar');
 const people = async (page: Page) => Number(await page.locator('.kpi:visible', { hasText: /Orang di peron|People on the platform/ }).locator('.kpi-value').innerText());
 const figures = (page: Page, group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2') => page.evaluate((g) => window.__viewer!.figures(g), group);
@@ -112,7 +112,7 @@ for (const [viewport, colorScheme] of [
       if (viewport.width < 600) {
         const clock = page.getByRole('button', { name: /^Jam / });
         await clock.click();
-        const back = page.locator('.mode-choice button');
+        const back = page.locator('.mode-choice').getByRole('button', { name: 'Lihat waktu nyata' });
         expect((await back.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
         await back.click();
         await expect(clock).toBeFocused();
@@ -160,6 +160,7 @@ for (const width of [360, 390]) {
       const text = catalog(lang);
       for (const [name, query, chip, words] of [
         ['recording', { replay: 1 }, 'mode.peak', 'replay.on'],
+        ['sunday', { carfree: 1 }, 'mode.sunday', 'replay.sunday'],
         ['quiet', {}, 'mode.realtime', 'replay.quiet'],
       ] as const) {
         await open(page, NOON, { ...query, world: 1 });
@@ -200,6 +201,32 @@ test.describe('1280x800', () => {
     await expect(bar(page)).toContainText('Rekaman jam sibuk');
   });
 
+  test('the clock leads to the car-free Sunday, which has a link of its own and no part in the dashboard', async ({ page }, testInfo) => {
+    // The streets twice, in software on CI: before and after the choice.
+    test.setTimeout(180_000);
+    const recordings = askedFor(page);
+    await open(page, NOON, { world: 1 });
+    await page.getByRole('button', { name: /^Jam / }).click();
+    await page.getByRole('dialog', { name: 'Waktu nyata' }).getByRole('button', { name: 'Car Free Day, Minggu pagi' }).click();
+    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Minggu');
+    await expect(bar(page)).toContainText('Rekaman · Car Free Day sampai 10.00');
+    await expect(page.locator('.clock-sim')).toHaveText(/^07\.22\.3\d WIB$/);
+    await expect(page.locator('main, body').first()).toContainText('Sekarang Car Free Day: sampai pukul 10.00');
+    const t0 = await search(page, 'carfree');
+    expect(await search(page)).toBeNull();
+    expect(await dashboardReplay(page)).toBeNull();
+    expect(recordings.map((url) => url.split('/').at(-1))).toEqual(['bhi-sunday-car-free.ndjson']);
+    // The placeholder scene of CI has no figures.
+    if (await page.evaluate(() => window.__viewer!.assetsMode === 'manifest')) await expect.poll(() => page.evaluate(() => window.__viewer!.streets().people), 'people are on the road').toBeGreaterThan(10);
+    await page.screenshot({ path: testInfo.outputPath('sunday.png') });
+    await gotoViewer(page, { carfree: t0! });
+    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Minggu');
+    expect(await search(page, 'carfree')).toBe(t0);
+    await bar(page).getByRole('button', { name: 'Lihat waktu nyata' }).click();
+    await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
+    expect(await search(page, 'carfree')).toBeNull();
+  });
+
   test('as text only the recording runs too, and a train is announced', async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'mrt3d_prefs', value: 'view=text', url: baseURL! }]);
     await serve(page, NOON);
@@ -213,21 +240,21 @@ test.describe('1280x800', () => {
     await expect(page.locator('canvas')).toHaveCount(0);
   });
 
-  test('640 px, a laptop at 200 %: the header keeps one row and every button, with the longest label', async ({ page, context, baseURL }) => {
+  test('640 px, a laptop at 200 %: the header keeps one row and every button, with the label of each recording', async ({ page, context, baseURL }) => {
     await page.setViewportSize({ width: 640, height: 400 });
     await serve(page, NOON);
-    for (const lang of ['id', 'en'] as const) {
+    for (const [lang, recording, label] of [['id', 'replay', 'mode.peak'], ['en', 'replay', 'mode.peak'], ['id', 'carfree', 'mode.sunday'], ['en', 'carfree', 'mode.sunday']] as const) {
       await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
-      await gotoViewer(page, { replay: 1 });
-      await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)['mode.peak']!);
+      await gotoViewer(page, { [recording]: 1 });
+      await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)[label]!);
       for (const size of ['', 'large', 'larger']) {
         await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
         const header = await page.evaluate(() => ({
           height: document.querySelector('.header')!.getBoundingClientRect().height,
           right: Math.max(...Array.from(document.querySelectorAll('.header :is(a, button)'), (el) => el.getBoundingClientRect().right)),
         }));
-        expect.soft(header.height, `${lang}, ${size || 'normal'}`).toBeLessThan(60);
-        expect.soft(header.right, `${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(640);
+        expect.soft(header.height, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThan(60);
+        expect.soft(header.right, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(640);
       }
     }
   });
@@ -244,7 +271,7 @@ test.describe('1280x800', () => {
     await expect(bar(page)).toHaveCount(0);
     for (let press = 0; press < 2; press++) {
       await page.getByRole('button', { name: /^Jam / }).click();
-      await page.locator('.mode-choice button').click();
+      await page.locator('.mode-choice').getByRole('button', { name: 'Lihat jam sibuk' }).click();
       await expect(bar(page)).toContainText('Rekaman sedang dimuat');
     }
     fail();

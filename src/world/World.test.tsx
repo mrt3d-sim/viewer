@@ -1,15 +1,16 @@
 import { act } from '@testing-library/react';
-import type { ComponentProps } from 'react';
 import { BufferGeometry, Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { Snapshot } from '../contracts/types';
 import { buildingNames, otherNames, storedSwitch } from '../hud/stored';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { setOutdoors, setShellView, type ShellView } from '../scene/cutaway';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { makeSnapshot } from '../state/testMessages';
 import { LABELS, type Label } from './labelPlaces';
-import { PIECES, World } from './World';
+import { PIECES, World, type WorldProps } from './World';
 
 vi.mock('../scene/warmUp', () => ({
   COME_MS: 600,
@@ -22,9 +23,19 @@ vi.mock('./streetObjects', () => ({
   createStreetObjects: () =>
     asked.fails
       ? Promise.reject(new Error('a shape cannot be made'))
-      : Promise.resolve({ group: new Group(), setOpacity() {}, update: (_: string, seconds: number | null) => (asked.seconds = seconds), dispose: asked.dispose }),
+      : Promise.resolve({
+          group: new Group(),
+          setOpacity() {},
+          update(_: string, seconds: number | null, open: boolean) {
+            Object.assign(asked, { seconds, open });
+            return asked.cars;
+          },
+          dispose: asked.dispose,
+        }),
 }));
-const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null, frames: 0, fails: false, dispose: vi.fn() }));
+vi.mock('./people', () => ({ people: () => Promise.resolve(Object.assign(walkers, { group: Object.assign(new Group(), { name: 'people' }) })) }));
+const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null, open: false, cars: false, frames: 0, fails: false, dispose: vi.fn() }));
+const walkers = vi.hoisted(() => ({ busy: false, setOpacity: vi.fn(), move: vi.fn(), dispose: vi.fn() }));
 vi.mock('./labelPlaces', async (original) => ({
   ...(await original<typeof import('./labelPlaces')>()),
   placeLabels(labels: readonly Label[]) {
@@ -52,8 +63,8 @@ const ready = vi.fn();
 const model = new Group();
 /** The loading screen lies over it. */
 const cover = storedSwitch('cover', false);
-const Streets = (props: Omit<ComponentProps<typeof World>, 'covered'>) => <World covered={cover.use()} {...props} />;
-async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = false, covered = false, station = true, onMissing = (): void => expect.unreachable('the streets are missing') } = {}): Promise<void> {
+const Streets = (props: Omit<WorldProps, 'covered'>) => <World covered={cover.use()} {...props} />;
+async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = false, covered = false, station = true, crowd = null as WorldProps['crowd'], onMissing = (): void => expect.unreachable('the streets are missing') } = {}): Promise<void> {
   ready.mockClear();
   asked.frames = 0;
   cover.set(covered);
@@ -63,16 +74,17 @@ async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = fal
   if (station) addModel();
   else come = addModel;
   root = await mountScene(
-    <StoreProvider store={createStationStore()}>
+    <StoreProvider store={(store = createStationStore())}>
       <primitive object={model} />
       <I18nProvider>
-        <Streets light bare={bare} onPiece={(done) => pieces.push(done)} onReady={ready} onShow={onShow} onMissing={onMissing} />
+        <Streets light bare={bare} crowd={crowd} onPiece={(done) => pieces.push(done)} onReady={ready} onShow={onShow} onMissing={onMissing} />
       </I18nProvider>
     </StoreProvider>,
     [0, 30, 30],
     [0, 0, 0],
   );
 }
+let store: ReturnType<typeof createStationStore>;
 /** The station of a mount without it comes. */
 let come: () => void;
 const pieces: number[] = [];
@@ -173,6 +185,46 @@ it('tells the water and the vehicles the seconds since the page was opened, afte
   await mountWorld();
   await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
   expect(asked.seconds).toBeNull();
+});
+
+it('people come once the figures of the station are there; cars wait until the last of them has gone, and go before they come', async () => {
+  const clock = (sim_time: string, day_type: Snapshot['clock']['day_type'], seq: number): void =>
+    void store.receive(makeSnapshot(seq, { sim_time, clock: { ...makeSnapshot().clock, mode: 'simulated', day_type } }));
+  const crowd = { 'crowd-office': [new Group(), new Group(), new Group()] } as unknown as WorldProps['crowd'];
+  await mountWorld(undefined, { crowd });
+  clock('09:59:00', 'weekend_holiday', 100);
+  await vi.waitFor(() => {
+    drawn('street', true);
+    expect(root!.state.scene.getObjectByName('people')).toBeDefined();
+  }, { timeout: 5000, interval: 5 });
+  Object.assign(walkers, { busy: true });
+  drawn('street', true);
+  expect(asked.open, 'the road is closed').toBe(false);
+  clock('10:00:01', 'weekend_holiday', 101);
+  drawn('street', true);
+  expect(asked.open, 'it is ten and somebody is still there').toBe(false);
+  Object.assign(walkers, { busy: false });
+  drawn('street', true);
+  expect(asked.open, 'all have gone').toBe(true);
+  Object.assign(asked, { cars: true });
+  drawn('street', true);
+  expect(walkers.move, 'they know that a car is on the road').toHaveBeenLastCalledWith(expect.any(Number), expect.objectContaining({ closed: false }), true, root!.state.camera);
+  root!.unmount();
+  root = undefined;
+  await vi.waitFor(() => expect(walkers.dispose).toHaveBeenCalledTimes(1));
+});
+
+it('on the way from a recording to real time the road stays as it was until the station answers', async () => {
+  await mountWorld();
+  store.receive(makeSnapshot(100, { sim_time: '07:30:00', clock: { ...makeSnapshot().clock, mode: 'recording', day_type: 'weekend_holiday' } }));
+  await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
+  expect(asked.open).toBe(false);
+  store.restart(null);
+  drawn('street', true);
+  expect(asked.open, 'nothing is known of real time yet').toBe(false);
+  store.receive(makeSnapshot(101, { sim_time: '12:00:00', clock: { ...makeSnapshot().clock, mode: 'realtime', day_type: 'weekday' } }));
+  drawn('street', true);
+  expect(asked.open).toBe(true);
 });
 
 it('names the seven best known from the start; the others have a switch of their own', async () => {

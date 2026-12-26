@@ -21,13 +21,15 @@ connected to a real operator. In the system it is one of two live
 front ends (with the dashboard), fed by the simulator through the api; see the organisation page https://github.com/mrt3d-sim.
 
 - **Street view.** The page opens on the pavement at Entrance A. Round it lie the streets of the area, from OpenStreetMap, with
-  plain blocks, trees, lamps that glow after dark, crossings, bus stops, passing cars and buses, and the round pond with its fountain. The street stays while you move
+  plain blocks, trees, lamps that glow after dark, crossings, bus stops, passing cars, motorcycles and buses, and the round pond with its fountain. The street stays while you move
   the camera, and the eye stays above the ground.
 - **Floor switch.** "Jalan / Concourse / Peron / Semua" (Street / Concourse / Platform / All) shows one floor at a time from above, like
   the floor map of a shopping centre. Page Up and Page Down go one floor up or down.
-- **Real time, or the peak hour.** The station keeps Jakarta time. Press the clock for "Lihat jam sibuk" / "See the peak hour", a recording of a
-  weekday morning from 06:55 to 07:50, and for the way back, "Lihat waktu nyata" / "See real time". While the station is quiet or closed, and while the
-  recording plays, a bar over the scene says so and has the same button.
+- **Car-free Sunday.** Every Sunday from 05:30 to 10:00 the road belongs to people, as in Jakarta: they walk, run, cycle, skate and take pictures, and only
+  the buses go on.
+- **Real time, or a recording.** The station keeps Jakarta time. Press the clock for "Lihat jam sibuk" / "See the peak hour" on a weekday or "Car Free Day,
+  Minggu pagi" / "Car-free day, Sunday morning", both from 06:55 to 07:50, and for the way back, "Lihat waktu nyata" / "See real time". While the station is
+  quiet or closed, and while a recording plays, a bar over the scene says so and has a button.
 - **Guided tour.** Six steps on the first visit, from the entrance to the platform and round the station; again from "Bantuan" / "Help".
 
 | Floor switch | Guided tour, first steps (the way to the platform is sped up 1.5x) |
@@ -94,7 +96,7 @@ You need Git, pnpm and Node 24 or newer; `.nvmrc` pins 26.
 - Faster playback: http://localhost:5174/?mockRate=10 plays the recording at 10x; the "Rekaman" popover shows the rate.
 - The afternoon of the GIF: http://localhost:5174/?fixture=pm, with the escalator fault at 16:30.
 - Live site: `/?replay=<unix seconds>` opens on the recording of the peak hour, at the same second in every tab. The links between this view and the
-  dashboard carry it.
+  dashboard carry it. `/?carfree=<unix seconds>` does the same with the car-free Sunday, which only this view has.
 - Deep links: `/?focus=<id>` opens on one facility or train, for example `?focus=ESC-P2`; `/?floor=concourse` (or `street`,
   `platform`, `all`) opens on one floor.
 - `/?world=0` leaves out the streets round the station: [docs/notes.md](docs/notes.md#the-streets-round-the-station).

@@ -5,6 +5,7 @@ import { useI18n, type MessageKey } from '../i18n/I18nProvider';
 import { returnToRealtime, type ControlOutcome } from '../source/control';
 import { SessionContext, useSession } from '../session/useSession';
 import { useStation } from '../state/StoreProvider';
+import type { Show } from '../state/store';
 import { useMode } from './mode';
 
 /** DESIGN "Controls panel": an API result shows inline for 4 s. */
@@ -19,10 +20,9 @@ const RESULT: Record<ControlOutcome, { key: MessageKey; tone: string }> = {
   forbidden: { key: 'control.forbidden', tone: 'crit' },
 };
 
-/** The way between real time and the recording. */
+/** The way between real time (null) and the recordings. */
 export interface Worlds {
-  seeLive(): void;
-  seePeak(): void;
+  see(show: Show | null): void;
 }
 
 interface ModePopoverState {
@@ -133,21 +133,28 @@ function ReturnAction({ config, done }: { config: AppConfig; done: boolean }) {
   );
 }
 
-/** The other world, at any hour: also when the bar at the top of the scene has nothing to say. */
+const WORLDS = [[null, 'replay.to_live'], ['peak', 'replay.to_peak'], ['sunday', 'replay.to_sunday']] as const;
+
+/** The other worlds, at any hour: also when the bar at the top of the scene has nothing to say. */
 function WorldChoice() {
   const { t } = useI18n();
   const { worlds, close } = useModePopover();
-  const replaying = useStation((s) => s.replay !== null);
-  const choose = () => {
-    if (replaying) worlds.seeLive();
-    else worlds.seePeak();
-    close();
-  };
+  const here = useStation((s) => s.replay?.show ?? null);
   return (
     <div className="mode-choice">
-      <button type="button" className="btn-small" onClick={choose}>
-        {t(replaying ? 'replay.to_live' : 'replay.to_peak')}
-      </button>
+      {WORLDS.filter(([show]) => show !== here).map(([show, key]) => (
+        <button
+          key={key}
+          type="button"
+          className="btn-small"
+          onClick={() => {
+            worlds.see(show);
+            close();
+          }}
+        >
+          {t(key)}
+        </button>
+      ))}
     </div>
   );
 }

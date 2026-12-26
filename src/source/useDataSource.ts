@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { AppConfig } from '../config';
-import type { StationStore } from '../state/store';
+import type { Show, StationStore } from '../state/store';
 import type { DataSource } from './dataSource';
 import { createFixtureSource } from './fixtureSource';
 import { createSiteSource, type SiteSource } from './siteSource';
 
 const FIXTURE_FILE = 'mock/bhi-weekday-am-peak.ndjson';
+/** What the live site plays; Sunday 06:55–07:50 was recorded with `../simulator` too, command in docs/notes.md. */
+const SHOW_FILES = { peak: FIXTURE_FILE, sunday: 'mock/bhi-sunday-car-free.ndjson' } as const satisfies Record<Show, string>;
 /** Weekday 16:28–17:08 with the ESC-P2 outage, recorded with `../simulator`; command in README "Capture" (decisions 150, 159). */
 const PM_FIXTURE_FILE = 'mock/bhi-weekday-pm-1630.ndjson';
 
@@ -24,7 +26,7 @@ export function useDataSource(config: AppConfig, store: StationStore): SourceCon
   useEffect(() => {
     let source: DataSource;
     if (mockMode) source = createFixtureSource({ load: () => loadFixture(pmFixture ? PM_FIXTURE_FILE : FIXTURE_FILE), store, rate: mockRate });
-    else source = site.current = createSiteSource({ store, url: wsUrl, replay, load: () => loadFixture(FIXTURE_FILE) });
+    else source = site.current = createSiteSource({ store, url: wsUrl, replay, load: (show) => loadFixture(SHOW_FILES[show]) });
     source.start();
     return () => {
       source.stop();
@@ -34,8 +36,7 @@ export function useDataSource(config: AppConfig, store: StationStore): SourceCon
   return useMemo(
     () => ({
       retry: () => site.current?.retry(),
-      seeLive: () => site.current?.seeLive(),
-      seePeak: () => site.current?.seePeak(),
+      see: (show) => site.current?.see(show),
       toArrival: () => site.current?.toArrival(),
     }),
     [],

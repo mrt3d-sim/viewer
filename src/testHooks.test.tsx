@@ -26,7 +26,7 @@ vi.mock('./scene/StationCanvas', async () => {
   const { useEffect } = await import('react');
   return {
     StationCanvas: ({ children, onReady }: { children: ReactNode; onReady(scene: SceneState): void }) => {
-      useEffect(() => onReady({ mode: 'placeholder', whole: true, lateFailed: false }), [onReady]);
+      useEffect(() => onReady({ mode: 'placeholder', whole: true, lateFailed: false, crowd: null }), [onReady]);
       return <>{children}</>;
     },
   };

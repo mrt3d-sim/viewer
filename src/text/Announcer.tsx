@@ -40,7 +40,7 @@ function Voice({ config, quiet }: { config: AppConfig; quiet: boolean }) {
 
 /** The one place that tells a screen reader about trains and faults, politely (VIEW-24). Mounted when the loading screen has gone. */
 export function Announcer({ config, quiet = false }: { config: AppConfig; quiet?: boolean }) {
-  const replaying = useStation((s) => s.replay !== null);
-  // Real time and the recording are two worlds: what is there on the way from one to the other is no news.
-  return useChoice('announce') === 'off' ? null : <Voice key={String(replaying)} config={config} quiet={quiet} />;
+  const show = useStation((s) => s.replay?.show ?? 'live');
+  // Real time and each recording are worlds of their own: what is there on the way from one to the other is no news.
+  return useChoice('announce') === 'off' ? null : <Voice key={show} config={config} quiet={quiet} />;
 }

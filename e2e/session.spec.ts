@@ -12,8 +12,8 @@ const SIMULATED = at({ mode: 'simulated', multiplier: 10 });
 const REALTIME = at({ mode: 'realtime' });
 const ORIGIN = `http://localhost:${process.env['PW_LIVE_PORT'] ?? 4174}`;
 const RETURN = 'Kembali ke waktu nyata';
-/** The choice that everybody has, for this tab only. */
-const PEAK = { id: 'Lihat jam sibuk', en: 'See the peak hour' };
+/** The choices that everybody has, for this tab only. */
+const WORLDS = { id: ['Lihat jam sibuk', 'Car Free Day, Minggu pagi'], en: ['See the peak hour', 'Car-free day, Sunday morning'] };
 
 type Login = 'operator' | 'viewer';
 /** Every word and address of a sign-in, in both languages. */
@@ -87,7 +87,7 @@ for (const viewport of [
         const dialog = await popover(page);
         await asked;
         await nextFrames(page, 2);
-        await expect(dialog.locator('a, button')).toHaveText([PEAK.id]);
+        await expect(dialog.locator('a, button')).toHaveText(WORLDS.id);
         await expect(dialog.getByRole('status')).toBeEmpty();
         expect(await dialog.innerText()).not.toMatch(SIGN_IN);
         expect(seen.sent).toEqual(['GET /v1/session']);
@@ -132,8 +132,10 @@ for (const viewport of [
       // First what changes this tab only, then what changes the station for everybody.
       const toAction = async () => {
         await expect(action).toBeVisible();
-        await page.keyboard.press('Tab');
-        await expect(dialog.getByRole('button', { name: PEAK.id })).toBeFocused();
+        for (const name of WORLDS.id) {
+          await page.keyboard.press('Tab');
+          await expect(dialog.getByRole('button', { name })).toBeFocused();
+        }
         await page.keyboard.press('Tab');
         await expect(action).toBeFocused();
       };
@@ -161,7 +163,7 @@ for (const viewport of [
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme });
           const dialog = await popover(page);
-          await expect(dialog.getByRole('button')).toHaveText(login ? [PEAK.en, 'Return to real time'] : [PEAK.id]);
+          await expect(dialog.getByRole('button')).toHaveText(login ? [...WORLDS.en, 'Return to real time'] : WORLDS.id);
           await clean(page, '.mode-explainer');
           await page.keyboard.press('Escape');
           await clean(page, '.header');
@@ -196,7 +198,7 @@ test.describe('1280x800', () => {
     await action.press('Enter');
     await expect(action).toHaveCount(0);
     await expect(dialog.getByRole('status')).toBeEmpty();
-    await expect(dialog.locator('a, button')).toHaveText([PEAK.id]);
+    await expect(dialog.locator('a, button')).toHaveText(WORLDS.id);
     await expect(page.locator('.clock')).toBeFocused();
     expect(seen.sent.filter((r) => r.includes('control'))).toHaveLength(1);
   });
@@ -220,7 +222,7 @@ test.describe('1280x800', () => {
     await signIn(page, 'viewer');
     await dialog.getByRole('button', { name: RETURN }).click();
     await expect(dialog.getByRole('status')).toHaveText('Tidak diizinkan mengendalikan simulasi');
-    await expect(dialog.getByRole('button')).toHaveText([PEAK.id]);
+    await expect(dialog.getByRole('button')).toHaveText(WORLDS.id);
   });
 
   test('no answer from the simulator is said beside the button, which works again', async ({ page }) => {
@@ -246,7 +248,7 @@ test.describe('1280x800', () => {
     const dialog = await popover(page);
     await failed;
     await nextFrames(page, 2);
-    await expect(dialog.locator('a, button')).toHaveText([PEAK.id]);
+    await expect(dialog.locator('a, button')).toHaveText(WORLDS.id);
     await expect(dialog.getByRole('status')).toBeEmpty();
     // The browser itself reports a request that failed; no page can keep that line away. Nothing else may be there.
     expect(seen.errors.filter((e) => !e.startsWith('Failed to load resource: net::'))).toEqual([]);

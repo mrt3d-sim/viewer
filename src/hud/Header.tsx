@@ -28,7 +28,8 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
   /** Phones keep the bell inside the menu: its button carries the count instead. */
   const alerts = useStation((s) => s.station?.alertLog.filter((l) => !l.cleared).length ?? 0);
   /** The dashboard opens on what is on screen here. */
-  const replay = useStation((s) => (s.replay === null ? null : String(s.replay)));
+  // The dashboard has the recording of the peak hour alone; from the other one the way leads to real time.
+  const replay = useStation((s) => (s.replay?.show === 'peak' ? String(s.replay.t0) : null));
   const tools = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);

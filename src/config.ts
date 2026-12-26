@@ -1,5 +1,6 @@
 import type { Lang } from './i18n/I18nProvider';
 import { parseFloor, parseFocus, type Floor } from './scene/floors';
+import type { Replay, Show } from './state/store';
 
 export interface AppConfig {
   apiBaseUrl: string;
@@ -24,8 +25,8 @@ export interface AppConfig {
   world: boolean;
   /** `?cinema=1`: plays the shot at the roundabout once the page is open. Not without the streets, and `focus` wins. */
   cinema: boolean;
-  /** `?replay=`: the recording of the peak hour, by the unix time its first message would have played at. Null: real time. */
-  replay: number | null;
+  /** `?replay=` or `?carfree=`, see REPLAY_PARAM. Null: real time. */
+  replay: Replay | null;
   /** Short hash of the commit this was built from; 'dev' for a build that was not told. */
   version: string;
 }
@@ -48,10 +49,16 @@ function parseMockRate(search: string): number {
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
+/** The word of each recording in the address, with its `t0`. The dashboard knows `replay` alone. */
+export const REPLAY_PARAM = { peak: 'replay', sunday: 'carfree' } as const satisfies Record<Show, string>;
+
 /** Anything but whole seconds is as if absent, `off` too, which the dashboard writes for real time. */
-function parseReplay(search: string): AppConfig['replay'] {
-  const raw = new URLSearchParams(search).get('replay') ?? '';
-  return /^\d{1,11}$/.test(raw) ? Number(raw) : null;
+function parseReplay(search: string): Replay | null {
+  for (const show of ['peak', 'sunday'] as const) {
+    const raw = new URLSearchParams(search).get(REPLAY_PARAM[show]) ?? '';
+    if (/^\d{1,11}$/.test(raw)) return { show, t0: Number(raw) };
+  }
+  return null;
 }
 
 export function readConfig(env: Record<string, string | undefined>, search: string): AppConfig {

@@ -1477,6 +1477,11 @@ kbd {
   text-wrap: balance;
 }
 
+/* In a demo there is nothing to press. */
+.replay-bar:not(:has(button)) {
+  padding: var(--space-2) var(--space-3);
+}
+
 .replay-bar .btn-small {
   flex: none;
 }
@@ -3571,7 +3576,7 @@ html[data-tour='6'] .cam-views {
     flex-wrap: wrap;
   }
 
-  .header:has([data-mode='peak']) .station-chip,
+  .header:has(:is([data-mode='peak'], [data-mode='sunday'])) .station-chip,
   .header .mode-chip > svg {
     display: none;
   }

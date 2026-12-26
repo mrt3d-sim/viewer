@@ -52,7 +52,7 @@ function mountTextView(over: Partial<Snapshot> | null, of: AppConfig = config) {
   return mount(
     over,
     <SelectionProvider store={createSelectionStore()}>
-      <TextView config={of} source={{ retry: none, seeLive: none, seePeak: none, toArrival: none }} />
+      <TextView config={of} source={{ retry: none, see: none, toArrival: none }} />
     </SelectionProvider>,
   );
 }
@@ -110,16 +110,31 @@ describe('the 3D view in words', () => {
       mount(DAY, <StationText config={config} view="ent-a" {...props} />);
       return screen.getAllByRole('region').at(-1)!.textContent;
     };
-    expect(words({})).toMatch(/Jalan: trotoar .* bundaran dengan kolam air mancur\. Mobil dan bus yang melintas hanya hiasan, bukan data\. Sinematik bundaran: /);
-    document.documentElement.dataset['motion'] = 'less';
-    expect(words({}), 'then nobody drives').toMatch(/kolam air mancur\. Sinematik bundaran/);
-    delete document.documentElement.dataset['motion'];
+    expect(words({})).toMatch(/Jalan: trotoar .* bundaran dengan kolam air mancur\. Mobil, sepeda motor, bus, dan orang di jalan hanya hiasan, bukan data\. Sinematik bundaran: /);
     for (const props of [{ world: false }, { config: readConfig({ VITE_MOCK_MODE: 'true' }, '?world=0') }]) {
       expect(words(props)).toMatch(/Jalan: trotoar (?!.*bundaran dengan)/);
     }
     act(() => setFloor('concourse'));
     expect(words({ world: true }), 'they show in the passages too').not.toContain('bundaran dengan');
     expect(words({ scene: false })).toMatch(/^Stasiun Bundaran HI dalam teks ?Pukul 07\.06 WIB\. Hari kerja\. Rekaman\. *Kereta sekarang/);
+  });
+
+  it('on a car-free Sunday it says who has the road, on the street alone', () => {
+    const sunday: Partial<Snapshot> = { sim_time: '09:59:00', clock: { day_type: 'weekend_holiday', multiplier: 1, paused: false, seed: 1, mode: 'recording' } };
+    act(() => setFloor('street'));
+    const store = mount(sunday);
+    const words = () => screen.getByRole('region').textContent;
+    expect(words()).toContain(`${id['text.world']} ${id['text.carfree']} ${id['world.traffic']}`);
+    act(() => setFloor('platform'));
+    expect(words()).not.toContain(id['text.carfree']);
+    act(() => setFloor('street'));
+    vi.useFakeTimers();
+    act(() => {
+      store.receive(makeDelta(101, { sim_time: '10:00:00' }));
+      vi.advanceTimersByTime(1100);
+    });
+    vi.useRealTimers();
+    expect(words()).not.toContain(id['text.carfree']);
   });
 
   it('the text view goes to the floor that is chosen and keeps it for this tab', () => {
@@ -181,7 +196,7 @@ describe('announcements', () => {
     const store = mount({ ...DAY, sim_time: '07:20:00' }, <Announcer config={config} />);
     tick();
     act(() => {
-      store.restart(1);
+      store.restart({ show: 'peak', t0: 1 });
       store.receive(makeSnapshot(1, { ...DAY, sim_time: '07:22:30', alerts: [], facilities: [], trains: [{ ...DAY.trains![0]!, state: 'boarding' }] }));
     });
     tick();
