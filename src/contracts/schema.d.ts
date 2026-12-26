@@ -50,7 +50,7 @@ export interface paths {
         };
         /**
          * Current station snapshot
-         * @description Latest full simulated state, same shape as the first WebSocket message (API-04).
+         * @description Latest full simulated state, same shape as the first WebSocket message (API-04). With `history=true` it also carries `history`, what happened in the 110 minutes before, so that a chart is full at once (API-18): ask for it after each `snapshot` of the stream.
          */
         get: operations["getState"];
         put?: never;
@@ -435,6 +435,31 @@ export interface components {
             scheduled: components["schemas"]["SimTime"];
             actual: components["schemas"]["SimTime"];
         };
+        /** @description One stop of a train, from the opening of its doors to its departure. */
+        Stop: {
+            train_id: components["schemas"]["TrainId"];
+            track: components["schemas"]["Track"];
+            /** @description Departure in the timetable. */
+            scheduled: components["schemas"]["SimTime"];
+            arrived: components["schemas"]["SimTime"];
+            /** @description Departure as it was; absent while the train is at the platform. */
+            actual?: components["schemas"]["SimTime"];
+        };
+        PlatformHistory: {
+            track: components["schemas"]["Track"];
+            /** @description `occupancy` of this side in whole percent, one number for every 15 s of simulated time (at :00, :15, :30 and :45): the first at `from`, the last at or just before `sim_time`. */
+            occupancy_pct: number[];
+        };
+        /** @description What happened in the 110 minutes of simulated time up to this snapshot, the longest past that a chart shows: what a client would have counted, had it followed the stream all that time. Outside operating hours the numbers are 0. */
+        History: {
+            /** @description Time of the first number of `occupancy_pct`. What came before it is not known. */
+            from: components["schemas"]["SimTime"];
+            platforms: components["schemas"]["PlatformHistory"][];
+            /** @description Trains that left in that time, in the order of the timetable, and those at the platform now. */
+            stops: components["schemas"]["Stop"][];
+            /** @description Incidents that ended in that time, with `cleared_at`. The active ones are in the snapshot. */
+            incidents: components["schemas"]["Incident"][];
+        };
         Clock: {
             day_type: components["schemas"]["DayType"];
             multiplier: components["schemas"]["Multiplier"];
@@ -463,6 +488,8 @@ export interface components {
             incidents: components["schemas"]["Incident"][];
             /** @description Most recent departures, newest last. */
             recent_departures: components["schemas"]["Departure"][];
+            /** @description Never on the WebSocket stream. The simulator sends it to the api with every snapshot; a client asks for it with `GET /api/v1/state?history=true`. Absent from producers older than contract 0.5.0. */
+            history?: components["schemas"]["History"];
         };
         /** @description Incremental change since the previous message. Arrays are upserts by id (track for platforms): each item fully replaces the stored item with the same id; items are not field merges, so absent optional fields are cleared. An alert or incident with `cleared_at` set leaves the active set. Client rules: drop any delta whose `seq` is less than or equal to the snapshot `seq`; on a gap in `seq`, reconnect and resync from a new snapshot (ADR 0005). */
         Delta: {
@@ -866,6 +893,11 @@ export interface components {
          * @example 50
          */
         LimitQuery: number;
+        /**
+         * @description Also send `history`
+         * @example true
+         */
+        HistoryQuery: boolean;
     };
     requestBodies: never;
     headers: never;
@@ -949,7 +981,13 @@ export interface operations {
     };
     getState: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Also send `history`
+                 * @example true
+                 */
+                history?: components["parameters"]["HistoryQuery"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -965,6 +1003,7 @@ export interface operations {
                     "application/json": components["schemas"]["Snapshot"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             503: components["responses"]["StateUnavailable"];
         };
     };
