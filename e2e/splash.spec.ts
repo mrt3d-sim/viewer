@@ -30,7 +30,7 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   const size = page.viewportSize()!;
   const splash = page.locator('.splash');
   expect(await splash.isVisible(), 'splash is up 200 ms after navigation').toBe(true);
-  await page.locator('.splash-progress-text').waitFor();
+  await page.locator('.splash-progress-text [role="status"]').waitFor();
   const boxes = await page.evaluate(() => {
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON() as DOMRect;
     const words = document.querySelector('.splash-progress-text')!.textContent;
