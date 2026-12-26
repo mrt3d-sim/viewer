@@ -53,11 +53,10 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined, offsetX = 0) {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined, offsetX = 0, overlay: { current: HTMLCanvasElement | null } = { current: null }) {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
-  const overlay = { current: null };
   const commands: { current: CameraHandle | null } = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
@@ -73,13 +72,19 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
   };
-  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor, started = true) => act(() => view.rerender(ui(started, { id, pose, floor, durationMs: PRESET_MS })));
+  let asking: CameraRequest = first;
+  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor, started = true) => act(() => view.rerender(ui(started, (asking = { id, pose, floor, durationMs: PRESET_MS }))));
   const go = (id: PresetId, floor?: Floor) => show(PRESETS[id], id, floor);
   const resize = (next: { width: number; height: number }) => {
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));
   };
-  return { frame, show, go, camera, resize, commands, unmount: view.unmount };
+  /** The panel beside the picture changes. */
+  const dock = (px: number) => {
+    offsetX = px;
+    act(() => view.rerender(ui(true, asking)));
+  };
+  return { frame, show, go, camera, resize, dock, commands, unmount: view.unmount };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
@@ -104,6 +109,8 @@ describe('CameraRig lent', () => {
   it.each([
     ['platform', 0],
     ['floor-concourse', 0],
+    // Under the street, though the streets are in the picture.
+    ['ent-a', 0],
     // Beside the open panel.
     ['street-a', 160],
   ] as const)('only the borrower moves it, over the streets when it says so; then "%s" is back: view, floor, cut, lens and hand', (id, offsetX) => {
@@ -174,6 +181,73 @@ describe('CameraRig lent', () => {
     frame();
     expect(camera.position).toEqual(at('concourse'));
     now.mockRestore();
+  });
+
+  it('the panel changes meanwhile: it comes back beside the new one', () => {
+    const { frame, go, dock, camera, commands } = mount(false, undefined, true, 'overview', undefined, 160);
+    go('platform');
+    for (let i = 0; i < 60; i++) frame();
+    expect(camera.view?.offsetX).toBe(160);
+    const loan = commands.current!.lend(() => undefined)!;
+    expect(loan.offset()).toEqual({ x: 160, y: 0 });
+    dock(40);
+    expect(loan.offset()).toEqual({ x: 40, y: 0 });
+    loan.end(0);
+    frame();
+    expect(camera.view?.offsetX).toBe(40);
+  });
+
+  it.each(['a key', 'a view asked for'])('%s between its end and the next picture does not keep it', (what) => {
+    const { frame, go, commands } = mount(false, undefined, true);
+    go('platform');
+    frame();
+    commands.current!.lend(() => undefined)!.end(300);
+    if (what === 'a key') commands.current!.run({ type: 'zoom', dir: 1 });
+    else go('concourse');
+    frame();
+    expect(r3f.controls.enabled).toBe(true);
+  });
+
+  it('the scene goes while it is over the streets: the page keeps the floor from before', () => {
+    const { frame, go, commands, unmount } = mount(false, undefined, true);
+    go('platform');
+    for (let i = 0; i < 3; i++) frame();
+    const loan = commands.current!.lend(() => undefined)!;
+    loan.streets(true);
+    frame();
+    expect(getFloor()).toBe('street');
+    loan.end(300);
+    unmount();
+    expect([getFloor(), storedFloor()]).toEqual(['platform', 'platform']);
+    sessionStorage.clear();
+  });
+
+  it('ended while one picture melts into the next, it fades from what is on the screen', () => {
+    const drawn: (string | number)[] = [];
+    const overlay = document.createElement('canvas');
+    const context = { globalAlpha: 1, drawImage: () => drawn.push(context.globalAlpha) };
+    const melt = { cancel: vi.fn(() => void (overlay.style.opacity = '0')) };
+    const animate = vi.fn(() => ({}));
+    Object.assign(overlay, { getContext: () => context, getAnimations: () => [melt], animate });
+    document.body.append(overlay);
+    let width = 0;
+    // Setting it empties a canvas.
+    Object.defineProperty(overlay, 'width', { get: () => width, set: (px: number) => drawn.push(`${(width = px)} px`) });
+    const { frame, go, commands } = mount(false, undefined, true, 'overview', undefined, 0, { current: overlay });
+    go('platform');
+    frame();
+    const loan = commands.current!.lend(() => undefined)!;
+    loan.streets(true);
+    frame();
+    expect(drawn).toEqual(['300 px', 1]);
+    expect(animate).toHaveBeenLastCalledWith([{ opacity: 1 }, { opacity: 0 }], { duration: 800 });
+    // A quarter of the way.
+    overlay.style.opacity = '0.75';
+    loan.end(300);
+    frame();
+    expect(drawn.slice(2)).toEqual([0.25]);
+    expect(animate).toHaveBeenLastCalledWith([{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
+    overlay.remove();
   });
 
   it('lent twice, as React does when it tries an effect: the second has it', () => {

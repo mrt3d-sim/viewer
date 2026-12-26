@@ -675,7 +675,7 @@ describe('Hud', () => {
   });
 
   describe('the shot at the roundabout', () => {
-    const play = vi.fn(() => Promise.resolve(true));
+    const play = vi.fn<(linked: boolean) => Promise<boolean>>(() => Promise.resolve(true));
     const hud = (over: Partial<AppConfig> = {}, onCinema: typeof play | undefined = play) => (
       <I18nProvider initialLang="id">
         <StoreProvider store={createStationStore()}>
@@ -705,7 +705,7 @@ describe('Hud', () => {
       press('v');
       fireEvent.click(item());
       press('c');
-      expect(play).toHaveBeenCalledTimes(3);
+      expect(play.mock.calls, 'with the way there').toEqual([[false], [false], [false]]);
       press('?');
       expect(screen.getByRole('dialog', { name: id['help.title'] })).toHaveTextContent(`${id['camera.cinema']}C`);
     });
@@ -713,10 +713,12 @@ describe('Hud', () => {
     it('its link plays it once, as soon as it can', () => {
       const { rerender } = render(hud({ cinema: true }, undefined));
       rerender(hud({ cinema: true }));
-      expect(play).toHaveBeenCalledTimes(1);
+      expect(play.mock.calls).toEqual([[true]]);
       rerender(hud({ cinema: true }, undefined));
       rerender(hud({ cinema: true }));
       expect(play).toHaveBeenCalledTimes(1);
+      press('c');
+      expect(play).toHaveBeenLastCalledWith(false);
     });
 
     it('says it when it does not come', async () => {
@@ -737,6 +739,9 @@ describe('Hud', () => {
       } else if (way === 'key') press('c');
       expect(screen.getByText(id['camera.cinema.reduced'])).toHaveAttribute('role', 'status');
       expect(play).not.toHaveBeenCalled();
+      await act(async () => void delete document.documentElement.dataset['motion']);
+      press('c');
+      expect(play.mock.calls, 'with the way there, though the link asked for it').toEqual([[false]]);
     });
 
     it('Help says that who drives and walks in the street is decoration', () => {
