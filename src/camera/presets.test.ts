@@ -179,7 +179,7 @@ describe('arrival views beside the card of the tour', () => {
   const cardAt = (height: number, bar: number) => ({ left: height < 510 ? 62 : 137, right: height < 510 ? 470 : 537, top: 64 + bar, bottom: 267 + bar });
 
   it.each([[1440, 900, 55], [1280, 720, 55], [1366, 650, 95], [1280, 650, 95], [1280, 600, 95], [1024, 768, 55], [1024, 600, 95], [1000, 625, 95], [900, 650, 90], [700, 600, 65], [640, 480, 65], [844, 390, 95], [740, 360, 95], [667, 375, 75]].flatMap(([w, h, least]) => [0, 50].flatMap((bar) => [1, 2].map((track) => [w!, h!, bar, track, least!] as const))))('%ix%i, a bar of %i px, track %i: of 100 points on the front of the train more than %i show', (width, height, bar, track, least) => {
-    const camera = cameraAt(presetPose(`arrival-${track as Track}`, false, height), width, height);
+    const camera = cameraAt(presetPose(`arrival-${track as Track}`, false, width, height), width, height);
     // From 1200 px on the docked panel stands on the right, and the picture moves half its width to the left.
     const panel = width >= 1200 ? 350 : 0;
     camera.setViewOffset(width, height, panel / 2, 0, width, height);
@@ -191,6 +191,11 @@ describe('arrival views beside the card of the tour', () => {
       if (x > 0 && x < width - (panel || 52) && y > 52 && y < height && !(x > card.left && x < card.right && y > card.top && y < card.bottom)) seen++;
     }
     expect(seen).toBeGreaterThan(least);
+  });
+
+  it.each([[540, 600], [590, 690], [540, 480], [568, 320]])('%ix%i: the card is a sheet at the bottom, and the train stands over it as on an upright phone', (width, height) => {
+    for (const id of ['arrival-1', 'arrival-2'] as const) expect(presetPose(id, false, width, height)).toEqual(presetPose(id, true));
+    expect(presetPose('platform', false, width, height)).toEqual(PRESETS.platform);
   });
 });
 

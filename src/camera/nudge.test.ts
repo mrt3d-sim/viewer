@@ -112,7 +112,7 @@ describe('a turn by the toolbar or the keys', () => {
   });
 
   it.each([['arrival-1'], ['arrival-2']] as const)('beside the card of the tour, in a low window, "%s" turns to both sides and steps back within the tunnel', (id) => {
-    const view = presetPose(id, false, 390);
+    const view = presetPose(id, false, 844, 390);
     expect(view).not.toEqual(presetPose(id, true));
     for (const pose of [view, turnPose(view, ROTATE_STEP), turnPose(view, -ROTATE_STEP), zoomPose(view, 1 / ZOOM_STEP)]) {
       expect(roomOf(new Vector3(...pose.eye)), pose.eye.join(' ')).toBe(roomOf(new Vector3(...view.eye)));

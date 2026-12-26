@@ -122,16 +122,20 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
 
 /**
  * In a wide window lower than this the card of the tour would lie over the front of the train, most of all where the bar of a recording
- * pushes it down: there the train stands to the right of the card.
+ * pushes it down: there the train stands to the right of the card. Narrower than `SHEET` the card is a sheet at the bottom (app.css), and
+ * the train stands over it as on an upright phone.
  */
 const LOW = 700;
+const SHEET = 600;
 const BESIDE_CARD: Partial<Record<PresetId, CameraPose>> = {
   'arrival-1': { eye: [69, 2.2, -8.5], target: [65, 1.4, -5.6] },
   'arrival-2': { eye: [69, 2.2, 8.5], target: [66.1, 1.6, 9.2] },
 };
 
-export function presetPose(id: PresetId, portrait: boolean, height = LOW): CameraPose {
-  return (portrait ? PORTRAIT[id] : height < LOW ? BESIDE_CARD[id] : undefined) ?? PRESETS[id];
+export function presetPose(id: PresetId, portrait: boolean, width = SHEET, height = LOW): CameraPose {
+  const beside = BESIDE_CARD[id];
+  if (beside && !portrait && width >= SHEET && height < LOW) return beside;
+  return ((portrait || (beside && width < SHEET)) && PORTRAIT[id]) || PRESETS[id];
 }
 
 /** Where the page opens: at an entrance, as a passenger arrives. */
