@@ -41,16 +41,14 @@ type HookWindow = Window & { __viewer?: Hooks };
 
 const out = (name: string) => join(outDir, name);
 const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'inherit' });
-/** A recording, and what came before it: `--record` writes that beside it. */
-const readRecording = (path: string) => ({
-  lines: readFileSync(path, 'utf8').trim().split('\n'),
-  history: readFileSync(path.replace('.ndjson', '.history.json'), 'utf8'),
-});
+/** The lines of a recording, and what came before it: `--record` writes that beside it. */
+const readRecording = (path: string) =>
+  Object.assign(readFileSync(path, 'utf8').trim().split('\n'), { history: readFileSync(path.replace('.ndjson', '.history.json'), 'utf8') });
 let RECORDING = readRecording(join(ROOT, 'public/mock/bhi-weekday-pm-1630.ndjson'));
 
 /** Serves the recording from the snapshot at `from` on, with what came before it, in either app, once the returned function is called. */
 async function serveFrom(page: Page, from: string): Promise<() => void> {
-  const at = RECORDING.lines.findIndex((l) => l.includes('"type":"snapshot"') && l.includes(`"sim_time":"${from}"`));
+  const at = RECORDING.findIndex((l) => l.includes('"type":"snapshot"') && l.includes(`"sim_time":"${from}"`));
   if (at < 0) throw new Error(`no snapshot at ${from}`);
   let release = () => {};
   const go = new Promise<void>((r) => (release = r));
@@ -58,7 +56,7 @@ async function serveFrom(page: Page, from: string): Promise<() => void> {
   await page.route('**/mock/*.history.json', (r) => r.fulfill({ body: RECORDING.history, contentType: 'application/json' }));
   await page.route('**/mock/*.ndjson', async (r) => {
     await go;
-    await r.fulfill({ body: RECORDING.lines.slice(at).join('\n') });
+    await r.fulfill({ body: RECORDING.slice(at).join('\n') });
   });
   return release;
 }

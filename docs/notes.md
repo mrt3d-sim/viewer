@@ -361,8 +361,7 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   presses "Lihat jam sibuk" and gives it this recording. Build it with
   `VITE_AUTH_URL=http://auth.invalid VITE_API_BASE_URL=http://api.invalid pnpm exec vite build`.
 - `node scripts/capture.ts dusk <viewerUrl> <recording.ndjson> [outDir]`: `entrance-dusk.png`, entrance A at 17:55. The
-  recording is the command below with `--start 17:50:00 --until 17:56:00`, another output file and no `--script`. The script
-  also reads the `.history.json` that this command writes beside it.
+  recording is the command below with `--start 17:50:00 --until 17:56:00`, another output file and no `--script`.
 
 `?fixture=pm` plays `public/mock/bhi-weekday-pm-1630.ndjson` instead of the AM peak recording: a weekday from
 16:28 to 17:08 with ESC-P2 out of service from 16:30 to 16:40, so clock, sky and trains agree at about 16:30. It lives
@@ -374,7 +373,7 @@ go run ./cmd/simulator --record ../viewer/public/mock/bhi-weekday-pm-1630.ndjson
 go run ./cmd/validate ../viewer/public/mock/bhi-weekday-pm-1630.ndjson
 ```
 
-It also writes `bhi-weekday-pm-1630.history.json`. The same command gives the same file except `emitted_at`, which starts at the time of recording:
+It also writes `bhi-weekday-pm-1630.history.json`, and `capture.ts dusk` reads the one beside its recording. The same command gives the same file except `emitted_at`, which starts at the time of recording:
 `sed -E 's/"emitted_at":"[^"]*"//' <file> | shasum -a 256` is
 `d24cb82a8b553b50a17867b4ed8cdb89e0fc65b3db3cb4a3f9e277c61824cfe0`.
 
