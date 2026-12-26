@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { closest } from '../assets/closeUp';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
-import type { Joints } from './gait';
+import { RUN, SHORT_STEPS, stepping, WALK, type Joints } from './gait';
 import { ISLAND, POND } from './fountain';
 import { people, Presence, roster, markOf, type Mover, type Placed, type Roster, type Spot } from './people';
 import { CYCLIST, RIDER } from './rides';
@@ -179,6 +179,26 @@ describe('who is there', () => {
     expect(there.busy, 'then cars may come').toBe(false);
   });
 
+  it('nor when a fast clock goes back to the speed of life: at half past seven all stay, at eleven nobody comes back', () => {
+    for (const [begin, end, left] of [[320, 450, DESKTOP.walking.length], [450, 660, 0]] as const) {
+      const there = new Presence(DESKTOP);
+      there.update(0, road(begin, { jump: true }), false, nowhere);
+      for (let s = 0; s < 150; s += 0.25) there.update(s, road(begin + ((end - begin) * s) / 150, { fast: true }), false, nowhere);
+      expect(count(there.walking), 'on the fast clock').toBe(left);
+      there.update(150.25, road(end), false, nowhere);
+      expect(count(there.walking), 'at the speed of life').toBe(left);
+    }
+  });
+
+  it('who comes later than the streets is there in the first picture, but not among cars', () => {
+    const late = new Presence(DESKTOP);
+    late.update(500, road(450), false, () => true);
+    expect([count(late.walking), count(late.standing)]).toEqual([DESKTOP.walking.length, DESKTOP.standing.length]);
+    const among = new Presence(DESKTOP);
+    among.update(500, road(331), true, () => true);
+    expect(among.busy).toBe(false);
+  });
+
   it('nobody comes while a car or a motorcycle is on the road', () => {
     const there = new Presence(DESKTOP);
     there.update(0, road(329, { jump: true }), false, nowhere);
@@ -282,6 +302,27 @@ describe('the drawing', () => {
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
     expect(drawn(made.group, /./)).toBe(2 * motorcycles.length);
+    made.dispose();
+  });
+
+  it('everybody is drawn as tall as they are, looks where they go, and takes the steps of their speed', async () => {
+    const made = (await people(figures(true), { value: 0 }, false, now))!;
+    made.move(500, road(450, { jump: true }), false, above());
+    const bodies = (made.group.children as InstancedMesh[]).filter(({ name }) => name.startsWith('walk-')).flatMap((mesh) => {
+      const legs = mesh.geometry.getAttribute('legs');
+      return Array.from({ length: mesh.count }, (_, i) => ({ m: Array.from(mesh.instanceMatrix.array.slice(i * 16, i * 16 + 16)), legs: [legs.getX(i), legs.getY(i), legs.getZ(i), legs.getW(i)] }));
+    });
+    const alone = DESKTOP.walking.filter(({ thing, right }) => !thing && right === 0).map((mover) => ({ mover, mark: markOf(mover, 500, 5, spot()) })).filter(({ mark }) => mark.size === 1);
+    expect(alone.length).toBeGreaterThan(30);
+    for (const { mover: { person, line, stride, phase }, mark: { spot: at, metres } } of alone) {
+      const { m, legs } = bodies.find((body) => Math.hypot(body.m[12]! - at.x, body.m[14]! - at.z) < 0.05)!;
+      const tall = person.size;
+      [m[0]!, m[5]!, m[8]!, m[10]!].forEach((v, k) => expect(v).toBeCloseTo([at.dz * tall, tall, at.dx * tall, at.dz * tall][k]!, 4));
+      const gait = line.speed > 2 ? RUN : CROWD_IDS[person.figure] === 'crowd-hijab' ? SHORT_STEPS : WALK;
+      expect(stride).toBeCloseTo(gait.stride * tall);
+      const { hip, knee } = stepping({ hip: 0.88, knee: 0.44, shoulder: 1.33, elbow: 1.07 }, gait, metres / stride + phase);
+      expect(Math.max(...[hip[0], knee[0], hip[1], knee[1]].map((v, k) => Math.abs(v - legs[k]!)))).toBeLessThan(0.08);
+    }
     made.dispose();
   });
 
