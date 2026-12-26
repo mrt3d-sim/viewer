@@ -1,8 +1,8 @@
-import { Box3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
+import { Box3, Line3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { markerPosition, markerScale } from '../alerts/outages';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, SECURITY_CHECKS, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -170,6 +170,45 @@ describe('lift preset', () => {
       expect(new Vector3(px, 0, pz).project(camera).y, 'the wheels').toBeGreaterThan(PHONE_FREE.bottom);
       expect(new Vector3(px, 1.33, pz).project(camera).y, 'the head').toBeLessThan(PHONE_FREE.switchBottom);
     }
+  });
+});
+
+describe('security preset', () => {
+  const [{ machine: { position: [machine, , belt] }, detector: { position: [x, , z] }, people }] = SECURITY_CHECKS as [(typeof SECURITY_CHECKS)[number]];
+  /** The sides of the detector at the floor and at its top, and the bag that waits at the end of the belt. */
+  const sides = [-0.45, 0.45].flatMap((side) => [0, 2.24].map((high) => new Vector3(x, CONCOURSE_Y + high, z + side)));
+  const bag = new Vector3(machine + 1.43, CONCOURSE_Y + 0.85, belt);
+  const heads = people.map(({ position: [px, , pz] }) => new Vector3(px, CONCOURSE_Y + 1.6, pz));
+
+  it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('has the whole detector, the bag that waits and everyone there in the picture, and nothing before them, in %s', (_, width, height) => {
+    const phone = height > width;
+    const view = presetPose('security', phone);
+    const camera = cameraAt(view, width, height);
+    for (const at of [...sides, bag, ...heads]) {
+      const between = Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100));
+      expect(between.some((p) => [...HALL_COLUMNS, ...HALL_ROOMS].some((r) => inRect(r, p.x, p.z)))).toBe(false);
+    }
+    // Nobody stands before the bag, or before the one who comes through the detector.
+    const plan = ({ x: px, z: pz }: Vector3): Vector3 => new Vector3(px, 0, pz);
+    for (const seen of [bag, heads[1]!]) {
+      const sight = new Line3(plan(new Vector3(...view.eye)), plan(seen));
+      for (const head of heads) if (head !== seen) expect(sight.closestPointToPoint(plan(head), true, new Vector3()).distanceTo(plan(head))).toBeGreaterThan(0.3);
+    }
+    for (const at of sides.map((side) => side.clone().project(camera))) {
+      expect(at.x).toBeGreaterThan(phone ? PHONE_FREE.left : -0.8);
+      expect(at.x).toBeLessThan(phone ? PHONE_FREE.right : 0.8);
+      expect(at.y).toBeGreaterThan(phone ? PHONE_FREE.bottom : -0.6);
+      expect(at.y).toBeLessThan(0.8);
+    }
+    for (const at of [bag, ...heads].map((point) => point.clone().project(camera))) {
+      expect(Math.abs(at.x)).toBeLessThan(0.95);
+      if (phone && at.x > PHONE_FREE.right) expect(at.y, 'under the floor switch').toBeLessThan(PHONE_FREE.switchBottom);
+    }
+  });
+
+  it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('is not in the picture of the gates behind it, in %s', (_, width, height) => {
+    const camera = cameraAt(presetPose('paid', height > width), width, height);
+    for (const at of [...sides, bag, ...heads].map((point) => point.clone().project(camera))) expect(at.z > 1 || Math.abs(at.x) > 1).toBe(true);
   });
 });
 

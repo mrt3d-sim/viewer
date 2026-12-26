@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
+import type { CrowdId } from '../assets/manifest';
 
 /** Contract Track is a number; the station has tracks 1 and 2. */
 export type Track = 1 | 2;
@@ -301,6 +302,31 @@ export const ENTRANCE_PEOPLE: readonly Pose[] = [
 ];
 
 /**
+ * The security check before a gate line: people walk through a detector while their bag goes through a machine beside it. `x`: the middle of the machine; `way`: 1 where
+ * they walk +X. Everything keeps its Z and turns on its own place, +X to the gates. Place and form are an `assumption`, looked at in the viewer (docs/notes.md).
+ */
+function securityCheck(x: number, way: 1 | -1) {
+  const put = (along: number, z: number, yawDeg = way === 1 ? 0 : 180): Pose => at(x + way * along, CONCOURSE_Y, z, yawDeg);
+  const stand = (figure: CrowdId | 'guard', along: number, z: number, yawDeg: number) => ({ ...put(along, z, way * yawDeg), figure });
+  return {
+    machine: put(0, -3.72),
+    detector: put(0.3, -4.86),
+    /** Its front is +Z: to the guard, over the machine. */
+    screen: put(0.35, -2.95, way * 160),
+    /** First posts of the two lines before it, the one along the guide strip and the short one beside the belt. */
+    lines: [put(-3.6, -5.2), put(-3.6, -4.1)],
+    /** One waits between the posts, one comes through the detector, one waits for a bag at the end of the belt, and the guard looks at who comes. */
+    people: [
+      stand(way === 1 ? 'crowd-casual' : 'crowd-elder', -2.6, -4.68, 86),
+      stand(way === 1 ? 'crowd-woman-casual' : 'crowd-hijab', 0.5, -4.86, 90),
+      stand(way === 1 ? 'crowd-hijab' : 'crowd-woman-casual', 2.15, -3.5, -107),
+      stand('guard', 1.25, -5.45, -52),
+    ],
+  };
+}
+export const SECURITY_CHECKS = [securityCheck(-42.9, 1), securityCheck(34.9, -1)];
+
+/**
  * Static ambient props, copied from ../assets/tools/preview/placements.json (layout v2, repeats expanded). Every
  * position is `assumption` (platform decision 84; not from a site survey). Yaw turns the +Z front.
  * crowd-wheelchair: WHEELCHAIRS below (not in placements.json).
@@ -364,6 +390,11 @@ export function overlaps(a: Rect, b: Rect): boolean {
 export function containsRect(outer: Rect, inner: Rect): boolean {
   return inner.x[0] >= outer.x[0] && inner.x[1] <= outer.x[1] && inner.z[0] >= outer.z[0] && inner.z[1] <= outer.z[1];
 }
+
+/** What an eye in the hall does not go through. */
+export const DETECTORS: readonly Rect[] = SECURITY_CHECKS.map(({ detector: { position: [x, , z] } }) => footprint(x, z, [0.66, 0.9]));
+/** The floor of each security check with its posts and the people at it: nobody else stands there. */
+export const SECURITY_RECTS: readonly Rect[] = SECURITY_CHECKS.map(({ machine: { position: [x], yaw } }) => footprint(x - Math.cos(yaw) * 0.6, -4.3, [6.5, 3.2]));
 
 export function facilityRect(id: FacilityId): Rect {
   const { size, centre } = FACILITY_BOXES[id];
@@ -504,6 +535,7 @@ export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   // The wells (street escalators and stairs) plus 0.4 m, and the gates before Entrance C's stair, which has no ID.
   ...WELLS.map((r) => grow(r, 0.4)),
   grow(BUS_GATES, 0.6),
+  ...SECURITY_RECTS,
   ...HALL_ROOMS,
   ...HALL_COLUMNS,
   // shell.yaml kiosks (vending 1.0 × 0.8, atm 0.8 × 0.8, topup 0.6 × 0.5) and info_points (1.6 × 0.6), 0.05 m off the wall.
