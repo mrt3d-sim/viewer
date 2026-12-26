@@ -168,9 +168,10 @@ itself (`src/cinema/`). The view "Bundaran" and the plain orbit are something el
   top of the column is never in the picture, because people miss the statue there, which is not modelled: the camera looks down at the water while it goes round, and rises
   past the column, not behind it. It is no full circle, because towards the south and the east there is little to see.
 - `way.ts` is the flight: from a pavement over the car lanes, over the bus station (26 m), round the pond only when that is near, and there with the speed, the turn and the
-  lens that the shot has at that moment. The way back is the way from the last second of the shot, played backwards.
+  lens that the shot has at that moment. The way back is the way from the last second of the shot, played backwards. The view "Bundaran" turns: from the far side of the pond
+  the camera is pulled to the lanes by 12 m at most, or it would fly at the column or a lamp post (`trip.test.ts`, `streetObjects.test.ts` have the turned starts).
 - `trip.ts` puts them together. With the streets in the picture and nothing before it, it is one flight. From a room, a way down, a train or the open station a straight
-  flight would show the open model and then an empty sky: so the camera begins to move where it is (0.8 s, at most 1.5 m, clear of walls and people), and the picture melts
+  flight would show the open model and then an empty sky: so the camera begins to move where it is (0.8 s, at most 0.6 m, clear of walls and people), and the picture melts
   into the same move over that place. The other way round at the end. The floor of the moment stays until the melt (`Loan.streets` in `CameraRig.tsx`).
 - While the streets still load, the camera stays where it is and the lower bar says so.
 - The picture is 2.39:1 between black bars, 4:5 on a window held upright. The bars lie over the canvas, which keeps its size (decision 532). They are as high as their
@@ -180,7 +181,8 @@ itself (`src/cinema/`). The view "Bundaran" and the plain orbit are something el
 - It is a modal `<dialog>`: the browser makes the rest of the page inert and gives the focus back. The page and the names of the buildings fade with the bars.
 - Light: that of the clock on the page, before, during and after it.
 - `CameraHandle.lend` lends it the camera. However it ends (Esc, a click or tap, leaving the full screen, less motion switched on: with a fade of 0.3 s; or after the way
-  back), view, floor and lens are as before. Asked for in the middle of a flight, it goes back to where that flight was going.
+  back), view, floor and lens are as before. Asked for in the middle of a flight, it goes back to where that flight was going. A tab that was out of sight until it was over
+  ends with the fade too: the page has to be there again before the dialog closes, or the focus is lost.
 - With less motion it is off: the menu item is disabled, and key, link and a press on the item say why beside the toolbar. `?world=0`, `?capture=1` and `?focus=` leave
   the link without effect, and without streets it is not offered. With the link the guided tour does not open by itself.
 - Loaded when it is asked for: the first load has only the button. When it does not come, a note beside the toolbar says so and the page stays as it is.

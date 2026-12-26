@@ -3758,9 +3758,10 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+/* As slowly as the page with its own comes back: the disclaimer and the credit are always in view. */
 .cinema[data-part='back'] .cinema-bar {
   opacity: 0;
-  transition: opacity 500ms;
+  transition: opacity 1.5s ease-in-out;
 }
 
 .cinema[data-part='out'] {

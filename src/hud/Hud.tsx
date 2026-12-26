@@ -39,8 +39,8 @@ export function Hud({
   onPreset(p: PresetId): void;
   /** None after the scene has failed or before it is ready: under the loading screen its camera goes through every floor. */
   onFloor?: ((floor: Floor) => void) | undefined;
-  /** Plays the shot at the roundabout and says whether it came; none until it can. */
-  onCinema?: (() => Promise<boolean>) | undefined;
+  /** Plays the shot at the roundabout and says whether it came; none until it can. `linked`: the page opens with it. */
+  onCinema?: ((linked: boolean) => Promise<boolean>) | undefined;
   onFly(target: SelectionTarget): void;
   onDock?: (x: number, y: number) => void;
   onRetry?: () => void;
