@@ -199,6 +199,7 @@ The streets follow that. All of it is decoration, not data, like the traffic.
   part of the body, so each person has a shirt of its own. Bicycles, skates, boards, cameras, helmets, cones and barriers are made in code (`rides.ts`).
 - **How many:** 198 people on a desktop and 83 on a phone; the finer figures only nearer than 45 m, on a phone 20 m. A dark patch under each, no shadows. On all
   other days 32 motorcycles, on a phone 20, drive between and beside the cars with a rider in a helmet.
+- **No twins:** there are six figures only, so each of them wears the 15 shirts in turn, and nobody on a line has one like himself nearer than 60 m (`people.test.ts`).
 - With reduced motion people stand still on the road, and nobody drives.
 
 ## The shot at the roundabout: `?cinema=1`

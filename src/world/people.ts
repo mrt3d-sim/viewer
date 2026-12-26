@@ -120,7 +120,7 @@ const TOGETHER: readonly (readonly (readonly [right: number, before: number, chi
 ];
 
 const colors = (...hex: string[]): Color[] => hex.map((c) => new Color(c));
-const SHIRTS = colors('#D9483B', '#ECEBE6', '#2F5FA8', '#E9B23A', '#343A46', '#3C9D97', '#D97F9C', '#7DB3DE', '#7F5DA6', '#B9BDC2', '#5C7F4F');
+const SHIRTS = colors('#D9483B', '#ECEBE6', '#2F5FA8', '#E9B23A', '#343A46', '#3C9D97', '#D97F9C', '#7DB3DE', '#7F5DA6', '#B9BDC2', '#5C7F4F', '#E08A5F', '#7A3B4A', '#B9CC4B', '#C4A27A');
 const TROUSERS = colors('#272C3A', '#38475C', '#4A3D38', '#1F2023', '#6B6F76', '#8C8375');
 /** No green, orange or yellow: those would be an operator's. */
 const JACKETS = colors('#343A46', '#565E69', '#713033', '#2F4A73', '#85827A', '#574A44');
@@ -164,6 +164,9 @@ export async function roster(joints: readonly Joints[], light: boolean, next: ()
   // Neighbours in the list come at very different hours, so that a few people are everywhere and not all in one place.
   let ranked = 0;
   const rank = (): number => (++ranked * 0.618034) % 1;
+  // Each figure wears all the shirts in turn: where two of them are near each other they do not look like twins.
+  const worn = CROWD_IDS.map(() => Math.floor(rand() * SHIRTS.length));
+  const shirt = (figure: number): Color => SHIRTS[(worn[figure] = (worn[figure]! + 4) % SHIRTS.length)]!;
   const across = (share: number) => ([, , , from, to]: Across): number => MathUtils.lerp(from, to, share);
   const both = [-1, 1] as const;
 
@@ -178,7 +181,7 @@ export async function roster(joints: readonly Joints[], light: boolean, next: ()
         for (let k = 0; k < n; k++) {
           const start = first + ((k + 0.45 * rand()) * on.takes) / n;
           const base = { line: on, start, rank: rank(), right: 0, phase: rand(), tint: PLAIN };
-          const sport = (figure: number): Dress => ({ shirt: pick(SHIRTS), style: figure === WOMAN ? 0 : 1, trousers: pick(TROUSERS), helmet: 0 });
+          const sport = (figure: number): Dress => ({ shirt: shirt(figure), style: figure === WOMAN ? 0 : 1, trousers: pick(TROUSERS), helmet: 0 });
           const figure = SPORTY[(k + i + (side > 0 ? 2 : 0)) % SPORTY.length]!;
           const size = 0.96 + rand() * 0.08;
           if (kind === 'runners') walking.push({ ...base, stride: RUN.stride * size, person: { figure, size, dress: sport(figure), poses: moving('run', figure, (j, p) => stepping(j, RUN, p)) } });
@@ -193,7 +196,7 @@ export async function roster(joints: readonly Joints[], light: boolean, next: ()
               const who = child ? (m % 2 ? OFFICE : WOMAN) : ANYBODY[(k * 2 + m + i) % ANYBODY.length]!;
               const tall = child ? 0.62 + rand() * 0.1 : 0.95 + rand() * 0.1;
               const gait: Gait = who === HIJAB ? SHORT_STEPS : WALK;
-              walking.push({ ...base, start: start + before / speed, right, phase: rand(), stride: gait.stride * tall, person: { figure: who, size: tall, dress: { shirt: pick(SHIRTS), style: child ? 1 : 0, trousers: pick(TROUSERS), helmet: 0 }, poses: moving('walk', who, (j, p) => stepping(j, gait, p)) } });
+              walking.push({ ...base, start: start + before / speed, right, phase: rand(), stride: gait.stride * tall, person: { figure: who, size: tall, dress: { shirt: shirt(who), style: child ? 1 : 0, trousers: pick(TROUSERS), helmet: 0 }, poses: moving('walk', who, (j, p) => stepping(j, gait, p)) } });
             });
           }
         }
@@ -222,7 +225,7 @@ export async function roster(joints: readonly Joints[], light: boolean, next: ()
     return { x, y, z, dx: (atX - x) / far, dz: (atZ - z) / far };
   };
   const stand = (at: Spot, figure: number, name: string, pose: (j: Joints) => Pose, more: Partial<Stander> = {}, dress: Partial<Dress> = {}, size = 1): void => {
-    standing.push({ at, rank: rank(), tint: PLAIN, person: { figure, size, dress: { shirt: pick(SHIRTS), style: 0, trousers: pick(TROUSERS), helmet: 0, ...dress }, poses: moving(name, figure, pose) }, ...more });
+    standing.push({ at, rank: rank(), tint: PLAIN, person: { figure, size, dress: { shirt: shirt(figure), style: 0, trousers: pick(TROUSERS), helmet: 0, ...dress }, poses: moving(name, figure, pose) }, ...more });
   };
   for (let k = 0; k < many('photographers'); k++) {
     const east = k % 2 === 0;

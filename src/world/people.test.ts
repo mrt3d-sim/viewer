@@ -70,6 +70,19 @@ describe.each(EVERYBODY)('the people on %s', (_, who) => {
     expect([...touching]).toEqual([]);
   });
 
+  it('nobody has a twin near: the same figure in the same shirt is far off on its line, and in no group', () => {
+    const alike = (a: Placed, b: Placed): boolean => a.person!.figure === b.person!.figure && a.person!.dress.shirt === b.person!.dress.shirt && a.person!.size < 0.8 === b.person!.size < 0.8;
+    const near = who.walking.flatMap((a, i) =>
+      who.walking.slice(i + 1).flatMap((b) => {
+        const between = Math.abs(a.start - b.start) % a.line.takes;
+        return a.line === b.line && alike(a, b) && Math.min(between, a.line.takes - between) * a.line.speed < 60 ? `${a.thing ?? 'on foot'} ${i}` : [];
+      }),
+    );
+    expect(near).toEqual([]);
+    const still = who.standing.filter((s) => s.person && s.rank >= 0);
+    expect(still.filter((a, i) => still.slice(i + 1).some((b) => alike(a, b) && Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) < 12))).toEqual([]);
+  });
+
   it('those who stand have room for themselves, and buses pass the cones', () => {
     const still = standing(who);
     const near = still.flatMap((a, i) => [...still.slice(i + 1), ...posts].filter((b) => touch(a, b)).map((b) => `${a.name}: ${b.name}`));
