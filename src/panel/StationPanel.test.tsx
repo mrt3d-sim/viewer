@@ -30,7 +30,7 @@ function mountWithStore(over: Partial<Snapshot> = {}) {
     <I18nProvider initialLang="id">
       <StoreProvider store={store}>
         <SelectionProvider store={selection}>
-          <ModePopoverProvider worlds={{ seeLive: () => undefined, seePeak: () => undefined }}>
+          <ModePopoverProvider worlds={{ see: () => undefined }}>
             <StationPanel config={config} onFly={() => undefined} />
           </ModePopoverProvider>
         </SelectionProvider>

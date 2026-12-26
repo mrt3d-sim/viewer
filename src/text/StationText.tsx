@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useLessMotion } from '../a11y/motion';
 import { alertText } from '../alerts/alertText';
 import type { PresetId } from '../camera/presets';
 import type { AppConfig } from '../config';
@@ -12,6 +11,7 @@ import { facilityNameMsg } from '../selection/facilities';
 import { formatHm, formatPercent } from '../selection/format';
 import { isClosed, near, seconds } from '../state/simTime';
 import { useStationThrottled } from '../state/StoreProvider';
+import { carFreeAt } from '../world/carFree';
 import { loadWord, phaseOf, viewName } from './words';
 
 /** Names what the 3D view shows; StationCanvas points at it. */
@@ -53,7 +53,6 @@ export function StationText({
 }) {
   const { t, lang } = useI18n();
   const floor = useFloor();
-  const less = useLessMotion();
   const { kind, label: mode } = useMode(config);
   const s = useStationThrottled((state) => state.station?.snapshot ?? null, TEXT_MS);
   const camera = scene ? viewName(view) : null;
@@ -71,7 +70,7 @@ export function StationText({
       {children}
       {scene ? (
         <p>
-          {t(`text.floor.${floor}`)} {world && floor === 'street' ? [t('text.world'), less ? null : t('world.traffic'), t('cinema.about')].filter(Boolean).join(' ') : null}
+          {t(`text.floor.${floor}`)} {world && floor === 'street' ? [t('text.world'), s && carFreeAt(s) ? t('text.carfree') : null, t('world.traffic'), t('cinema.about')].filter(Boolean).join(' ') : null}
         </p>
       ) : null}
       {s ? (

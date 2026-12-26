@@ -6,7 +6,7 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import en from '../i18n/en.json';
 import id from '../i18n/id.json';
 import { StoreProvider } from '../state/StoreProvider';
-import { createStationStore, type ConnectionStatus } from '../state/store';
+import { createStationStore, type ConnectionStatus, type Show } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { Clock } from './Clock';
 import { Hud } from './Hud';
@@ -42,7 +42,7 @@ const config: AppConfig = {
 const NO_TOUR = { open: false, start: () => undefined, close: () => undefined, onStep: () => undefined };
 
 function hudProps(over: Partial<ComponentProps<typeof Hud>> = {}): Omit<ComponentProps<typeof Hud>, 'config'> {
-  return { current: 'overview', orbiting: false, command: () => undefined, pose: () => null, onPreset: () => undefined, onFly: () => undefined, worlds: { seeLive: () => undefined, seePeak: () => undefined }, tour: NO_TOUR, ...over };
+  return { current: 'overview', orbiting: false, command: () => undefined, pose: () => null, onPreset: () => undefined, onFly: () => undefined, worlds: { see: () => undefined }, tour: NO_TOUR, ...over };
 }
 
 const OPERATOR = { display_name: 'Operator One', permissions: ['sim.control'], admin_url: null } as unknown as SessionUser;
@@ -130,7 +130,7 @@ describe('Hud', () => {
     expect(dialog).toHaveFocus();
     expect(dialog.textContent).toContain(id['daytype.weekday']);
     expect(dialog.textContent).toContain(id['mode.note']);
-    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual([id['replay.to_peak']]);
+    expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual([id['replay.to_peak'], id['replay.to_sunday']]);
     act(() => void store.receive(makeSnapshot(102, { sim_time: '00:00:00', clock: { ...REALTIME.clock, day_type: 'weekend_holiday' } })));
     expect(dialog.textContent).toContain(id['daytype.weekend_holiday']);
     fireEvent.keyDown(dialog, { key: 'Escape' });
@@ -142,27 +142,30 @@ describe('Hud', () => {
     ['at the peak hour', { sim_time: '07:30:00', clock: REALTIME.clock }],
     ['at a quiet hour', { sim_time: '12:00:00', clock: REALTIME.clock }],
     ['in a demo', { sim_time: '12:00:00', clock: { ...CLOCK, mode: 'simulated' } }],
-  ] as const)('%s the popover leads to the peak hour, and from there back; the focus stays on the clock', (_name, state) => {
-    const worlds = { seeLive: vi.fn(), seePeak: vi.fn() };
+  ] as const)('%s the popover leads to both recordings, from one to the other and back; the focus stays on the clock', (_name, state) => {
+    const worlds = { see: vi.fn() };
     const { store } = mount({}, 'connected', null, { worlds });
     act(() => void store.receive(makeSnapshot(101, state)));
-    const choose = (name: string) => {
+    const choose = (name: string, others: string[]) => {
       fireEvent.click(clockButton());
+      expect(within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent).filter((text) => text !== name)).toEqual(others);
       const button = within(screen.getByRole('dialog')).getByRole('button', { name });
       act(() => button.focus());
       fireEvent.click(button);
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(clockButton()).toHaveFocus();
     };
-    choose(id['replay.to_peak']);
-    expect(worlds.seePeak).toHaveBeenCalledTimes(1);
-    act(() => {
-      store.restart(1797900000);
-      store.receive(makeSnapshot(0, { clock: { ...CLOCK, multiplier: 1, mode: 'recording' } }));
-    });
-    choose(id['replay.to_live']);
-    expect(worlds.seeLive).toHaveBeenCalledTimes(1);
-    expect(worlds.seePeak).toHaveBeenCalledTimes(1);
+    const plays = (show: Show) =>
+      act(() => {
+        store.restart({ show, t0: 1797900000 });
+        store.receive(makeSnapshot(0, { clock: { ...CLOCK, multiplier: 1, mode: 'recording' } }));
+      });
+    choose(id['replay.to_peak'], [id['replay.to_sunday']]);
+    plays('peak');
+    choose(id['replay.to_sunday'], [id['replay.to_live']]);
+    plays('sunday');
+    choose(id['replay.to_live'], [id['replay.to_peak']]);
+    expect(worlds.see.mock.calls.flat()).toEqual(['peak', 'sunday', null]);
   });
 
   it('the chip and the clock share one popover, anchored to the clock; a press on the chip also closes it', () => {
@@ -232,7 +235,7 @@ describe('Hud', () => {
       ['a person without the permission', { ...OPERATOR, permissions: [] }],
     ])('%s sees no action and no word about it, here or in the header', async (_name, user) => {
       const { dialog } = await openAs(user);
-      expect(within(dialog).queryAllByRole('button').map((b) => b.textContent), 'only the way to the recording').toEqual([id['replay.to_peak']]);
+      expect(within(dialog).queryAllByRole('button').map((b) => b.textContent), 'only the ways to the recordings').toEqual([id['replay.to_peak'], id['replay.to_sunday']]);
       expect(within(dialog).queryAllByRole('link')).toEqual([]);
       expect(within(dialog).getByRole('status')).toBeEmptyDOMElement();
       expect(screen.getAllByRole('link').map((a) => new URL(a.getAttribute('href')!).host)).toEqual(['web', 'dash']);
@@ -337,7 +340,9 @@ describe('Hud', () => {
       ['a quiet hour', { sim_time: '12:00:00' }, 'Stasiun sedang sepi'],
       ['closed', { sim_time: '00:30:00', platforms: [{ track: 1, waiting: 0, occupancy: 0, crowd_level: 'normal' }] as Snapshot['platforms'] }, 'Stasiun tutup'],
       ['the peak hour', { sim_time: '07:30:00' }, null],
-      ['a demo', { sim_time: '12:00:00', clock: { ...CLOCK, mode: 'simulated' } }, null],
+      // 07:30 in Jakarta on 27 December 2026, a Sunday, and on the day before.
+      ['a car-free Sunday', { sim_time: '07:30:00', emitted_at: '2026-12-27T00:30:00Z', clock: { ...CLOCK, ...live, day_type: 'weekend_holiday' } }, 'Car Free Day sampai 10.00'],
+      ['a Saturday', { sim_time: '07:30:00', emitted_at: '2026-12-26T00:30:00Z', clock: { ...CLOCK, ...live, day_type: 'weekend_holiday' } }, 'Stasiun sedang sepi'],
     ] as const)('in real time, %s', (_name, over, text) => {
       const { store } = mount({}, 'connected');
       act(() => void store.receive(makeSnapshot(101, { clock: { ...CLOCK, ...live }, ...over })));
@@ -345,10 +350,32 @@ describe('Hud', () => {
       if (text) expect(within(bar() as HTMLElement).getByRole('button', { name: 'Lihat jam sibuk' })).toBeInTheDocument();
     });
 
+    it.each([
+      ['12:00:00', null],
+      ['07:30:00', 'Car Free Day sampai 10.00'],
+    ])('a demo of a weekend at %s: only the road without cars gets a line, and no way out of the demo', (sim_time, text) => {
+      const { store } = mount({}, 'connected');
+      act(() => void store.receive(makeSnapshot(101, { sim_time, clock: { ...CLOCK, mode: 'simulated', day_type: 'weekend_holiday' } })));
+      expect(bar()?.textContent ?? null).toBe(text);
+      expect(bar()?.querySelector('button') ?? null).toBeNull();
+    });
+
+    it('names the recording of the Sunday morning; the dashboard, which does not have it, opens in real time', () => {
+      const { store } = mount({}, 'connected');
+      act(() => {
+        store.restart({ show: 'sunday', t0: 1797900000 });
+        store.receive(makeSnapshot(0, { clock: { ...CLOCK, multiplier: 1, mode: 'recording', day_type: 'weekend_holiday' } }));
+      });
+      expect(within(bar() as HTMLElement).getByRole('status')).toHaveTextContent('Rekaman · Car Free Day sampai 10.00');
+      expect(within(bar() as HTMLElement).getByRole('button', { name: 'Lihat waktu nyata' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rekaman Car Free Day' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).toBe('http://dash/?theme=system&lang=id');
+    });
+
     it('names the recording, in the chip and the popover too; the dashboard link shows the same second', () => {
       const { store } = mount({}, 'connected');
       act(() => {
-        store.restart(1797900000);
+        store.restart({ show: 'peak', t0: 1797900000 });
         store.receive(makeSnapshot(0, { clock: { ...CLOCK, multiplier: 1, mode: 'recording' } }));
       });
       expect(within(bar() as HTMLElement).getByRole('status')).toHaveTextContent('Rekaman jam sibuk · hari kerja');
@@ -712,12 +739,10 @@ describe('Hud', () => {
       expect(play).not.toHaveBeenCalled();
     });
 
-    it.each(['', 'less'])('Help says that the cars and buses are decoration, as long as they drive: %s', (motion) => {
-      document.documentElement.dataset['motion'] = motion;
+    it('Help says that who drives and walks in the street is decoration', () => {
       render(hud());
       press('?');
-      const sheet = expect(screen.getByRole('dialog', { name: id['help.title'] }));
-      (motion ? sheet.not : sheet).toHaveTextContent(id['world.traffic']);
+      expect(screen.getByRole('dialog', { name: id['help.title'] })).toHaveTextContent(id['world.traffic']);
     });
 
     it('is not offered without the streets', () => {

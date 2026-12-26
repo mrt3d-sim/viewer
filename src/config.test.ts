@@ -110,7 +110,11 @@ describe('readConfig', () => {
   });
 
   it.each([
-    ['?replay=1797900000&focus=TS-16', 1797900000],
+    ['?replay=1797900000&focus=TS-16', { show: 'peak', t0: 1797900000 }],
+    ['?carfree=1797900000&focus=TS-12', { show: 'sunday', t0: 1797900000 }],
+    ['?replay=off&carfree=1', { show: 'sunday', t0: 1 }],
+    ['?replay=2&carfree=1', { show: 'peak', t0: 2 }],
+    ['?carfree=today', null],
     ['', null],
     ['?replay=off', null],
     ['?replay=', null],
@@ -120,8 +124,8 @@ describe('readConfig', () => {
     ['?replay=1e9', null],
     ['?replay=999999999999', null],
     ['?capture=1&replay=1797900000', null],
-  ])('replay: %s; without a moment of the recording it is real time', (search, replay) => {
-    expect(readConfig({}, search).replay).toBe(replay);
+  ])('replay: %s; without a moment of a recording it is real time', (search, replay) => {
+    expect(readConfig({}, search).replay).toEqual(replay);
   });
 
   it('removes trailing slashes from the assets base url', () => {

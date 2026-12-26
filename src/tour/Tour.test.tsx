@@ -131,7 +131,7 @@ describe('the tour', () => {
       expect(screen.getByRole('button', { name: id['tour.next'] })).toHaveFocus();
       onStep.mockClear();
       act(() => {
-        store.restart(1);
+        store.restart({ show: 'peak', t0: 1 });
         store.receive(makeSnapshot(1, { sim_time: '07:22:30', platforms: platforms('07:28:00', '07:24:00') }));
       });
       expect(onStep.mock.calls.flat()).toEqual([2]);
@@ -139,7 +139,7 @@ describe('the tour', () => {
       expect(peak()).toBeNull();
       await user.click(screen.getByRole('button', { name: id['tour.next'] }));
       act(() => store.restart(null));
-      act(() => store.restart(2));
+      act(() => store.restart({ show: 'sunday', t0: 2 }));
       expect(onStep.mock.calls.flat(), 'the camera goes nowhere in the other steps').toEqual([2, 3]);
     });
 

@@ -4,7 +4,7 @@ import { PRESETS } from '../src/camera/presets';
 import type { Schemas, Snapshot } from '../src/contracts/types';
 import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, setLang, snapshotAt, test, toSeconds, waitScene, waitSimTime } from './helpers';
 
-// Live build: real time without a click at any hour, and the way to the recording of the peak hour and back.
+// Live build: real time without a click at any hour, and the way to the recordings, of the peak hour and of a car-free Sunday, and back.
 
 const BASE = snapshotAt('07:16:30');
 const real = (over: Partial<Snapshot>, clock: Partial<Schemas['Clock']> = {}): Snapshot => ({ ...BASE, clock: { ...BASE.clock, mode: 'realtime', ...clock }, ...over });
@@ -40,7 +40,7 @@ function askedFor(page: Page): string[] {
   return urls;
 }
 
-const search = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('replay'));
+const search = (page: Page, name = 'replay') => page.evaluate((n) => new URLSearchParams(location.search).get(n), name);
 const bar = (page: Page) => page.locator('.replay-bar');
 const people = async (page: Page) => Number(await page.locator('.kpi:visible', { hasText: /Orang di peron|People on the platform/ }).locator('.kpi-value').innerText());
 const figures = (page: Page, group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2') => page.evaluate((g) => window.__viewer!.figures(g), group);
@@ -111,7 +111,7 @@ for (const [viewport, colorScheme] of [
       api.state = real({ sim_time: '12:00:30' });
       const clock = page.getByRole('button', { name: /^Jam / });
       await clock.click();
-      const back = page.locator('.mode-choice button');
+      const back = page.locator('.mode-choice').getByRole('button', { name: 'Lihat waktu nyata' });
       if (viewport.width < 600) expect((await back.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
       await back.click();
       await expect(clock).toBeFocused();
@@ -156,6 +156,7 @@ for (const width of [360, 390]) {
       const text = catalog(lang);
       for (const [name, query, chip, words] of [
         ['recording', { replay: 1 }, 'mode.peak', 'replay.on'],
+        ['sunday', { carfree: 1 }, 'mode.sunday', 'replay.sunday'],
         ['quiet', {}, 'mode.realtime', 'replay.quiet'],
       ] as const) {
         await open(page, NOON, query);
@@ -196,6 +197,28 @@ test.describe('1280x800', () => {
     await expect(bar(page)).toContainText('Rekaman jam sibuk');
   });
 
+  test('the clock leads to the car-free Sunday, which has a link of its own and no part in the dashboard', async ({ page }, testInfo) => {
+    const recordings = askedFor(page);
+    await open(page, NOON);
+    await page.getByRole('button', { name: /^Jam / }).click();
+    await page.getByRole('dialog', { name: 'Waktu nyata' }).getByRole('button', { name: 'Car Free Day, Minggu pagi' }).click();
+    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Car Free Day');
+    await expect(bar(page)).toContainText('Rekaman · Car Free Day sampai 10.00');
+    await expect(page.locator('.clock-sim')).toHaveText(/^07\.22\.3\d WIB$/);
+    await expect(page.locator('main, body').first()).toContainText('Sekarang Car Free Day: sampai pukul 10.00');
+    const t0 = await search(page, 'carfree');
+    expect(await search(page)).toBeNull();
+    expect(await dashboardReplay(page)).toBeNull();
+    expect(recordings.map((url) => url.split('/').at(-1))).toEqual(['bhi-sunday-car-free.ndjson']);
+    await page.screenshot({ path: testInfo.outputPath('sunday.png') });
+    await page.reload();
+    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Car Free Day');
+    expect(await search(page, 'carfree')).toBe(t0);
+    await bar(page).getByRole('button', { name: 'Lihat waktu nyata' }).click();
+    await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
+    expect(await search(page, 'carfree')).toBeNull();
+  });
+
   test('as text only the recording runs too, and a train is announced', async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'mrt3d_prefs', value: 'view=text', url: baseURL! }]);
     await serve(page, NOON);
@@ -214,8 +237,8 @@ test.describe('1280x800', () => {
     await serve(page, NOON);
     for (const lang of ['id', 'en'] as const) {
       await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
-      await gotoViewer(page, { replay: 1 });
-      await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)['mode.peak']!);
+      await gotoViewer(page, { carfree: 1 });
+      await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)['mode.sunday']!);
       for (const size of ['', 'large', 'larger']) {
         await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
         const header = await page.evaluate(() => ({

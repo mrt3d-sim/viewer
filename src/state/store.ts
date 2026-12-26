@@ -3,11 +3,20 @@ import { applyMessage, type ApplyResult, type StationState } from './reducer';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'mock';
 
+/** The recordings of the live site: the peak hour of a weekday, and a Sunday morning without cars. */
+export type Show = 'peak' | 'sunday';
+
+export interface Replay {
+  show: Show;
+  /** The unix time its first message would have played at: the same number shows the same second everywhere. */
+  t0: number;
+}
+
 export interface StoreState {
   station: StationState | null;
   connection: ConnectionStatus;
-  /** Set while the live site plays the recording of the peak hour: the `replay=` that shows the same second, the unix time its first message would have played at. */
-  replay: number | null;
+  /** Set while the live site plays a recording. */
+  replay: Replay | null;
 }
 
 export interface StationStore {
@@ -15,9 +24,9 @@ export interface StationStore {
   subscribe(fn: () => void): () => void;
   receive(msg: StreamMessage): ApplyResult;
   setConnection(c: ConnectionStatus): void;
-  /** Changes to another world, the live stream (null) or the recording: nothing known of the old one stays. */
-  restart(replay: number | null): void;
-  setReplay(replay: number): void;
+  /** Changes to another world, the live stream (null) or a recording: nothing known of the old one stays. */
+  restart(replay: Replay | null): void;
+  setReplay(replay: Replay): void;
   getVersion(): number;
   lastAppliedAt(): number;
 }

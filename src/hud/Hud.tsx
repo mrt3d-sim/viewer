@@ -55,7 +55,7 @@ export function Hud({
       <Header config={config} onFly={onFly} onRetry={onRetry} />
       <div className="hud">
         <ReplayBar config={config} />
-        {tour.open ? <Tour onStep={tour.onStep} onClose={tour.close} onPeak={config.mockMode ? undefined : worlds.seePeak} /> : null}
+        {tour.open ? <Tour onStep={tour.onStep} onClose={tour.close} onPeak={config.mockMode ? undefined : () => worlds.see('peak')} /> : null}
         {onFloor ? <FloorSwitch onFloor={onFloor} /> : null}
         <CameraToolbar config={config} current={current} orbiting={orbiting} command={command} pose={pose} onPreset={onPreset} onCinema={onCinema} onTour={tour.start} />
         {phone ? null : <OccupancyStrip />}

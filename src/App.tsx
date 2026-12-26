@@ -123,7 +123,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   /** The first picture is drawn: the loading screen may go. */
   const drawn = ready && !lacking;
   const hasData = useStation((s) => s.station !== null);
-  const replaying = useStation((s) => s.replay !== null);
+  const show = useStation((s) => s.replay?.show ?? 'live');
   const opens = !loading || sceneFailed;
   useEffect(() => {
     if (!lacking) return;
@@ -322,7 +322,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
       ) : null}
       {scene?.mode === 'placeholder' && !config.capture ? <PlaceholderChip /> : null}
       {scene && !scene.whole && !loading ? <LateChip files={files} failed={scene.lateFailed} onRetry={() => retryLoad.current()} /> : null}
-      {config.capture ? null : <Toasts key={String(replaying)} onFly={onFly} />}
+      {config.capture ? null : <Toasts key={show} onFly={onFly} />}
       {opens && !config.capture ? <Announcer config={config} quiet={playing !== null || (tour.open && !sceneFailed)} /> : null}
       {loading && !sceneFailed ? (
         <LoadingScreen

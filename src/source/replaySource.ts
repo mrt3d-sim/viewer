@@ -1,5 +1,5 @@
 import type { StreamMessage } from '../contracts/types';
-import type { StationStore } from '../state/store';
+import type { Replay, StationStore } from '../state/store';
 import type { DataSource } from './dataSource';
 import { parseMessages } from './streamMessage';
 
@@ -11,7 +11,7 @@ export interface Recording {
   length: number;
 }
 
-/** 07:22:30, 20 s after the doors of TS-16 opened: about 26 people on the platform and more every second. */
+/** 07:22:30. At the peak hour 20 s after the doors of TS-16 opened: about 26 people on the platform and more every second. On Sunday a train stands there too, and the road is full. */
 export const START_S = 27.5 * 60;
 /** An arriving train this close to its stop (`STOP_POSITION_M` 150) stands 5 s later: the flight, then it rolls in. */
 const ROLL_IN_M = 190;
@@ -43,9 +43,9 @@ export interface ReplaySource extends DataSource {
  * Plays the recording in the browser at 1×, placed by the clock alone: every tab with the same `t0` shows the same second,
  * also one that slept. All of it up to there is applied first, so the chart and the key figures have their history.
  */
-export function createReplaySource({ recording, store, t0: from }: { recording: Recording; store: StationStore; t0: number }): ReplaySource {
+export function createReplaySource({ recording, store, replay }: { recording: Recording; store: StationStore; replay: Replay }): ReplaySource {
   const { messages, at, length } = recording;
-  let t0 = from;
+  let { t0 } = replay;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let next = 0;
   let played = 0;
@@ -62,7 +62,7 @@ export function createReplaySource({ recording, store, t0: from }: { recording: 
 
   return {
     start() {
-      store.restart(t0);
+      store.restart(replay);
       step();
     },
     stop: () => clearTimeout(timer),
@@ -73,7 +73,7 @@ export function createReplaySource({ recording, store, t0: from }: { recording: 
       // Messages come once a second: one second ahead means it rolls in already.
       if (ahead <= 1 || ahead > MAX_JUMP_S) return;
       t0 -= ahead;
-      store.setReplay(t0);
+      store.setReplay({ ...replay, t0 });
       clearTimeout(timer);
       step();
     },

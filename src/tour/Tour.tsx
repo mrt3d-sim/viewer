@@ -18,7 +18,7 @@ export function Tour({ onStep, onClose, onPeak }: { onStep(step: TourStep): void
   const card = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const last = step === STEPS.length;
-  const replaying = useStation((s) => s.replay !== null);
+  const show = useStation((s) => s.replay?.show);
   /** Step 2 in real time: '' when the station is closed, else when the next train leaves if none is near. Null: there are trains to see. */
   const without = useStation(({ station, replay }) => {
     const s = station?.snapshot;
@@ -46,8 +46,8 @@ export function Tour({ onStep, onClose, onPeak }: { onStep(step: TourStep): void
     if (step === 2) onStep(2);
   });
   useEffect(() => {
-    if (replaying) toTrain();
-  }, [replaying]);
+    if (show) toTrain();
+  }, [show]);
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
