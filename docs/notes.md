@@ -109,7 +109,7 @@ with faint floors, as before.
   An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
   A choice is written into the address when that names a floor or an object, and takes the place of `?focus=`, so that a reload and "Tampilkan 3D" open on the floor chosen last.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
-  closes; in such a low window also while the tour is open.
+  closes; in such a low window also while the tour is open. Where the open panel leaves a message less than 220 px, the message waits in the bell.
 
 ## The streets round the station
 
@@ -349,10 +349,14 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   never moves in the page.
 - `src/a11y/motion.ts` is the one place that knows about less motion: the system setting or `data-motion="less"`.
 - Larger text and the wider space of "Mudah dibaca": the block at the end of `src/styles/app.css`, all of it under `:root[data-text]` or
-  `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the
+  `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x360 and 640x400 (laptops at 200 % zoom). On a low phone the
   chart in the sheet waits until the sheet is pulled up, and with both the day type and the number of those who wait. Pulled up, the whole sheet
-  scrolls, not only its list. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
+  scrolls, not only its list, and so does the panel beside the scene in a low window. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
   under the words, and a popup or a menu that is higher than the window scrolls.
+- In a low window, in every look, the eight tools of the camera share what the header and the disclaimer leave, and the four floors what the header and
+  the strip leave: their buttons get lower, down to 24 px, before one of them lies under something. With the largest
+  text, or larger text and "Mudah dibaca", such a window also goes without the station menu, the word beside the mark, the drawing of the mode and the
+  legend of the strip, and under 720 px the gaps of the header give way: a second row there would take the height of the floors.
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
