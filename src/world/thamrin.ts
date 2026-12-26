@@ -239,15 +239,24 @@ export const HEDGES: readonly { side: Side; x: readonly [number, number] }[] = [
 /** The stone hut without windows in the hedge, north of Entrance C. */
 const HUT = { x: [-106, -99], z: [-1.75, 0.95], high: 4 } as const;
 
+/** An upright side of a pavement along the road, up to its height. */
+function edge(s: Solid, from: number, to: number, looksTo: Side, z: (x: number) => number, foot: (x: number) => number): void {
+  for (const [a, b] of pieces(from, to)) {
+    const [c, d] = looksTo > 0 ? [a, b] : [b, a];
+    const at = (x: number, y: number): P3 => [x, y, z(x)];
+    s.quad(at(c, foot(c)), at(d, foot(d)), at(d, pavementY(d)), at(c, pavementY(c)), STONE);
+  }
+}
+
 /** What stands up from the decks: kerbs, barriers, planters, hedges, the hut. */
 export function thamrinSolids(s: Solid): void {
   const [south, north] = ROAD.x;
   for (const side of SIDES) {
-    for (const [a, b] of pieces(south, north)) {
-      const [c, d] = side < 0 ? [a, b] : [b, a];
-      const at = (x: number, y: number): P3 => [x, y, kerbAt(side, x)];
-      s.quad(at(c, roadY(c)), at(d, roadY(d)), at(d, pavementY(d)), at(c, pavementY(c)), STONE);
-    }
+    edge(s, south, north, side < 0 ? 1 : -1, (x) => kerbAt(side, x), roadY);
+    // Without it one looks under the pavement from far off, to the ground that goes without light.
+    const outer = side < 0 ? WALKS[0] : WALKS[1];
+    const stairs = OPENINGS.filter(({ z }) => z[0] < outer && z[1] > outer).map(({ x }) => x);
+    for (const [from, to] of without(ROAD.x, stairs)) edge(s, from, to, side, () => outer, () => 0);
     barriers(s, side);
     planters(s, side);
   }
