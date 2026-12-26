@@ -3402,6 +3402,19 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+/* Beside the open panel a narrow window leaves no column for the words of a message: it waits in the bell. */
+@media (width >= 600px) {
+  .toast-stack {
+    container-type: inline-size;
+  }
+
+  @container (width < 220px) {
+    .toast {
+      display: none;
+    }
+  }
+}
+
 /* No room for the guided tour's card beside the toasts: they go under it. */
 @media (width >= 600px) and (width < 1360px) {
   html[data-tour] .toast-stack {

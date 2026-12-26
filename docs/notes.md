@@ -109,7 +109,7 @@ with faint floors, as before.
   An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
   A choice is written into the address when that names a floor or an object, and takes the place of `?focus=`, so that a reload and "Tampilkan 3D" open on the floor chosen last.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
-  closes; in such a low window also while the tour is open.
+  closes; in such a low window also while the tour is open. Where the open panel leaves a message less than 220 px, the message waits in the bell.
 
 ## The streets round the station
 

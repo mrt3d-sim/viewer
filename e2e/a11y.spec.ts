@@ -78,8 +78,8 @@ const coveredTools = (page: Page) =>
     return tools.filter((tool) => tool.getBoundingClientRect().top < top || tool.getBoundingClientRect().bottom > bottom).map((tool) => tool.getAttribute('aria-label'));
   });
 
-/** The messages whose first words are above their room. */
-const cutMessages = (page: Page) => page.locator('.toast:visible').evaluateAll((toasts) => toasts.filter((toast) => (toast as HTMLElement).offsetTop < 0).map((toast) => toast.textContent));
+/** The messages whose first words are above their room, or in a column of single letters. */
+const cutMessages = (page: Page) => page.locator('.toast:visible').evaluateAll((toasts) => toasts.filter((toast) => (toast as HTMLElement).offsetTop < 0 || toast.clientWidth < 200).map((toast) => toast.textContent));
 
 /** Parts of the page that lie over each other, and text that is cut off or leaves the window. */
 function crowded(page: Page): Promise<string[]> {
@@ -655,7 +655,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 360, height: 640 }
             if (what === 'start') await expect.soft(page.getByRole('link', { name: CREDIT })).toBeInViewport({ ratio: 1 });
             if (what === 'start') await expect.soft.poll(() => coveredTools(page), `${look}: every tool of the camera is free`).toEqual([]);
             if (what === 'full') await expect.soft(page.getByRole('link', { name: CREDIT }), 'covered with the scene, so it goes with it').toHaveCount(0);
-            if (look) await expect.soft.poll(() => cutMessages(page), `${look}, ${what}: a message keeps its first words`).toEqual([]);
+            if (look || !phone) await expect.soft.poll(() => cutMessages(page), `${look}, ${what}: a message keeps its first words`).toEqual([]);
             if (look && (phone ? ['dock', 'full'] : ['facilities']).includes(what)) {
               await page.locator('.station-panel').hover();
               await page.mouse.wheel(0, 5000);
