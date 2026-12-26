@@ -20,6 +20,7 @@ export type Incident = Schemas['Incident'];
 export type IncidentType = Schemas['IncidentType'];
 export type IncidentSpec = Schemas['IncidentSpec'];
 export type Departure = Schemas['Departure'];
+export type History = Schemas['History'];
 export type Clock = Schemas['Clock'];
 export type DayType = Schemas['DayType'];
 export type ControlResult = Schemas['ControlResult'];

@@ -6,10 +6,10 @@ import { generateTokensTs } from '../src/styles/genTokens.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = [
-  {
-    from: resolve(root, '../platform/contracts/fixtures/bhi-weekday-am-peak.ndjson'),
-    to: resolve(root, 'public/mock/bhi-weekday-am-peak.ndjson'),
-  },
+  ...['ndjson', 'history.json'].map((ending) => ({
+    from: resolve(root, `../platform/contracts/fixtures/bhi-weekday-am-peak.${ending}`),
+    to: resolve(root, `public/mock/bhi-weekday-am-peak.${ending}`),
+  })),
   { from: resolve(root, '../platform/design/tokens.css'), to: resolve(root, 'src/styles/tokens.css') },
   { from: resolve(root, '../platform/design/a11y.css'), to: resolve(root, 'src/styles/a11y.css') },
   { from: resolve(root, '../platform/reference/stations.json'), to: resolve(root, 'src/data/stations.json') },
