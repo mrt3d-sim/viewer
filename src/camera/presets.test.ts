@@ -174,19 +174,39 @@ describe('lift preset', () => {
 });
 
 describe('arrival views beside the card of the tour', () => {
-  // The card (app.css .tour) in pixels: beside the floor switch, which low windows leave out, so that it begins further left there.
-  const cardAt = (height: number) => ({ left: height < 510 ? 62 : 137, right: height < 510 ? 470 : 537, top: 64, bottom: 267 });
+  // The card (app.css .tour) in pixels, beside the toolbar and the floor switch: low windows leave the switch out, and in those a little
+  // higher it stands beside the toolbar. Under the bar that a recording and a quiet hour have.
+  const cardAt = (height: number, bar: number) => {
+    const left = height < 510 ? 62 : height < 578 ? 187 : 137;
+    return { left, right: height < 510 ? 470 : left + 400, top: 64 + bar, bottom: 267 + bar };
+  };
 
-  it.each([[1440, 900], [1280, 720], [1280, 650], [1024, 768], [1024, 600], [900, 650], [700, 600], [640, 480], [844, 390], [740, 360], [667, 375]].flatMap(([w, h]) => [1, 2].map((track) => [w!, h!, track] as const)))('%ix%i, track %i: it covers little of the front of the train', (width, height, track) => {
-    const camera = cameraAt(presetPose(`arrival-${track as Track}`, false, height), width, height);
-    const card = cardAt(height);
+  it.each([[1440, 900, 55], [1280, 720, 55], [1366, 650, 95], [1280, 650, 95], [1280, 600, 95], [1024, 768, 55], [1024, 600, 95], [1024, 560, 90], [720, 540, 45], [1000, 625, 95], [900, 650, 90], [700, 600, 65], [640, 480, 65], [844, 390, 95], [740, 360, 95], [667, 375, 75]].flatMap(([w, h, least]) => [0, 50].flatMap((bar) => [1, 2].map((track) => [w!, h!, bar, track, least!] as const))))('%ix%i, a bar of %i px, track %i: of 100 points on the front of the train more than %i show', (width, height, bar, track, least) => {
+    const camera = cameraAt(presetPose(`arrival-${track as Track}`, false, width, height), width, height);
+    // From 1200 px on the docked panel stands on the right, and the picture moves half its width to the left.
+    const panel = width >= 1200 ? 350 : 0;
+    camera.setViewOffset(width, height, panel / 2, 0, width, height);
+    const card = cardAt(height, bar);
     let seen = 0;
     for (let i = 0; i < 100; i++) {
       const at = new Vector3(60, RAIL_Y + 0.4 + (3.3 * Math.floor(i / 10)) / 9, TRACK_Z[track as Track] - 1.4 + (2.8 * (i % 10)) / 9).project(camera);
       const [x, y] = [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height];
-      if (x > 0 && x < width - 52 && y > 52 && y < height && !(x > card.left && x < card.right && y > card.top && y < card.bottom)) seen++;
+      if (x > 0 && x < width - (panel || 52) && y > 52 && y < height && !(x > card.left && x < card.right && y > card.top && y < card.bottom)) seen++;
     }
-    expect(seen).toBeGreaterThan(70);
+    expect(seen).toBeGreaterThan(least);
+  });
+
+  it.each([[540, 600], [590, 690], [540, 480], [568, 320]])('%ix%i: the card is a sheet at the bottom, and the train stands over it as on an upright phone', (width, height) => {
+    for (const id of ['arrival-1', 'arrival-2'] as const) expect(presetPose(id, false, width, height)).toEqual(presetPose(id, true));
+    expect(presetPose('platform', false, width, height)).toEqual(PRESETS.platform);
+  });
+
+  it('stands beside the card only where the card lies over the train: lower than 700 px and at least 600 px wide', () => {
+    const beside = presetPose('arrival-1', false, 1280, 699);
+    expect(beside).not.toEqual(PRESETS['arrival-1']);
+    expect(presetPose('arrival-1', false, 600, 699)).toEqual(beside);
+    expect(presetPose('arrival-1', false, 1280, 700)).toEqual(PRESETS['arrival-1']);
+    expect(presetPose('arrival-1', false, 599, 699)).toEqual(presetPose('arrival-1', true));
   });
 });
 
