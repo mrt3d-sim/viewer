@@ -260,8 +260,6 @@ const at = (x: number, y: number, z: number, yawDeg: number): Pose => ({ positio
 /** placements.json `repeat`: `count` copies `dx` apart along X. */
 const row = (x: number, y: number, z: number, yawDeg: number, count: number, dx: number): Pose[] =>
   Array.from({ length: count }, (_, i) => at(x + i * dx, y, z, yawDeg));
-/** Two platform-bench rows back to back on the centreline, each looking at its track. */
-const benches = (x: number, count: number): Pose[] => [...row(x, 0, 0.56, 0, count, 3), ...row(x, 0, -0.56, 180, count, 3)];
 
 /** Along X from the lift of the platform to its door: −1 when its anchor turns the door +Z to −X (−90). */
 const LIFT_DOOR_SIDE = Math.sin(FACILITY_LAYOUT['LFT-1'].rotationDeg * DEG);
@@ -331,7 +329,8 @@ export const AMBIENT_PROPS: Record<AmbientPropId, readonly Pose[]> = {
     at(25, 8.9, 9.515, 180),
     at(48.4, 8.9, 9.515, 180),
   ],
-  'platform-bench': benches(-51.35, 5),
+  // On the centreline: without a backrest a bench serves both sides.
+  'platform-bench': row(-56.5, 0, 0, 0, 4, 5),
   'crowd-wheelchair': WHEELCHAIRS,
 };
 
