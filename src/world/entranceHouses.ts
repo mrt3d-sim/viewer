@@ -338,25 +338,31 @@ const [HUB, ARCH, PITCH] = [0.35, 0.78, 0.9];
 const RACK_M = 2 * ARCH + 4 * PITCH;
 /** Where the rack beside the lift between D and E begins. */
 const RACK_LIFT = { x: SHAFT.x[0] - 0.9, z: middle(SHAFT.z) + 0.9 } as const;
-/** And the one along the hedge between the crossing and the people before the steps of Entrance A (owner, 26 December 2026), as far from them as it goes: the start view begins beside it. */
-const RACK_A = { x: -181.05, z: -26.3 } as const;
+/** And the one in the middle of the pavement between the crossing and the people before the steps of Entrance A (owner, 26 December 2026): the start view looks past it. */
+const RACK_A = { x: -181.05, z: -23.6 } as const;
 /** The pavement that this rack, the tower and its ramp take. */
 export const AT_LIFT: Rect = { x: [RACK_LIFT.x - RACK_M, SHAFT.x[1] + 0.4 + RAMP_LIFT_M], z: [middle(SHAFT.z) - 1.95, middle(SHAFT.z) + 1.95] };
 
-/** A rack for bicycles: one tube bent into a wave from the hub of one wheel to that of another; it begins at 0 and goes to -x. */
-function rack(): Solid {
+/** A rack for bicycles: one tube bent into a wave from the hub of one wheel to that of another; it begins at 0 and goes to -x. `near`: right before the start view, without a corner to be seen. */
+function rack(near: boolean): Solid {
   const solid = new Solid();
-  const wave: [number, number][] = [[HUB, HUB]];
+  const points: [number, number][] = [[HUB, HUB]];
   for (let i = 0; i < 5; i++) {
     const x = ARCH + i * PITCH;
-    if (i > 0) wave.push([x - 0.24, 0.4]);
-    wave.push([x - 0.2, 0.88], [x, 1.06], [x + 0.2, 0.88]);
-    if (i < 4) wave.push([x + 0.24, 0.4], [x + PITCH / 2, 0.12]);
+    if (i > 0) points.push([x - 0.24, 0.4]);
+    points.push([x - 0.2, 0.88], [x, 1.06], [x + 0.2, 0.88]);
+    if (i < 4) points.push([x + 0.24, 0.4], [x + PITCH / 2, 0.12]);
   }
   const end = RACK_M - HUB;
-  wave.push([end, HUB]);
-  solid.add(new TubeGeometry(new CatmullRomCurve3(wave.map(([x, y]) => new Vector3(-x, y, 0))), 44, 0.04, 3), BLUE);
-  for (const x of [HUB, end]) solid.add(new TorusGeometry(0.3, 0.05, 3, 11).translate(-x, HUB, 0), WHITE);
+  points.push([end, HUB]);
+  const wave = new CatmullRomCurve3(points.map(([x, y]) => new Vector3(-x, y, 0)));
+  const [bend, sides, round] = near ? [5, 6, 28] : [2, 3, 11];
+  // Where the tube bends it is in many pieces, and each straight leg is one.
+  const joints = points.slice(1).flatMap(([, y], i) => (Math.abs(y - points[i]![1]) > 0.4 ? [i] : Array.from({ length: bend }, (_, k) => i + k / bend)));
+  joints.push(points.length - 1);
+  wave.getUtoTmapping = (u) => joints[Math.round(u * (joints.length - 1))]! / (points.length - 1);
+  solid.add(new TubeGeometry(wave, joints.length - 1, 0.04, sides), BLUE);
+  for (const x of [HUB, end]) solid.add(new TorusGeometry(0.3, 0.05, sides, round).translate(-x, HUB, 0), WHITE);
   return solid;
 }
 
@@ -403,7 +409,7 @@ export function entranceHouses(): Furnishing {
   }
   add(all, buildingB());
   add(all, liftTower());
-  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, RACK_LIFT.x, RACK_LIFT.z);
-  add(all, { solid: new Solid().put(rack(), [0, PAVEMENT_Y, 0]) }, RACK_A.x, RACK_A.z);
+  add(all, { solid: new Solid().put(rack(false), [0, PAVEMENT_Y, 0]) }, RACK_LIFT.x, RACK_LIFT.z);
+  add(all, { solid: new Solid().put(rack(true), [0, PAVEMENT_Y, 0]) }, RACK_A.x, RACK_A.z);
   return all;
 }

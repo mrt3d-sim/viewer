@@ -71,9 +71,11 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
   // The door of the platform lift and who waits before it, from the lane of track 2: from the other one they stand against the light.
   lift: { eye: [3.8, 2, 4], target: [4.7, 1.16, 1.28] },
-  // Entrance A as you walk to it: over the crossing, then right. Entrance B from the road, where its doors are: the target lies before
-  // the ramp, not under the flat roof, so that a view tilted down over it shows the ramp and the pavement too. The eye is between the bus lane and the cars.
-  'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
+  // Entrance A as you walk to it: over the crossing, then right. It looks down so far that the bicycle rack in front stands whole over the
+  // chart of the trains and the sheet of a phone, and from farther back a turn to the right would go through the lamps of the crossing.
+  // Entrance B from the road, where its doors are: the target lies before the ramp, not under the flat roof, so that a view tilted down
+  // over it shows the ramp and the pavement too. The eye is between the bus lane and the cars.
+  'street-a': { eye: [-192.1, 20, -21.6], target: [-173, 17.6, -23.1] },
   'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },
   // The pond and its fountain from the south, with the street to Entrance A behind it: offered only while the streets round the station
   // are there. Less than 87 m from its target on the level, so that a turn round the pond passes through no building.
@@ -112,7 +114,6 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   lift: { eye: [3.1, 1.85, -4.2], target: [4.28, 1.47, -2.14] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.
   'ent-b': { eye: [42, 10.2, -19], target: [37.7, 10.3, -21.9] },
-  'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
   'street-b': { eye: [12.5, 20.6, -6.2], target: [29.5, 18.8, -21.6] },
   roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
   // The train shows beside the floor switch while it is far off, from windows 360 px wide on, and fits in when it stands.
