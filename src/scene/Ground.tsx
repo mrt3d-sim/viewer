@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { DataTexture, LinearFilter, Path, Shape, ShapeGeometry, Vector2 } from 'three';
+import { DataTexture, LinearFilter, Path, Shape, ShapeGeometry, Vector2, type WebGLProgramParametersWithUniforms } from 'three';
 import { facilityRect, STREET_Y, WELLS, type Rect } from './layout';
 
 /** Under the pavement and the road, whose edges stand on it like kerbs. */
@@ -49,6 +49,27 @@ export function fadeMap(): DataTexture {
   return map;
 }
 
+/** Under the road over the station (`src/world/thamrin.ts`), with some room to its kerbs: from far off one looks under the edge of the pavement. */
+export const UNDER_ROAD: Rect = { x: [-290, 94], z: [-15.5, 16] };
+/** That road is in the picture, whole: only then the ground under it goes without light, which costs as much as that of the road. */
+export const roadOver = { value: false };
+
+/** Only the light goes: the road writes no depth, so that of the ground stays. */
+export function darkUnderRoad(shader: WebGLProgramParametersWithUniforms): void {
+  const { x, z } = UNDER_ROAD;
+  const onFade = (north: number, east: number): string => `vec2(${0.5 + (north - CENTRE.x) / (2 * REACH_M)}, ${0.5 + (CENTRE.z - east) / (2 * REACH_M)})`;
+  shader.uniforms.roadOver = roadOver;
+  shader.fragmentShader = shader.fragmentShader.replace(
+    'void main() {',
+    `uniform bool roadOver;
+    void main() {
+      if (roadOver && all(greaterThan(vAlphaMapUv, ${onFade(x[0], z[1])})) && all(lessThan(vAlphaMapUv, ${onFade(x[1], z[0])}))) {
+        gl_FragColor = vec4(0.02, 0.02, 0.02, 1.0);
+        return;
+      }`,
+  );
+}
+
 /**
  * Plain ground round the modelled street, so that a view from above or past its edge does not look into the void beside and
  * under the station. Named like the street of the shell: the cutaway hides it with that. The streets of `src/world` lie on it.
@@ -64,7 +85,7 @@ export function Ground() {
   );
   return (
     <mesh name="SHELL-street" geometry={geometry} position={[0, GROUND_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2} receiveShadow>
-      <meshStandardMaterial color="#6F716C" roughness={0.95} alphaMap={fade} transparent />
+      <meshStandardMaterial color="#6F716C" roughness={0.95} alphaMap={fade} transparent onBeforeCompile={darkUnderRoad} />
     </mesh>
   );
 }

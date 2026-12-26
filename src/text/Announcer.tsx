@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { say } from '../a11y/a11y.js';
 import { useChoice } from '../a11y/choices';
 import type { AppConfig } from '../config';
 import { useMode } from '../hud/mode';
@@ -24,8 +25,10 @@ function Voice({ config, quiet }: { config: AppConfig; quiet: boolean }) {
     // Nothing is read out in a tab in the background: what began there is said on the way back.
     const next = whatToSay(heard.current, snapshot, now, { quiet: quiet || document.hidden, speed });
     heard.current = next.heard;
-    if (next.say.length > 0) setSaid({ at: now, text: next.say.map((m) => resolveMsg(t, m)).join(' ') });
-    else setSaid((last) => (last && now - last.at >= KEEP_MS ? null : last));
+    if (next.say.length === 0) return setSaid((last) => (last && now - last.at >= KEEP_MS ? null : last));
+    const text = next.say.map((m) => resolveMsg(t, m)).join(' ');
+    setSaid({ at: now, text });
+    say(text);
   });
   useEffect(() => {
     const timer = setInterval(() => check(), CHECK_MS);
@@ -38,7 +41,7 @@ function Voice({ config, quiet }: { config: AppConfig; quiet: boolean }) {
   );
 }
 
-/** The one place that tells a screen reader about trains and faults, politely (VIEW-24). Mounted when the loading screen has gone. */
+/** The one place that tells a screen reader, and "Bacakan" while it is on, about trains and faults, politely (VIEW-24). Mounted when the loading screen has gone. */
 export function Announcer({ config, quiet = false }: { config: AppConfig; quiet?: boolean }) {
   const show = useStation((s) => s.replay?.show ?? 'live');
   // Real time and each recording are worlds of their own: what is there on the way from one to the other is no news.

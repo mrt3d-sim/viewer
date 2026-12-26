@@ -156,6 +156,9 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - Two draws, and one for the named buildings, whose windows the shader paints. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
   paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can
   flicker. It is drawn after what stands on it: whatever reaches under the ground would show through it otherwise.
+  Between the kerbs of that street the ground goes without light while the streets show whole (`roadOver`): nobody sees it there, also not from far
+  off under a pavement, which has a side at its outer edge for that. Its light took 1.5 ms of a frame on the crossing (M1, resolution 2). It keeps
+  its depth, which the road does not write.
   `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
@@ -188,7 +191,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   that everything else in the station mirrors: those made the pond a white sheet from the west.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The
   licence asks for it: do not hide it, and keep it in every picture that shows them. On a phone it stands between the toolbar and the
-  floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it.
+  floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it. Only when the
+  sheet of a phone covers the whole scene does it go with the scene.
 
 ## The car-free Sunday
 
@@ -210,8 +214,11 @@ The streets follow that. All of it is decoration, not data, like the traffic.
 - **They are the six figures of the station** (`figures.ts`, `gait.ts`), without a skeleton: every vertex knows its part of the body (`_part`, written once by
   `scripts/body-parts.ts` in `assets`), and hip, knee, shoulder and elbow swing in the vertex shader. Files without it show nobody. Their clothes are coloured by the
   part of the body, so each person has a shirt of its own. Bicycles, skates, boards, cameras, helmets, cones and barriers are made in code (`rides.ts`).
-- **How many:** 198 people on a desktop and 83 on a phone; the finer figures only nearer than 45 m, on a phone 20 m. A dark patch under each, no shadows. On all
-  other days 32 motorcycles, on a phone 20, drive between and beside the cars with a rider in a helmet.
+- **How many** (`MANY`): 798 people on a desktop and 417 on a phone, four and five times as many as before batch A7.8, when the road looked empty. With 442
+  it still had gaps, and more than now would be a procession. On the crossing, the slowest view, a frame takes 16.6 ms with them (M1, resolution 2). The finer figures
+  only nearer than 45 m, on a phone 20 m. A dark patch under each, no shadows. On all other days 32 motorcycles, on a phone 20, drive between and beside the cars
+  with a rider in a helmet.
+- **No twins:** there are six figures only, so each of them wears the 15 shirts in turn, and nobody on a line has one like himself nearer than 60 m (`people.test.ts`).
 - With reduced motion people stand still on the road, and nobody drives.
 
 ## The shot at the roundabout: `?cinema=1`
@@ -331,12 +338,21 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 
 ## Accessibility
 
-- The panel "Aksesibilitas" (`src/a11y/A11yMenu.tsx`) sets seven keys of the cookie `mrt3d_prefs`, for all apps. `public/head.js` turns each
-  into an attribute of `<html>` before first paint, for contrast and motion also when the system asks; `src/styles/a11y.css` is the copy of
-  `../platform/design/a11y.css`. In a browser without cookies a choice holds until the page is loaded again.
+- The panel "Aksesibilitas" is one file for five apps, `src/a11y/a11y.js` with `src/styles/a11y.css`: copies of `../platform/design`, made by
+  `pnpm sync:upstream`. Here are only its button and its place (`src/a11y/A11yMenu.tsx`). It sets keys of the cookie `mrt3d_prefs`, for all apps.
+  `public/head.js` turns each into an attribute of `<html>` before first paint, for contrast and motion also when the system asks; a unit test
+  compares its table with that of the panel. In a browser without cookies a choice holds until the page is loaded again.
+- "Bacakan" reads `<main>`: the station in words, also beside the 3D view, where only a screen reader finds it. A fault that begins meanwhile is read in
+  its place. While announcements are on it goes on listening and says each new one (`src/text/Announcer.tsx`). Escape stops the voice first, also while
+  it waits, and closes the panel or the tour second.
+- On a phone the button stands in the header beside the menu button. The menu has copies of the other tools, only while it is open, so the button
+  never moves in the page.
 - `src/a11y/motion.ts` is the one place that knows about less motion: the system setting or `data-motion="less"`.
-- Larger text: the block at the end of `src/styles/app.css`, all of it under `:root[data-text]`, so the normal size stays as it was. Checked from
-  320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the chart in the sheet waits until the sheet is pulled up.
+- Larger text and the wider space of "Mudah dibaca": the block at the end of `src/styles/app.css`, all of it under `:root[data-text]` or
+  `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the
+  chart in the sheet waits until the sheet is pulled up, and with both the day type and the number of those who wait. Pulled up, the whole sheet
+  scrolls, not only its list. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
+  under the words, and a popup or a menu that is higher than the window scrolls.
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest

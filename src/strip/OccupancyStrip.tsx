@@ -182,7 +182,7 @@ function RowsTable({ m }: { m: StripModel }) {
   const { t, lang } = useI18n();
   const at = (s: number | null) => (s === null ? '—' : formatHm(s, lang, true));
   return (
-    <table className="sr-only">
+    <table>
       <caption>{t('strip.table.caption')}</caption>
       <thead>
         <tr>
@@ -320,7 +320,11 @@ export function OccupancyStrip({ compact = false }: { compact?: boolean }) {
             {m && w > 0 && h > 0 ? <Graph m={m} w={w} h={h} compact={compact} /> : null}
             {reason ? <p className="strip-empty">{reason}</p> : null}
           </div>
-          {m ? <RowsTable m={m} /> : null}
+          {m ? (
+            <div className="sr-only">
+              <RowsTable m={m} />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </section>

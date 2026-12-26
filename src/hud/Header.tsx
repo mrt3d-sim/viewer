@@ -34,6 +34,22 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
   const toggle = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, tools, toggle);
+  const first = (
+    <>
+      <ModeChip config={config} onRetry={onRetry} />
+      <AlertsBell onFly={onFly} />
+      <LanguageMenu />
+      <ThemeMenu />
+    </>
+  );
+  const last = (
+    <a className="header-control dashboard-link" href={appUrl(config.dashboardUrl, theme, lang, { replay })} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
+      <ExternalLink size={18} aria-hidden="true" />
+      <span className="tool-label" aria-hidden="true">
+        {t('nav.dashboard')}
+      </span>
+    </a>
+  );
 
   return (
     <header className="header" ref={ref}>
@@ -45,6 +61,12 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
       <StationMenu />
       <span className="header-spacer" />
       <Clock config={config} onRetry={onRetry} />
+      <div className="header-tools">
+        {first}
+        {/* Decision 788: a phone has this one in the header, and the others in the menu beside it. */}
+        <A11yMenu config={config} />
+        {last}
+      </div>
       <div className="header-tools-wrap" ref={tools}>
         <button
           ref={toggle}
@@ -61,19 +83,12 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
             </span>
           ) : null}
         </button>
-        <div className="header-tools" data-open={open}>
-          <ModeChip config={config} onRetry={onRetry} />
-          <AlertsBell onFly={onFly} />
-          <LanguageMenu />
-          <ThemeMenu />
-          <A11yMenu config={config} />
-          <a className="header-control dashboard-link" href={appUrl(config.dashboardUrl, theme, lang, { replay })} aria-label={t('nav.dashboard')} title={t('nav.dashboard')}>
-            <ExternalLink size={18} aria-hidden="true" />
-            <span className="tool-label" aria-hidden="true">
-              {t('nav.dashboard')}
-            </span>
-          </a>
-        </div>
+        {open ? (
+          <div className="header-sheet">
+            {first}
+            {last}
+          </div>
+        ) : null}
       </div>
     </header>
   );

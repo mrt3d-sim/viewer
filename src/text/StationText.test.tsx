@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { choose, resetChoices } from '../a11y/choices';
+import { choose } from '../a11y/choices';
 import { readConfig, type AppConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -173,7 +173,7 @@ describe('announcements', () => {
   beforeEach(() => vi.useFakeTimers({ now: 1_000_000 }));
   afterEach(() => {
     vi.useRealTimers();
-    resetChoices();
+    choose('announce', '');
   });
   const tick = (ms = 1000) => act(() => vi.advanceTimersByTime(ms));
 

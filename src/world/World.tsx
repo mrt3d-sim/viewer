@@ -6,7 +6,7 @@ import type { Snapshot } from '../contracts/types';
 import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
-import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
+import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { shown as isDrawn } from '../scene/pickPoint';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
@@ -231,7 +231,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
     const parts = STAND_INS.flatMap((name) => get().scene.getObjectByName(name) ?? []);
     // The streets can be there before the station is.
     if (whole && parts.length === 0) return;
-    state.current.whole = whole;
+    state.current.whole = roadOver.value = whole;
     for (const part of parts) part.visible = !whole;
   };
 

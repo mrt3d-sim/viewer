@@ -47,7 +47,7 @@ export function TextView({ config, source }: { config: AppConfig; source: Source
                 </button>
               ))}
             </div>
-            <div className="help-actions">
+            <div className="help-actions" data-silent>
               <button type="button" className="btn-small" onClick={() => choose('view', '')}>
                 {t('text.show3d')}
               </button>

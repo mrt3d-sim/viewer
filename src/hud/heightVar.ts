@@ -8,7 +8,8 @@ export function useHeightVar(ref: RefObject<HTMLElement | null>, name: string | 
     const root = document.documentElement;
     const write = (): void => {
       const h = el.getBoundingClientRect()[dim];
-      if (h > 0) root.style.setProperty(name, `${Math.ceil(h)}px`);
+      // Not rounded: with larger text a bar may end between two pixels, and the scene would show between it and what stands on it.
+      if (h > 0) root.style.setProperty(name, `${h}px`);
     };
     write();
     if (typeof ResizeObserver !== 'function') return;
