@@ -1,12 +1,15 @@
 import { act } from '@testing-library/react';
-import { BoxGeometry, Group, InstancedMesh, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, ShaderLib, Vector3, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
+import { inRect, SECURITY_CHECKS, SECURITY_RECTS } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
-import { createStationStore } from '../state/store';
+import { createStationStore, type StationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
+import { makeSnapshot } from '../state/testMessages';
 import { Crowd } from './Crowd';
 
 const programs = vi.hoisted(() => ({ ready: () => {} }));
@@ -28,16 +31,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mountCrowd(covered: boolean): Promise<void> {
-  root = await mountScene(
-    <StoreProvider store={createStationStore()}>
-      <SelectionProvider store={createSelectionStore()}>
-        <Crowd figures={figures} covered={covered} />
-      </SelectionProvider>
-    </StoreProvider>,
-    [0, 2, 10],
-    [0, 0, 0],
-  );
+const crowd = (covered: boolean, store: StationStore, now = figures): ReactNode => (
+  <StoreProvider store={store}>
+    <SelectionProvider store={createSelectionStore()}>
+      <Crowd figures={now} covered={covered} />
+    </SelectionProvider>
+  </StoreProvider>
+);
+async function mountCrowd(covered: boolean, store = createStationStore()): Promise<void> {
+  root = await mountScene(crowd(covered, store), [0, 2, 10], [0, 0, 0]);
 }
 /** Whether the people are drawn at `ms`, how strongly, and whether with materials of their own. */
 async function at(ms: number): Promise<[shown: boolean, opacity: number, own: boolean]> {
@@ -60,6 +62,24 @@ it('people who come after the first picture come in softly, and then stand there
   expect(free, 'every copy is given back').toHaveBeenCalledTimes(CROWD_IDS.length * CROWD_LODS.length);
 });
 
+it('the guard comes in with them, and none of his materials goes, not even when another figure gets its fine model: his shaders would go with the last', async () => {
+  const store = createStationStore();
+  await mountCrowd(false, store);
+  const clothes = (): MeshStandardMaterial[] =>
+    (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('renderOrder', -1) as InstancedMesh[]).map((mesh) => mesh.material as MeshStandardMaterial);
+  const gone = vi.fn();
+  for (const material of clothes()) material.addEventListener('dispose', gone);
+  await act(async () => programs.ready());
+  await at(1300);
+  expect(clothes().map(({ opacity }) => opacity)).toEqual([0.5, 0.5, 0.5]);
+  await at(1700);
+  expect(gone, 'he stands there').not.toHaveBeenCalled();
+  root!.render(crowd(false, store, { ...figures, 'crowd-elder': [...figures['crowd-elder']] }));
+  await at(1700);
+  expect(gone, 'another figure has its fine model').not.toHaveBeenCalled();
+  expect(clothes().map(({ opacity }) => opacity)).toEqual([1, 1, 1]);
+});
+
 it('nobody comes in softly under the loading screen, or with less motion', async () => {
   await mountCrowd(true);
   expect(await at(1000)).toEqual([true, 1, true]);
@@ -67,4 +87,35 @@ it('nobody comes in softly under the loading screen, or with less motion', async
   document.documentElement.dataset['motion'] = 'less';
   await mountCrowd(false);
   expect(await at(1000)).toEqual([true, 1, true]);
+});
+
+it('at each security check stand a guard in clothes of his own and three others, and nobody while the station is closed', async () => {
+  const store = createStationStore();
+  store.receive(makeSnapshot(1));
+  await mountCrowd(true, store);
+  const matrix = new Matrix4();
+  const atChecks = (): { at: Vector3; tall: number; dark: boolean }[] =>
+    (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
+      .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), { at: new Vector3().setFromMatrixPosition(matrix), tall: matrix.getMaxScaleOnAxis(), dark: mesh.material !== own })))
+      .filter(({ at }) => SECURITY_RECTS.some((r) => inRect(r, at.x, at.z)));
+  await at(1000);
+  expect(atChecks()).toHaveLength(8);
+  const guards = SECURITY_CHECKS.map(({ people }) => people.find((p) => p.figure === 'guard')!.position);
+  expect(atChecks().filter(({ dark }) => dark).map(({ at }) => at.toArray().map((v) => +v.toFixed(3)))).toEqual(guards.map((p) => p.map((v) => +v.toFixed(3))));
+  // His clothes end at heights measured on the figure as it was made.
+  for (const { tall } of atChecks().filter(({ dark }) => dark)) expect(tall).toBeCloseTo(1, 6);
+  store.receive(makeSnapshot(2, { platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting: 0 }] }));
+  await at(1000);
+  expect(atChecks()).toEqual([]);
+});
+
+it('the guard gets his dark clothes in the shader, where three has the places for them', async () => {
+  await mountCrowd(true);
+  const guard = (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).find((mesh) => mesh.material !== own)!;
+  expect(guard.renderOrder, 'before the glass').toBeLessThan(0);
+  const shader = { fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
+  (guard.material as MeshStandardMaterial).onBeforeCompile(shader, {} as WebGLRenderer);
+  const order = ['varying vec3 vViewPosition;', '#include <map_fragment>', 'float high = ', 'diffuseColor.rgb = mix(', '#include <lights_physical_fragment>'].map((line) => shader.fragmentShader.indexOf(line));
+  expect(order, 'a place three has renamed').toEqual([...order].sort((a, b) => a - b));
+  expect(order).not.toContain(-1);
 });

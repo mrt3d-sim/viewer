@@ -8,6 +8,8 @@ const SIZE = { width: 1280, height: 800, top: 0, left: 0 };
 
 export interface TestRoot {
   readonly state: RootState;
+  /** The same scene with other properties. */
+  render(children: ReactNode): void;
   /** A pointer move at a world point, through R3F's own event handling. */
   pointAt(world: Vec3): void;
   unmount(): void;
@@ -36,6 +38,9 @@ export async function mountScene(children: ReactNode, eye: Vec3, target: Vec3): 
   state.camera.updateMatrixWorld();
   return {
     state,
+    render(next) {
+      act(() => void root.render(next));
+    },
     pointAt(world) {
       state.scene.updateMatrixWorld(true);
       const v = new THREE.Vector3(...world).project(state.camera);
