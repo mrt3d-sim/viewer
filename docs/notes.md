@@ -354,7 +354,9 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   scrolls, not only its list, and so does the panel beside the scene in a low window. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
   under the words, and a popup or a menu that is higher than the window scrolls.
 - In a low window, in every look, the eight tools of the camera share what the header and the disclaimer leave, and the four floors what the header and
-  the strip leave: their buttons get lower, down to 24 px, before one of them lies under something.
+  the strip leave: their buttons get lower, down to 24 px, before one of them lies under something. With the largest
+  text, or larger text and "Mudah dibaca", such a window also goes without the station menu, the word beside the mark, the drawing of the mode and the
+  legend of the strip, and under 720 px the gaps of the header give way: a second row there would take the height of the floors.
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest

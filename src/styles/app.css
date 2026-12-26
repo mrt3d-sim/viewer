@@ -3690,6 +3690,24 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+/* A low window, such as a phone held sideways: a second row in the header or the strip would take the height of the four floors. So what comes back into them at 720 and 900 px waits for a wider window, and below that the space between the parts gives way. */
+@media (600px <= width < 1080px) and (height < 510px) {
+  :root:is([data-text='larger'], [data-text][data-read]) :is(.station-chip, .mode-chip > svg, .strip-legend, .strip-note) {
+    display: none;
+  }
+
+  :root:is([data-text='larger'], [data-text][data-read]) .brand-logo {
+    width: 22px;
+  }
+}
+
+@media (600px <= width < 720px) and (height < 510px) {
+  :root:is([data-text='larger'], [data-text][data-read]) .header {
+    gap: 0;
+    padding: 0 var(--space-1) 0 var(--space-2);
+  }
+}
+
 /* The disclaimer is one line from 360 px on. With larger text the space between the parts of the header gives way, not the clock or a button. */
 @media (width < 360px) {
   :root[data-text] .header {

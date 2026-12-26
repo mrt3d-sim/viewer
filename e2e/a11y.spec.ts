@@ -530,6 +530,34 @@ test('axe finds nothing on the whole page, with the panel open and high contrast
   }
 });
 
+for (const lang of ['id', 'en'] as const) {
+  test.describe(`a phone held sideways, ${lang}`, () => {
+    test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
+
+    test('the largest text, also with "Mudah dibaca": header and strip keep to one row, so the four floors have room', async ({ page }) => {
+      await prefer(page, `lang=${lang}&text=larger`);
+      await installDrawSwitch(page, false);
+      await serveFixture(page, [snapshotAt('07:06:00')]);
+      await gotoViewer(page, { world: 1 });
+      await waitScene(page);
+      // The longest mode of a live simulation; this recording has a shorter one.
+      await page.locator('.header .mode-label').evaluate((el, label) => void (el.textContent = label), catalog(lang)['mode.simulated']!.replace('{n}', '60'));
+      const room = (least: number) =>
+        page.evaluate((least) => {
+          const [header, button, floors, strip] = ['.header', '.floor-switch > button', '.floor-switch', '.occupancy-strip'].map((selector) => document.querySelector(selector)!.getBoundingClientRect());
+          return { header: header!.height, high: button!.height >= least, free: floors!.bottom <= strip!.top };
+        }, least);
+      for (const read of ['', 'easy']) {
+        await page.evaluate((chosen) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('read', chosen), read);
+        for (const [width, height, floor] of [[640, 360, 28], [667, 375, 28], [740, 360, 28], [780, 360, 28], [915, 412, 44], [932, 430, 44]] as const) {
+          await page.setViewportSize({ width, height });
+          await expect.poll(() => room(floor), `${width}x${height} ${read}`).toEqual({ header: 52, high: true, free: true });
+        }
+      }
+    });
+  });
+}
+
 for (const viewport of [{ width: 320, height: 640 }, { width: 360, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 360 }, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1024, height: 768 }]) {
   const phone = viewport.width < 600;
   for (const lang of ['id', 'en'] as const) {
