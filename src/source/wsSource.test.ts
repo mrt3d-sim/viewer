@@ -1,14 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
-import { createStationStore } from '../state/store';
-import { makeDelta, makeSnapshot } from '../state/testMessages';
+import { createStationStore, type Past } from '../state/store';
+import { makeDelta, makePast, makeSnapshot } from '../state/testMessages';
 import { FakeWebSocket, FakeWebSocketCtor } from './fakeWebSocket';
 import { createWsSource } from './wsSource';
 
 function setup() {
   const store = createStationStore();
-  const source = createWsSource({ url: 'ws://x/stream', store, WebSocketImpl: FakeWebSocketCtor });
-  return { store, source };
+  /** The questions for the past, to be answered by the test. */
+  const asked: { stop: AbortSignal; answer: (past: Past | undefined) => Promise<void> }[] = [];
+  const loadPast = (stop: AbortSignal) =>
+    new Promise<Past | undefined>((resolve) => {
+      asked.push({
+        stop,
+        async answer(past) {
+          resolve(past);
+          await vi.advanceTimersByTimeAsync(0);
+        },
+      });
+    });
+  const source = createWsSource({ url: 'ws://x/stream', store, loadPast, WebSocketImpl: FakeWebSocketCtor });
+  return { store, source, asked };
 }
 const sock = (i = FakeWebSocket.instances.length - 1) => FakeWebSocket.instances[i]!;
 
@@ -182,6 +194,7 @@ describe('ws source', () => {
     const source = createWsSource({
       url: 'ws://x',
       store,
+      loadPast: () => Promise.resolve(undefined),
       WebSocketImpl: FakeWebSocketCtor,
       backoffMs: [10],
     });
@@ -189,5 +202,120 @@ describe('ws source', () => {
     sock().close();
     vi.advanceTimersByTime(10);
     expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+});
+
+describe('the past, which the stream leaves out', () => {
+  it('is asked for once per snapshot, not per delta, and is awaited until the answer', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    expect(asked).toHaveLength(0);
+    sock().message(makeSnapshot(100));
+    sock().message(makeDelta(101));
+    expect(asked).toHaveLength(1);
+    expect(store.getState().past).toBe('awaited');
+    const past = makePast(100);
+    await asked[0]!.answer(past);
+    expect(store.getState().past).toBe(past);
+    // Older than the stream: the state stays where it is.
+    expect(store.getState().station?.snapshot.seq).toBe(101);
+  });
+
+  it('is not known when the api has no answer', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    await asked[0]!.answer(undefined);
+    expect(store.getState().past).toBeUndefined();
+  });
+
+  it('is waited for five seconds after each question, and a later answer still counts', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    await vi.advanceTimersByTimeAsync(3000);
+    sock().message(makeSnapshot(100));
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(store.getState().past).toBe('awaited');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.getState().past).toBeUndefined();
+    const past = makePast(100);
+    await asked[1]!.answer(past);
+    expect(store.getState().past).toBe(past);
+  });
+
+  it('an answer ahead of the stream is the newer state; the deltas up to it are dropped', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    const past = makePast(102, { sim_time: '07:00:02' });
+    await asked[0]!.answer(past);
+    expect(store.getState()).toMatchObject({ station: { snapshot: { seq: 102, sim_time: '07:00:02' } }, past });
+    for (const seq of [101, 102, 103]) sock().message(makeDelta(seq, { sim_time: `07:00:0${seq - 100}` }));
+    expect(store.getState().station?.snapshot.sim_time).toBe('07:00:03');
+    expect(sock().closeCalls).toBe(0);
+  });
+
+  it('never comes from the day before a jump: the delta that jumps calls the question off, its snapshot asks again', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    const clock = { ...makeSnapshot().clock, mode: 'simulated' as const };
+    sock().message(makeDelta(101, { sim_time: '14:00:00', clock }));
+    expect(asked.map((a) => a.stop.aborted)).toEqual([true]);
+    await asked[0]!.answer(makePast(100));
+    expect(store.getState().past).toBe('awaited');
+    sock().message(makeSnapshot(101, { sim_time: '14:00:00', clock }));
+    expect(asked.map((a) => a.stop.aborted)).toEqual([true, false]);
+    const past = makePast(101, { sim_time: '14:00:00' });
+    await asked[1]!.answer(past);
+    expect(store.getState().past).toBe(past);
+  });
+
+  it('is not waited for longer when the snapshot after a jump does not come', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    await asked[0]!.answer(makePast(100));
+    sock().message(makeDelta(101, { sim_time: '14:00:00', clock: makeSnapshot().clock }));
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(store.getState().past).toBe('awaited');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.getState().past).toBeUndefined();
+  });
+
+  it('a snapshot in place of the state voids what was known, before anybody sees the new state', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    await asked[0]!.answer(makePast(100));
+    const seen: unknown[] = [];
+    store.subscribe(() => seen.push([store.getState().station?.snapshot.seq, store.getState().past]));
+    sock().message(makeSnapshot(3));
+    expect(seen).toEqual([[100, 'awaited'], [3, 'awaited']]);
+  });
+
+  it.each([
+    ['is awaited again, before anybody sees the new day', makePast(100), 'awaited'],
+    ['is not waited for when the api has none', undefined, undefined],
+  ])('after a jump it %s', async (_name, answer, past) => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    await asked[0]!.answer(answer);
+    const seen: unknown[] = [];
+    store.subscribe(() => seen.push([store.getState().station?.snapshot.sim_time, store.getState().past]));
+    sock().message(makeDelta(101, { sim_time: '14:00:00', clock: { ...makeSnapshot().clock, mode: 'simulated' } }));
+    expect(seen).toEqual([['14:00:00', past]]);
+  });
+
+  it('stop() calls the question off', async () => {
+    const { store, source, asked } = setup();
+    source.start();
+    sock().message(makeSnapshot(100));
+    source.stop();
+    expect(asked[0]!.stop.aborted).toBe(true);
+    await asked[0]!.answer(makePast(100));
+    expect(store.getState().past).toBe('awaited');
   });
 });

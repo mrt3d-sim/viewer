@@ -7,15 +7,16 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
 import { StoreProvider } from '../state/StoreProvider';
-import { createStationStore } from '../state/store';
-import { makeSnapshot } from '../state/testMessages';
+import { createStationStore, type StoreState } from '../state/store';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { ModePopoverProvider } from '../hud/ModePopover';
 import { StationPanel } from './StationPanel';
 
 const config = { mockMode: true, mockRate: 1 } as AppConfig;
 
-function mountWithStore(over: Partial<Snapshot> = {}) {
+function mountWithStore(over: Partial<Snapshot> = {}, past?: StoreState['past']) {
   const store = createStationStore();
+  store.setPast(past);
   store.receive(
     makeSnapshot(100, {
       facilities: [
@@ -75,6 +76,15 @@ describe('StationPanel', () => {
     expect(document.querySelectorAll('.status-badge[data-tone="ok"]')).toHaveLength(0);
     expect(document.querySelectorAll('.in-service').length).toBeGreaterThan(0);
     expect(document.querySelector('[data-target="facility:ESC-P2"] .status-badge[data-tone="bad"]')).not.toBeNull();
+  });
+
+  it('the figures of the last hour wait for what came before; the people of now do not', async () => {
+    const { store } = mountWithStore({ platforms: [{ track: 1, waiting: 4, occupancy: 0.05, crowd_level: 'normal' }] }, 'awaited');
+    const figures = () => Array.from(document.querySelectorAll('.kpi'), (el) => Array.from(el.querySelectorAll('dd'), (dd) => dd.textContent!.replace(/\s/g, ' ')));
+    expect(figures()).toEqual([['5', '4 menunggu'], ['—', 'Memuat data stasiun…'], ['—', 'Memuat data stasiun…']]);
+    const stops = [{ train_id: 'TS-08', track: 2 as const, scheduled: '06:32:00', arrived: '06:25:00', actual: '06:32:00' }];
+    act(() => store.setPast(makePast(100, {}, { stops })));
+    await waitFor(() => expect(figures().slice(1)).toEqual([['1', 'jadwal 1'], ['100 %', '1 dari 1, ±60 dtk (asumsi)']]));
   });
 
   const CLOSED: Partial<Snapshot> = {

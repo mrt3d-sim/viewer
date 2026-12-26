@@ -1,5 +1,5 @@
 import { REPLAY_PARAM, type AppConfig } from '../config';
-import type { Replay, Show, StationStore } from '../state/store';
+import type { Past, Replay, Show, StationStore } from '../state/store';
 import type { DataSource } from './dataSource';
 import { createReplaySource, parseRecording, startNow, type Recording, type ReplaySource } from './replaySource';
 import { createWsSource } from './wsSource';
@@ -22,11 +22,12 @@ function writeReplay(replay: Replay | null): void {
  * The live site: the stream of the api or, where somebody chose one, a recording. The stream runs on until the recording is
  * there; one that does not come changes nothing but `recording` in the store, which says so.
  */
-export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
+export function createSiteSource({ store, url, replay, load, loadPast, WebSocketImpl }: {
   store: StationStore;
   url: string;
   replay: AppConfig['replay'];
   load: (show: Show) => Promise<string>;
+  loadPast: (stop: AbortSignal) => Promise<Past | undefined>;
   WebSocketImpl?: typeof WebSocket;
 }): SiteSource {
   /** One download for all who ask while it runs; a failed one is asked for again. */
@@ -46,7 +47,7 @@ export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
   function goLive(): void {
     halt();
     store.restart(null);
-    live = createWsSource({ url, store, ...(WebSocketImpl ? { WebSocketImpl } : {}) });
+    live = createWsSource({ url, store, loadPast, ...(WebSocketImpl ? { WebSocketImpl } : {}) });
     live.start();
   }
 

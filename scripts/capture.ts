@@ -43,15 +43,19 @@ type HookWindow = Window & { __viewer?: Hooks };
 
 const out = (name: string) => join(outDir, name);
 const ffmpeg = (...args: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'inherit' });
-const readRecording = (path: string) => readFileSync(path, 'utf8').trim().split('\n');
+/** The lines of a recording, and what came before it: `--record` writes that beside it. */
+const readRecording = (path: string) =>
+  Object.assign(readFileSync(path, 'utf8').trim().split('\n'), { history: readFileSync(path.replace('.ndjson', '.history.json'), 'utf8') });
 let RECORDING = readRecording(join(ROOT, 'public/mock/bhi-weekday-pm-1630.ndjson'));
 
-/** Serves the recording from the snapshot at `from` on, in either app, once the returned function is called. */
+/** Serves the recording from the snapshot at `from` on, with what came before it, in either app, once the returned function is called. */
 async function serveFrom(page: Page, from: string): Promise<() => void> {
   const at = RECORDING.findIndex((l) => l.includes('"type":"snapshot"') && l.includes(`"sim_time":"${from}"`));
   if (at < 0) throw new Error(`no snapshot at ${from}`);
   let release = () => {};
   const go = new Promise<void>((r) => (release = r));
+  // The app asks for the one beside the recording that it means to play.
+  await page.route('**/mock/*.history.json', (r) => r.fulfill({ body: RECORDING.history, contentType: 'application/json' }));
   await page.route('**/mock/*.ndjson', async (r) => {
     await go;
     await r.fulfill({ body: RECORDING.slice(at).join('\n') });
@@ -303,7 +307,8 @@ async function demo(browser: Browser): Promise<void> {
 
   // 4. The dashboard: the same alert, and the click on "Lihat di 3D".
   const dashboard = await newPage(DEMO.dashboard);
-  (await serveFrom(dashboard, '16:30:25'))();
+  // From its start, where the past ends: the chart counts people, and would have a hole up to 16:30:25.
+  (await serveFrom(dashboard, '16:28:00'))();
   await dashboard.route('**/v1/session', (r) =>
     r.fulfill({ json: { state: 'signed_out', user: null }, headers: { 'access-control-allow-origin': new URL(second!).origin, 'access-control-allow-credentials': 'true' } }),
   );
@@ -316,7 +321,8 @@ async function demo(browser: Browser): Promise<void> {
   await play.click();
   await dashboard.evaluate(() => (location.hash = '#station'));
   const link = '.alert-row .alert-actions a.btn';
-  while ((await dashboard.locator(link).count()) === 0) {
+  const time = dashboard.locator('.clock-sim');
+  while ((await time.count()) === 0 || (await time.innerText()) < '16.30.25') {
     await dashboard.clock.runFor(50);
     await dashboard.waitForTimeout(10);
   }

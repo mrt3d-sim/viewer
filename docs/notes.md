@@ -46,7 +46,7 @@ A live build shows the stream of the api at every hour, also when the station is
   without a bar, is a weekday from 07:00 to 09:00, or an active incident (`isBusy`). In a demo the bar says only that the road is car-free, without a button.
 - The choice writes the number into the address, real time takes it out. The link to the dashboard carries `replay` too.
 - The choice starts a recording at 07:22:30: at the peak hour TS-16 has just opened its doors, on Sunday TS-12 is about to leave. All messages before that
-  moment are applied first, so the chart and the key figures have their history. The stream runs on until the recording is there. Every press
+  moment are applied first, on top of the past of the recording ("The past of the chart" below). The stream runs on until the recording is there. Every press
   shares one download; the bar says that it is on its way, or for 8 s that it did not come (`recording` in the store), at any hour.
 - A change of source empties the store (`restart`): nothing of the other world stays in the chart, figures, alerts, toasts or announcements.
 - Mock mode (`VITE_MOCK_MODE`) has none of this: no bar, neither word.
@@ -58,6 +58,19 @@ go run ./cmd/simulator --record ../viewer/public/mock/bhi-sunday-car-free.ndjson
   --start 06:55:00 --until 07:50:00 --multiplier 1 --fast
 go run ./cmd/validate ../viewer/public/mock/bhi-sunday-car-free.ndjson
 ```
+
+## The past of the chart
+
+The chart of the tracks and the figures of the last hour are full as soon as they are there. The stream says nothing of what came before it
+(`../platform/contracts/README.md`, "History"), so the page asks after each `snapshot`: a connection, a jump, a reset.
+`GET /api/v1/state?history=true` (`src/source/past.ts`, called by `wsSource.ts`) has about 1 KB compressed. The store keeps the answer as
+`past`; `strip/occupancy.ts` and `panel/kpis.ts` fill from it and go on with the stream.
+
+- Until the answer, five seconds at most, the chart and the two figures say "Memuat data stasiun…"; they never show half. A later answer
+  still fills them. When only the connection is new, a full chart stays.
+- Without an answer, as from an older `api`, the page knows what it has seen itself, as before.
+- A recording has its past in `<name>.history.json` beside it. `--record` of the simulator writes both files. Without that file it plays without a past.
+- A closed station (before 05:00) is a grey band with "Stasiun tutup".
 
 ## Deep link: `?focus=<facility id | train id>`
 
@@ -96,7 +109,7 @@ with faint floors, as before.
   An invalid value counts as absent; `?capture=1` ignores all but the overview. With a floor the tour does not open by itself.
   A choice is written into the address when that names a floor or an object, and takes the place of `?focus=`, so that a reload and "Tampilkan 3D" open on the floor chosen last.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
-  closes; in such a low window also while the tour is open.
+  closes; in such a low window also while the tour is open. Where the open panel leaves a message less than 220 px, the message waits in the bell.
 
 ## The streets round the station
 
@@ -336,10 +349,14 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   never moves in the page.
 - `src/a11y/motion.ts` is the one place that knows about less motion: the system setting or `data-motion="less"`.
 - Larger text and the wider space of "Mudah dibaca": the block at the end of `src/styles/app.css`, all of it under `:root[data-text]` or
-  `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the
+  `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x360 and 640x400 (laptops at 200 % zoom). On a low phone the
   chart in the sheet waits until the sheet is pulled up, and with both the day type and the number of those who wait. Pulled up, the whole sheet
-  scrolls, not only its list. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
+  scrolls, not only its list, and so does the panel beside the scene in a low window. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
   under the words, and a popup or a menu that is higher than the window scrolls.
+- In a low window, in every look, the eight tools of the camera share what the header and the disclaimer leave, and the four floors what the header and
+  the strip leave: their buttons get lower, down to 24 px, before one of them lies under something. With the largest
+  text, or larger text and "Mudah dibaca", such a window also goes without the station menu, the word beside the mark, the drawing of the mode and the
+  legend of the strip, and under 720 px the gaps of the header give way: a second row there would take the height of the floors.
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
@@ -385,7 +402,7 @@ go run ./cmd/simulator --record ../viewer/public/mock/bhi-weekday-pm-1630.ndjson
 go run ./cmd/validate ../viewer/public/mock/bhi-weekday-pm-1630.ndjson
 ```
 
-The same command gives the same file except `emitted_at`, which starts at the time of recording:
+It also writes `bhi-weekday-pm-1630.history.json`, and `capture.ts dusk` reads the one beside its recording. The same command gives the same file except `emitted_at`, which starts at the time of recording:
 `sed -E 's/"emitted_at":"[^"]*"//' <file> | shasum -a 256` is
 `d24cb82a8b553b50a17867b4ed8cdb89e0fc65b3db3cb4a3f9e277c61824cfe0`.
 

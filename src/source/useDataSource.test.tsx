@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../config';
 import { createStationStore } from '../state/store';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { useDataSource } from './useDataSource';
 
 const base: AppConfig = {
@@ -71,6 +72,24 @@ describe('useDataSource', () => {
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('mock/bhi-weekday-am-peak.ndjson'));
     render(<Probe config={{ ...base, mockMode: true, pmFixture: true }} store={createStationStore()} />);
     expect(fetchMock).toHaveBeenLastCalledWith(expect.stringContaining('mock/bhi-weekday-pm-1630.ndjson'));
+  });
+
+  it.each([
+    ['with what came before it', makePast().history],
+    ['without, when that does not load', undefined],
+  ])('a recording plays %s', async (_name, history) => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      asked.push(url.split('/').at(-1)!);
+      const text = [makeSnapshot(7), makeSnapshot(8, { emitted_at: '2026-11-20T03:00:01Z' })].map((m) => JSON.stringify(m)).join('\n');
+      return Promise.resolve(url.endsWith('.ndjson') ? new Response(text) : history ? Response.json(history) : new Response('', { status: 404 }));
+    }));
+    const store = createStationStore();
+    const { unmount } = render(<Probe config={{ ...base, replay: { show: 'sunday', t0: Date.now() / 1000 } }} store={store} />);
+    await vi.waitFor(() => expect(store.getState().station?.snapshot.seq).toBe(7));
+    expect(store.getState().past).toEqual(history && { ...makeSnapshot(7), history });
+    expect(asked.sort()).toEqual(['bhi-sunday-car-free.history.json', 'bhi-sunday-car-free.ndjson']);
+    unmount();
   });
 
   it('mock mode warns when the fixture request is not ok', async () => {

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FACILITY_IDS } from '../assets/facilityIds';
 import type { Departure, Platform, Snapshot, Train } from '../contracts/types';
-import { makeSnapshot } from '../state/testMessages';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { createKpiBuffer, facilityCounts, kpis, nextDepartures, recordKpis } from './kpis';
 import { isClosed } from '../state/simTime';
 
@@ -59,6 +59,13 @@ describe('station KPIs', () => {
     expect(kpis(buf, restart).partialFrom).toBe(7 * 3600);
   });
 
+  it('soon after the opening the hour is whole: before it nothing left', () => {
+    const buf = createKpiBuffer();
+    const past = makePast(1, { sim_time: '05:20:00' }, { from: '03:30:00', stops: [{ train_id: 'TS-01', track: 1, scheduled: '05:13:30', arrived: '05:06:30', actual: '05:13:30' }] });
+    recordKpis(buf, past, past);
+    expect(kpis(buf, past)).toMatchObject({ departed: 1, scheduled: 1, onTime: 1, partialFrom: null });
+  });
+
   it('the hour runs across midnight', () => {
     const buf = createKpiBuffer();
     const recent_departures = [dep('TS-01', '23:20:00'), dep('TS-02', '23:31:30', '23:33:30')];
@@ -78,6 +85,16 @@ describe('station KPIs', () => {
     expect(kpis(buf, jumped)).toMatchObject({ departed: 0, partialFrom: 14.5 * 3600 });
     recordKpis(buf, makeSnapshot(3, { sim_time: '14:32:00', clock: { ...clock, multiplier: 1, mode: 'realtime' } }));
     expect(buf.since).toBe(14 * 3600 + 32 * 60);
+  });
+
+  it('the past takes out the departures of another run, not those that the page saw after the answer', () => {
+    const buf = createKpiBuffer();
+    recordKpis(buf, makeSnapshot(1, { sim_time: '07:50:00', recent_departures: [dep('TS-01', '07:40:00'), dep('TS-02', '07:45:00')] }));
+    // Reset with another seed, to a time a few minutes ahead.
+    recordKpis(buf, makeSnapshot(3, { sim_time: '07:58:10', recent_departures: [dep('TS-31', '07:55:00'), dep('TS-32', '07:58:05')] }));
+    const past = makePast(2, { sim_time: '07:58:00' }, { from: '06:08:00', stops: [{ ...dep('TS-31', '07:55:00'), arrived: '07:48:00' }] });
+    recordKpis(buf, makeSnapshot(4, { sim_time: '07:58:11' }), past);
+    expect([...buf.departures.values()].map((d) => d.train_id).sort()).toEqual(['TS-31', 'TS-32']);
   });
 
   it('closed: no trains and no next departure on any platform', () => {

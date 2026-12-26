@@ -84,6 +84,20 @@ function Graph({ m, w, h, compact }: { m: StripModel; w: number; h: number; comp
   out.push(<line key="row" className="g-grid" x1={0} x2={w} y1={top + rowH} y2={top + rowH} />);
   out.push(<line key="base" className="g-grid" x1={0} x2={w} y1={h - AXIS_H} y2={h - AXIS_H} />);
 
+  // Without trains the reason stands there instead.
+  if (m.closed && m.runs.length > 0) {
+    const [from, to] = m.closed.map(x) as [number, number];
+    const label = t('closed.title');
+    out.push(<rect key="closed" className="g-closed" x={from} y={top} width={to - from} height={2 * rowH} />);
+    if (to - from > label.length * CHAR_W_TEXT + 2 * LABEL_PAD) {
+      out.push(
+        <text key="closedl" className="g-closed-lbl" x={(from + to) / 2} y={top + rowH + 4} textAnchor="middle">
+          {label}
+        </text>,
+      );
+    }
+  }
+
   for (const r of m.runs) {
     const Y = y(r.track) + (rowH - block) / 2;
     const sx = x(r.schedArr);
@@ -227,12 +241,14 @@ export function OccupancyStrip({ compact = false }: { compact?: boolean }) {
   const shown = compact || open;
   const { w, h } = useSize(plot, shown);
   useHeightVar(root, compact ? null : '--strip-h');
-  const m = snapshot ? stripModel(buffer, snapshot) : null;
+  // Never half a chart: what came before is on its way.
+  const waiting = useStation((s) => s.past === 'awaited') && !buffer.past;
+  const m = snapshot && !waiting ? stripModel(buffer, snapshot) : null;
   const offline = useStation((s) => s.connection === 'disconnected');
   /** Why the rows are empty (G3); null once there is a train to draw. */
-  const reason = !snapshot
-    ? t(offline ? 'conn.none' : 'panel.loading')
-    : m && m.runs.length > 0
+  const reason = !snapshot || !m
+    ? t(offline && !snapshot ? 'conn.none' : 'panel.loading')
+    : m.runs.length > 0
       ? null
       : offline
         ? t('conn.stale', { t: formatHm(snapshot.sim_time, lang, true) })

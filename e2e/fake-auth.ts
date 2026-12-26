@@ -52,6 +52,8 @@ createServer((req, res) => {
     res.setHeader('set-cookie', PEOPLE[login] ? set(login, login) : set('', ''));
     return PEOPLE[login] ? json(res, 204) : refuse(res, 401, 'session_ended');
   }
+  // Nothing about the past, like an api older than contract 0.5.0 (history.spec.ts has its own answers).
+  if (at === 'GET /api/v1/state') return json(res, 200, {});
   if (pathname.startsWith('/api/v1/control/')) {
     const who = person(req);
     if (!who) return refuse(res, 401, 'unauthenticated');

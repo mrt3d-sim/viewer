@@ -170,7 +170,8 @@ export function PopupTracker() {
     });
     const rects = placePopups(
       entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
-      { viewport, topInset, avoid, prefer },
+      // The room ends at the disclaimer: over a pulled-up sheet no place is free, and the disclaimer weighs no more than the sheet.
+      { viewport: { ...viewport, height: chip?.top ?? viewport.height }, topInset, avoid, prefer },
     );
     entries.forEach(({ key, el, box, dot, lines }, i) => {
       const r = rects[i]!;
