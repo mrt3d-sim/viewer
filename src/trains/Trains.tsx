@@ -48,6 +48,8 @@ function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
       c = m.clone();
       c.clippingPlanes = planes;
       c.clipShadows = true;
+      // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap.
+      if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
       cache.set(m, c);
     }
     return c;

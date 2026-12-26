@@ -46,6 +46,8 @@ for (const [viewport, lang, touch] of [
   [{ width: 1024, height: 768 }, 'en', false],
   [MOBILE_VIEWPORT, 'en', true],
   [{ width: 360, height: 740 }, 'id', true],
+  [{ width: 844, height: 390 }, 'id', true],
+  [{ width: 780, height: 360 }, 'id', true],
 ] as const) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
@@ -65,7 +67,7 @@ for (const [viewport, lang, touch] of [
         await expect(card).toContainText(text[step === 3 && touch ? 'tour.3.body.touch' : step === 5 ? 'tour.5.body.mock' : `tour.${step}.body`]!);
         if (step === 1) await waitStartView(page);
         // TS-12 stands on track 1.
-        if (step === 2) await expect.poll(() => cameraEye(page)).toEqual(presetPose('arrival-1', isPortrait(viewport.width, viewport.height)).eye);
+        if (step === 2) await expect.poll(() => cameraEye(page)).toEqual(presetPose('arrival-1', isPortrait(viewport.width, viewport.height), viewport.height).eye);
         if (step === 3) await waitLanded(page, 'concourse');
         await expect(train).toHaveCount(step === 4 ? 1 : 0);
         if (step === 4) await expect(train).toHaveAttribute('data-placed', 'true');
@@ -78,6 +80,7 @@ for (const [viewport, lang, touch] of [
         }
         await expect(card).toBeInViewport({ ratio: 1 });
         await expect.poll(() => touching(page), { message: `step ${step}: nothing under or over the card` }).toEqual([]);
+        if (viewport.width >= 600 && viewport.height < 510) await expect(page.locator('.toast'), 'no room for a message, and none is cut').toBeHidden();
         await expectOneLineDisclaimer(page.locator('.disclaimer-bar'), lang);
         await page.screenshot({ path: testInfo.outputPath(`step-${step}.png`) });
         if (step === 4) {

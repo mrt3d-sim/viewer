@@ -57,7 +57,7 @@ const store = createStationStore();
 const selection = createSelectionStore();
 const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
 
-const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
+const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight), window.innerHeight);
 
 // Opened as text, or where WebGL does not start, there is no camera that sets the floor.
 if (!config.capture) setFloor(floorToOpen());
