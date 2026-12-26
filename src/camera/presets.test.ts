@@ -2,7 +2,7 @@ import { Box3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2,
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { markerPosition, markerScale } from '../alerts/outages';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, STAIR_GROUPS, WHEELCHAIRS, type Rect, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -170,6 +170,23 @@ describe('lift preset', () => {
       expect(new Vector3(px, 0, pz).project(camera).y, 'the wheels').toBeGreaterThan(PHONE_FREE.bottom);
       expect(new Vector3(px, 1.33, pz).project(camera).y, 'the head').toBeLessThan(PHONE_FREE.switchBottom);
     }
+  });
+});
+
+describe('arrival views beside the card of the tour', () => {
+  // The card (app.css .tour) in pixels: beside the floor switch, which low windows leave out, so that it begins further left there.
+  const cardAt = (height: number) => ({ left: height < 510 ? 62 : 137, right: height < 510 ? 470 : 537, top: 64, bottom: 267 });
+
+  it.each([[1440, 900], [1280, 720], [1024, 768], [1024, 600], [900, 650], [700, 600], [640, 480], [844, 390], [740, 360], [667, 375]].flatMap(([w, h]) => [1, 2].map((track) => [w!, h!, track] as const)))('%ix%i, track %i: it covers little of the front of the train', (width, height, track) => {
+    const camera = cameraAt(presetPose(`arrival-${track as Track}`, false, height), width, height);
+    const card = cardAt(height);
+    let seen = 0;
+    for (let i = 0; i < 100; i++) {
+      const at = new Vector3(60, RAIL_Y + 0.4 + (3.3 * Math.floor(i / 10)) / 9, TRACK_Z[track as Track] - 1.4 + (2.8 * (i % 10)) / 9).project(camera);
+      const [x, y] = [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height];
+      if (x > 0 && x < width - 52 && y > 52 && y < height && !(x > card.left && x < card.right && y > card.top && y < card.bottom)) seen++;
+    }
+    expect(seen).toBeGreaterThan(70);
   });
 });
 

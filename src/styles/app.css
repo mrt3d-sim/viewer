@@ -897,13 +897,13 @@ input {
   }
 }
 
-/* Nor for the switch beside the guided tour, which sets the floor itself. */
+/* Nor for the switch beside the guided tour, which sets the floor itself, and the strip under its card. */
 @media (width >= 600px) and (height < 510px) {
   html[data-tour] {
     --rail-w: var(--toolbar-w, 44px);
   }
 
-  html[data-tour] .floor-switch {
+  html[data-tour] :is(.floor-switch, .occupancy-strip) {
     display: none;
   }
 }

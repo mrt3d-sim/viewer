@@ -58,7 +58,7 @@ const store = createStationStore();
 const selection = createSelectionStore();
 const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
 
-const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
+const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight), window.innerHeight);
 
 /** The floor to open on: the link's, else the one chosen earlier in this tab. */
 const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
