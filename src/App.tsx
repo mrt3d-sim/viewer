@@ -216,6 +216,16 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
       onFly(example.current);
     }
   };
+  /** In a window of another shape the card of the tour stands elsewhere, and so does the train. */
+  const onShape = useEffectEvent(() => {
+    const { id, pose: from } = shot;
+    if (tour.open && (id === 'arrival-1' || id === 'arrival-2') && poseOf(id) !== from) onPreset(id);
+  });
+  useEffect(() => {
+    const resized = () => onShape();
+    window.addEventListener('resize', resized);
+    return () => window.removeEventListener('resize', resized);
+  }, []);
   useEffect(() => {
     if (loading || !ready || !hasData) return;
     // The next frame: the canvas mounts the snapshot's trains in its own commit.

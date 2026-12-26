@@ -95,6 +95,21 @@ for (const [viewport, lang, touch] of [
   });
 }
 
+test('a tablet turned upright while the train is shown gets the place for that window', async ({ page }) => {
+  await page.setViewportSize({ width: 962, height: 601 });
+  await visit(page, DAY);
+  await page.locator('.tour-next').click();
+  /** How far the camera looks to the side, metres a metre ahead. */
+  const aside = () => page.evaluate(() => { const [x, , z] = window.__viewer!.camera().dir; return z / -x; });
+  const wanted = (upright: boolean, width: number, height: number) => {
+    const { eye, target } = presetPose('arrival-1', upright, width, height);
+    return (target[2] - eye[2]) / (eye[0] - target[0]);
+  };
+  await expect.poll(aside).toBeCloseTo(wanted(false, 962, 601), 2);
+  await page.setViewportSize({ width: 601, height: 906 });
+  await expect.poll(aside).toBeCloseTo(wanted(true, 601, 906), 2);
+});
+
 test('at night without trains the tour shows the platform and the lift as example; Esc closes the tour with it, and Bantuan opens the tour again', async ({ page }) => {
   await visit(page, NIGHT);
   const card = page.locator('.tour');
