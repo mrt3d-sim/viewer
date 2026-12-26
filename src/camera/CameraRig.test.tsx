@@ -53,14 +53,14 @@ afterEach(() => {
 });
 
 /** The rig in StrictMode; `frame` returns what the composer (priority 1) would render. */
-function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined, offsetX = 0, overlay: { current: HTMLCanvasElement | null } = { current: null }) {
+function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = false, asked: PresetId = 'overview', onOrbit: (on: boolean) => void = () => undefined, offsetX = 0, overlay: { current: HTMLCanvasElement | null } = { current: null }, floor: Floor = 'all') {
   vi.stubGlobal('matchMedia', () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }));
   const camera = new PerspectiveCamera();
   r3f.state = { camera, size, gl: { domElement: document.createElement('canvas') }, get: () => r3f.state };
   const commands: { current: CameraHandle | null } = { current: null };
   const ui = (started: boolean, request: CameraRequest) => (
     <StrictMode>
-      <CameraRig start={FLY_IN_START} started={started} request={request} overlay={overlay} commands={commands} onOrbit={onOrbit} world={world} offsetX={offsetX} />
+      <CameraRig start={FLY_IN_START} floor={floor} started={started} request={request} overlay={overlay} commands={commands} onOrbit={onOrbit} world={world} offsetX={offsetX} />
     </StrictMode>
   );
   const first = { id: asked, pose: PRESETS[asked], durationMs: PRESET_MS };
@@ -297,6 +297,13 @@ describe('CameraRig floor', () => {
     expect([getFloor(), location.search]).toEqual([left, after]);
     sessionStorage.clear();
     history.replaceState(null, '', '/');
+  });
+
+  it('waits on the floor of the first view, also where its own place is over the whole station', () => {
+    const { unmount } = mount(false, undefined, false, 'floor-street', undefined, 0, undefined, 'street');
+    expect(getFloor()).toBe('street');
+    unmount();
+    sessionStorage.clear();
   });
 
   it('a view chosen by key under the loading screen is the floor it leaves, and the one the way back opens', () => {

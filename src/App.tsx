@@ -240,6 +240,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
           >
             <CameraRig
               start={FIRST_POSE}
+              floor={FIRST_FLOOR}
               started={!loading}
               request={shot}
               overlay={crossfade}
