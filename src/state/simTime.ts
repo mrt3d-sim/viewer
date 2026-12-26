@@ -21,6 +21,12 @@ export function near(t: string, now: number): number {
   return s + DAY_S * Math.round((now - s) / DAY_S);
 }
 
+/** `t` on that line as a time that has been: its last occurrence up to `now`, also when that is more than twelve hours ago. */
+export function ago(t: string, now: number): number {
+  const at = near(t, now);
+  return at > now ? at - DAY_S : at;
+}
+
 export const WIB_S = 7 * 3600;
 
 /** The clock of the HUD in Unix seconds. It has no date: the day is the one nearest to when the message was made. */

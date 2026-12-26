@@ -120,6 +120,13 @@ describe('occupancy buffer', () => {
     expect(m.incidents).toEqual([{ id: 'I1', at: h('07:05:00'), type: 'facility_out_of_service', facility: 'ESC-P2' }]);
     expect(buf.runs.has('TS-01|06:20:00')).toBe(false);
   });
+
+  it('an incident that is on for almost a day does not begin ahead of now', () => {
+    const buf = createOccupancyBuffer();
+    const s = makeSnapshot(1, { sim_time: '18:00:00', incidents: [{ id: 'I1', type: 'facility_out_of_service', facility_id: 'ESC-P2', started_at: '18:05:00' }] });
+    recordRuns(buf, s);
+    expect(stripModel(buf, s).incidents).toEqual([]);
+  });
 });
 
 describe('the time before the page (SIM-31)', () => {

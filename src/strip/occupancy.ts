@@ -1,5 +1,5 @@
 import type { FacilityId, Incident, IncidentType, Snapshot, Track, TrainState } from '../contracts/types';
-import { DAY_S, DWELL_S, near, OPENS_S, rebuilt, seconds } from '../state/simTime';
+import { ago, DAY_S, DWELL_S, near, OPENS_S, rebuilt, seconds } from '../state/simTime';
 import type { Past, StationStore, StoreState } from '../state/store';
 
 export const WINDOW_BACK_S = 30 * 60;
@@ -63,7 +63,7 @@ function nowOn(buf: OccupancyBuffer, s: Snapshot): number {
 function keepIncident(buf: OccupancyBuffer, i: Incident, now: number): void {
   buf.incidents.set(i.id, {
     id: i.id,
-    at: near(i.started_at, now),
+    at: ago(i.started_at, now),
     type: i.type,
     ...(i.facility_id ? { facility: i.facility_id } : {}),
     ...(i.train_id ? { train: i.train_id } : {}),
