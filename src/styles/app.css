@@ -3716,8 +3716,12 @@ html[data-tour='6'] .cam-views {
 
 @media (600px <= width < 720px) and (height < 510px) {
   :root:is([data-text='larger'], [data-text][data-read]) .header {
-    gap: 0;
     padding: 0 var(--space-1) 0 var(--space-2);
+  }
+
+  /* Between the tools too: their targets keep their size, and where letters are drawn a little wider, as on Linux, the longest mode still fits. */
+  :root:is([data-text='larger'], [data-text][data-read]) :is(.header, .header-tools) {
+    gap: 0;
   }
 }
 
