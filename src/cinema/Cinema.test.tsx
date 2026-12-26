@@ -72,7 +72,7 @@ function play({ ready = true, linked = false, home = ENTRANCE, outside = true, s
   lens.updateMatrixWorld();
   setOutdoors(outdoors);
   let frame: Parameters<CameraHandle['lend']>[0] | null = null;
-  const loan = { home, outside, streets: vi.fn<Loan['streets']>(), end: vi.fn<Loan['end']>(() => void (frame = null)) };
+  const loan = { home, outside, offset: vi.fn<Loan['offset']>(() => ({ x: 160, y: 0 })), streets: vi.fn<Loan['streets']>(), end: vi.fn<Loan['end']>(() => void (frame = null)) };
   const lend: CameraHandle['lend'] = (fn) => {
     frame = fn;
     return loan;
@@ -175,16 +175,18 @@ describe('Cinema', () => {
     expect(lens.position.distanceTo(new Vector3(...PRESETS.platform.eye))).toBeLessThan(0.2);
   });
 
-  it('a phone turned in the middle: the shot of its new shape, and at the end the lens of the window as it is then', () => {
-    const { lens, at, onEnd } = play({ linked: true });
+  it('a phone turned in the middle: the shot of its new shape, and at the end the lens and the panel of the window as it is then', () => {
+    const { lens, loan, at, onEnd } = play({ linked: true });
     at(0);
     at(10);
     const upright = { width: 800, height: 1280, left: 0, top: 0 };
     for (const [side, px] of Object.entries({ offsetTop: 140, offsetWidth: 800, offsetHeight: 1000 })) Object.defineProperty(document.querySelector('.cinema-picture')!, side, { value: px });
+    loan.offset.mockReturnValue({ x: 0, y: 120 });
     at(14, upright);
     expect(lens.position.toArray()).toEqual(cinemaPose(14, true).eye);
     for (let t = 14; onEnd.mock.calls.length === 0 && t < 60; t += 0.05) at(t, upright);
     expect(lens.fov).toBeCloseTo(fovFor(800, 1280), 1);
+    expect([lens.view!.offsetX, lens.view!.offsetY]).toEqual([expect.closeTo(0, 0), expect.closeTo(120, 0)]);
   });
 
   it.each([false, true])('a tab that was out of sight until it was over (linked %s): the last picture fades, and the page is there to take the focus back', (linked) => {

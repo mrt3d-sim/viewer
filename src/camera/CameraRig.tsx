@@ -47,6 +47,8 @@ export interface Loan {
   /** The view that it goes back to, and whether it has the streets in the picture. */
   home: CameraPose;
   outside: boolean;
+  /** Pixels that its picture is shifted there, beside the panel or above the sheet: those may change meanwhile. */
+  offset(): { x: number; y: number };
   /** The next picture is the last of what is drawn now: it melts into the streets, or back into what was drawn before them. */
   streets(on: boolean): void;
   /** Gives it back, with view, floor and lens as they were. The last picture melts away in this time. */
@@ -210,6 +212,7 @@ export function CameraRig({
         return {
           home,
           outside: there.outdoors && home.eye[1] > STREET_Y,
+          offset: () => shiftGoal.current,
           streets: (on) => {
             pending.current = {
               ms: MELT_MS,
@@ -229,6 +232,7 @@ export function CameraRig({
               then() {
                 borrower.current = null;
                 hand.enabled = true;
+                shift.current = shiftGoal.current;
                 setLens();
                 showFloor(there.floor);
                 d.cut(home, fromAbove);
