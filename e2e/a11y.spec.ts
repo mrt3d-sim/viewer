@@ -1,10 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { CHOICES, WORDS } from '../src/a11y/a11y.js';
 import { ASSET_IDS, CROWD_IDS } from '../src/assets/manifest';
 import {
+  advanceState,
   catalog,
   DISCLAIMER_ID,
   expect,
+  facilityOutage,
   gotoViewer,
   installDrawSwitch,
   MOBILE_VIEWPORT,
@@ -12,18 +15,47 @@ import {
   popup,
   recordingBetween,
   serveFixture,
+  serveStates,
   simTime,
   snapshotAt,
   test,
   waitScene,
+  withOutages,
 } from './helpers';
 
 const id = catalog('id');
+/** The panel is one file in five apps (platform/design/a11y.js) and tested in web. Here is what this app does with it. */
+const words = WORDS.id;
 const CREDIT = '© OpenStreetMap contributors';
 const t = (key: string, params: Record<string, string | number> = {}) => id[key]!.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name]));
 
 /** The cookie of all apps, as if it had been chosen in one of them. */
 const prefer = (page: Page, value: string) => page.context().addCookies([{ name: 'mrt3d_prefs', value, domain: 'localhost', path: '/' }]);
+const button = (page: Page) => page.getByRole('button', { name: words.title, exact: true });
+const panel = (page: Page) => page.getByRole('dialog', { name: words.title });
+
+/** Before the page opens: a voice that writes down what it says, and ends each piece at once. */
+const fakeVoice = (page: Page) =>
+  page.addInitScript(() => {
+    const spoken: string[] = [];
+    const speak = (piece: SpeechSynthesisUtterance) => {
+      spoken.push(piece.text);
+      setTimeout(() => {
+        piece.onstart?.(new Event('start') as SpeechSynthesisEvent);
+        piece.onend?.(new Event('end') as SpeechSynthesisEvent);
+      });
+    };
+    const voice = { lang: 'id-ID', name: 'Damayanti', localService: true, default: true };
+    Object.defineProperty(window, 'speechSynthesis', { value: Object.assign(new EventTarget(), { getVoices: () => [voice], speak, cancel: () => {} }) });
+    Object.assign(window, { spoken, SpeechSynthesisUtterance: function (this: { text: string }, text: string) { this.text = text; } });
+  });
+const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+/** Starts "Bacakan": the panel closes at the first sound. */
+async function listen(page: Page): Promise<void> {
+  await button(page).click();
+  await panel(page).getByRole('button', { name: words.start }).click();
+  await expect(panel(page)).toHaveCount(0);
+}
 
 async function expectNoViolations(page: Page, scope = 'body'): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
@@ -70,7 +102,7 @@ function crowded(page: Page): Promise<string[]> {
       }
     });
     const bar = document.querySelector('.disclaimer-bar')!.getBoundingClientRect();
-    for (const menu of Array.from(document.querySelectorAll('.menu, .header-tools[data-open="true"], .tour, .popup-box')).filter(shown)) {
+    for (const menu of Array.from(document.querySelectorAll('.menu, .a11y-menu, .header-sheet, .tour, .popup-box')).filter(shown)) {
       const r = visible(menu);
       if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > bar.top + 0.5) bad.add(`${name(menu)} has no room`);
     }
@@ -95,52 +127,144 @@ function crowded(page: Page): Promise<string[]> {
   });
 }
 
-test('the panel: every choice works at once, stays after a reload, and all go back together', async ({ page }) => {
+test('the panel by keyboard: every choice works at once and before the first paint of the next page, and all go back together', async ({ page }) => {
   await installDrawSwitch(page, false);
   await serveFixture(page, [snapshotAt('07:16:30')]);
   await openViewer(page);
   const root = page.locator('html');
-  const button = page.getByRole('button', { name: id['a11y.title']!, exact: true });
-  const panel = page.getByRole('dialog', { name: id['a11y.title']! });
-  const size = panel.getByRole('radio', { name: id['a11y.text.larger']!, exact: true });
-  await button.focus();
+  const marks = () => page.evaluate(() => ({ ...document.documentElement.dataset }));
+  const tabTo = async (target: Locator) => {
+    for (let n = 0; n < 12 && !(await target.evaluate((el) => el === document.activeElement)); n++) await page.keyboard.press('Tab');
+    await expect(target).toBeFocused();
+  };
+  const option = (name: string) => panel(page).getByRole('switch', { name: words[name] });
+  await button(page).focus();
   await page.keyboard.press('Enter');
-  await expect(panel).toBeVisible();
-  // By keyboard: past the close button to the sizes, two steps on, then the switches.
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await expect(panel(page)).toBeFocused();
+  await tabTo(panel(page).getByRole('radio', { name: words['text_'], exact: true }));
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
-  await expect(size).toBeChecked();
   await expect(root).toHaveCSS('font-size', '22px');
-  for (const name of ['contrast', 'motion', 'links', 'focus']) {
-    await page.keyboard.press('Tab');
-    await expect(panel.getByRole('switch', { name: id[`a11y.${name}`]! })).toBeFocused();
+  // "Tampilan 3D sebagai teks" comes last: the page starts anew with it.
+  const { text, view, ...others } = CHOICES;
+  for (const name of Object.keys(others)) {
+    await tabTo(option(name));
     await page.keyboard.press('Space');
   }
-  await expect(root).toHaveAttribute('data-contrast', 'more');
-  await expect(panel).toHaveCSS('background-color', /^rgb\((255, 255, 255|0, 0, 0)\)$/);
-  await expect(panel.getByRole('link', { name: id['a11y.more']! })).toHaveAttribute('href', /\/aksesibilitas\/\?/);
-  await panel.getByRole('switch', { name: id['a11y.announce']! }).click();
-  await expectNoViolations(page, '.a11y-menu');
-  await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
-
-  await page.reload();
-  await expect(root).toHaveAttribute('data-text', 'larger');
-  const [prefs] = await page.context().cookies();
-  expect(prefs?.value).toBe('text=larger&contrast=more&motion=less&links=underline&focus=strong&announce=off');
+  const all = Object.fromEntries(Object.entries({ text, ...others }).map(([name, values]) => [name, values.at(-1)!]));
+  expect(await marks()).toEqual(all);
+  await expect(panel(page)).toHaveCSS('background-color', /^rgb\((255, 255, 255|0, 0, 0)\)$/);
+  await expect(panel(page).getByRole('link', { name: words.more })).toHaveAttribute('href', /\/aksesibilitas\/\?/);
   await expect(page.locator('.announcer')).toHaveCount(0);
-  await button.click();
-  await panel.getByRole('button', { name: id['a11y.reset']! }).click();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+  await expect(button(page)).toBeFocused();
+  const [prefs] = await page.context().cookies();
+  expect(prefs?.value).toBe(new URLSearchParams(all).toString());
+
+  // With the app's script held back only the head script can have marked the page.
+  await page.route('**/app/index-*.js', (r) => r.abort());
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  expect(await marks()).toEqual(all);
+  await page.unroute('**/app/index-*.js');
+  await page.reload();
+
+  await button(page).click();
+  await panel(page).getByRole('button', { name: words.reset }).click();
   await expect(root).toHaveCSS('font-size', '16px');
+  expect(await marks()).toEqual({});
   await expect(page.locator('.announcer')).toHaveCount(1);
   // The panel goes with the 3D view, so the focus moves to what came instead.
-  await panel.getByRole('switch', { name: id['a11y.view']! }).focus();
+  await option('view').focus();
+  expect(view).toEqual(['text']);
   await page.keyboard.press('Space');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(page.locator('canvas')).toHaveCount(0);
 });
+
+test('"Bacakan" reads the station in words, then says what is announced; Escape stops it before it closes the panel', async ({ page }) => {
+  await fakeVoice(page);
+  await prefer(page, 'view=text');
+  const before = snapshotAt('07:03:00');
+  await serveStates(page, [before, withOutages(before, [facilityOutage('ESC-P2', 'critical', 1)])]);
+  await gotoViewer(page);
+  await expect(page.locator('#station-summary')).toContainText('WIB');
+  const root = page.locator('html');
+  await listen(page);
+  await expect(root, 'after the last word it goes on listening').toHaveAttribute('data-speech', 'waiting');
+  const read = await spoken(page);
+  expect(read.slice(0, 3)).toEqual(['Stasiun Bundaran HI dalam teks', expect.stringMatching(/^Pukul 07\.0\d WIB\.$/), 'Hari kerja.']);
+  expect(read).toEqual(expect.arrayContaining(['Kereta sekarang', 'Fasilitas yang tidak beroperasi', 'Peringatan aktif']));
+  expect(read.filter((piece) => [id['text.show3d'], id['floor.street'], id['floor.platform']].includes(piece)), 'no button').toEqual([]);
+  await advanceState(page);
+  await expect.poll(async () => (await spoken(page)).slice(read.length)).toEqual([t('say.fault', { alert: t('alert.facility_out_of_service', { facility: 'Eskalator 2, peron' }) })]);
+
+  await button(page).click();
+  await page.keyboard.press('Escape');
+  await expect(root).not.toHaveAttribute('data-speech');
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+  await expect(button(page)).toBeFocused();
+
+  // Without announcements it ends with the last word.
+  await button(page).click();
+  await panel(page).getByRole('switch', { name: words.announce }).click();
+  await page.keyboard.press('Escape');
+  const until = (await spoken(page)).length;
+  await listen(page);
+  await expect(root).not.toHaveAttribute('data-speech');
+  expect((await spoken(page)).slice(until)).toContain('Peringatan aktif');
+});
+
+test('the panel has room under its button at every width, also when the header takes a second row', async ({ page }) => {
+  await fakeVoice(page);
+  await prefer(page, 'view=text');
+  await serveFixture(page, [snapshotAt('07:06:00')]);
+  await gotoViewer(page);
+  // The longest mode there is; this recording has a shorter one.
+  await page.locator('.header-tools .mode-chip').evaluate((el, label) => {
+    el.setAttribute('data-mode', 'peak');
+    el.querySelector('.mode-label')!.textContent = label;
+  }, id['mode.peak']!);
+  const box = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON() as DOMRect);
+  for (const look of ['', 'read=easy', 'read=easy&text=larger']) {
+    await page.evaluate((prefs) => {
+      const chosen = new URLSearchParams(prefs);
+      for (const name of ['read', 'text']) (window as unknown as { sharePref(name: string, value: string): void }).sharePref(name, chosen.get(name) ?? '');
+    }, look);
+    for (const width of [320, 390, 599, 600, 640, 760, 900, 1280]) {
+      await page.setViewportSize({ width, height: 640 });
+      await button(page).click();
+      const at = `${width} px, ${look}`;
+      const [header, menu, bar] = [await box('.header'), await box('.a11y-menu'), await box('.disclaimer-bar')];
+      expect(menu.left, at).toBeGreaterThanOrEqual(0);
+      expect(menu.right, at).toBeLessThanOrEqual(width);
+      expect(menu.width, at).toBeGreaterThan(300);
+      expect(menu.bottom, at).toBeLessThanOrEqual(bar.top);
+      expect(menu.top, `${at}: under the header`).toBeGreaterThanOrEqual(header.bottom - 12);
+      if (width < 600) {
+        const [own, toggle] = [await box('.a11y-button'), await box('.header-toggle')];
+        expect([own.top, own.height, own.width], `${at}: beside the menu button, for a finger`).toEqual([toggle.top, 44, 44]);
+        expect(own.right, at).toBeLessThanOrEqual(toggle.left);
+        expect(toggle.right, at).toBeLessThanOrEqual(width);
+      }
+      await page.keyboard.press('Escape');
+    }
+  }
+});
+
+for (const prefs of ['theme=light', 'theme=dark', 'theme=light&contrast=more', 'theme=dark&contrast=more', 'read=easy&text=larger']) {
+  test(`axe finds nothing in the text view with the panel open: ${prefs}`, async ({ page }) => {
+    await fakeVoice(page);
+    await prefer(page, `view=text&${prefs}`);
+    await serveFixture(page, [snapshotAt('07:06:00')]);
+    await gotoViewer(page);
+    await button(page).click();
+    await expect(panel(page)).toBeVisible();
+    await expectNoViolations(page);
+  });
+}
 
 test('text only: the station in words, without a file of the 3D view and without WebGL, until it is asked for', async ({ page }) => {
   // A station whose files never arrive: what counts is whether they are asked for.
@@ -159,6 +283,7 @@ test('text only: the station in words, without a file of the 3D view and without
   });
   const drawn = () => page.evaluate(() => (window as unknown as { contexts: string[] }).contexts.filter((c) => c.startsWith('webgl')).length);
 
+  await fakeVoice(page);
   await prefer(page, 'view=text');
   await serveFixture(page, [snapshotAt('07:06:00')]);
   // "Lihat di 3D" of the dashboard: the text names the floor of the object, until one is chosen.
@@ -176,10 +301,9 @@ test('text only: the station in words, without a file of the 3D view and without
   expect(await drawn()).toBe(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.header-toggle').click();
-  await page.getByRole('button', { name: id['a11y.title']!, exact: true }).click();
-  const inPanel = page.getByRole('dialog', { name: id['a11y.title']! }).getByRole('button');
-  await expect(inPanel, 'to close it, and to take all back').toHaveCount(2);
+  await button(page).click();
+  const inPanel = panel(page).getByRole('button');
+  await expect(inPanel, 'to close it, to have the page read, and to take all back').toHaveCount(3);
   const small = (all: Element[]) =>
     all.filter((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 44).map((el) => el.ariaLabel ?? el.textContent);
   expect(await page.locator('.text-view .btn-small').or(inPanel).evaluateAll(small), 'touch targets').toEqual([]);
@@ -201,7 +325,8 @@ test('text only: the station in words, without a file of the 3D view and without
   expect(files).toHaveLength(asked);
 });
 
-test('announcements: silent during the tour, then the outage, then the next train', async ({ page }) => {
+test('announcements, also those of "Bacakan": silent during the tour, then the outage, then the next train', async ({ page }) => {
+  await fakeVoice(page);
   await installDrawSwitch(page, false);
   const start = await serveFixture(page, recordingBetween('07:04:50', '07:08:00'), true);
   // Under 10, from where on only faults are told.
@@ -213,6 +338,10 @@ test('announcements: silent during the tour, then the outage, then the next trai
     new MutationObserver(() => voice.textContent && said.push(voice.textContent)).observe(voice, { childList: true, subtree: true });
   });
   const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said);
+  await listen(page);
+  await expect(page.locator('html')).toHaveAttribute('data-speech', 'waiting');
+  const read = await spoken(page);
+  expect(read[0], 'the words beside the picture').toBe('Stasiun Bundaran HI dalam teks');
   await page.getByRole('button', { name: id['help.title']! }).click();
   await page.getByRole('button', { name: id['tour.open']! }).click();
   await expect(page.locator('.tour')).toBeVisible();
@@ -220,10 +349,13 @@ test('announcements: silent during the tour, then the outage, then the next trai
   await expect(page.locator('.toast')).toHaveCount(1, { timeout: 30_000 });
   await page.waitForTimeout(1500);
   expect(await said(), 'nothing while the tour is open').toEqual([]);
-  await page.keyboard.press('Escape');
+  expect(await spoken(page)).toEqual(read);
+  // Escape would stop "Bacakan" first.
+  await page.getByRole('button', { name: id['tour.skip']! }).click();
   await expect(page.locator('.tour')).toHaveCount(0);
   const outage = t('say.fault', { alert: t('alert.facility_out_of_service', { facility: 'Eskalator 2, peron' }) });
   await expect.poll(async () => (await said()).slice(0, 2), { timeout: 40_000 }).toEqual([outage, t('say.arrived', { id: 'TS-13', track: 2 })]);
+  expect((await spoken(page)).slice(read.length, read.length + 2)).toEqual(await said().then((all) => all.slice(0, 2)));
   await expect(page.locator('.toast-stack [role]'), 'one voice').toHaveCount(0);
 });
 
@@ -330,43 +462,44 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport, hasTouch: phone, isMobile: phone });
 
-    test('larger text: nothing lies over anything else and nothing is cut, whatever is open', async ({ page }, testInfo) => {
-      test.setTimeout(180_000);
+    test('larger text and "Mudah dibaca": nothing lies over anything else and nothing is cut, whatever is open', async ({ page }, testInfo) => {
+      test.setTimeout(240_000);
       await installDrawSwitch(page, false);
       await serveFixture(page, [snapshotAt('07:06:00')]);
       await gotoViewer(page, { world: 1 });
       await waitScene(page);
       const dock = page.locator(phone ? '.sheet-handle' : '.panel-tab');
-      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
       const states: [string, () => Promise<void>][] = [
         ['start', async () => {}],
-        [
-          'panel',
-          async () => {
-            if (phone) await page.locator('.header-toggle').click();
-            await button(id['a11y.title']!).click();
-          },
-        ],
-        ['views', () => button(id['camera.views']!).click()],
-        ['help', () => button(id['help.title']!).click()],
+        ['panel', () => button(page).click()],
+        ...(phone ? [['menu', () => page.locator('.header-toggle').click()] as [string, () => Promise<void>]] : []),
+        ['views', () => press(id['camera.views']!)],
+        ['help', () => press(id['help.title']!)],
         [
           'tour',
           async () => {
-            await button(id['help.title']!).click();
-            await button(id['tour.open']!).click();
+            await press(id['help.title']!);
+            await press(id['tour.open']!);
           },
         ],
         ['dock', () => dock.click()],
       ];
       // What a small window has no room for at the normal size either is not the larger text's doing.
       const before = new Map<string, string[]>();
-      for (const size of ['', 'large', 'larger']) {
-        await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
+      for (const [text, read] of [['', ''], ['large', ''], ['larger', ''], ['', 'easy'], ['larger', 'easy']]) {
+        await page.evaluate(
+          (chosen) => {
+            for (const [name, value] of chosen) (window as unknown as { sharePref(name: string, value: string): void }).sharePref(name!, value!);
+          },
+          [['text', text], ['read', read]],
+        );
+        const look = [text, read].filter(Boolean).join('-');
         await expect(page.locator('.toast')).toHaveCount(1);
         for (const [what, open] of states) {
           await open();
-          await page.screenshot({ path: testInfo.outputPath(`${size || 'normal'}-${what}.png`) });
-          if (size) await expect.soft.poll(async () => (await crowded(page)).filter((c) => !before.get(what)!.includes(c)), { message: `${size}, ${what}` }).toEqual([]);
+          await page.screenshot({ path: testInfo.outputPath(`${look || 'normal'}-${what}.png`) });
+          if (look) await expect.soft.poll(async () => (await crowded(page)).filter((c) => !before.get(what)!.includes(c)), { message: `${look}, ${what}` }).toEqual([]);
           else before.set(what, await crowded(page));
           await expect.soft(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
           if (what === 'start') await expect.soft(page.getByRole('link', { name: CREDIT })).toBeInViewport({ ratio: 1 });

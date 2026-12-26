@@ -12,9 +12,10 @@
   let kept = '';
   const shared = () => new URLSearchParams(/(?:^|; )mrt3d_prefs=([^;]*)/.exec(document.cookie)?.[1] ?? kept);
   // Accessibility choices (decision 635): one attribute of <html> each, a11y.css and the app follow them. A choice only adds to
-  // what the system asks for, so that stays on whatever the cookie says.
+  // what the system asks for, so that stays on whatever the cookie says. The table is that of src/a11y/a11y.js (a11y.test.tsx).
   const choices = {
     text: ['large', 'larger'],
+    read: ['easy'],
     contrast: ['more'],
     motion: ['less'],
     links: ['underline'],
