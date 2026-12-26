@@ -127,8 +127,18 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
       return () => cancelAnimationFrame(frame);
     }
     if (!ready) return;
-    const id = setTimeout(done, STREETS_MS);
-    return () => clearTimeout(id);
+    let id: ReturnType<typeof setTimeout>;
+    // A tab in the background draws nothing, so the streets cannot come there: it waits anew when it is back.
+    const wait = () => {
+      clearTimeout(id);
+      if (!document.hidden) id = setTimeout(done, STREETS_MS);
+    };
+    wait();
+    document.addEventListener('visibilitychange', wait);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener('visibilitychange', wait);
+    };
   }, [lacking, worldShown, ready]);
   /** `?focus=` until it is used: once, or never when the user flies somewhere first. */
   const focus = useRef(config.focus);
@@ -232,6 +242,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
           >
             <CameraRig
               start={FIRST_POSE}
+              floor={FIRST_FLOOR}
               started={!loading}
               request={shot}
               overlay={crossfade}

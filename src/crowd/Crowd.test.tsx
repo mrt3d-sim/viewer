@@ -53,9 +53,11 @@ it('people who come after the first picture come in softly, and then stand there
   expect(await at(1000), 'the shaders are not ready').toEqual([false, 0, false]);
   await act(async () => programs.ready());
   expect(await at(1300)).toEqual([true, 0.5, false]);
+  const free = vi.spyOn(MeshStandardMaterial.prototype, 'dispose');
   await at(1700);
   expect(await at(1700)).toEqual([true, 1, true]);
   expect(own.transparent).toBe(false);
+  expect(free, 'every copy is given back').toHaveBeenCalledTimes(CROWD_IDS.length * CROWD_LODS.length);
 });
 
 it('nobody comes in softly under the loading screen, or with less motion', async () => {

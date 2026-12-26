@@ -110,14 +110,17 @@ test(`loading screen is gone (NFR-03 smoke, ${CI ? 'log only (CI), must finish w
 });
 
 test('the drawing shows with the first paint, goes on when the app takes over, and its dot runs while the scene loads', async ({ page }) => {
-  // The drawing at each picture: the element, its place on its own clock, and the elements it had before.
+  // So narrow that the bar of the app is higher than the empty one of index.html.
+  await page.setViewportSize({ width: 320, height: 640 });
+  // The drawing at each picture: whose it is, when it began to move and how high it stands.
   await page.addInitScript(() => {
-    const seen: { app: boolean; at: number }[] = [];
+    const seen: { app: boolean; at: number; top: number }[] = [];
     Object.assign(window, { __drawing: seen });
     const look = () => {
       const mark = document.querySelector('.splash-mark');
-      const at = mark?.getAnimations({ subtree: true })[0]?.currentTime;
-      if (typeof at === 'number') seen.push({ app: document.querySelector('.splash [role="status"]') !== null, at: performance.now() - at });
+      // Without a start time it waits for its first picture.
+      const at = mark?.getAnimations({ subtree: true })[0]?.startTime;
+      if (typeof at === 'number') seen.push({ app: document.querySelector('.splash [role="status"]') !== null, at, top: mark!.getBoundingClientRect().top });
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -128,11 +131,12 @@ test('the drawing shows with the first paint, goes on when the app takes over, a
   await gotoViewer(page, { world: 1 });
   await page.locator('.splash-progress-text [role="status"]').waitFor();
   await page.waitForTimeout(200);
-  const seen = await page.evaluate(() => (window as unknown as { __drawing: { app: boolean; at: number }[] }).__drawing);
+  const seen = await page.evaluate(() => (window as unknown as { __drawing: { app: boolean; at: number; top: number }[] }).__drawing);
   const [before, after] = [seen.filter((s) => !s.app), seen.filter((s) => s.app)];
   expect(before.length, 'drawn before React').toBeGreaterThan(0);
   expect(after.length).toBeGreaterThan(0);
   expect(Math.abs(after.at(-1)!.at - before[0]!.at), 'the app goes on where index.html stands (ms)').toBeLessThan(40);
+  expect(after.at(-1)!.top, 'and at the same place').toBe(before[0]!.top);
 
   await page.waitForTimeout(DRAWN_MS);
   const mark = page.locator('.splash-mark');
@@ -192,6 +196,30 @@ test.describe('station files', () => {
     const streets = asked.findIndex((url) => /\/World-[^/]*\.js$/.test(url));
     expect(streets).toBeGreaterThan(-1);
     expect(streets).toBeLessThan(asked.findIndex((url) => HASHED.test(url)));
+  });
+
+  test('nobody sees the street of the station file: the first picture has the finished streets, also when they come after the station', async ({ page }) => {
+    await page.route(/\/World-[^/]*\.js$/, async (r) => {
+      await new Promise((late) => setTimeout(late, 2500));
+      await r.continue();
+    });
+    await page.addInitScript(() => {
+      const plain: boolean[] = [];
+      Object.assign(window, { __plain: plain });
+      const look = () => {
+        // From the picture in which the loading screen begins to go.
+        if (window.__viewer && !document.querySelector('.splash:not([data-leaving])')) plain.push(window.__viewer.plainStreet());
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await gotoViewer(page);
+    await waitOpen(page);
+    await page.waitForTimeout(1000);
+    const plain = await page.evaluate(() => (window as unknown as { __plain: boolean[] }).__plain);
+    expect(plain.length).toBeGreaterThan(20);
+    expect(plain.filter(Boolean)).toEqual([]);
+    expect(await page.evaluate(() => window.__viewer!.streetShown())).toBe(true);
   });
 
   test('a failed download says so on the loading screen, and "Coba lagi" opens the scene', async ({ page }, testInfo) => {
