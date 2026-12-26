@@ -8,6 +8,7 @@ export type PresetId =
   | 'concourse'
   | 'platform'
   | 'paid'
+  | 'security'
   | 'ent-a'
   | 'ent-b'
   | 'ent-c'
@@ -50,6 +51,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
   // The GATE-1 line from outside, past the security check: the gates, the ticket office beside them, and the hall behind.
   paid: { eye: [-41.2, 10.1, -8], target: [-36.2, 9.5, -4.2] },
+  // The security check before that line, from the gates: here one sees who comes through the detector, and the bag that comes out of the machine.
+  security: { eye: [-38.3, 10, -5.3], target: [-42.4, 9.1, -4.4] },
   // The entrances: each target lies near the foot of the way up. In all but B the eye is so near that the top of it shows under the ceiling, with daylight but in C.
   'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22] },
   // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
@@ -105,6 +108,8 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   incident: { eye: [-17.4, 1.8, 2.3], target: [-15.1, 1.49, 0.73] },
   // More of the gates beside the office.
   paid: { eye: [-41.4, 10.1, -8], target: [-36, 9.4, -4.9] },
+  // Farther off, over the gates: the detector stands between the toolbar and the floor switch, the guard under that one, and the bag beside her who waits for it.
+  security: { eye: [-35.1, 10.4, -5.4], target: [-42.4, 9.2, -4.7] },
   // The escalator, and its sign when it is out of service, away from the edge.
   'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22.6] },
   'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 22.4] },

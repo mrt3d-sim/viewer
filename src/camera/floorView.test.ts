@@ -17,6 +17,7 @@ describe('floorAt', () => {
     ['floor-platform', 'platform'],
     ['concourse', 'concourse'],
     ['paid', 'concourse'],
+    ['security', 'concourse'],
     ['ent-b', 'concourse'],
     ['ent-c', 'concourse'],
     ['ent-f', 'concourse'],
