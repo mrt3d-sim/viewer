@@ -158,6 +158,7 @@ export function SecurityChecks({ cabinet }: { cabinet: Object3D }) {
   const meshes = useMemo(() => securityChecks(cabinet), [cabinet]);
   const [scan, luggage] = useMemo(() => [canvasTexture(drawScan), bag()] as const, []);
   const bags = useRef<(Group | null)[]>([]);
+  const pictures = useRef<(Mesh | null)[]>([]);
   // A page that opens while the simulation is paused has a bag on the belt too.
   const seconds = useRef(COME_S);
   useEffect(
@@ -180,12 +181,14 @@ export function SecurityChecks({ cabinet }: { cabinet: Object3D }) {
   useFrame((_, delta) => {
     const snapshot = store.getState().station?.snapshot;
     if (snapshot && !snapshot.clock.paused) seconds.current += delta;
+    const open = !(snapshot && isClosed(snapshot));
+    for (const picture of pictures.current) if (picture) picture.visible = open;
     // With less motion one bag waits for its owner.
     const { along, there } = bagAt(reduced.current ? ROUND_S - COME_S : seconds.current);
     for (const group of bags.current) {
       if (!group) continue;
       group.position.x = along;
-      group.visible = there > 0 && !(snapshot && isClosed(snapshot));
+      group.visible = open && there > 0;
       for (const mesh of group.children) ((mesh as Mesh).material as MeshStandardMaterial).opacity = there;
     }
   });
@@ -204,7 +207,7 @@ export function SecurityChecks({ cabinet }: { cabinet: Object3D }) {
             </group>
           </group>
           <group position={screen.position} rotation-y={screen.yaw}>
-            <mesh position={[0, 1.625, 0.022]}>
+            <mesh ref={(mesh) => void (pictures.current[i] = mesh)} name="scan" position={[0, 1.625, 0.022]}>
               <planeGeometry args={[0.45, 0.28]} />
               <meshBasicMaterial map={scan} transparent />
             </mesh>

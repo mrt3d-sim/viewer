@@ -167,7 +167,12 @@ describe('the bag', () => {
     expect(await after(9, { clock })).toEqual(waits);
   });
 
-  it('is not there while the station is closed', async () => {
+  it('is not there while the station is closed, and the screens are dark', async () => {
+    const pictures = (): boolean[] => root!.state.scene.getObjectsByProperty('name', 'scan').map(({ visible }) => visible);
+    await after(5);
+    expect(pictures()).toEqual([true, true]);
+    root!.unmount();
     expect((await after(5, { platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting: 0 }] })).map(([, shown]) => shown)).toEqual([false, false]);
+    expect(pictures()).toEqual([false, false]);
   });
 });
