@@ -2,7 +2,7 @@ import { Box3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2,
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { markerPosition, markerScale } from '../alerts/outages';
-import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
+import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, footprint, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, SIDE_EXIT, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -198,6 +198,32 @@ describe('benches preset', () => {
     });
     expect(widths.length).toBeGreaterThanOrEqual(2);
     expect(Math.max(...widths)).toBeGreaterThan(0.25);
+  });
+});
+
+describe('side exit preset', () => {
+  const gates = [...SIDE_EXIT.cabinets, SIDE_EXIT.wide].flatMap(({ position: [x, , z], yaw }, i) => {
+    const place = footprint(x, z, i < 3 ? [1.6, 0.3] : [2, 1.5], yaw);
+    return place.x.flatMap((cx) => place.z.flatMap((cz) => [0, 1].map((high) => new Vector3(cx, CONCOURSE_Y + high, cz))));
+  });
+  /** SIGN-exit-5 in ../assets/params/signage.yaml. */
+  const sign = [-5.15, -2.35].flatMap((x) => [10.45, 11.05].map((y) => new Vector3(x, y, -6.9)));
+
+  it.each(WINDOWS)('has all its gates and the sign over them in the picture and no column before them, in %s', (_, width, height, panel) => {
+    const phone = height > width;
+    const view = presetPose('side-exit', phone);
+    const camera = cameraBeside(panel, view, width, height);
+    const right = panel ? 1 - (2 * panel) / width : 0.95;
+    for (const at of [...gates, ...sign]) {
+      const between = Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100));
+      expect(between.some((p) => HALL_COLUMNS.some((r) => inRect(r, p.x, p.z)))).toBe(false);
+      const { x, y } = at.clone().project(camera);
+      expect(x).toBeGreaterThan(phone ? PHONE_FREE.left : -0.8);
+      expect(x).toBeLessThan(phone && y > PHONE_FREE.switchBottom ? PHONE_FREE.right : right);
+      // Over the strip and under the bar.
+      expect(y).toBeGreaterThan(phone ? PHONE_FREE.bottom : -0.64);
+      expect(y).toBeLessThan(0.86);
+    }
   });
 });
 

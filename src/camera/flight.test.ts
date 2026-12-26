@@ -35,6 +35,8 @@ const IDS = Object.keys(PRESETS) as PresetId[];
 const pairs: [string, CameraPose, CameraPose][] = [
   ['fly-in', FLY_IN_START, overview],
   ...IDS.flatMap((a) => IDS.filter((b) => b !== a).map((b) => [`${a} to ${b}`, PRESETS[a], PRESETS[b]] as [string, CameraPose, CameraPose])),
+  // One way in is enough: it does not depend on where the flight comes from.
+  ...IDS.filter((id) => id !== 'overview').map((id) => [`overview to ${id} on an upright phone`, presetPose('overview', true), presetPose(id, true)] as [string, CameraPose, CameraPose]),
 ];
 
 describe('presets', () => {
@@ -56,6 +58,7 @@ describe('presets', () => {
       scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
       incident: { eye: [-17.3, 1.7, 1.7], target: [-14.46, 1.63, -0.16] },
       benches: { eye: [-53.9, 1.7, -3.7], target: [-50.75, 0.8, -0.8] },
+      'side-exit': { eye: [1.75, 9.7, -2.4], target: [-1.32, 9.11, -5.21] },
       lift: { eye: [3.8, 2, 4], target: [4.7, 1.16, 1.28] },
       'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
       'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },

@@ -17,6 +17,7 @@ export const ENTRANCE_VIEWS = ['A', 'B', 'C', 'D', 'E', 'F'].map((l) => ({ id: `
 export const INSIDE_VIEWS: { id: PresetId; label: MessageKey }[] = [
   { id: 'lift', label: 'camera.lift' },
   { id: 'benches', label: 'camera.benches' },
+  { id: 'side-exit', label: 'camera.side_exit' },
   { id: 'scissors', label: 'camera.scissors' },
 ];
 export const STREET_VIEWS: { id: PresetId; label: MessageKey }[] = [

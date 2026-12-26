@@ -665,6 +665,7 @@ describe('Hud', () => {
       'A', 'B', 'C', 'D', 'E', 'F',
       id['camera.lift'],
       id['camera.benches'],
+      id['camera.side_exit'],
       id['camera.scissors'],
       id['camera.train'],
       id['camera.street_a'],
