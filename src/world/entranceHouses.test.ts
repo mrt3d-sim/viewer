@@ -164,6 +164,9 @@ describe('the houses of the entrances', () => {
         ...[-24.2, -22.4, -20.6].flatMap((z) => [0.1, 2].map((up): Place => [wellA.x[0] - 1, FLOOR + up, z])),
       ];
       expect(things.filter((to) => between(from, to).some(([x]) => x < max.x))).toEqual([]);
+      // On an upright phone the floor switch lies in the upper right corner.
+      const wayIn = [-24.4, -23.4, -22.4, -21.4, -20.4].flatMap((z) => [0.1, 0.9, 1.7, 2.5].map((up) => new Vector3(wellA.x[0] - 1, GROUND_Y + FLOOR + up, z).project(camera)));
+      expect(isPortrait(width, height) ? wayIn.filter(({ x, y }) => ((1 + x) * width) / 2 > width - 124 && ((1 - y) * height) / 2 < 242) : []).toEqual([]);
     });
   });
 
