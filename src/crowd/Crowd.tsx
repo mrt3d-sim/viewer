@@ -56,6 +56,8 @@ function concourseGroup(variants: number): CrowdGroup {
   atChecks.forEach(({ yaw, figure }, i) => {
     look.yaw[CONCOURSE_CROWD + i] = yaw;
     look.variant[CONCOURSE_CROWD + i] = figure === 'guard' ? variants : CROWD_IDS.indexOf(figure);
+    // As tall as they were made: `inDark` goes by the height.
+    look.scale[CONCOURSE_CROWD + i] = 1;
   });
   return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: Float32Array.from([...concourseSlots(), ...atChecks.flatMap(({ position: [x, , z] }) => [x, z])]), look };
 }
@@ -78,7 +80,7 @@ function entranceGroup(variants: number): CrowdGroup {
 
 /**
  * The guard is the office man in plain dark clothes. On his picture only the skin has much more red than blue. Where pieces of it meet, along the jaw and down the front of the
- * shirt, their colours mix, so the height decides too: over the collar only what is white gets dark, and from there to the cuffs everything.
+ * shirt, their colours mix, so the height decides too: his head stays as it is, between jaw and collar only what is nearly white gets dark, and from there to the cuffs everything.
  */
 function inDark(material: Material): Material {
   const own = Object.assign(material.clone(), { transparent: true, roughness: 0.9, roughnessMap: null, metalness: 0, metalnessMap: null });
@@ -87,7 +89,7 @@ function inDark(material: Material): Material {
       '#include <map_fragment>',
       `#include <map_fragment>
       float high = ((vec4(-vViewPosition, 1.0) - viewMatrix[3]) * viewMatrix).y - ${CONCOURSE_Y.toFixed(1)};
-      float skin = high > 1.48 ? 0.05 : high > 1.38 || high < 0.88 ? 0.45 : 2.0;
+      float skin = high > 1.48 ? -1.0 : high > 1.46 ? 0.25 : high > 1.38 || high < 0.88 ? 0.45 : 2.0;
       diffuseColor.rgb = mix(min(diffuseColor.rgb, 0.02 + 0.035 * diffuseColor.rgb), diffuseColor.rgb, smoothstep(skin, skin + 0.2, diffuseColor.r - diffuseColor.b));`,
     );
   };

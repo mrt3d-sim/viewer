@@ -76,14 +76,16 @@ it('at each security check stand a guard in clothes of his own and three others,
   store.receive(makeSnapshot(1));
   await mountCrowd(true, store);
   const matrix = new Matrix4();
-  const atChecks = (): { at: Vector3; dark: boolean }[] =>
+  const atChecks = (): { at: Vector3; tall: number; dark: boolean }[] =>
     (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
-      .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), { at: new Vector3().setFromMatrixPosition(matrix), dark: mesh.material !== own })))
+      .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), { at: new Vector3().setFromMatrixPosition(matrix), tall: matrix.getMaxScaleOnAxis(), dark: mesh.material !== own })))
       .filter(({ at }) => SECURITY_RECTS.some((r) => inRect(r, at.x, at.z)));
   await at(1000);
   expect(atChecks()).toHaveLength(8);
   const guards = SECURITY_CHECKS.map(({ people }) => people.find((p) => p.figure === 'guard')!.position);
   expect(atChecks().filter(({ dark }) => dark).map(({ at }) => at.toArray().map((v) => +v.toFixed(3)))).toEqual(guards.map((p) => p.map((v) => +v.toFixed(3))));
+  // His clothes end at heights measured on the figure as it was made.
+  for (const { tall } of atChecks().filter(({ dark }) => dark)) expect(tall).toBeCloseTo(1, 6);
   store.receive(makeSnapshot(2, { platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting: 0 }] }));
   await at(1000);
   expect(atChecks()).toEqual([]);
