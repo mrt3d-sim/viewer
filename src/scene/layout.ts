@@ -226,6 +226,14 @@ export const FACILITY_BOXES = Object.fromEntries(
   (Object.keys(FACILITY_LAYOUT) as FacilityId[]).map((id) => [id, hitBox(id)]),
 ) as Record<FacilityId, HitBox>;
 
+/** From the middle of the hit box of an escalator or a stair to its lower end; it rises (cos θ, 0, −sin θ). */
+export function flightFoot(id: FacilityId): Vec3 | undefined {
+  const { kind, length, rotationDeg } = FACILITY_LAYOUT[id];
+  if (kind !== 'escalator' && kind !== 'stair') return undefined;
+  const a = (rotationDeg * Math.PI) / 180;
+  return [(-Math.cos(a) * length) / 2, -facilityRise(id) / 2, (Math.sin(a) * length) / 2];
+}
+
 /** Platform halves for platform picking: platform.length, z 0…±edge, thin slab at the floor. */
 export const PLATFORM_HALVES: Record<Track, HitBox> = {
   1: { size: [PLATFORM_LENGTH, 0.05, PLATFORM_EDGE], centre: [0, 0.025, -PLATFORM_EDGE / 2] },

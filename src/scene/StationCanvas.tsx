@@ -138,7 +138,7 @@ function Station({ files, start, look, onFail, onReady, covered, ...loading }: S
 
   return assets ? (
     <group ref={group} visible={warm}>
-      <StationModel assets={warm ? assets : { ...assets, whole: false }} covered={covered} />
+      <StationModel assets={assets} covered={covered} />
     </group>
   ) : null;
 }

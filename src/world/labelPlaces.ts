@@ -42,7 +42,7 @@ const pillar = (r: number): Prism => prism(Array.from({ length: 12 }, (_, i) => 
 
 const BUILDINGS: readonly Prism[] = [...LANDMARK_PARTS.map((p) => prism(p.outline, p.from, p.top, p.id)), ...street.blocks.map(([top, ...ring]) => prism(corners(ring), 0, top!))];
 const WALLS: readonly Prism[] = [...BUILDINGS, ...STATION_BOXES.map(rough)];
-/** Over these no name lies but their own, however far off they are: it would read as theirs. */
+/** Over these no name lies but their own, also when they stand behind its building: it would read as theirs. */
 const APART: readonly Pick<Prism, 'id' | 'box'>[] = [
   ...HOUSE_HULLS.map((box) => ({ box })),
   // The stop on the east side is turned round.
@@ -170,19 +170,21 @@ const BARS = {
   ],
 } as const;
 /** Narrower than this it is a phone, as in app.css. */
-export const NARROW_PX = 600;
+const NARROW_PX = 600;
 /** Of a low picture the bars take this share at most: it has names too. */
 const MOST = 0.42;
 /** An eye at least this far over the ground of the streets is out of doors. */
 const OUTSIDE_M = 1;
 /** Of a wall seen from its end so little shows that a name on it would stand beside the building: the sine of that angle. */
 const EDGE_ON = 0.2;
+/** So many times as far off as the building of a name they are too small in the picture for that. */
+const FAR_BEHIND = 3;
 /** Metres: names farther off do not show. */
 const FAR_M = 520;
 /** CSS pixels: how high a name is and how much a second line adds, how far over its place it stands, how much of its building shows under that, and the least room between two. */
 export const LABEL_PX = { height: 24, line: 16, lift: 6, under: 12, gap: 6 } as const;
-/** The lines of a name in a picture this wide: on a phone what is said about a building goes under its name. */
-export const labelLines = (name: string, width: number): string[] => (width < NARROW_PX ? name.split(' · ') : [name]);
+/** What is said about a building goes under its name. */
+export const labelLines = (name: string): string[] => name.split(' · ');
 export const labelHeight = (lines: readonly string[]): number => LABEL_PX.height + (lines.length - 1) * LABEL_PX.line;
 /** CSS pixels from one look at what lies behind a name to the next. */
 const LOOK_PX = 24;
@@ -207,7 +209,7 @@ const GROUND = new Matrix4().makeTranslation(0, GROUND_Y, 0);
 
 /**
  * Where each name stands for this camera: on the middle of what is to be seen of its building, at its roof or, when that is over the
- * picture, as high as the picture goes; from there to the side until nothing nearer lies behind it, and no house of an entrance or roof of a side stop at all.
+ * picture, as high as the picture goes; from there to the side until nothing nearer lies behind it, and no house of an entrance or roof of a side stop unless far off.
  * In CSS pixels: the size of the picture, `sizes` (width and height of each name), and how much of it an open panel covers on the right. `last`: the places of the look before.
  */
 export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera, width: number, height: number, sizes: readonly (readonly [width: number, height: number])[], panel = 0, last: readonly Place[] = []): Place[] {
@@ -231,12 +233,12 @@ export function placeLabels(labels: readonly Label[], camera: PerspectiveCamera,
   const [axes, lens] = [camera.matrixWorld.elements, camera.projectionMatrix.elements];
   const under = (2 * LABEL_PX.under) / height;
   const gap = (2 * LABEL_PX.gap) / width;
-  /** Whether the plate of a name lies over nothing nearer than its building, and over none of what stands apart at all. */
+  /** Whether the plate of a name lies over nothing nearer than its building, and over none of what stands apart, but far behind it. */
   const free = (id: string, [px, high]: readonly [number, number], { at, x, y, w }: Stand): boolean => {
     const half = px / width;
     const plate: Piece = { left: x - half - gap, right: x + half + gap, low: y - under, high: y + (2 * (LABEL_PX.lift + high)) / height };
     const over = (p: { id?: string | undefined; seen: Seen }): boolean => p.id !== id && !beside(p.seen, plate);
-    if (apart.some(over)) return false;
+    if (apart.some((p) => p.seen.some(([, , far]) => far < FAR_BEHIND * w) && over(p))) return false;
     const near = walls.filter(over);
     const steps = Math.ceil(px / LOOK_PX);
     const [right, up] = [(half * w) / lens[0]!, (2 * w) / height / lens[5]!];
