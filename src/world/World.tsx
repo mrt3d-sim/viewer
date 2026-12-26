@@ -264,7 +264,8 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
     if (visible) {
       s.drawn = true;
       const now = performance.now();
-      const { snapshot } = store.getState().station ?? {};
+      // On the way from a recording to real time nothing is known for a moment: the road stays as it was.
+      const snapshot = store.getState().station?.snapshot ?? s.before;
       if (people) {
         s.peopleSince ||= now;
         people.setOpacity(reduced.current ? 1 : Math.min(1, (now - s.peopleSince) / COME_MS));
