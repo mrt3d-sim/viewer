@@ -91,7 +91,7 @@ export function CameraToolbar({
   command(c: CameraCommand): void;
   pose(): CameraPose | null;
   onPreset(p: PresetId): void;
-  onCinema?: (() => Promise<boolean>) | undefined;
+  onCinema?: ((linked: boolean) => Promise<boolean>) | undefined;
   onTour(): void;
 }) {
   const { t } = useI18n();
@@ -132,17 +132,17 @@ export function CameraToolbar({
     onPreset(p);
   };
 
-  /** By menu, key or link. */
-  const play = () => {
+  /** By menu or key; the page that opens with it (`fromLink`) has no way there. */
+  const play = (fromLink = false) => {
     if (!onCinema) return;
     if (views) viewsButton.current?.focus();
     setViews(false);
     if (reduced) setNote('camera.cinema.reduced');
-    else void onCinema().then((came) => (came ? undefined : setNote('camera.cinema.missing')));
+    else void onCinema(fromLink).then((came) => (came ? undefined : setNote('camera.cinema.missing')));
   };
   const linked = useRef(config.cinema);
   const playLinked = useEffectEvent(() => {
-    if (linked.current) play();
+    if (linked.current) play(true);
     linked.current = false;
   });
   const playable = onCinema !== undefined;
@@ -242,7 +242,7 @@ export function CameraToolbar({
               menu={{ open: views, controls: viewsId }}
               onClick={() => setViews((o) => !o)}
             />
-            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} train={train} world={world} reduced={reduced} onPick={pick} onCinema={play} /> : null}
+            {views ? <ViewsMenu id={viewsId} current={current} incident={incident} train={train} world={world} reduced={reduced} onPick={pick} onCinema={() => play()} /> : null}
           </div>
         </div>
         <div className="cam-group">

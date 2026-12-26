@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { PerspectiveCamera, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CameraHandle, Loan } from '../camera/CameraRig';
-import { PRESETS } from '../camera/presets';
+import { fovFor } from '../camera/fov';
+import { PRESETS, type CameraPose } from '../camera/presets';
 import { I18nProvider } from '../i18n/I18nProvider';
 import id from '../i18n/id.json';
 import { setOutdoors } from '../scene/cutaway';
@@ -52,15 +53,26 @@ afterEach(() => {
   delete document.documentElement.dataset['motion'];
 });
 
-function play({ ready = true, linked = false, home = ENTRANCE, outside = true } = {}) {
+interface Options {
+  ready?: boolean;
+  linked?: boolean;
+  /** The view it goes back to, and whether that has the streets in the picture. */
+  home?: CameraPose;
+  outside?: boolean;
+  /** Where the camera is; else at home. */
+  start?: CameraPose;
+  outdoors?: boolean;
+}
+
+function play({ ready = true, linked = false, home = ENTRANCE, outside = true, start = home, outdoors = outside }: Options = {}) {
   const lens = new PerspectiveCamera(50, SIZE.width / SIZE.height);
-  lens.position.set(...home.eye);
-  lens.lookAt(...home.target);
+  lens.position.set(...start.eye);
+  lens.lookAt(...start.target);
   lens.setViewOffset(SIZE.width, SIZE.height, 160, 0, SIZE.width, SIZE.height);
   lens.updateMatrixWorld();
-  setOutdoors(outside);
+  setOutdoors(outdoors);
   let frame: Parameters<CameraHandle['lend']>[0] | null = null;
-  const loan = { home, outside, streets: vi.fn<Loan['streets']>(), end: vi.fn<Loan['end']>(() => void (frame = null)) };
+  const loan = { home, outside, offset: vi.fn<Loan['offset']>(() => ({ x: 160, y: 0 })), streets: vi.fn<Loan['streets']>(), end: vi.fn<Loan['end']>(() => void (frame = null)) };
   const lend: CameraHandle['lend'] = (fn) => {
     frame = fn;
     return loan;
@@ -74,9 +86,9 @@ function play({ ready = true, linked = false, home = ENTRANCE, outside = true } 
   );
   const view = render(ui(ready));
   /** Draws the picture `seconds` after the page opened. */
-  const at = (seconds: number): void => {
+  const at = (seconds: number, size = SIZE): void => {
     vi.mocked(performance.now).mockReturnValue(1000 + seconds * 1000);
-    act(() => frame?.(lens, SIZE));
+    act(() => frame?.(lens, size));
   };
   const seen = () => ({ eye: lens.position.toArray(), lens: lens.projectionMatrix.toArray(), turn: lens.matrixWorld.toArray() });
   /** Somebody ended it early: a short fade, and the page is there at once. */
@@ -135,7 +147,7 @@ describe('Cinema', () => {
   });
 
   it('from a room: melts into the streets after 0.8 s, and back as long before the end; the picture that melts away keeps its pose', () => {
-    const { lens, loan, at, onEnd } = play({ home: PRESETS.platform, outside: false });
+    const { lens, loan, at, onBack, onEnd } = play({ home: PRESETS.platform, outside: false });
     const home = new Vector3(...PRESETS.platform.eye);
     const melts: [number, boolean, number][] = [];
     let t = 0;
@@ -150,11 +162,45 @@ describe('Cinema', () => {
       [expect.closeTo(t - 0.8, 0), false, 0],
     ]);
     expect(lens.position.distanceTo(home)).toBeLessThan(0.2);
+    expect(onBack, 'no names over streets that go again').not.toHaveBeenCalled();
+  });
+
+  it('from the middle of a flight: begins where the camera is, and comes back to the view that it was flying to', () => {
+    const start: CameraPose = { eye: [-230, 40, 10], target: [-180, 20, -5] };
+    const { lens, loan, at, onEnd } = play({ home: PRESETS.platform, outside: false, start, outdoors: true });
+    at(0);
+    expect(lens.position.toArray()).toEqual(start.eye.map((v) => expect.closeTo(v, 5)));
+    for (let t = 0; onEnd.mock.calls.length === 0 && t < 60; t += 0.05) at(t);
+    expect(loan.streets.mock.calls).toEqual([[false]]);
+    expect(lens.position.distanceTo(new Vector3(...PRESETS.platform.eye))).toBeLessThan(0.2);
+  });
+
+  it('a phone turned in the middle: the shot of its new shape, and at the end the lens and the panel of the window as it is then', () => {
+    const { lens, loan, at, onEnd } = play({ linked: true });
+    at(0);
+    at(10);
+    const upright = { width: 800, height: 1280, left: 0, top: 0 };
+    for (const [side, px] of Object.entries({ offsetTop: 140, offsetWidth: 800, offsetHeight: 1000 })) Object.defineProperty(document.querySelector('.cinema-picture')!, side, { value: px });
+    loan.offset.mockReturnValue({ x: 0, y: 120 });
+    at(14, upright);
+    expect(lens.position.toArray()).toEqual(cinemaPose(14, true).eye);
+    for (let t = 14; onEnd.mock.calls.length === 0 && t < 60; t += 0.05) at(t, upright);
+    expect(lens.fov).toBeCloseTo(fovFor(800, 1280), 1);
+    expect([lens.view!.offsetX, lens.view!.offsetY]).toEqual([expect.closeTo(0, 0), expect.closeTo(120, 0)]);
+  });
+
+  it.each([false, true])('a tab that was out of sight until it was over (linked %s): the last picture fades, and the page is there to take the focus back', (linked) => {
+    const { at, left } = play({ linked });
+    at(0);
+    at(3);
+    at(200);
+    left();
   });
 
   it('by its link it begins with the shot, over the streets, and with its bars', () => {
     const { lens, loan, at } = play({ linked: true });
     at(0);
+    expect(screen.getByRole('dialog'), 'the page is gone at once').toHaveAttribute('data-part', 'link');
     expect(loan.streets.mock.calls).toEqual([[true]]);
     at(14);
     const { eye, target } = cinemaPose(14, false);

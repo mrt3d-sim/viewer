@@ -47,6 +47,8 @@ export interface Loan {
   /** The view that it goes back to, and whether it has the streets in the picture. */
   home: CameraPose;
   outside: boolean;
+  /** Pixels that its picture is shifted there, beside the panel or above the sheet: those may change meanwhile. */
+  offset(): { x: number; y: number };
   /** The next picture is the last of what is drawn now: it melts into the streets, or back into what was drawn before them. */
   streets(on: boolean): void;
   /** Gives it back, with view, floor and lens as they were. The last picture melts away in this time. */
@@ -67,9 +69,15 @@ const lift = (world: boolean, eye: Vector3): number =>
 function fadeOutFrame(source: HTMLCanvasElement, overlay: HTMLCanvasElement, duration: number): void {
   const context = overlay.getContext('2d');
   if (!context) return;
+  // What is left of a picture that is still melting away: the new one goes over it, so that the screen does not jump.
+  let left = Number(getComputedStyle(overlay).opacity);
   for (const a of overlay.getAnimations()) a.cancel();
-  overlay.width = source.width;
-  overlay.height = source.height;
+  if (left === 0 || overlay.width !== source.width || overlay.height !== source.height) {
+    left = 0;
+    overlay.width = source.width;
+    overlay.height = source.height;
+  }
+  context.globalAlpha = 1 - left;
   context.drawImage(source, 0, 0);
   const fade = overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration });
   fade.onfinish = () => {
@@ -204,6 +212,7 @@ export function CameraRig({
         return {
           home,
           outside: there.outdoors && home.eye[1] > STREET_Y,
+          offset: () => shiftGoal.current,
           streets: (on) => {
             pending.current = {
               ms: MELT_MS,
@@ -223,6 +232,7 @@ export function CameraRig({
               then() {
                 borrower.current = null;
                 hand.enabled = true;
+                shift.current = shiftGoal.current;
                 setLens();
                 showFloor(there.floor);
                 d.cut(home, fromAbove);
@@ -294,6 +304,8 @@ export function CameraRig({
   // however that was reached, and "Tampilkan 3D" opens it again.
   const [first] = useState(request);
   const leave = useEffectEvent(() => {
+    // No picture comes any more: a borrower that goes with it gives the floor back here.
+    pending.current?.then();
     if (!started) setFloor(request === first ? floorToOpen() : (request.floor ?? floorAt(request.pose, request.id)));
     if (getFloor() !== floorToOpen()) storeFloor(getFloor());
   });
