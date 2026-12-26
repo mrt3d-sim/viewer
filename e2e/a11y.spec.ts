@@ -233,6 +233,8 @@ test('keyboard: everything on the page is reached, in view and with its ring who
   await installDrawSwitch(page, false);
   await serveFixture(page, [snapshotAt('07:06:00')]);
   await openViewer(page);
+  // It takes the focus with it when it goes, as the camera leaves the street.
+  await expect(page.getByRole('link', { name: CREDIT })).toHaveCount(0);
   const visited: string[] = [];
   const faults: string[] = [];
   for (let i = 0; i < 80; i++) {
