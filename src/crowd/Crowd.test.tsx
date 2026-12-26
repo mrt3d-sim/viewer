@@ -93,9 +93,10 @@ it('at each security check stand a guard in clothes of his own and three others,
 
 it('the guard gets his dark clothes in the shader, where three has the places for them', async () => {
   await mountCrowd(true);
-  const guard = (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).map((mesh) => mesh.material as MeshStandardMaterial).find((material) => material !== own)!;
+  const guard = (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).find((mesh) => mesh.material !== own)!;
+  expect(guard.renderOrder, 'before the glass').toBeLessThan(0);
   const shader = { fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
-  guard.onBeforeCompile(shader, {} as WebGLRenderer);
+  (guard.material as MeshStandardMaterial).onBeforeCompile(shader, {} as WebGLRenderer);
   const order = ['varying vec3 vViewPosition;', '#include <map_fragment>', 'float high = ', 'diffuseColor.rgb = mix(', '#include <lights_physical_fragment>'].map((line) => shader.fragmentShader.indexOf(line));
   expect(order, 'a place three has renamed').toEqual([...order].sort((a, b) => a - b));
   expect(order).not.toContain(-1);

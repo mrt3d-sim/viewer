@@ -212,6 +212,8 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
             raycast={noRaycast}
             frustumCulled={false}
             castShadow
+            // For three the guard is see-through (`inDark`): he is drawn before all glass, as those who are not.
+            renderOrder={variant < CROWD_IDS.length ? 0 : -1}
           />
         )),
       )}
