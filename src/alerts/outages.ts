@@ -83,6 +83,15 @@ const LANDING_IN_M = 1.5;
 /** Lifts: so far from the middle of the car, before its door. */
 const LIFT_DOOR_M = 1.75;
 
+/** The steady ring reaches 1.01 m from the middle (OutageMarkers); a wall stands closer than that to the middle of an escalator. */
+const RING_M = 1.05;
+
+/** Smaller than usual only where a flight is narrower than the ring, so that the wall beside it does not cut the ring. */
+export function markerScale(id: StationFacilityId): number {
+  const { kind, width } = FACILITY_LAYOUT[id];
+  return kind === 'escalator' || kind === 'stair' ? Math.min(1, width / 2 / RING_M) : 1;
+}
+
 /** At the foot, or on the concourse at the head of what comes up from the platform; of a gate line over the gates on one side of its office. */
 export function markerPosition(id: StationFacilityId, onConcourse = false): Vec3 {
   const f = FACILITY_LAYOUT[id];

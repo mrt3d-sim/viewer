@@ -31,9 +31,10 @@ function relRect(el: Element | null, origin: DOMRect): Rect | null {
 
 /** Anchors under the header, the disclaimer bar or off screen get no dot/leader (popup stays put). */
 function insideSafe(a: { x: number; y: number }, vp: { width: number; height: number }, top: number, chip: Rect | null): boolean {
-  if (a.x < 0 || a.x > vp.width || a.y < top || a.y > vp.height) return false;
-  return !chip || a.x < chip.left || a.x > chip.right || a.y < chip.top || a.y > chip.bottom;
+  return a.x >= 0 && a.x <= vp.width && a.y >= top && a.y <= vp.height && !(chip && under(a, chip));
 }
+
+const under = (a: Point, r: Rect): boolean => a.x >= r.left && a.x <= r.right && a.y >= r.top && a.y <= r.bottom;
 
 const lastAnchor = new Map<string, { x: number; y: number }>();
 /** Where each popup was last frame, so it stays put unless a clearly better place opens. */
@@ -147,6 +148,7 @@ export function PopupTracker() {
     const { origin, canvas, hudTop, chip, labels, floors, prefer, panel, bar, tour, credit } = l;
     const topInset = hudTop?.bottom ?? 0;
     const viewport = { width: origin.width, height: origin.height };
+    const avoid = [chip, labels, floors, panel, bar, tour, credit].filter((r) => r !== null);
 
     // Read every size first, then write: no forced layout between writes.
     const entries: Entry[] = [];
@@ -159,19 +161,16 @@ export function PopupTracker() {
 
     const anchors = entries.map(({ key }): { live: Point | null; placedAt: Point } => {
       const obj = pickRegistry.get(key);
-      let live: Point | null = null;
-      if (obj) {
-        const p = projectPickPoint(obj, camera, canvas);
-        if (p) {
-          const a = { x: p.x + canvas.left - origin.left, y: p.y + canvas.top - origin.top };
-          if (insideSafe(a, viewport, topInset, chip)) live = a;
-        }
-      }
+      const inLayer = (p: Point): Point => ({ x: p.x + canvas.left - origin.left, y: p.y + canvas.top - origin.top });
+      const safe = (q: Point): boolean => insideSafe(inLayer(q), viewport, topInset, chip);
+      const open = (q: Point): boolean => safe(q) && ![...avoid, ...prefer].some((r) => under(inLayer(q), r));
+      const p = obj && (projectPickPoint(obj, camera, canvas, open) ?? projectPickPoint(obj, camera, canvas, safe));
+      const live = p ? inLayer(p) : null;
       return { live, placedAt: live ?? lastAnchor.get(key) ?? { x: viewport.width / 2, y: viewport.height / 2 } };
     });
     const rects = placePopups(
       entries.map(({ key, size }, i) => ({ anchor: anchors[i]!.placedAt, size, previous: lastRect.get(key) })),
-      { viewport, topInset, avoid: [chip, labels, floors, panel, bar, tour, credit].filter((r) => r !== null), prefer },
+      { viewport, topInset, avoid, prefer },
     );
     entries.forEach(({ key, el, box, dot, lines }, i) => {
       const r = rects[i]!;

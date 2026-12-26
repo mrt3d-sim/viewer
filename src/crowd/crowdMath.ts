@@ -7,6 +7,7 @@ import {
   PASSAGES,
   PLATFORM_OBSTACLES,
   PLATFORM_Y,
+  STAIR_FRONTS,
   WHEELCHAIR_RECTS,
   WHEELCHAIRS,
   type Rect,
@@ -86,8 +87,8 @@ export function eyeBlocks(eye: readonly number[], target: readonly number[], x: 
   const len = Math.hypot(target[0]! - eye[0]!, target[2]! - eye[2]!);
   if (len === 0) return false;
   const ahead = (dx * (target[0]! - eye[0]!) + dz * (target[2]! - eye[2]!)) / len;
-  if (away < EYE_NEAR_M && ahead > away * IN_VIEW) return true;
   const side = Math.abs(dx * (target[2]! - eye[2]!) - dz * (target[0]! - eye[0]!)) / len;
+  if (away < EYE_NEAR_M && ahead > Math.hypot(ahead, side - FIGURE_RADIUS) * IN_VIEW) return true;
   return ahead > 0 && ahead < EYE_AHEAD_M && side < EYE_STRIP_HALF_M;
 }
 
@@ -101,7 +102,7 @@ const clearOfPlatformEyes = clearOfEyes(false);
 const clearOfConcourseEyes = clearOfEyes(true);
 
 const wheelchairsOn = (floorY: number): Rect[] => WHEELCHAIR_RECTS.filter((_, i) => WHEELCHAIRS[i]!.position[1] === floorY);
-const PLATFORM_BLOCKED = [...PLATFORM_OBSTACLES, ...wheelchairsOn(PLATFORM_Y)];
+const PLATFORM_BLOCKED = [...PLATFORM_OBSTACLES, ...STAIR_FRONTS, ...wheelchairsOn(PLATFORM_Y)];
 
 /**
  * CROWD_MAX (x, z) pairs on the track's platform half, clear of PLATFORM_OBSTACLES and the wheelchairs there; stratified

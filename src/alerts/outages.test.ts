@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../contracts/types';
 import { applyMessage, type StationState } from '../state/reducer';
 import { makeSnapshot } from '../state/testMessages';
+import { FACILITY_LAYOUT } from '../scene/layout';
 import { readFixture } from '../trains/fixture';
-import { markerFrame, markerPosition, outageKey, outOfService, parseOutageKey, PULSE_MS } from './outages';
+import { markerFrame, markerPosition, markerScale, outageKey, outOfService, parseOutageKey, PULSE_MS } from './outages';
 
 function stateAt(simTime: string): Snapshot {
   let state: StationState | null = null;
@@ -89,6 +90,16 @@ describe('markerFrame', () => {
     expect(f.pulsing).toBe(false);
     expect(f.glow).toBe(1.5);
     expect(f).toEqual(markerFrame(10_000, 'critical', false));
+  });
+});
+
+describe('markerScale', () => {
+  it('keeps the steady ring inside the walls beside an escalator or a stair', () => {
+    // OutageMarkers draws the ring 1.8 m wide, its line up to nine tenths of that, and holds it at 1.25.
+    const ring = 0.9 * 0.9 * markerFrame(10_000, 'critical', false).ringScale;
+    for (const id of ['ESC-P1', 'ESC-P2', 'STR-P1', 'STR-P2', 'STR-P3'] as const)
+      expect(ring * markerScale(id), id).toBeLessThan(FACILITY_LAYOUT[id].width / 2);
+    expect([markerScale('STR-P3'), markerScale('LFT-1'), markerScale('GATE-1'), markerScale('PSD-1')]).toEqual([1, 1, 1, 1]);
   });
 });
 

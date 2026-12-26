@@ -1,8 +1,9 @@
-import { Line3, Vector3 } from 'three';
+import { Line3, MathUtils, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '../contracts/types';
 import { CROWD_IDS } from '../assets/manifest';
-import { approach, presetPose, START_VIEW } from '../camera/presets';
+import { fovFor } from '../camera/fov';
+import { approach, presetPose, PRESETS, START_VIEW, type PresetId } from '../camera/presets';
 import {
   AMBIENT_FOOTPRINT,
   CONCOURSE_OBSTACLES,
@@ -11,6 +12,7 @@ import {
   FACILITY_BOXES,
   PLATFORM_OBSTACLES,
   PLATFORM_Y,
+  STAIR_GROUPS,
   WHEELCHAIRS,
   WHEELCHAIR_RECTS,
   containsRect,
@@ -90,6 +92,22 @@ describe('crowd slots stand clear (review focus 3)', () => {
         const z = a[i * 2 + 1]!;
         expect(hit(PLATFORM_OBSTACLES, x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
         expect(hit(wheelchairsOn(PLATFORM_Y), x, z), `slot ${i} at ${x}, ${z}`).toBe(-1);
+        expect(hit(STAIR_GROUPS.map((r, group): Rect => ({ x: group < 2 ? [r.x[0] - 4.5, r.x[0]] : [r.x[1], r.x[1] + 4.5], z: r.z })), x, z), `slot ${i} at ${x}, ${z} before a stair`).toBe(-1);
+      }
+    }
+  });
+
+  it('platform: nobody near a camera reaches into its picture, not even with a shoulder', () => {
+    const slots = ([1, 2] as const).map((track) => crowdSlots(track)).flatMap((a) => Array.from({ length: CROWD_MAX }, (_, i) => a.slice(i * 2, i * 2 + 2)));
+    for (const id of Object.keys(PRESETS) as PresetId[]) for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      const { eye, target } = presetPose(id, height > width);
+      if (eye[1] >= CONCOURSE_Y) continue;
+      const half = Math.atan(Math.tan(MathUtils.degToRad(fovFor(width, height) / 2)) * (width / height)), ahead = Math.atan2(target[2] - eye[2], target[0] - eye[0]);
+      for (const [x, z] of slots) {
+        const away = Math.hypot(x! - eye[0], z! - eye[2]);
+        if (away > 3) continue;
+        const turn = Math.atan2(z! - eye[2], x! - eye[0]) - ahead, beside = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+        expect(beside - Math.asin(Math.min(1, 0.3 / away)), `${id} ${width}: ${x!.toFixed(1)}, ${z!.toFixed(1)}, ${away.toFixed(1)} m away`).toBeGreaterThan(half);
       }
     }
   });

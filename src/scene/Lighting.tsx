@@ -144,7 +144,7 @@ export function Lighting() {
   }, [gl, get]);
 
   // The shadow map is kept until the light or something that throws a shadow has changed. Asked when the renderer has worked out
-  // every place, in each picture that draws the map: the mirrors take theirs without the trains.
+  // every place, in each picture that draws the map.
   useEffect(() => {
     const { scene } = get();
     const changed = shadowWatch();

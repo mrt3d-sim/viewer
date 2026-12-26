@@ -8,11 +8,11 @@ import { BusGates } from './BusGates';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
 import { Ground } from './Ground';
-import { Mirrors } from './Mirrors';
 import {
   CONCOURSE_Y,
   FACILITY_BOXES,
   FACILITY_LAYOUT,
+  flightFoot,
   PLATFORM_Y,
   PLATFORM_HALVES,
   type Track,
@@ -36,7 +36,7 @@ const TRACKS: readonly Track[] = [1, 2];
 
 function FacilityVolume({ id }: { id: StationFacilityId }) {
   return (
-    <HitVolume centre={FACILITY_BOXES[id].centre}>
+    <HitVolume centre={FACILITY_BOXES[id].centre} foot={flightFoot(id)}>
       <PickGeometry id={id} />
     </HitVolume>
   );
@@ -161,7 +161,6 @@ export function StationModel({ assets }: { assets: StationAssets }) {
       <Blocker>
         <Shell shell={assets.shell} lit={assets.lit} />
       </Blocker>
-      {assets.shell ? <Mirrors shell={assets.shell} whole={assets.whole} /> : null}
       {assets.signage ? <Signage signage={assets.signage} /> : null}
       <OnFloor floors={PLATFORM}>
         <Psd panel={props['psd-panel']} />

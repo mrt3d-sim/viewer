@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PARTITIONS, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, STREET_Y, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, STREET_Y, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { easeInOutCubic, flightPath, FLY_IN_MS, PRESET_MS, roomOf, shaftOf, streetAt } from './flight';
 import { approach, FLY_IN_START, presetPose, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
@@ -54,9 +54,9 @@ describe('presets', () => {
       'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 21.9] },
       'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
       scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
-      incident: { eye: [-20.3, 1.75, -2.3], target: [-16.34, 1.85, -1.74] },
+      incident: { eye: [-17.3, 1.7, 1.7], target: [-14.46, 1.63, -0.16] },
       benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
-      lift: { eye: [3.5, 2, 4], target: [4.5, 1.16, 1.28] },
+      lift: { eye: [3.8, 2, 4], target: [4.7, 1.16, 1.28] },
       'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
       'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },
       roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
@@ -204,8 +204,8 @@ describe('flightPath', () => {
     expect(sample(from, to).filter(({ eye }) => roomOf(new Vector3(...eye)) && inCeiling(eye))).toEqual([]);
   });
 
-  it.each(pairs)('%s passes through no column, stair, lift, partition, end wall or office', (_, from, to) => {
-    const solid = (y: number) => (y < CONCOURSE_Y ? [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, ...PARTITIONS, ...PLATFORM_ENDS] : [...HALL_COLUMNS, ...HALL_ROOMS]);
+  it.each(pairs)('%s passes through no column, stair, lift, end wall or office', (_, from, to) => {
+    const solid = (y: number) => (y < CONCOURSE_Y ? [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS] : [...HALL_COLUMNS, ...HALL_ROOMS]);
     const through = sample(from, to).filter(({ eye: [x, y, z] }) => roomOf({ x, y, z }) && solid(y).some((r) => inRect(r, x, z, -0.15)));
     expect(through.map(({ eye }) => eye.map((v) => +v.toFixed(1)).join(' '))).toEqual([]);
   });

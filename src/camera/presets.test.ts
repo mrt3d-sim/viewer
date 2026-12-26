@@ -1,8 +1,8 @@
 import { Box3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
-import { markerPosition } from '../alerts/outages';
-import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, WHEELCHAIRS, type Vec3 } from '../scene/layout';
+import { markerPosition, markerScale } from '../alerts/outages';
+import { CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, STAIR_GROUPS, WHEELCHAIRS, type Rect, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -113,16 +113,42 @@ describe('concourse preset', () => {
   });
 });
 
+/** On an upright phone of 390 x 844, whose picture has its middle between the bar and the sheet: the toolbar ends at `left`, the floor switch
+ *  begins at `right` and ends at `switchBottom`, the sheet begins at `bottom`. */
+const PHONE_FREE = { left: -0.7, right: 0.36, switchBottom: 0.14, bottom: -0.59 };
+
 describe('incident preset', () => {
-  it.each([false, true])('has no column before the outage marker of ESC-P2, 1.4 m wide (portrait %s)', (portrait) => {
-    const from = new Vector3(...presetPose('incident', portrait).eye);
+  /** The walls along the stairs and escalators; the ends under their heads stand behind what one looks at. */
+  const walls = STAIR_GROUPS.flatMap(({ x, z: [west, east] }): Rect[] => [{ x, z: [west, west + 0.125] }, { x, z: [east - 0.125, east] }]);
+  const clear = (from: Vec3, to: Vector3): boolean => {
+    const between = Array.from({ length: 100 }, (_, i) => new Vector3(...from).lerp(to, i / 100));
+    return !between.some(({ x, z }) => [...PLATFORM_COLUMNS, ...walls].some((r) => inRect(r, x, z)));
+  };
+
+  it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('has the whole outage marker of ESC-P2 and the foot of the escalator in the picture, in %s', (_, width, height) => {
+    const phone = height > width;
+    const view = presetPose('incident', phone);
+    const camera = cameraAt(view, width, height);
     const marker = new Vector3(...markerPosition('ESC-P2'));
-    const across = marker.clone().sub(from).setY(0).normalize().cross(new Vector3(0, 1, 0));
-    for (const side of [-0.7, 0, 0.7]) {
+    const across = marker.clone().sub(new Vector3(...view.eye)).setY(0).normalize().cross(new Vector3(0, 1, 0));
+    for (const side of [-0.7, 0, 0.7].map((m) => m * markerScale('ESC-P2'))) {
       const edge = marker.clone().addScaledVector(across, side);
-      const between = Array.from({ length: 100 }, (_, i) => from.clone().lerp(edge, i / 100));
-      expect(between.some(({ x, z }) => PLATFORM_COLUMNS.some((r) => inRect(r, x, z))), `${side} m from its middle`).toBe(false);
+      expect(clear(view.eye, edge), `${side} m from its middle`).toBe(true);
+      const { x } = edge.project(camera);
+      expect(x).toBeGreaterThan(phone ? PHONE_FREE.left : -0.8);
+      expect(x).toBeLessThan(phone ? PHONE_FREE.right : 0.8);
     }
+    const { x, z } = facilityRect('ESC-P2');
+    const foot = new Vector3(x[0], 0.5, z[0] + 0.3).project(camera);
+    expect(Math.abs(foot.x)).toBeLessThan(1);
+    expect(foot.y).toBeGreaterThan(phone ? PHONE_FREE.bottom : -0.6);
+  });
+
+  it('shows the platform beside it too, in a wide window', () => {
+    const { incident } = PRESETS;
+    const camera = cameraAt(incident, 1440, 900);
+    const doors = Array.from({ length: 50 }, (_, i) => new Vector3(-17 + i * 0.2, 1.2, PSD_Z[1]));
+    expect(doors.some((at) => clear(incident.eye, at) && Math.abs(at.project(camera).x) < 0.95)).toBe(true);
   });
 });
 
@@ -139,6 +165,10 @@ describe('lift preset', () => {
       expect(Math.abs(across), `z ${at.z}`).toBeLessThan(0.8);
       // The floor switch of a phone covers the right third: with its middle left of the centre, the whole door is free.
       if (at.z === 0 && height > width) expect(across, 'the door').toBeLessThan(0);
+    }
+    if (height > width) for (const { position: [px, , pz] } of WHEELCHAIRS.slice(0, 2)) {
+      expect(new Vector3(px, 0, pz).project(camera).y, 'the wheels').toBeGreaterThan(PHONE_FREE.bottom);
+      expect(new Vector3(px, 1.33, pz).project(camera).y, 'the head').toBeLessThan(PHONE_FREE.switchBottom);
     }
   });
 });

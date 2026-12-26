@@ -26,7 +26,6 @@ const HIDDEN: Record<OpenView, ReadonlySet<string>> = {
   concourse: new Set([
     ...ROOF,
     'SHELL-wells',
-    'SHELL-mirrors',
     'SHELL-psd-rail-1',
     'SHELL-psd-rail-2',
     'SHELL-rails',
@@ -117,15 +116,9 @@ export function cutawayActive(): boolean {
   return shellView !== 'solid' && shellView !== 'street';
 }
 
-let underStreet = false;
-/** For the mirrors, which look at the platform once: draws it under the street too. */
-export function drawUnderStreet(on: boolean): void {
-  underStreet = on;
-}
-
 /** Something on these floors is drawn. A cut hides the other floors; the street hides the platform, because its openings show the concourse only. */
 export function drawnOn(floors: readonly Level[]): boolean {
-  if (shellView === 'street' && !underStreet) return floors.some((f) => f !== 'platform');
+  if (shellView === 'street') return floors.some((f) => f !== 'platform');
   return cutOf(shellView) === undefined || floors.some((f) => f === shellView);
 }
 

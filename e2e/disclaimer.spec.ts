@@ -93,7 +93,7 @@ for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS, MOBILE_VIEWPORT, SMAL
         await stopDrawing(page);
         await goPreset(page, 'platform');
         if (viewport.width >= 1200) {
-          await clickTrain(page, 'TS-14', 1);
+          await clickTrain(page, 'TS-14');
           await expect(page.locator(SELECTED)).toHaveCount(1);
           await clickPeronEscalator(page);
         } else {
