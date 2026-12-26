@@ -106,7 +106,8 @@ export function Cinema({ ready, linked, lend, onBack, onEnd }: {
     // The angle is that of the picture; the canvas shows more above and below it, and its middle goes to the middle of the picture.
     lens.fov = angleOf(fov, height / tall);
     const middle = { x: width / 2 + left - box.offsetLeft - wide / 2, y: height / 2 + top - box.offsetTop - tall / 2 };
-    lens.setViewOffset(width, height, middle.x + (r.offset.x - middle.x) * own, middle.y + (r.offset.y - middle.y) * own, width, height);
+    const page = seconds < r.trip.seconds / 2 ? r.offset : loan.current.offset();
+    lens.setViewOffset(width, height, middle.x + (page.x - middle.x) * own, middle.y + (page.y - middle.y) * own, width, height);
     lens.updateMatrixWorld();
   });
 
