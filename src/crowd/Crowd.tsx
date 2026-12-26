@@ -235,21 +235,20 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
  * They come after the first picture, so they come in softly, unless the loading screen still lies over it (`covered`).
  */
 export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[]>; covered: boolean }) {
-  const guard = useMemo(
-    // See-through like those who come in, so that his shaders are ready with theirs.
-    () => figures['crowd-office'].map(meshPart).map((part) => ({ ...part, material: inDark(part.material) })),
-    [figures],
-  );
-  useEffect(() => () => guard.forEach(({ material }) => material.dispose()), [guard]);
-  const own = useMemo(() => [...CROWD_IDS.map((id) => figures[id].map(meshPart)), guard], [figures, guard]);
+  const own = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
   /** See-through copies of the materials for as long as they come in: as own ones they would cost every later frame. */
   const [faint, setFaint] = useState(() =>
-    covered || lessMotion()
-      ? null
-      : own.map((lods) => lods.map((part) => ({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0, onBeforeCompile: part.material.onBeforeCompile }) }))),
+    covered || lessMotion() ? null : own.map((lods) => lods.map((part) => ({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0 }) }))),
   );
   const parts = faint ?? own;
-  const people = useMemo(() => parts.slice(0, CROWD_IDS.length), [parts]);
+  const office = figures['crowd-office'];
+  /**
+   * three throws his shaders away with the last of his materials, and builds them again while the visitor looks on. So he is always see-through and comes in without copies,
+   * and his materials are made anew only when his own figure is.
+   */
+  const guard = useMemo(() => office.map(meshPart).map((part) => ({ ...part, material: inDark(part.material) })), [office]);
+  useEffect(() => () => guard.forEach(({ material }) => material.dispose()), [guard]);
+  const inHall = useMemo(() => [...parts, guard], [parts, guard]);
   const root = useRef<Group>(null);
   const since = useRef(Infinity);
   const get = useThree((s) => s.get);
@@ -270,14 +269,14 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
     if (!faint) return;
     const come = Math.min(1, Math.max(0, performance.now() - since.current) / COME_MS);
     root.current!.visible = come > 0;
-    for (const { material } of faint.flat()) material.opacity = come;
+    for (const { material } of [...faint.flat(), ...guard]) material.opacity = come;
     if (come === 1) setFaint(null);
   });
   const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
   const ink = useMemo(() => new RingGeometry(0.34, 0.38, 16), []);
   const groups = useMemo(
-    () => [...TRACKS.map((t) => platformGroup(t, CROWD_IDS.length)), concourseGroup(CROWD_IDS.length), entranceGroup(CROWD_IDS.length)],
-    [],
+    () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length), entranceGroup(parts.length)],
+    [parts.length],
   );
   useEffect(
     () => () => {
@@ -289,7 +288,7 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
   return (
     <group name="crowd" ref={root}>
       {groups.map((g) => (
-        <Figures key={g.name} group={g} parts={g.name === 'crowd-concourse' ? parts : people} rim={rim} ink={ink} />
+        <Figures key={g.name} group={g} parts={g.name === 'crowd-concourse' ? inHall : parts} rim={rim} ink={ink} />
       ))}
     </group>
   );

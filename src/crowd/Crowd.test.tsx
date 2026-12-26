@@ -1,12 +1,13 @@
 import { act } from '@testing-library/react';
 import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, ShaderLib, Vector3, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import { inRect, SECURITY_CHECKS, SECURITY_RECTS } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
-import { createStationStore } from '../state/store';
+import { createStationStore, type StationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { Crowd } from './Crowd';
@@ -30,16 +31,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const crowd = (covered: boolean, store: StationStore, now = figures): ReactNode => (
+  <StoreProvider store={store}>
+    <SelectionProvider store={createSelectionStore()}>
+      <Crowd figures={now} covered={covered} />
+    </SelectionProvider>
+  </StoreProvider>
+);
 async function mountCrowd(covered: boolean, store = createStationStore()): Promise<void> {
-  root = await mountScene(
-    <StoreProvider store={store}>
-      <SelectionProvider store={createSelectionStore()}>
-        <Crowd figures={figures} covered={covered} />
-      </SelectionProvider>
-    </StoreProvider>,
-    [0, 2, 10],
-    [0, 0, 0],
-  );
+  root = await mountScene(crowd(covered, store), [0, 2, 10], [0, 0, 0]);
 }
 /** Whether the people are drawn at `ms`, how strongly, and whether with materials of their own. */
 async function at(ms: number): Promise<[shown: boolean, opacity: number, own: boolean]> {
@@ -59,7 +59,25 @@ it('people who come after the first picture come in softly, and then stand there
   await at(1700);
   expect(await at(1700)).toEqual([true, 1, true]);
   expect(own.transparent).toBe(false);
-  expect(free, 'every copy is given back').toHaveBeenCalledTimes((CROWD_IDS.length + 1) * CROWD_LODS.length);
+  expect(free, 'every copy is given back').toHaveBeenCalledTimes(CROWD_IDS.length * CROWD_LODS.length);
+});
+
+it('the guard comes in with them, and none of his materials goes, not even when another figure gets its fine model: his shaders would go with the last', async () => {
+  const store = createStationStore();
+  await mountCrowd(false, store);
+  const clothes = (): MeshStandardMaterial[] =>
+    (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('renderOrder', -1) as InstancedMesh[]).map((mesh) => mesh.material as MeshStandardMaterial);
+  const gone = vi.fn();
+  for (const material of clothes()) material.addEventListener('dispose', gone);
+  await act(async () => programs.ready());
+  await at(1300);
+  expect(clothes().map(({ opacity }) => opacity)).toEqual([0.5, 0.5, 0.5]);
+  await at(1700);
+  expect(gone, 'he stands there').not.toHaveBeenCalled();
+  root!.render(crowd(false, store, { ...figures, 'crowd-elder': [...figures['crowd-elder']] }));
+  await at(1700);
+  expect(gone, 'another figure has its fine model').not.toHaveBeenCalled();
+  expect(clothes().map(({ opacity }) => opacity)).toEqual([1, 1, 1]);
 });
 
 it('nobody comes in softly under the loading screen, or with less motion', async () => {
