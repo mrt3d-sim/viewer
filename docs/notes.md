@@ -178,7 +178,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   that everything else in the station mirrors: those made the pond a white sheet from the west.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The
   licence asks for it: do not hide it, and keep it in every picture that shows them. On a phone it stands between the toolbar and the
-  floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it.
+  floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it. Only when the
+  sheet of a phone covers the whole scene does it go with the scene.
 
 ## The car-free Sunday
 
@@ -324,12 +325,21 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 
 ## Accessibility
 
-- The panel "Aksesibilitas" (`src/a11y/A11yMenu.tsx`) sets seven keys of the cookie `mrt3d_prefs`, for all apps. `public/head.js` turns each
-  into an attribute of `<html>` before first paint, for contrast and motion also when the system asks; `src/styles/a11y.css` is the copy of
-  `../platform/design/a11y.css`. In a browser without cookies a choice holds until the page is loaded again.
+- The panel "Aksesibilitas" is one file for five apps, `src/a11y/a11y.js` with `src/styles/a11y.css`: copies of `../platform/design`, made by
+  `pnpm sync:upstream`. Here are only its button and its place (`src/a11y/A11yMenu.tsx`). It sets keys of the cookie `mrt3d_prefs`, for all apps.
+  `public/head.js` turns each into an attribute of `<html>` before first paint, for contrast and motion also when the system asks; a unit test
+  compares its table with that of the panel. In a browser without cookies a choice holds until the page is loaded again.
+- "Bacakan" reads `<main>`: the station in words, also beside the 3D view, where only a screen reader finds it. A fault that begins meanwhile is read in
+  its place. While announcements are on it goes on listening and says each new one (`src/text/Announcer.tsx`). Escape stops the voice first, also while
+  it waits, and closes the panel or the tour second.
+- On a phone the button stands in the header beside the menu button. The menu has copies of the other tools, only while it is open, so the button
+  never moves in the page.
 - `src/a11y/motion.ts` is the one place that knows about less motion: the system setting or `data-motion="less"`.
-- Larger text: the block at the end of `src/styles/app.css`, all of it under `:root[data-text]`, so the normal size stays as it was. Checked from
-  320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the chart in the sheet waits until the sheet is pulled up.
+- Larger text and the wider space of "Mudah dibaca": the block at the end of `src/styles/app.css`, all of it under `:root[data-text]` or
+  `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the
+  chart in the sheet waits until the sheet is pulled up, and with both the day type and the number of those who wait. Pulled up, the whole sheet
+  scrolls, not only its list. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
+  under the words, and a popup or a menu that is higher than the window scrolls.
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest

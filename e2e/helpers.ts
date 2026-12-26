@@ -350,6 +350,24 @@ export async function serveFixture(page: Page, messages: StreamMessage[], hold =
   return () => release();
 }
 
+const HOUR_MS = 3_600_000;
+const EPOCH = Date.parse('2026-01-01T00:00:00Z');
+
+/** Serves the states an hour apart on a fake clock, so each stays until `advanceState`. */
+export async function serveStates(page: Page, states: Snapshot[]): Promise<void> {
+  await page.clock.install({ time: EPOCH });
+  const timeline = [...states, states.at(-1)!].map((state, i) => ({
+    ...state,
+    seq: i + 1,
+    emitted_at: new Date(EPOCH + i * HOUR_MS).toISOString(),
+  }));
+  await serveFixture(page, timeline);
+}
+
+export async function advanceState(page: Page): Promise<void> {
+  await page.clock.fastForward(HOUR_MS);
+}
+
 export function facilityOutage(facility: string, severity: Alert['severity'], n: number): Alert {
   return {
     id: `alr-90${n}`,

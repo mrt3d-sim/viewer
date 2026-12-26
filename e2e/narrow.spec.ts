@@ -1,9 +1,9 @@
-import type { Page } from '@playwright/test';
 import { PRESETS } from '../src/camera/presets';
 import type { Snapshot } from '../src/contracts/types';
 import { TRACK_Z } from '../src/scene/layout';
 import {
   SELECTED,
+  advanceState,
   clickPeronEscalator,
   clickScene,
   clickTrain,
@@ -21,6 +21,7 @@ import {
   popup,
   screenPoint,
   serveFixture,
+  serveStates,
   setLang,
   snapshotAt,
   stopDrawing,
@@ -37,24 +38,6 @@ const LONGEST: Snapshot = {
   ...STOPPED,
   clock: { ...STOPPED.clock, mode: 'simulated', day_type: 'weekend_holiday', multiplier: 60, paused: true },
 };
-const HOUR_MS = 3_600_000;
-const EPOCH = Date.parse('2026-01-01T00:00:00Z');
-
-/** Serves the states an hour apart on a fake clock, so each stays until `advanceState`. */
-async function serveStates(page: Page, states: Snapshot[]): Promise<void> {
-  await page.clock.install({ time: EPOCH });
-  const timeline = [...states, states.at(-1)!].map((state, i) => ({
-    ...state,
-    seq: i + 1,
-    emitted_at: new Date(EPOCH + i * HOUR_MS).toISOString(),
-  }));
-  await serveFixture(page, timeline);
-}
-
-async function advanceState(page: Page): Promise<void> {
-  await page.clock.fastForward(HOUR_MS);
-}
-
 const HUD_PARTS = '.brand, .clock, .header-tools > *, .header-toggle, .crowd-labels, .camera-toolbar, .floor-switch, .panel-tab, .disclaimer-bar';
 
 for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
@@ -117,7 +100,7 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
           await page.keyboard.press('Tab');
           reached.add(await page.evaluate(() => document.activeElement?.className ?? ''));
         }
-        for (const part of mobile ? ['brand', 'header-toggle', 'cam-tool'] : ['brand', 'lang-button', 'cam-tool']) {
+        for (const part of mobile ? ['brand', 'a11y-button', 'header-toggle', 'cam-tool'] : ['brand', 'lang-button', 'a11y-button', 'cam-tool']) {
           expect([...reached].some((name) => name.split(' ').includes(part)), `Tab reaches .${part}`).toBe(true);
         }
       });
