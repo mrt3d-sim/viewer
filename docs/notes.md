@@ -316,8 +316,9 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   `pnpm sync:upstream`. Here are only its button and its place (`src/a11y/A11yMenu.tsx`). It sets keys of the cookie `mrt3d_prefs`, for all apps.
   `public/head.js` turns each into an attribute of `<html>` before first paint, for contrast and motion also when the system asks; a unit test
   compares its table with that of the panel. In a browser without cookies a choice holds until the page is loaded again.
-- "Bacakan" reads `<main>`: the station in words, also beside the 3D view, where only a screen reader finds it. While announcements are on it goes on
-  listening and says each new one (`src/text/Announcer.tsx`). Escape stops the voice first, also while it waits, and closes the panel or the tour second.
+- "Bacakan" reads `<main>`: the station in words, also beside the 3D view, where only a screen reader finds it. A fault that begins meanwhile is read in
+  its place. While announcements are on it goes on listening and says each new one (`src/text/Announcer.tsx`). Escape stops the voice first, also while
+  it waits, and closes the panel or the tour second.
 - On a phone the button stands in the header beside the menu button. The menu has copies of the other tools, only while it is open, so the button
   never moves in the page.
 - `src/a11y/motion.ts` is the one place that knows about less motion: the system setting or `data-motion="less"`.

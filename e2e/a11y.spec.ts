@@ -35,21 +35,23 @@ const prefer = (page: Page, value: string) => page.context().addCookies([{ name:
 const button = (page: Page) => page.getByRole('button', { name: words.title, exact: true });
 const panel = (page: Page) => page.getByRole('dialog', { name: words.title });
 
-/** Before the page opens: a voice that writes down what it says, and ends each piece at once. */
-const fakeVoice = (page: Page) =>
-  page.addInitScript(() => {
+/** Before the page opens: a voice that writes down what it says, and ends each piece at once; `long` lasts until the test calls `finish`. */
+const fakeVoice = (page: Page, long = '') =>
+  page.addInitScript((lasts) => {
     const spoken: string[] = [];
     const speak = (piece: SpeechSynthesisUtterance) => {
       spoken.push(piece.text);
-      setTimeout(() => {
+      const finish = () => {
         piece.onstart?.(new Event('start') as SpeechSynthesisEvent);
         piece.onend?.(new Event('end') as SpeechSynthesisEvent);
-      });
+      };
+      if (piece.text === lasts) Object.assign(window, { finish });
+      else setTimeout(finish);
     };
     const voice = { lang: 'id-ID', name: 'Damayanti', localService: true, default: true };
     Object.defineProperty(window, 'speechSynthesis', { value: Object.assign(new EventTarget(), { getVoices: () => [voice], speak, cancel: () => {} }) });
     Object.assign(window, { spoken, SpeechSynthesisUtterance: function (this: { text: string }, text: string) { this.text = text; } });
-  });
+  }, long);
 const spoken = (page: Page) => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
 /** Starts "Bacakan": the panel closes at the first sound. */
 async function listen(page: Page): Promise<void> {
@@ -225,6 +227,7 @@ test('"Bacakan" reads the station in words, then says what is announced; Escape 
   expect(read.slice(0, 3)).toEqual(['Stasiun Bundaran HI dalam teks', expect.stringMatching(/^Pukul 07\.0\d WIB\.$/), 'Hari kerja.']);
   expect(read).toEqual(expect.arrayContaining(['Kereta sekarang', 'Fasilitas yang tidak beroperasi', 'Peringatan aktif']));
   expect(read.filter((piece) => [id['text.show3d'], id['floor.street'], id['floor.platform']].includes(piece)), 'no button').toEqual([]);
+  expect(read.join(' '), 'nor the link to the form').not.toContain(id['help.report']!);
   await advanceState(page);
   await expect.poll(async () => (await spoken(page)).slice(read.length)).toEqual([t('say.fault', { alert: t('alert.facility_out_of_service', { facility: 'Eskalator 2, peron' }) })]);
 
@@ -244,6 +247,28 @@ test('"Bacakan" reads the station in words, then says what is announced; Escape 
   await listen(page);
   await expect(root).not.toHaveAttribute('data-speech');
   expect((await spoken(page)).slice(until)).toContain('Peringatan aktif');
+});
+
+test('"Bacakan" reads a fault that begins while it reads, in its place', async ({ page }) => {
+  const [trains, facilities, alerts] = [id['text.trains']!, id['text.facilities']!, id['text.alerts']!];
+  await fakeVoice(page, trains);
+  await prefer(page, 'view=text&announce=off');
+  const before = snapshotAt('07:03:00');
+  await serveStates(page, [before, withOutages(before, [facilityOutage('ESC-P2', 'critical', 1)])]);
+  await gotoViewer(page);
+  await expect(page.locator('#station-summary')).toContainText('WIB');
+  await listen(page);
+  const heard = async () => (await spoken(page)).filter((piece) => piece === trains).length;
+  await expect.poll(heard).toBe(1);
+  await advanceState(page);
+  await expect(page.getByRole('heading', { name: alerts }).locator('+ ul')).toBeVisible();
+  // After an hour without a sound the piece counts as dropped and is said once more.
+  await expect.poll(heard).toBe(2);
+  await page.evaluate(() => (window as unknown as { finish(): void }).finish());
+  await expect(page.locator('html')).not.toHaveAttribute('data-speech');
+  const read = await spoken(page);
+  const alert = t('alert.facility_out_of_service', { facility: 'Eskalator 2, peron' });
+  expect(read.slice(read.indexOf(facilities))).toEqual([facilities, 'Eskalator 2, peron', alerts, t('text.alert', { severity: id['alert.severity.critical']!, alert, t: '07.16' })]);
 });
 
 test('the panel has room under its button at every width, also when the header takes a second row', async ({ page }) => {
