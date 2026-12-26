@@ -276,6 +276,8 @@
   "mode.note": "All data is simulated, not operational data.",
   "replay.on": "Peak-hour recording · weekday",
   "replay.quiet": "The station is quiet now",
+  "replay.loading": "The recording is loading…",
+  "replay.missing": "The recording did not load",
   "replay.to_live": "See real time",
   "replay.to_peak": "See the peak hour",
   "control.timeout": "No response from the simulator",

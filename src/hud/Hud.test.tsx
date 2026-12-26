@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { AppConfig } from '../config';
 import type { Snapshot } from '../contracts/types';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -357,6 +357,22 @@ describe('Hud', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Rekaman jam sibuk' }));
       expect(screen.getByRole('dialog')).toHaveTextContent('diputar berulang pada 1×');
       expect(screen.getByRole('dialog')).not.toHaveTextContent(/pnpm|simulator/);
+    });
+
+    it('says at any hour that the recording loads, and for a while that it did not come', () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
+      const { store } = mount({}, 'connected');
+      act(() => void store.receive(makeSnapshot(101, { sim_time: '07:30:00', clock: { ...CLOCK, ...live } })));
+      const says = (recording: 'loading' | 'missing') => {
+        act(() => store.setRecording(recording));
+        expect(within(bar() as HTMLElement).getByRole('status')).toHaveTextContent(id[`replay.${recording}`]);
+        return within(bar() as HTMLElement).getByRole('button', { name: id['replay.to_peak'] });
+      };
+      expect(says('loading')).toHaveAttribute('aria-disabled', 'true');
+      expect(says('missing')).not.toHaveAttribute('aria-disabled', 'true');
+      act(() => vi.advanceTimersByTime(8000));
+      expect(bar()).toBeNull();
     });
 
     it('is not there in mock mode, whose link carries no replay', () => {

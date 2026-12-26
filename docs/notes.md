@@ -44,7 +44,8 @@ A live build shows the stream of the api at every hour, also when the station is
   incident (`isBusy`).
 - The choice writes the number into the address, real time takes it out. The link to the dashboard carries it too.
 - The choice starts the recording at 07:22:30, when TS-16 has just opened its doors. All messages before that moment are applied first, so the chart
-  and the key figures have their history. The stream runs on until the recording is there: one that does not load changes nothing.
+  and the key figures have their history. The stream runs on until the recording is there. Every press shares one download; the bar says that it is on
+  its way, or for 8 s that it did not come (`recording` in the store), at any hour.
 - A change of source empties the store (`restart`): nothing of the other world stays in the chart, figures, alerts or toasts.
 - Mock mode (`VITE_MOCK_MODE`) has none of this: no bar, no `replay`.
 

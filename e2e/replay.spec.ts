@@ -228,14 +228,26 @@ test.describe('1280x800', () => {
     }
   });
 
-  test('a recording that does not load leaves real time on screen', async ({ page }) => {
-    await page.route('**/mock/*.ndjson', (r) => r.fulfill({ status: 404 }));
-    await open(page, NOON);
-    const failed = page.waitForEvent('console', (m) => m.text().includes('failed to load'));
-    await bar(page).getByRole('button').click();
-    await failed;
-    await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
-    await expect(bar(page)).toContainText('Stasiun sedang sepi');
+  test('a recording on its way says so, and one that does not load too; real time stays on screen', async ({ page }) => {
+    let fail: () => void = () => undefined;
+    const answer = new Promise<void>((resolve) => (fail = resolve));
+    await page.route('**/mock/*.ndjson', async (r) => {
+      await answer;
+      await r.fulfill({ status: 503 });
+    });
+    const recordings = askedFor(page);
+    await open(page, PEAK);
+    await expect(bar(page)).toHaveCount(0);
+    for (let press = 0; press < 2; press++) {
+      await page.getByRole('button', { name: /^Jam / }).click();
+      await page.locator('.mode-choice button').click();
+      await expect(bar(page)).toContainText('Rekaman sedang dimuat');
+    }
+    fail();
+    await expect(bar(page)).toContainText('Rekaman tidak bisa dimuat');
+    expect(recordings).toHaveLength(1);
+    await expect(page.locator('.clock-sim')).toHaveText('07.30.00 WIB');
+    await expect(bar(page)).toHaveCount(0, { timeout: 12_000 });
   });
 
   test('a link with t0 shows the same second in two tabs, never asks the api, and finds its train', async ({ page, context }) => {

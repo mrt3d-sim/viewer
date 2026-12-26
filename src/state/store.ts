@@ -8,6 +8,8 @@ export interface StoreState {
   connection: ConnectionStatus;
   /** Set while the live site plays the recording of the peak hour: the `replay=` that shows the same second, the unix time its first message would have played at. */
   replay: number | null;
+  /** That somebody asked for the recording and it is still on its way, or did not come. */
+  recording: 'loading' | 'missing' | null;
 }
 
 export interface StationStore {
@@ -18,12 +20,13 @@ export interface StationStore {
   /** Changes to another world, the live stream (null) or the recording: nothing known of the old one stays. */
   restart(replay: number | null): void;
   setReplay(replay: number): void;
+  setRecording(recording: StoreState['recording']): void;
   getVersion(): number;
   lastAppliedAt(): number;
 }
 
 export function createStationStore(): StationStore {
-  let state: StoreState = { station: null, connection: 'connecting', replay: null };
+  let state: StoreState = { station: null, connection: 'connecting', replay: null, recording: null };
   let version = 0;
   let appliedAt = 0;
   const listeners = new Set<() => void>();
@@ -57,8 +60,9 @@ export function createStationStore(): StationStore {
     },
     restart(replay) {
       version += 1;
-      set({ station: null, connection: replay === null ? 'connecting' : 'mock', replay });
+      set({ station: null, connection: replay === null ? 'connecting' : 'mock', replay, recording: null });
     },
     setReplay: (replay) => set({ ...state, replay }),
+    setRecording: (recording) => set({ ...state, recording }),
   };
 }

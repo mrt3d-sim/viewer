@@ -132,7 +132,7 @@ describe('fixture source', () => {
     const source = createFixtureSource({ load: () => Promise.reject(new Error('x')), store, rate: 1 });
     source.start();
     await flush();
-    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: null });
+    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: null, recording: null });
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
@@ -143,7 +143,7 @@ describe('fixture source', () => {
     source.start();
     await flush();
     await vi.advanceTimersByTimeAsync(10000);
-    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: null });
+    expect(store.getState()).toEqual({ station: null, connection: 'mock', replay: null, recording: null });
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });

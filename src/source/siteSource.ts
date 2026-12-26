@@ -20,7 +20,7 @@ function writeReplay(value: number | null): void {
 
 /**
  * The live site: the stream of the api or, where somebody chose it, the recording of the peak hour. The stream runs on until the
- * recording is there, so a recording that does not load changes nothing.
+ * recording is there; one that does not come changes nothing but `recording` in the store, which says so.
  */
 export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
   store: StationStore;
@@ -29,7 +29,8 @@ export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
   load: () => Promise<string>;
   WebSocketImpl?: typeof WebSocket;
 }): SiteSource {
-  let recording: Recording | null = null;
+  /** One download for all who ask while it runs; a failed one is asked for again. */
+  let recording: Promise<Recording> | null = null;
   let live: DataSource | null = null;
   let player: ReplaySource | null = null;
   /** Counts the choices: a recording that arrives after a later one is not played. */
@@ -52,29 +53,29 @@ export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
   /** Whether it plays now. */
   async function play(t0?: number): Promise<boolean> {
     const mine = ++turn;
-    try {
-      recording ??= parseRecording(await load());
-    } catch (err) {
-      console.warn('the recording of the peak hour failed to load', err);
+    store.setRecording('loading');
+    const asked = (recording ??= load().then(parseRecording));
+    const came = await asked.catch((err: unknown) => {
+      if (recording === asked) recording = null;
+      if (mine === turn) console.warn('the recording of the peak hour failed to load', err);
+      return null;
+    });
+    if (mine !== turn) return false;
+    if (!came) {
+      if (!live) goLive();
+      store.setRecording('missing');
       return false;
     }
-    if (mine !== turn) return false;
     halt();
-    player = createReplaySource({ recording, store, t0: t0 ?? startNow() });
+    player = createReplaySource({ recording: came, store, t0: t0 ?? startNow() });
     player.start();
     return true;
   }
 
   return {
     start() {
-      if (replay === null) {
-        goLive();
-        return;
-      }
-      const mine = turn + 1;
-      void play(replay).then((plays) => {
-        if (!plays && mine === turn) goLive();
-      });
+      if (replay === null) goLive();
+      else void play(replay);
     },
     stop: halt,
     retry: () => live?.retry(),

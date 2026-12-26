@@ -134,31 +134,54 @@ describe('the live site with `replay`', () => {
     expect(people()).toBeGreaterThan(before);
     source.seeLive();
     expect(location.search).toBe('?testHooks=1');
-    expect(time()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(time(), 'the recording has stopped').toBeUndefined();
     await first(live('12:00:05'));
     expect(time()).toBe('12:00:05');
     expect(socket()!.closeCalls).toBe(0);
   });
 
-  it('a recording that does not load leaves real time on, and the address as it is', async () => {
+  it('a recording that does not load leaves real time on, and the address as it is; that it loads and that it failed is known', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { store, source, socket, first, time } = setup(null, () => Promise.reject(new Error('404')));
+    let fail: (error: Error) => void = () => undefined;
+    const load = vi.fn(() => new Promise<string>((_, reject) => (fail = reject)));
+    const { store, source, socket, first, time } = setup(null, load);
     await first(live('12:00:00'));
     source.seePeak();
+    expect(store.getState().recording).toBe('loading');
+    source.seePeak();
+    expect(load, 'one download for all presses').toHaveBeenCalledTimes(1);
+    fail(new Error('404'));
     await vi.advanceTimersByTimeAsync(0);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(socket()!.closeCalls).toBe(0);
     expect(time()).toBe('12:00:00');
-    expect(store.getState()).toMatchObject({ connection: 'connected', replay: null });
+    expect(store.getState()).toMatchObject({ connection: 'connected', replay: null, recording: 'missing' });
     expect(location.search).toBe('?testHooks=1');
+    source.seePeak();
+    expect(load, 'the next press tries again').toHaveBeenCalledTimes(2);
+    expect(store.getState().recording).toBe('loading');
+  });
+
+  it('a link whose recording does not come is live, also when somebody pressed for it meanwhile', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let fail: (error: Error) => void = () => undefined;
+    const { store, source, first, time } = setup(NOW_S, () => new Promise((_, reject) => (fail = reject)));
+    source.seePeak();
+    fail(new Error('503'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState().recording).toBe('missing');
+    await first(live('12:00:00'));
+    expect(time()).toBe('12:00:00');
   });
 
   it('a choice made while the recording loads wins; a stopped source plays nothing', async () => {
     let arrive: (text: string) => void = () => undefined;
-    const { source, first, time } = setup(null, () => new Promise((r) => (arrive = r)));
+    const { store, source, first, time } = setup(null, () => new Promise((r) => (arrive = r)));
     await first(live('12:00:00'));
     source.seePeak();
     source.seeLive();
+    expect(store.getState().recording).toBeNull();
     arrive(TEXT);
     await first(live('12:00:05'));
     expect(time()).toBe('12:00:05');
