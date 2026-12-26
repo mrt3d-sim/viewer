@@ -212,7 +212,6 @@ for (const viewport of VIEWPORTS) {
 
 test('a click on the security check opens nothing, though the gates stand behind it', async ({ page }) => {
   await openUndrawn(page);
-  test.skip((await page.evaluate(() => window.__viewer!.assetsMode)) !== 'manifest', 'the placeholder scene has no security checks (no ../assets/dist)');
   const gate: Vec3 = [-35.8, 8.8, -4.4];
   const clickGateFrom = async (eye: Vec3): Promise<void> => {
     const pose = { eye, target: gate };
