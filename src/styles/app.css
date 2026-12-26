@@ -2655,6 +2655,13 @@ html[data-tour='6'] .cam-views {
   position: static;
 }
 
+/* A phone held sideways: drawing, words and progress need all the room above the bar. */
+@media (height < 340px) {
+  .splash .disclaimer-bar {
+    position: static;
+  }
+}
+
 /* ---------- loading screen: the active theme's ground, so dark never flashes white ---------- */
 .splash {
   position: fixed;
