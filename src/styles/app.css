@@ -897,14 +897,19 @@ input {
   }
 }
 
-/* Nor for the switch beside the guided tour, which sets the floor itself, and the strip under its card. */
+/* Nor for the switch beside the guided tour, which sets the floor itself, for the strip under its card and for a message, which the bell keeps. */
 @media (width >= 600px) and (height < 510px) {
   html[data-tour] {
     --rail-w: var(--toolbar-w, 44px);
   }
 
-  html[data-tour] :is(.floor-switch, .occupancy-strip) {
+  html[data-tour] .floor-switch {
     display: none;
+  }
+
+  /* It keeps its place: a popup there would lie on the card. */
+  html[data-tour] :is(.occupancy-strip, .toast-stack) {
+    visibility: hidden;
   }
 }
 

@@ -177,7 +177,7 @@ describe('arrival views beside the card of the tour', () => {
   // The card (app.css .tour) in pixels: beside the floor switch, which low windows leave out, so that it begins further left there.
   const cardAt = (height: number) => ({ left: height < 510 ? 62 : 137, right: height < 510 ? 470 : 537, top: 64, bottom: 267 });
 
-  it.each([[1440, 900], [1280, 720], [1024, 768], [1024, 600], [900, 650], [700, 600], [640, 480], [844, 390], [740, 360], [667, 375]].flatMap(([w, h]) => [1, 2].map((track) => [w!, h!, track] as const)))('%ix%i, track %i: it covers little of the front of the train', (width, height, track) => {
+  it.each([[1440, 900], [1280, 720], [1280, 650], [1024, 768], [1024, 600], [900, 650], [700, 600], [640, 480], [844, 390], [740, 360], [667, 375]].flatMap(([w, h]) => [1, 2].map((track) => [w!, h!, track] as const)))('%ix%i, track %i: it covers little of the front of the train', (width, height, track) => {
     const camera = cameraAt(presetPose(`arrival-${track as Track}`, false, height), width, height);
     const card = cardAt(height);
     let seen = 0;

@@ -47,6 +47,7 @@ for (const [viewport, lang, touch] of [
   [MOBILE_VIEWPORT, 'en', true],
   [{ width: 360, height: 740 }, 'id', true],
   [{ width: 844, height: 390 }, 'id', true],
+  [{ width: 780, height: 360 }, 'id', true],
 ] as const) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
@@ -79,6 +80,7 @@ for (const [viewport, lang, touch] of [
         }
         await expect(card).toBeInViewport({ ratio: 1 });
         await expect.poll(() => touching(page), { message: `step ${step}: nothing under or over the card` }).toEqual([]);
+        if (viewport.width >= 600 && viewport.height < 510) await expect(page.locator('.toast'), 'no room for a message, and none is cut').toBeHidden();
         await expectOneLineDisclaimer(page.locator('.disclaimer-bar'), lang);
         await page.screenshot({ path: testInfo.outputPath(`step-${step}.png`) });
         if (step === 4) {
