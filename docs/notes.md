@@ -337,7 +337,7 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 
 ## Capture
 
-`scripts/capture.ts` has four modes. All need a mock build of the viewer (`VITE_MOCK_MODE=true`) and ffmpeg on `PATH`,
+`scripts/capture.ts` has four modes. All need a mock build of the viewer (`VITE_MOCK_MODE=true`) and, but for `sign-in`, ffmpeg on `PATH`,
 and write to `work/capture` (gitignored) unless an output folder is given. The clips and the GIF are taken frame by frame
 on a stopped clock, so the motion is even however busy the machine is. The files are copied to their places by hand.
 
