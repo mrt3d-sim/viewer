@@ -121,7 +121,7 @@ License 1.0: [src/world/LICENSE-street.md](src/world/LICENSE-street.md).
 `assets`; `auth` says whether the session shared with the other apps may control the simulation. The viewer also runs
 alone in mock mode: it plays a recorded fixture and needs no API. Message types are generated from the contracts in the
 private companion repo `platform` (members only), and the fixture is copied from there. The copies committed here are
-enough to run, test and build. Requirements VIEW-01 … VIEW-19, VIEW-21 and VIEW-22 are listed in `CLAUDE.md`.
+enough to run, test and build. The requirements (VIEW-01 to VIEW-26) are listed in `CLAUDE.md`.
 
 ## Capture
 
