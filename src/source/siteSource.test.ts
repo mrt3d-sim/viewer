@@ -22,7 +22,7 @@ const live = (sim_time: string, mode: 'realtime' | 'simulated' = 'realtime', ove
 
 function setup(replay: AppConfig['replay'], load: (show: Show) => Promise<string> = (show) => Promise.resolve(show === 'peak' ? TEXT : SUNDAY)) {
   const store = createStationStore();
-  const source = createSiteSource({ store, url: 'ws://api', replay, load, WebSocketImpl: FakeWebSocketCtor });
+  const source = createSiteSource({ store, url: 'ws://api', replay, load, loadPast: () => Promise.resolve(undefined), WebSocketImpl: FakeWebSocketCtor });
   source.start();
   const socket = () => FakeWebSocket.instances.at(-1);
   const first = async (s: Snapshot) => {

@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { StoreProvider, useStation, useStationThrottled } from './StoreProvider';
 import { createStationStore } from './store';
-import { makeDelta, makeSnapshot } from './testMessages';
+import { makeDelta, makePast, makeSnapshot } from './testMessages';
 
 describe('station store', () => {
   it('starts empty and connecting', () => {
@@ -25,7 +25,7 @@ describe('station store', () => {
 
   it('restart leaves nothing of the old world, and tells every reader', () => {
     const store = createStationStore();
-    store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
+    store.receive(makePast(100, { sim_time: '12:00:00' }));
     store.setRecording('loading');
     const version = store.getVersion();
     store.restart({ show: 'peak', t0: 1000 });

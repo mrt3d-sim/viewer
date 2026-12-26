@@ -279,6 +279,7 @@ describe('doors open when the train stands still and are shut before it moves', 
       url: 'ws://api',
       replay: from === 'the recording' ? { show: 'peak', t0: Date.now() / 1000 } : null,
       load: () => Promise.resolve(PEAK),
+      loadPast: () => Promise.resolve(undefined),
       WebSocketImpl: FakeWebSocketCtor,
     });
     source.start();

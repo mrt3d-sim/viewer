@@ -22,7 +22,7 @@ import { useHeightVar } from '../hud/heightVar';
 import { PHONE_QUERY, useMedia } from '../hud/useMedia';
 import { BottomSheet, initialSnap, SheetPeek, SHEET_KEY, type Snap } from './BottomSheet';
 import { CrowdMeter } from './CrowdMeter';
-import { FACILITY_ORDER, facilityCounts, kpiBufferFor, kpis, nextDepartures } from './kpis';
+import { FACILITY_ORDER, facilityCounts, kpiBufferFor, kpis, nextDepartures, type Kpis } from './kpis';
 
 type Tab = 'station' | 'trains' | 'facilities' | 'incidents';
 const TABS: Tab[] = ['station', 'trains', 'facilities', 'incidents'];
@@ -119,6 +119,8 @@ export function StationPanel({
   const offline = useStation((s) => s.connection === 'disconnected');
   // Records from mount, collapsed or not, so the KPIs are whole when the panel first opens.
   const buffer = kpiBufferFor(useStationStore());
+  /** What came before is on its way: the figures of the last hour wait for it. */
+  const waiting = useStation((s) => s.past === 'awaited') && !buffer.past;
   const open = useSelection((s) => s.open);
   const [expanded, setExpanded] = useState(initialOpen);
   const [tab, setTab] = useState<Tab>('station');
@@ -324,7 +326,7 @@ export function StationPanel({
       {!snapshot ? (
         <Skeleton label={offline ? null : t('panel.loading')} />
       ) : tab === 'station' ? (
-        <StationTab s={snapshot} k={kpis(buffer, snapshot)} row={row} lang={lang} phone={phone} />
+        <StationTab s={snapshot} k={kpis(buffer, snapshot)} waiting={waiting} row={row} lang={lang} phone={phone} />
       ) : tab === 'trains' ? (
         <TrainsTab s={snapshot} row={row} />
       ) : tab === 'facilities' ? (
@@ -430,7 +432,7 @@ function InService() {
 
 type RowProps = (target: SelectionTarget) => { 'data-target': string; 'aria-pressed': boolean; onClick(): void };
 
-function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typeof kpis>; row: RowProps; lang: string; phone: boolean }) {
+function StationTab({ s, k, waiting, row, lang, phone }: { s: Snapshot; k: Kpis; waiting: boolean; row: RowProps; lang: string; phone: boolean }) {
   const { t } = useI18n();
   const next = nextDepartures(s);
   return (
@@ -449,10 +451,14 @@ function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typ
         <div className="kpi">
           <dt className="kpi-label">{t('kpi.departures')}</dt>
           <dd className="kpi-value">
-            <Figures text={String(k.departed)} />
+            <Figures text={waiting ? EMPTY : String(k.departed)} />
           </dd>
           <dd className="kpi-note">
-            {k.partialFrom === null ? t('kpi.scheduled', { n: k.scheduled }) : t('kpi.since', { n: k.scheduled, t: formatHm(k.partialFrom, lang) })}
+            {waiting
+              ? t('panel.loading')
+              : k.partialFrom === null
+                ? t('kpi.scheduled', { n: k.scheduled })
+                : t('kpi.since', { n: k.scheduled, t: formatHm(k.partialFrom, lang) })}
           </dd>
         </div>
         <div className="kpi">
@@ -460,9 +466,9 @@ function StationTab({ s, k, row, lang, phone }: { s: Snapshot; k: ReturnType<typ
             {t('kpi.on_time')}
           </dt>
           <dd className="kpi-value">
-            <Figures text={k.departed === 0 ? EMPTY : formatPercent(k.onTime / k.departed)} />
+            <Figures text={waiting || k.departed === 0 ? EMPTY : formatPercent(k.onTime / k.departed)} />
           </dd>
-          <dd className="kpi-note">{t('kpi.on_time.of', { n: k.onTime, of: k.departed })}</dd>
+          <dd className="kpi-note">{waiting ? t('panel.loading') : t('kpi.on_time.of', { n: k.onTime, of: k.departed })}</dd>
         </div>
       </dl>
 

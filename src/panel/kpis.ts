@@ -1,7 +1,7 @@
 import type { Departure, FacilityType, Snapshot, Train } from '../contracts/types';
 import { facilityMeta } from '../selection/facilities';
 import { near, rebuilt, seconds } from '../state/simTime';
-import type { StationStore } from '../state/store';
+import type { Past, StationStore, StoreState } from '../state/store';
 
 export const HOUR_S = 60 * 60;
 /** Decision 106 (`assumption`): a departure within ±60 s of its schedule is on time. */
@@ -17,10 +17,12 @@ export interface KpiBuffer {
   /** Earliest sim time the buffer has seen, its own or that of the oldest departure it was given. */
   since: number | null;
   prev: Snapshot | null;
+  /** What it was filled from. */
+  past: Past | null;
 }
 
 export function createKpiBuffer(): KpiBuffer {
-  return { departures: new Map(), last: null, since: null, prev: null };
+  return { departures: new Map(), last: null, since: null, prev: null, past: null };
 }
 
 /** The snapshot's time on the buffer's time line. */
@@ -28,12 +30,23 @@ function nowOn(buf: KpiBuffer, s: Snapshot): number {
   return buf.last === null ? seconds(s.sim_time) : near(s.sim_time, buf.last);
 }
 
-/** Adds one store state, on a time line that counts on past midnight; a rebuilt clock starts a new buffer. */
-export function recordKpis(buf: KpiBuffer, s: Snapshot): void {
+/** The departures before, as the simulator knows them. */
+function fill(buf: KpiBuffer, past: Past, now: number): void {
+  buf.past = past;
+  buf.since = near(past.history.from, near(past.sim_time, now));
+  for (const { actual, ...stop } of past.history.stops) if (actual) buf.departures.set(`${stop.train_id}|${stop.scheduled}`, { ...stop, actual });
+}
+
+/**
+ * Adds one store state, and before it what is known of the time before, on a time line that counts on past midnight; a
+ * rebuilt clock starts a new buffer.
+ */
+export function recordKpis(buf: KpiBuffer, s: Snapshot, past?: StoreState['past']): void {
   if (buf.prev && rebuilt(buf.prev, s)) Object.assign(buf, createKpiBuffer());
   buf.prev = s;
   const now = nowOn(buf, s);
   buf.last = now;
+  if (past && past !== 'awaited' && past !== buf.past) fill(buf, past, now);
   for (const d of s.recent_departures) {
     buf.departures.set(`${d.train_id}|${d.scheduled}`, d);
     buf.since = Math.min(buf.since ?? now, near(d.actual, now));
@@ -101,8 +114,8 @@ export function kpiBufferFor(store: StationStore): KpiBuffer {
   const buf = createKpiBuffer();
   buffers.set(store, buf);
   const record = () => {
-    const s = store.getState().station?.snapshot;
-    if (s) recordKpis(buf, s);
+    const { station, past } = store.getState();
+    if (station) recordKpis(buf, station.snapshot, past);
     else Object.assign(buf, createKpiBuffer());
   };
   record();

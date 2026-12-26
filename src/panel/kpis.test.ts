@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FACILITY_IDS } from '../assets/facilityIds';
 import type { Departure, Platform, Snapshot, Train } from '../contracts/types';
-import { makeSnapshot } from '../state/testMessages';
+import { makePast, makeSnapshot } from '../state/testMessages';
 import { createKpiBuffer, facilityCounts, kpis, nextDepartures, recordKpis } from './kpis';
 import { isClosed } from '../state/simTime';
 
@@ -57,6 +57,13 @@ describe('station KPIs', () => {
     recordKpis(buf, restart);
     expect(buf.departures.size).toBe(0);
     expect(kpis(buf, restart).partialFrom).toBe(7 * 3600);
+  });
+
+  it('soon after the opening the hour is whole: before it nothing left', () => {
+    const buf = createKpiBuffer();
+    const past = makePast(1, { sim_time: '05:20:00' }, { from: '03:30:00', stops: [{ train_id: 'TS-01', track: 1, scheduled: '05:13:30', arrived: '05:06:30', actual: '05:13:30' }] });
+    recordKpis(buf, past, past);
+    expect(kpis(buf, past)).toMatchObject({ departed: 1, scheduled: 1, onTime: 1, partialFrom: null });
   });
 
   it('the hour runs across midnight', () => {

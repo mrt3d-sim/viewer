@@ -1,6 +1,8 @@
 import type { Snapshot, Track } from '../contracts/types';
 
-const DAY_S = 86_400;
+export const DAY_S = 86_400;
+/** Before 05:00 the station is closed (simulator `internal/simtime` `DayStart`). */
+export const OPENS_S = 5 * 3600;
 /** Dwell between arrival and departure: `assumption`, simulator `internal/config/assumptions.json` `dwell_s`. */
 export const DWELL_S = 420;
 /** So near a train is worth waiting for. */
@@ -26,10 +28,14 @@ export function unixTime({ sim_time, emitted_at }: Pick<Snapshot, 'sim_time' | '
   return near(sim_time, Date.parse(emitted_at) / 1000 + WIB_S) - WIB_S;
 }
 
-/** The clock left the old run (a jump either way, the recording looping, the return to real time); midnight is no jump. */
+/**
+ * The simulator built the day anew: a jump either way, the recording looping, another day type, the return to real time.
+ * Midnight is none of these, even when it changes the day type.
+ */
 export function rebuilt(prev: Pick<Snapshot, 'sim_time' | 'clock'>, next: Pick<Snapshot, 'sim_time' | 'clock'>): boolean {
-  const step = (seconds(next.sim_time) - seconds(prev.sim_time) + DAY_S) % DAY_S;
-  return step > JUMP_S || (next.clock.mode === 'realtime' && prev.clock.mode !== 'realtime');
+  const diff = seconds(next.sim_time) - seconds(prev.sim_time);
+  const step = (diff + DAY_S) % DAY_S;
+  return step > JUMP_S || (diff >= 0 && next.clock.day_type !== prev.clock.day_type) || (next.clock.mode === 'realtime' && prev.clock.mode !== 'realtime');
 }
 
 /** Outside operating hours: no trains and no next departure on any platform (contracts README "Clock modes"). */

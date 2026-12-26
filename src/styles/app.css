@@ -2530,6 +2530,15 @@ html[data-tour='6'] .cam-views {
   stroke-width: 1;
 }
 
+.g-closed {
+  fill: var(--surface-2);
+}
+
+.g-closed-lbl {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
 :is(.g-axis, .g-head, .g-id, .g-id-sched, .g-now-lbl) {
   font-family: var(--font-num);
   font-size: 12px;

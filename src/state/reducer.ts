@@ -12,7 +12,8 @@ export interface StationState {
 }
 
 export type ApplyResult =
-  | { kind: 'applied'; state: StationState }
+  /** `anew`: a delta of a day that was built anew, so what was known of the time before is void. */
+  | { kind: 'applied'; state: StationState; anew: boolean }
   | { kind: 'dropped' }
   | { kind: 'gap'; expected: number; got: number };
 
@@ -64,13 +65,12 @@ function fromSnapshot(snapshot: Snapshot, prevLog: readonly LoggedAlert[]): Stat
   return { snapshot, alertLog: logAlerts(marked, snapshot.alerts) };
 }
 
-function fromDelta(state: StationState, delta: Delta): StationState {
+function fromDelta(state: StationState, delta: Delta, anew: boolean): StationState {
   const { snapshot } = state;
   const removed = new Set(delta.trains_removed ?? []);
   const trains = upsertBy(snapshot.trains, delta.trains, (t) => t.id).filter((t) => !removed.has(t.id));
-  const clock = delta.clock ?? snapshot.clock;
   // A rebuild sends its delta first and its own departures in the snapshot after it.
-  const past = rebuilt(snapshot, { sim_time: delta.sim_time, clock }) ? [] : snapshot.recent_departures;
+  const past = anew ? [] : snapshot.recent_departures;
   const departures = [...past, ...(delta.departures ?? [])].slice(
     -RECENT_DEPARTURES_MAX,
   );
@@ -80,7 +80,7 @@ function fromDelta(state: StationState, delta: Delta): StationState {
       seq: delta.seq,
       sim_time: delta.sim_time,
       emitted_at: delta.emitted_at,
-      clock,
+      clock: delta.clock ?? snapshot.clock,
       trains,
       platforms: upsertBy(snapshot.platforms, delta.platforms, (p) => p.track),
       facilities: upsertBy(snapshot.facilities, delta.facilities, (f) => f.id),
@@ -94,11 +94,12 @@ function fromDelta(state: StationState, delta: Delta): StationState {
 
 export function applyMessage(state: StationState | null, msg: StreamMessage): ApplyResult {
   if (msg.type === 'snapshot') {
-    return { kind: 'applied', state: fromSnapshot(msg, state?.alertLog ?? []) };
+    return { kind: 'applied', state: fromSnapshot(msg, state?.alertLog ?? []), anew: false };
   }
   if (!state) return { kind: 'dropped' };
   const current = state.snapshot.seq;
   if (msg.seq <= current) return { kind: 'dropped' };
   if (msg.seq !== current + 1) return { kind: 'gap', expected: current + 1, got: msg.seq };
-  return { kind: 'applied', state: fromDelta(state, msg) };
+  const anew = rebuilt(state.snapshot, { sim_time: msg.sim_time, clock: msg.clock ?? state.snapshot.clock });
+  return { kind: 'applied', state: fromDelta(state, msg, anew), anew };
 }

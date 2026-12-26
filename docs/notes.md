@@ -46,7 +46,7 @@ A live build shows the stream of the api at every hour, also when the station is
   without a bar, is a weekday from 07:00 to 09:00, or an active incident (`isBusy`). In a demo the bar says only that the road is car-free, without a button.
 - The choice writes the number into the address, real time takes it out. The link to the dashboard carries `replay` too.
 - The choice starts a recording at 07:22:30: at the peak hour TS-16 has just opened its doors, on Sunday TS-12 is about to leave. All messages before that
-  moment are applied first, so the chart and the key figures have their history. The stream runs on until the recording is there. Every press
+  moment are applied first, on top of the past of the recording ("The past of the chart" below). The stream runs on until the recording is there. Every press
   shares one download; the bar says that it is on its way, or for 8 s that it did not come (`recording` in the store), at any hour.
 - A change of source empties the store (`restart`): nothing of the other world stays in the chart, figures, alerts, toasts or announcements.
 - Mock mode (`VITE_MOCK_MODE`) has none of this: no bar, neither word.
@@ -58,6 +58,19 @@ go run ./cmd/simulator --record ../viewer/public/mock/bhi-sunday-car-free.ndjson
   --start 06:55:00 --until 07:50:00 --multiplier 1 --fast
 go run ./cmd/validate ../viewer/public/mock/bhi-sunday-car-free.ndjson
 ```
+
+## The past of the chart
+
+The chart of the tracks and the figures of the last hour are full as soon as they are there. The stream says nothing of what came before it
+(`../platform/contracts/README.md`, "History"), so the page asks after each `snapshot`: a connection, a jump, a reset.
+`GET /api/v1/state?history=true` (`src/source/past.ts`, called by `wsSource.ts`) has about 1 KB compressed. The store keeps the answer as
+`past`; `strip/occupancy.ts` and `panel/kpis.ts` fill from it and go on with the stream.
+
+- Until the answer, five seconds at most, the chart and the two figures say "Memuat data stasiun…"; they never show half. A later answer
+  still fills them. When only the connection is new, a full chart stays.
+- Without an answer, as from an older `api`, the page knows what it has seen itself, as before.
+- A recording has its past in `<name>.history.json` beside it. `--record` of the simulator writes both files. Without that file it plays without a past.
+- A closed station (before 05:00) is a grey band with "Stasiun tutup".
 
 ## Deep link: `?focus=<facility id | train id>`
 
@@ -360,7 +373,7 @@ go run ./cmd/simulator --record ../viewer/public/mock/bhi-weekday-pm-1630.ndjson
 go run ./cmd/validate ../viewer/public/mock/bhi-weekday-pm-1630.ndjson
 ```
 
-The same command gives the same file except `emitted_at`, which starts at the time of recording:
+It also writes `bhi-weekday-pm-1630.history.json`. The same command gives the same file except `emitted_at`, which starts at the time of recording:
 `sed -E 's/"emitted_at":"[^"]*"//' <file> | shasum -a 256` is
 `d24cb82a8b553b50a17867b4ed8cdb89e0fc65b3db3cb4a3f9e277c61824cfe0`.
 

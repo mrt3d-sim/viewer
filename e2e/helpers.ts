@@ -342,6 +342,8 @@ export async function serveFixture(page: Page, messages: StreamMessage[], hold =
   });
   if (!hold) release();
   const body = messages.map((m) => JSON.stringify(m)).join('\n');
+  // What came before the fixture is not what came before these.
+  await page.route(FIXTURE_GLOB.replace('.ndjson', '.history.json'), (route) => route.fulfill({ json: null }));
   await page.route(FIXTURE_GLOB, async (route) => {
     await held;
     await route.fulfill({ body, contentType: 'application/x-ndjson' });

@@ -1,4 +1,4 @@
-import type { StreamMessage } from '../contracts/types';
+import type { History, Snapshot, StreamMessage } from '../contracts/types';
 import { applyMessage, type ApplyResult, type StationState } from './reducer';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'mock';
@@ -12,19 +12,27 @@ export interface Replay {
   t0: number;
 }
 
+/** A state with the 110 minutes before it (platform/contracts/README.md "History"). */
+export type Past = Snapshot & { history: History };
+
 export interface StoreState {
   station: StationState | null;
   connection: ConnectionStatus;
+  /** What came before this page, or before the recording; `awaited` until the answer for a new connection or a new day, absent when nobody can say. */
+  past?: Past | 'awaited' | undefined;
   /** Set while the live site plays a recording. */
   replay: Replay | null;
   /** That somebody asked for a recording and it is still on its way, or did not come. */
   recording: 'loading' | 'missing' | null;
 }
 
+const hasPast = (msg: StreamMessage): msg is Past => msg.type === 'snapshot' && msg.history !== undefined;
+
 export interface StationStore {
   getState(): StoreState;
   subscribe(fn: () => void): () => void;
   receive(msg: StreamMessage): ApplyResult;
+  setPast(past: StoreState['past']): void;
   setConnection(c: ConnectionStatus): void;
   /** Changes to another world, the live stream (null) or a recording: nothing known of the old one stays. */
   restart(replay: Replay | null): void;
@@ -58,10 +66,11 @@ export function createStationStore(): StationStore {
       if (result.kind === 'applied') {
         version += 1;
         appliedAt = performance.now();
-        set({ ...state, station: result.state });
+        set({ ...state, station: result.state, past: hasPast(msg) ? msg : result.anew && state.past ? 'awaited' : state.past });
       }
       return result;
     },
+    setPast: (past) => set({ ...state, past }),
     getVersion: () => version,
     lastAppliedAt: () => appliedAt,
     setConnection(c) {
