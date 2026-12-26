@@ -30,10 +30,13 @@ function nowOn(buf: KpiBuffer, s: Snapshot): number {
   return buf.last === null ? seconds(s.sim_time) : near(s.sim_time, buf.last);
 }
 
-/** The departures before, as the simulator knows them. */
+/** The departures before, as the simulator knows them, in place of what the page saw of them. */
 function fill(buf: KpiBuffer, past: Past, now: number): void {
+  const until = near(past.sim_time, now);
   buf.past = past;
-  buf.since = near(past.history.from, near(past.sim_time, now));
+  buf.since = near(past.history.from, until);
+  // Of another run, when that was reset a few minutes ahead with another seed.
+  for (const [k, d] of buf.departures) if (near(d.actual, now) <= until) buf.departures.delete(k);
   for (const { actual, ...stop } of past.history.stops) if (actual) buf.departures.set(`${stop.train_id}|${stop.scheduled}`, { ...stop, actual });
 }
 

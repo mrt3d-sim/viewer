@@ -87,6 +87,16 @@ describe('station KPIs', () => {
     expect(buf.since).toBe(14 * 3600 + 32 * 60);
   });
 
+  it('the past takes out the departures of another run, not those that the page saw after the answer', () => {
+    const buf = createKpiBuffer();
+    recordKpis(buf, makeSnapshot(1, { sim_time: '07:50:00', recent_departures: [dep('TS-01', '07:40:00'), dep('TS-02', '07:45:00')] }));
+    // Reset with another seed, to a time a few minutes ahead.
+    recordKpis(buf, makeSnapshot(3, { sim_time: '07:58:10', recent_departures: [dep('TS-31', '07:55:00'), dep('TS-32', '07:58:05')] }));
+    const past = makePast(2, { sim_time: '07:58:00' }, { from: '06:08:00', stops: [{ ...dep('TS-31', '07:55:00'), arrived: '07:48:00' }] });
+    recordKpis(buf, makeSnapshot(4, { sim_time: '07:58:11' }), past);
+    expect([...buf.departures.values()].map((d) => d.train_id).sort()).toEqual(['TS-31', 'TS-32']);
+  });
+
   it('closed: no trains and no next departure on any platform', () => {
     const next = { ...plat(1, 0), next_departure: '05:06:30' };
     expect(isClosed(makeSnapshot(1, { platforms: [plat(1, 0), plat(2, 0)] }))).toBe(true);

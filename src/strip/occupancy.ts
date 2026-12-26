@@ -74,6 +74,8 @@ function keepIncident(buf: OccupancyBuffer, i: Incident, now: number): void {
 function fill(buf: OccupancyBuffer, past: Past, now: number): void {
   const until = near(past.sim_time, now);
   buf.past = past;
+  // Of another run, when that was reset a few minutes ahead with another seed. The trains of now come back from the state.
+  for (const [k, r] of buf.runs) if ((r.actDep ?? r.actArr ?? until) <= until) buf.runs.delete(k);
   for (const stop of past.history.stops) {
     const r = run(buf, stop.train_id, stop.track, stop.scheduled, until);
     r.actArr = near(stop.arrived, until);
