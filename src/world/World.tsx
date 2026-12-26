@@ -1,6 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Group } from 'three';
+import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Camera, type Group, type Object3D } from 'three';
+import type { CrowdId } from '../assets/manifest';
+import type { Snapshot } from '../contracts/types';
 import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
@@ -10,8 +12,10 @@ import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
 import { buildingNames, otherNames } from '../hud/stored';
+import { roadNow } from './carFree';
 import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
+import type { People } from './people';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { blockGeometry, flatGeometry, ROAD_ORDER } from './worldGeometry';
@@ -99,9 +103,14 @@ async function build(light: boolean, onPiece: (done: number) => void) {
       paint.opacity = walls.opacity = landmarks.material.opacity = opacity;
       objects.setOpacity(opacity);
     },
-    update(simTime: string | undefined, seconds: number | null): void {
-      objects.update(simTime, seconds);
-      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(simTime) ?? 720);
+    night: objects.night,
+    /** `before`: the snapshot of the last picture. */
+    update(now: Snapshot | undefined, before: Snapshot | undefined, seconds: number | null, people: People | null, camera: Camera): void {
+      const road = roadNow(now, before);
+      // The road belongs to cars or to people: who comes waits until the others have gone.
+      const cars = objects.update(now?.sim_time, seconds, !road.closed && (road.jump || !people?.busy), road.jump);
+      people?.move(seconds, road, cars, camera);
+      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
     },
     dispose(): void {
       for (const part of [fade, storey, windows, flat, blocks, landmarks.geometry, landmarks.material, objects, paint, walls]) part.dispose();
@@ -119,6 +128,8 @@ export interface WorldProps {
   bare: boolean;
   /** The loading screen lies over it: nothing comes in softly, the first picture is the whole one. */
   covered: boolean;
+  /** The figures of the station, once they are here: they walk in the street too. */
+  crowd: Record<CrowdId, Object3D[]> | null;
   /** Share of the pieces that are made. */
   onPiece(done: number): void;
   /** They can stand whole in the next picture. */
@@ -132,15 +143,16 @@ export interface WorldProps {
  * with the street of the model: outside, and on the stairs and in the passages, from where people look up at it. Never in the hall, in the
  * cutaway or on another floor.
  */
-export function World({ light, bare, covered, onPiece, onReady, onShow, onMissing }: WorldProps) {
+export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, onMissing }: WorldProps) {
   const get = useThree((s) => s.get);
   const store = useStationStore();
   const group = useRef<Group>(null);
-  const state = useRef({ ready: false, shown: false, late: false, whole: false, since: 0, opacity: 0 });
+  const state = useRef({ ready: false, shown: false, late: false, whole: false, since: 0, opacity: 0, peopleSince: 0, before: undefined as Snapshot | undefined });
   const reduced = useReducedMotion();
   const names = buildingNames.use();
   const others = otherNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
+  const [people, setPeople] = useState<People | null>(null);
 
   const missing = useEffectEvent(onMissing);
   const piece = useEffectEvent(onPiece);
@@ -179,6 +191,32 @@ export function World({ light, bare, covered, onPiece, onReady, onShow, onMissin
     };
   }, [get, parts]);
 
+  const figures = useEffectEvent(() => crowd!);
+  // The finest figure of each, which nobody in the street uses, comes later and makes another record of them.
+  const far = crowd?.['crowd-office'][1];
+  useEffect(() => {
+    if (!parts || !far) return;
+    let live = true;
+    const coming = import('./people').then(({ people }) => people(figures(), parts.night, light));
+    coming.then(
+      async (made) => {
+        if (!made || !live) return;
+        const { gl, scene, camera } = get();
+        startPrograms(gl, made.group, camera, scene);
+        await programsReady(gl);
+        if (!live) return;
+        state.current.peopleSince = 0;
+        setPeople(made);
+      },
+      (error: unknown) => logError('people', error),
+    );
+    return () => {
+      live = false;
+      setPeople(null);
+      coming.then((made) => made?.dispose(), () => undefined);
+    };
+  }, [get, parts, far, light]);
+
   /** The streets show whole, so nothing of the model may show through them. */
   const setWhole = (whole: boolean): void => {
     if (whole === state.current.whole) return;
@@ -208,7 +246,13 @@ export function World({ light, bare, covered, onPiece, onReady, onShow, onMissin
     }
     if (shown) {
       const now = performance.now();
-      parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? null : now / 1000);
+      const { snapshot } = store.getState().station ?? {};
+      if (people) {
+        s.peopleSince ||= now;
+        people.setOpacity(reduced.current ? 1 : Math.min(1, (now - s.peopleSince) / COME_MS));
+      }
+      parts.update(snapshot, s.before, reduced.current ? null : now / 1000, people, get().camera);
+      s.before = snapshot;
       if (s.opacity < 1) {
         s.since ||= now;
         s.opacity = reduced.current || !s.late ? 1 : Math.min(1, (now - s.since) / COME_MS);
@@ -227,6 +271,7 @@ export function World({ light, bare, covered, onPiece, onReady, onShow, onMissin
           <primitive object={parts.landmarks} />
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />
+          {people ? <primitive object={people.group} /> : null}
         </>
       ) : null}
     </group>

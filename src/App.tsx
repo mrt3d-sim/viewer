@@ -258,6 +258,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
                   light={phone}
                   bare={playing !== null && !playing.back}
                   covered={!drawn}
+                  crowd={scene?.crowd ?? null}
                   onPiece={setStreets}
                   onReady={() => setWorldReady(true)}
                   onShow={setWorldShown}

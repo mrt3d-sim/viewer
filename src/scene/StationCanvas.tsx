@@ -30,6 +30,7 @@ export interface SceneState {
   whole: boolean;
   /** Part of what was still on its way did not come. */
   lateFailed: boolean;
+  crowd: StationAssets['crowd'];
 }
 
 interface StationProps extends Omit<StationLoading, 'opened'> {
@@ -131,10 +132,11 @@ function Station({ files, start, look, onFail, onReady, covered, ...loading }: S
 
   const report = useEffectEvent((scene: SceneState | null) => (scene ? onReady(scene) : onFail()));
   const whole = assets?.whole ?? false;
+  const crowd = assets?.crowd ?? null;
   useEffect(() => {
     if (failed) report(null);
-    else if (mode && warm) report({ mode, whole, lateFailed });
-  }, [failed, mode, warm, whole, lateFailed]);
+    else if (mode && warm) report({ mode, whole, lateFailed, crowd });
+  }, [failed, mode, warm, whole, lateFailed, crowd]);
 
   return assets ? (
     <group ref={group} visible={warm}>
