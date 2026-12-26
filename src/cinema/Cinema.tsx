@@ -56,13 +56,14 @@ export function Cinema({ ready, linked, lend, onBack, onEnd }: {
     setPart(how);
     onBack();
   };
-  const leave = useEffectEvent(() => {
+  const leave = () => {
     if (part === 'out') return;
     comeBack('out');
     loan.current?.end(LEAVE_MS);
     loan.current = null;
     setTimeout(onEnd, LEAVE_MS);
-  });
+  };
+  const leaveLate = useEffectEvent(leave);
 
   const frame = useEffectEvent((lens: PerspectiveCamera, { width, height, left, top }: Size) => {
     if (!ready || !loan.current) return;
@@ -108,7 +109,7 @@ export function Cinema({ ready, linked, lend, onBack, onEnd }: {
     exit.current!.focus();
     loan.current = lend((lens, size) => frame(lens, size));
     // Esc leaves the full screen without a word to the page.
-    const onFull = () => (document.fullscreenElement ? setOffersFull(false) : leave());
+    const onFull = () => (document.fullscreenElement ? setOffersFull(false) : leaveLate());
     document.addEventListener('fullscreenchange', onFull);
     return () => {
       document.removeEventListener('fullscreenchange', onFull);
@@ -126,7 +127,9 @@ export function Cinema({ ready, linked, lend, onBack, onEnd }: {
   }, [part, linked]);
 
   useEffect(() => {
-    if (less) leave();
+    if (!less) return;
+    const frame = requestAnimationFrame(() => leaveLate());
+    return () => cancelAnimationFrame(frame);
   }, [less]);
 
   return (

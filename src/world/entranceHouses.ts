@@ -338,8 +338,8 @@ const [HUB, ARCH, PITCH] = [0.35, 0.78, 0.9];
 const RACK_M = 2 * ARCH + 4 * PITCH;
 /** Where the rack beside the lift between D and E begins. */
 const RACK_LIFT = { x: SHAFT.x[0] - 0.9, z: middle(SHAFT.z) + 0.9 } as const;
-/** And the one along the hedge between the crossing and the people before the steps of Entrance A (owner, 26 December 2026). */
-const RACK_A = { x: -177.8, z: -26.3 } as const;
+/** And the one along the hedge between the crossing and the people before the steps of Entrance A (owner, 26 December 2026), as far from them as it goes: the start view begins beside it. */
+const RACK_A = { x: -181.05, z: -26.3 } as const;
 /** The pavement that this rack, the tower and its ramp take. */
 export const AT_LIFT: Rect = { x: [RACK_LIFT.x - RACK_M, SHAFT.x[1] + 0.4 + RAMP_LIFT_M], z: [middle(SHAFT.z) - 1.95, middle(SHAFT.z) + 1.95] };
 

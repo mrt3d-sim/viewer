@@ -64,9 +64,9 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // Entrance F: where the way in turns, before the foot of the street stair (x 43.5).
   'ent-f': { eye: [40.8, 9.7, 20.35], target: [46.4, 10.65, 20.35] },
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
-  // Demo incident: the open front of ESC-P2 and the stair beside it, straight on, a column on each side. Walls close the other sides, so only from
-  // here, between the south group and this one, nothing stands before the outage marker.
-  incident: { eye: [-17.3, 1.75, -0.15], target: [-15.1, 1.6, -0.15] },
+  // Demo incident: the open front of ESC-P2, from the side of the stair, so that the platform shows beside it. Walls close the other sides:
+  // only from here, between the south group and this one, nothing stands before the outage marker.
+  incident: { eye: [-17.3, 1.7, 1.7], target: [-14.46, 1.63, -0.16] },
   // The south end: the benches back to back.
   benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
   // The door of the platform lift and who waits before it, from the lane of track 2: from the other one they stand against the light.
@@ -101,15 +101,15 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   concourse: { eye: [-17.6, 10.4, -7], target: [-23.06, 10, -5.74] },
   // Nearer to the screen doors: from the place of the wide view the first column fills the middle.
   platform: { eye: [-41.4, 1.7, -3.9], target: [-38.42, 1.58, -3.59] },
-  // Farther to the right and up: the marker lies between the toolbar, the floor switch and the alert.
-  incident: { eye: [-17.3, 1.8, -0.45], target: [-15.1, 1.97, -0.57] },
+  // Turned less: the marker lies between the toolbar and the floor switch, over the foot of the escalator.
+  incident: { eye: [-17.4, 1.8, 2.3], target: [-15.1, 1.49, 0.73] },
   // More of the gates beside the office.
   paid: { eye: [-45.6, 10, -6.2], target: [-39, 9.5, -4.6] },
   // The escalator, and its sign when it is out of service, away from the edge.
   'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22.6] },
   'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 22.4] },
   // The door of the lift whole, between the toolbar and the floor switch: from the place of the wide view the switch covers it.
-  lift: { eye: [3.6, 1.95, -4.1], target: [4.47, 1.54, -2.01] },
+  lift: { eye: [3.1, 1.85, -4.2], target: [4.28, 1.47, -2.14] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.
   'ent-b': { eye: [42, 10.2, -19], target: [37.7, 10.3, -21.9] },
   'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
