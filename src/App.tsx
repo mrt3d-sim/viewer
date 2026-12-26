@@ -113,9 +113,8 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const [settings, setSettings] = useState(config);
   const [worldReady, setWorldReady] = useState(false);
   const [worldShown, setWorldShown] = useState(false);
-  /** The shot at the roundabout, and whether the page comes back already. The first is that of the link, when it asks for one. */
+  /** The shot at the roundabout, and whether the names of the buildings may come back already. */
   const [cinema, setCinema] = useState<{ linked: boolean; back: boolean } | null>(null);
-  const linked = useRef(config.cinema);
   const ready = scene !== null;
   const hasData = useStation((s) => s.station !== null);
   const replaying = useStation((s) => s.replay !== null);
@@ -150,11 +149,10 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const pose = useCallback(() => commands.current?.pose() ?? null, []);
   const lend = useCallback<CameraHandle['lend']>((frame) => commands.current?.lend(frame) ?? null, []);
   /** Only once it is here: whether it came. */
-  const playCinema = () =>
+  const playCinema = (linked: boolean) =>
     loadCinema().then(
       () => {
-        setCinema({ linked: linked.current, back: false });
-        linked.current = false;
+        setCinema({ linked, back: false });
         return true;
       },
       (error: unknown) => {

@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import { useLessMotion } from '../a11y/motion';
 import type { CameraHandle, Loan } from '../camera/CameraRig';
+import { fovFor } from '../camera/fov';
 import { DisclaimerText } from '../hud/DisclaimerText';
 import { useI18n } from '../i18n/I18nProvider';
 import { outdoorsActive } from '../scene/cutaway';
@@ -37,7 +38,7 @@ export function Cinema({ ready, linked, lend, onBack, onEnd }: {
   /** The page opens with it: it begins with the shot itself. */
   linked: boolean;
   lend: CameraHandle['lend'];
-  /** The page comes again: the bars open, or somebody has ended it. */
+  /** The names of the buildings may come again: it ends among them, and the bars open or somebody has ended it. */
   onBack(): void;
   onEnd(): void;
 }) {
@@ -54,7 +55,7 @@ export function Cinema({ ready, linked, lend, onBack, onEnd }: {
 
   const comeBack = (how: 'back' | 'out') => {
     setPart(how);
-    onBack();
+    if (loan.current?.outside) onBack();
   };
   const leave = () => {
     if (part === 'out') return;
@@ -71,19 +72,25 @@ export function Cinema({ ready, linked, lend, onBack, onEnd }: {
     const [wide, tall] = [Math.max(1, box.offsetWidth), Math.max(1, box.offsetHeight)];
     const upright = tall > wide;
     const now = performance.now();
+    // Of the window as it is now: it may change its size meanwhile.
+    const whole = angleOf(fovFor(width, height), tall / height);
     if (!run.current) {
       const eye = lens.position.toArray();
-      const fov = angleOf(lens.fov, tall / height);
       const { home: back, outside } = loan.current;
-      const start = { eye, ...directionOf(eye, lens.getWorldDirection(new Vector3()).add(lens.position).toArray()), fov, outside: outdoorsActive() && eye[1] > STREET_Y };
-      const home = { eye: back.eye, ...directionOf(back.eye, back.target), fov, outside };
+      const start = { eye, ...directionOf(eye, lens.getWorldDirection(new Vector3()).add(lens.position).toArray()), fov: whole, outside: outdoorsActive() && eye[1] > STREET_Y };
+      const home = { eye: back.eye, ...directionOf(back.eye, back.target), fov: whole, outside };
       const offset = lens.view?.enabled ? { x: lens.view.offsetX, y: lens.view.offsetY } : { x: 0, y: 0 };
       run.current = { began: now, upright, trip: trip(start, home, upright, linked), start, home, offset, streets: !linked && start.outside };
     }
     const r = run.current;
-    if (r.upright !== upright) Object.assign(r, { upright, trip: trip(r.start, r.home, upright, linked) });
+    if (r.upright !== upright || r.home.fov !== whole) {
+      r.start.fov = r.home.fov = whole;
+      Object.assign(r, { upright, trip: trip(r.start, r.home, upright, linked) });
+    }
     const seconds = (now - r.began) / 1000;
     if (seconds >= r.trip.seconds) {
+      // No picture for a while, in a tab out of sight: the page is not there yet to take the focus back.
+      if (part === 'in') return leave();
       loan.current.end(0);
       loan.current = null;
       return onEnd();
