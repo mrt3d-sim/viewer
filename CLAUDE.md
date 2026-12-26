@@ -91,6 +91,8 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-18 no sign-in on the page (decision 251); "Back to real time" is there only when the shared session holds
   `sim.control`
 - VIEW-19 guided tour of six steps: once per browser by itself, again from Bantuan (`src/tour/`)
+- VIEW-20 real time at every hour; the peak hour and a car-free Sunday morning are labelled recordings to choose
+  (`src/source/siteSource.ts`; docs/notes.md "The two recordings on the live site")
 - VIEW-21 floor switch: street, concourse, platform or the whole station; camera, tour, picking and links follow it
   (`src/scene/floors.ts`, `src/hud/FloorSwitch.tsx`; docs/notes.md "Floors")
 - VIEW-22 streets round the station from OpenStreetMap with fountain, trees, lamps, crossings and stops; `?world=0` leaves them out
@@ -100,6 +102,8 @@ Owned (PRD `../platform/docs/PRD.md`):
   docs/notes.md "Accessibility"). Ask `lessMotion()`, never the media query; what the scene newly shows is worth a line of text too
 - VIEW-25 cinematic shot at the roundabout on request: menu, key C, `?cinema=1` (`src/cinema/`; docs/notes.md "The shot at the roundabout").
   Its path is only in `shot.ts`; the film tool of `platform` plays the same
+- VIEW-26 car-free Sunday, 05:30 to 10:00: people have the road instead of cars and motorcycles (`src/world/carFree.ts`;
+  docs/notes.md "The car-free Sunday")
 
 NFRs applying: NFR-01 fps, NFR-02 payload ≤ 40 MB, NFR-03 load ≤ 10 s, NFR-04 mid-run join,
 NFR-07 incident ≤ 2 s, NFR-09 i18n, NFR-10 disclaimer, NFR-11 splash, NFR-12 provenance,

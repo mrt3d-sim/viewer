@@ -85,10 +85,12 @@ const HERO_FPS = 25;
 const TRACKSIDE: Pose = { eye: [53, 1.9, -9.4], target: [40, 1.75, -0.8] };
 /** On the platform before track 1: the doors open on the right, behind them the north stair. */
 const DOORS: Pose = { eye: [47.5, 1.85, 0.9], target: [40, 1.45, -2.6] };
+/** Before the south stairs with their walls: the escalator still runs when the doors on the left stand open, and both signs lie whole in the band that a flat window shows. */
+const STAIRS: Pose = { eye: [-45, 1.9, 1.6], target: [-36, 2.1, -2.6] };
 /** The two shots, in simulated time. Both play at normal speed: the page has no place for a speed label. */
 const HERO_SHOTS = [
   { pose: TRACKSIDE, at: '16:28:25', seconds: 5, rate: 1 },
-  { pose: DOORS, at: '16:28:30', seconds: 4, rate: 1 },
+  { pose: STAIRS, at: '16:28:30', seconds: 4, rate: 1 },
 ];
 /** The clip starts here in the first shot, where the train is large: the still shows this frame, and the loop has no gap. */
 const HERO_STARTS_S = 3;
@@ -136,7 +138,7 @@ async function hero(browser: Browser, theme: Theme): Promise<void> {
  * see-through floor of the ticket hall, so that who stands on it does not seem to hover. The next joint of two cars in the picture, which flickers
  * near by, is 21 m further along the track.
  */
-const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:28:40', pose: { eye: [-21.2, 7.8, 18.4], target: [5, 1, -2.5] } };
+const VIEW_SHOT: { from: string; pose: Pose } = { from: '16:29:15', pose: { eye: [-21.2, 7.8, 18.4], target: [5, 1, -2.5] } };
 
 async function viewPicture(browser: Browser): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 1600, height: 978 }, deviceScaleFactor: 2, colorScheme: 'light' });

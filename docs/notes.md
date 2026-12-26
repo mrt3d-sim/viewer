@@ -338,9 +338,9 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   bar, because the page has its own. `hero-<theme>-1600.mp4` (1600×900) and `hero-<theme>-1080.mp4` (1080×810, for phones)
   are 9 s at 25 fps that loop, in real time: beside the rails a train pulls in, then its doors open on the platform.
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
-- The files that are there now (2026-12-25, after the second bake; `entrance-dusk.png` and the landing page's four times of day after the first; the film of the landing page and its first frame 2026-12-24) do not come from this script but from two outside the repos, with the cameras of
-  this one: those in `docs/media` play the peak-hour recording that both apps ship (`?replay=`), and their arriving train is seen from the tour's own view (`arrival-1`); those of the landing page play the afternoon below,
-  with the doors at normal speed. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
+- The files that are there now (2026-12-26, the station with walls beside its stairs) do not come from this script but from two outside the repos, with the cameras of
+  this one: those in `docs/media` play the peak-hour recording that both apps ship (`?replay=`), and their arriving train is seen from beside the rails; those of the landing page play the afternoon below,
+  with the doors at normal speed. `entrance-dusk.png` and the landing page's four times of day show other hours: the morning recording with its clock moved. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
 - `node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]`: the files in `docs/media`, HUD on:
   `demo-light.gif` (800×500: a train arrives and opens its doors, escalator 2 stops, its alert and its card, the dashboard alert and
   "Lihat di 3D") and the light stills. The GIF plays the recording at 6x; cuts skip simulated time, never reorder it. The
@@ -370,13 +370,13 @@ The scene loads glTF through `/assets/manifest.json`. In dev, preview and build,
 serves `../assets/dist` at `/assets` (override the folder with `ASSETS_DIR`), packed by `packStation.ts`: each model is
 `/assets/h/<name>.<hash>.glb`, and the baked lightmaps of the shell are lifted out into files of their own. Beside each model
 lies a gzip twin (`….glb.gz`): the web server of the image, busybox httpd, sends it to every browser that takes gzip, and the
-first frame waits for 0.48 instead of 1.09 MB of models. Dev and preview send the plain file. Nothing in `assets` changes. The
+first frame waits for 0.48 instead of 1.08 MB of models. Dev and preview send the plain file. Nothing in `assets` changes. The
 `.glb` files there are stored with Git LFS; the README has the download command for the part the viewer needs (`dist/**`).
 
 ### Loading order
 
 1. `station.ts`, the first module of the page, asks through `stationFiles.ts` for the manifest and the files of the first
-   view: shell without lightmaps, signs, screen doors, gates, escalators, lifts, trains (1.09 MB, 0.48 with gzip), and the
+   view: shell without lightmaps, signs, screen doors, gates, escalators, lifts, trains (1.08 MB, 0.48 with gzip), and the
    texture decoder. React and three start once these requests are out, because starting them holds the page. Files with a
    hash are kept in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is
    deleted once the station is whole.
@@ -388,7 +388,7 @@ first frame waits for 0.48 instead of 1.09 MB of models. Dev and preview send th
    is drawn, or it would hold that up. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and
    `__viewer.ready` for everything.
 4. Phones (`station.ts`: narrower than 600 px, or a touch screen lower than 600 px; decided once, never with
-   `?capture=1`) start with LOD 1 of the furniture, the people in wheelchairs and the figures, about 8.3 instead of 11.2 MB in all.
+   `?capture=1`) start with LOD 1 of the furniture, the people in wheelchairs and the figures, about 7.8 instead of 10.8 MB in all.
    `closeUp.ts` looks for the nearest object: within 6 m its LOD 0 is loaded, put on the GPU, swapped in, and stays.
    `whole` on a phone means that LOD 1 is there.
 
