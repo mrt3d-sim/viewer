@@ -2071,8 +2071,8 @@ html[data-tour='6'] .cam-views {
     --rail-w: var(--toolbar-w, 44px);
   }
 
-  /* A full sheet covers the scene: its camera controls go with it. */
-  .hud:has(.bottom-sheet[data-snap='full']) :is(.camera-toolbar-wrap, .floor-switch) {
+  /* A full sheet covers the scene: its camera controls go with it, and so does the credit of its map. */
+  .app:has(.bottom-sheet[data-snap='full']) :is(.camera-toolbar-wrap, .floor-switch, .world-credit) {
     display: none;
   }
 

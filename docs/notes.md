@@ -168,7 +168,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   that everything else in the station mirrors: those made the pond a white sheet from the west.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The
   licence asks for it: do not hide it, and keep it in every picture that shows them. On a phone it stands between the toolbar and the
-  floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it.
+  floor switch, in a window lower than 510 px (and 600 px wide or more) at the end of the disclaimer bar; popups make way for it. Only when the
+  sheet of a phone covers the whole scene does it go with the scene.
 
 ## The car-free Sunday
 

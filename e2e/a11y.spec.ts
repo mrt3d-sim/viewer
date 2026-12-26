@@ -472,7 +472,6 @@ test('axe finds nothing on the whole page, with the panel open and high contrast
 for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1280, height: 800 }]) {
   const phone = viewport.width < 600;
   test.describe(`${viewport.width}x${viewport.height}`, () => {
-    // Without motion each part stands in its place at once.
     test.use({ viewport, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' });
 
     test('larger text and "Mudah dibaca": nothing lies over anything else and nothing is cut, whatever is open', async ({ page }, testInfo) => {
@@ -516,11 +515,14 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
         await expect(page.locator('.toast')).toHaveCount(1);
         for (const [what, open] of states) {
           await open();
+          // Also without motion a part gets to its place only with the next frame.
+          await page.evaluate(async () => void (await Promise.allSettled(document.getAnimations().map((a) => a.finished))));
           await page.screenshot({ path: testInfo.outputPath(`${look || 'normal'}-${what}.png`) });
           if (look) await expect.soft.poll(async () => (await crowded(page)).filter((c) => !before.get(what)!.includes(c)), { message: `${look}, ${what}` }).toEqual([]);
           else before.set(what, await crowded(page));
           await expect.soft(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
           if (what === 'start') await expect.soft(page.getByRole('link', { name: CREDIT })).toBeInViewport({ ratio: 1 });
+          if (what === 'full') await expect.soft(page.getByRole('link', { name: CREDIT }), 'covered with the scene, so it goes with it').toHaveCount(0);
           if (look && phone && ['dock', 'full'].includes(what)) {
             await page.mouse.move(viewport.width / 2, viewport.height / 2);
             await page.mouse.wheel(0, 5000);
