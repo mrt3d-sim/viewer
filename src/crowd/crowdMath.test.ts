@@ -12,6 +12,7 @@ import {
   FACILITY_BOXES,
   PLATFORM_OBSTACLES,
   PLATFORM_Y,
+  SIDE_EXIT_RECT,
   STAIR_GROUPS,
   WHEELCHAIRS,
   WHEELCHAIR_RECTS,
@@ -170,6 +171,14 @@ describe('crowdLook', () => {
   it('picks one of the six figure variants', () => {
     expect(CROWD_IDS).toHaveLength(6);
     expect(Math.max(...crowdLook(1, CROWD_IDS.length).variant)).toBeLessThan(6);
+  });
+});
+
+describe('side exit', () => {
+  it('nobody stands in its lanes, nor within 1.5 m of either end, where people walk out', () => {
+    const { x, z } = SIDE_EXIT_RECT;
+    const a = concourseSlots();
+    for (let i = 0; i < a.length / 2; i++) expect(inRect({ x, z: [z[0] - 1.5, z[1] + 1.5] }, a[i * 2]!, a[i * 2 + 1]!, -FIGURE_RADIUS), `slot ${i} at ${a[i * 2]}, ${a[i * 2 + 1]}`).toBe(false);
   });
 });
 

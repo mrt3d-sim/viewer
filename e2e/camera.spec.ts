@@ -49,10 +49,10 @@ async function recordLandmark(page: Page, preset: PillPreset): Promise<() => Pro
     });
 }
 
-/** The front corner of the house at Entrance A on the screen. Not its stair: you walk straight at that, so it hardly moves there. */
+/** The front corner of the house at Entrance A on the screen, beside the road. Not its stair: you walk straight at that, so it hardly moves there. */
 const corner = (page: Page, pose: CameraPose): Point => {
   const { x, z } = PASSAGES.A[1]!;
-  return screenPoint(page, pose, [x[0], STREET_Y, z[0]]);
+  return screenPoint(page, pose, [x[0], STREET_Y, z[1]]);
 };
 
 /** Where that corner is before the first flight, and after it. */

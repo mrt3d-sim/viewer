@@ -1,8 +1,10 @@
 import { PRESETS } from '../src/camera/presets';
 import type { Platform, Train } from '../src/contracts/types';
+import type { Vec3 } from '../src/scene/layout';
 import type { Page, TestInfo } from '@playwright/test';
 import {
   SELECTED,
+  cameraEye,
   catalog,
   clickPeronEscalator,
   clickScene,
@@ -11,6 +13,7 @@ import {
   expect,
   goPreset,
   installDrawSwitch,
+  nextFrames,
   openViewer,
   PERON_AIM,
   popup,
@@ -18,6 +21,7 @@ import {
   recordingBetween,
   screenPoint,
   serveFixture,
+  settleViewOffset,
   snapshotAt,
   snapshotsDuring,
   stopDrawing,
@@ -82,6 +86,21 @@ async function drawnShot(page: Page, testInfo: TestInfo, name: string): Promise<
   await drawFrames(page);
   await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
 }
+
+test('a click on a gate of the side exit opens nothing, though the lift stands behind it', async ({ page }) => {
+  await openUndrawn(page);
+  // From the passage.
+  const pose = { eye: [-9, 9, -9.2] as Vec3, target: [6.9, 9.2, 0] as Vec3 };
+  await page.evaluate((p) => window.__viewer!.look(p), pose);
+  await expect.poll(() => cameraEye(page)).toEqual(pose.eye);
+  await settleViewOffset(page);
+  await clickScene(page, screenPoint(page, pose, [6.9, 8.2, 0]));
+  await nextFrames(page, 2);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
+  // Over the gates the line to the lift is free.
+  await clickScene(page, screenPoint(page, pose, [6.9, 10.4, 0]));
+  await expect(popup(page, 'facility:LFT-1')).toHaveCount(1);
+});
 
 for (const viewport of VIEWPORTS) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
@@ -205,3 +224,23 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test('a click on the security check opens nothing, though the gates stand behind it', async ({ page }) => {
+  await openUndrawn(page);
+  const gate: Vec3 = [-35.8, 8.8, -4.4];
+  const clickGateFrom = async (eye: Vec3): Promise<void> => {
+    const pose = { eye, target: gate };
+    await page.evaluate((p) => window.__viewer!.look(p), pose);
+    await expect.poll(() => cameraEye(page)).toEqual(eye);
+    await settleViewOffset(page);
+    await clickScene(page, screenPoint(page, pose, gate));
+  };
+  await clickGateFrom([-40, 9.2, -4.2]);
+  await expect(popup(page, 'facility:GATE-1')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(SELECTED)).toHaveCount(0);
+  // From here the machine stands before that gate.
+  await clickGateFrom([-48.8, 9.2, -3.9]);
+  await nextFrames(page, 2);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
+});

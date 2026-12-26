@@ -4,7 +4,7 @@ import { Box3, type Group, type Mesh, type Object3D } from 'three';
 import { FACILITY_IDS, type Anchors, type StationFacilityId } from '../assets/anchors';
 import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
-import { BusGates } from './BusGates';
+import { PlainGates } from './BusGates';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
 import { Ground } from './Ground';
@@ -28,6 +28,7 @@ import { drawnOn, useShellCutaway } from './cutaway';
 import type { Level } from './floors';
 import { PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
+import { SecurityChecks } from './SecurityChecks';
 import { OutageMarkers } from '../alerts/OutageMarkers';
 import { Crowd } from '../crowd/Crowd';
 import { Trains } from '../trains/Trains';
@@ -168,7 +169,10 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
       </OnFloor>
       <OnFloor floors={CONCOURSE}>
         <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
-        <BusGates cabinet={props['ticket-gate']} />
+        <Blocker>
+          <PlainGates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
+          <SecurityChecks cabinet={props['ticket-gate']} />
+        </Blocker>
       </OnFloor>
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
       <Lifts platform={props.lift} street={props['lift-street']} anchors={anchors} />

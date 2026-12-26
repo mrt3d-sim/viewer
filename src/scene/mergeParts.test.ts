@@ -31,3 +31,10 @@ it('makes one mesh for each material, with every part that shows where it stands
   expect(rounded(meshes[0]!, 'normal')).toEqual([1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0]);
   expect(meshes.map((m) => Array.from(m.geometry.index!.array))).toEqual([[0, 1, 2, 3, 4, 5], [2, 1, 0, 5, 4, 3]]);
 });
+
+it('takes the materials of two files for one when they have one name', () => {
+  const steel = [0, 1].map(() => Object.assign(new MeshBasicMaterial(), { name: 'mat.stainless' }));
+  const meshes = mergeParts([...steel.map((material) => new Mesh(face(), material)), new Mesh(face(), new MeshBasicMaterial())]);
+  expect(meshes.map((m) => m.geometry.attributes['position']!.count)).toEqual([6, 3]);
+  expect(meshes[0]!.material).toBe(steel[0]);
+});

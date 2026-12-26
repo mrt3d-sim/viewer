@@ -8,6 +8,7 @@ export type PresetId =
   | 'concourse'
   | 'platform'
   | 'paid'
+  | 'security'
   | 'ent-a'
   | 'ent-b'
   | 'ent-c'
@@ -17,6 +18,7 @@ export type PresetId =
   | 'scissors'
   | 'incident'
   | 'benches'
+  | 'side-exit'
   | 'lift'
   | 'street-a'
   | 'street-b'
@@ -48,8 +50,10 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   concourse: { eye: [-13.2, 10.3, -4.7], target: [-19, 9.94, -3.24] },
   // Before the foot of ESC-P1, along the lane between the columns and the screen doors of track 1.
   platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
-  // The GATE-1 line from outside: the ticket office in it and the gates beside it, with the hall behind them.
-  paid: { eye: [-45.2, 10, -7.2], target: [-39.6, 9.6, -3.8] },
+  // The GATE-1 line from outside, past the security check: the gates, the ticket office beside them, and the hall behind.
+  paid: { eye: [-41.2, 10.1, -8], target: [-36.2, 9.5, -4.2] },
+  // The security check before that line, from the gates: here one sees who comes through the detector, and the bag that comes out of the machine.
+  security: { eye: [-38.3, 10, -5.3], target: [-42.4, 9.1, -4.4] },
   // The entrances: each target lies near the foot of the way up. In all but B the eye is so near that the top of it shows under the ceiling, with daylight but in C.
   'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22] },
   // Entrance B: from the wide part before its three ways up (z −25.8), the escalator on the left, the lift, the stair on the right.
@@ -69,11 +73,15 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   incident: { eye: [-17.3, 1.7, 1.7], target: [-14.46, 1.63, -0.16] },
   // Along the row of benches in the south, beside its first one: the second is near and whole, the next two lead to the stairs.
   benches: { eye: [-53.9, 1.7, -3.7], target: [-50.75, 0.8, -0.8] },
+  // The gates of the side exit and the sign over them, from the paid area, between the columns and the railing of the way down.
+  'side-exit': { eye: [1.75, 9.7, -2.4], target: [-1.32, 9.11, -5.21] },
   // The door of the platform lift and who waits before it, from the lane of track 2: from the other one they stand against the light.
   lift: { eye: [3.8, 2, 4], target: [4.7, 1.16, 1.28] },
-  // Entrance A as you walk to it: over the crossing, then right. Entrance B from the road, where its doors are: the target lies before
-  // the ramp, not under the flat roof, so that a view tilted down over it shows the ramp and the pavement too. The eye is between the bus lane and the cars.
-  'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
+  // Entrance A as you walk to it: over the crossing, then right. The eye is so low and so far back that the bicycle rack in front stands
+  // whole over the chart of the trains; from farther back a turn to the right would go through the lamps of the crossing.
+  // Entrance B from the road, where its doors are: the target lies before the ramp, not under the flat roof, so that a view tilted down
+  // over it shows the ramp and the pavement too. The eye is between the bus lane and the cars.
+  'street-a': { eye: [-192.1, 19.7, -21.6], target: [-173, 18.1, -23.1] },
   'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },
   // The pond and its fountain from the south, with the street to Entrance A behind it: offered only while the streets round the station
   // are there. Less than 87 m from its target on the level, so that a turn round the pond passes through no building.
@@ -104,17 +112,22 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   // Turned less: the marker lies between the toolbar and the floor switch, over the foot of the escalator.
   incident: { eye: [-17.4, 1.8, 2.3], target: [-15.1, 1.49, 0.73] },
   // More of the gates beside the office.
-  paid: { eye: [-45.6, 10, -6.2], target: [-39, 9.5, -4.6] },
+  paid: { eye: [-41.4, 10.1, -8], target: [-36, 9.4, -4.9] },
+  // Farther off, over the gates: the detector stands between the toolbar and the floor switch, the guard under that one, and the bag beside her who waits for it.
+  security: { eye: [-35.1, 10.4, -5.4], target: [-42.4, 9.2, -4.7] },
   // The escalator, and its sign when it is out of service, away from the edge.
   'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22.6] },
   'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 22.4] },
   // All four from the south end of the row: from the place of the wide view only two fit in, one of them under the toolbar.
   benches: { eye: [-60.7, 1.8, -1], target: [-56.55, 0.7, -0.15] },
+  // From before the lift: nearer, not all of the gates fit in. The sign is clear of the floor switch, in low windows too.
+  'side-exit': { eye: [3.8, 10.2, -0.3], target: [0.72, 10.33, -3.14] },
   // The door of the lift whole, between the toolbar and the floor switch: from the place of the wide view the switch covers it.
   lift: { eye: [3.1, 1.85, -4.2], target: [4.28, 1.47, -2.14] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.
   'ent-b': { eye: [42, 10.2, -19], target: [37.7, 10.3, -21.9] },
-  'street-a': { eye: [-190.5, 20.4, -20.6], target: [-166, 18.7, -22.4] },
+  // Straight along the pavement: from the place of the wide view the floor switch lies over the entrance.
+  'street-a': { eye: [-192.1, 19.6, -22.2], target: [-172.9, 18.55, -22.2] },
   'street-b': { eye: [12.5, 20.6, -6.2], target: [29.5, 18.8, -21.6] },
   roundabout: { eye: [-471, 58, 17], target: [-385, 16, 1] },
   // The train shows beside the floor switch while it is far off, from windows 360 px wide on, and fits in when it stands.
