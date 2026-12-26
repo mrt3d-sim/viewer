@@ -7,8 +7,8 @@ import { above, way, type Stand } from './way';
 
 /** So long the camera moves where it is before the picture melts into the same move over the streets, and again at the end of the way back. Longer, and it would have turned away from the open model. */
 const HERE_S = 0.8;
-/** Farthest it goes there in a room, in metres. */
-const ROOM_M = 1.5;
+/** Farthest it goes there in a room, in metres: people stand a metre from the eye of a view (EYE_CLEAR_M). */
+const ROOM_M = 0.6;
 /** Over the streets it goes farther, and needs this much room before it. */
 const OPEN_M = 20;
 /** From its eye to what stands in the room. */

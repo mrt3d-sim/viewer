@@ -20,6 +20,8 @@ const OVER_M = 26;
 const ROAD_M = 16;
 /** From a pavement it climbs over the car lanes, clear of the lamps at the kerb. */
 const LANE_M = 13;
+/** As far as that is from a pavement: pulled there from the far side of the pond, it would fly at the column. */
+const ASIDE_M = 12;
 /** Degrees it looks down on the road while it turns up there, wide and upright: level, the walls beside the road would fill the picture. */
 const DOWN = [25, 20] as const;
 
@@ -68,7 +70,7 @@ export function way(from: Stand, second: number, upright: boolean): Way {
   // Up there soon, and until it is past the bus station. The way back comes down in one with the end of the shot, which is higher.
   const [falls, lands] = into ? [0.5, 1] : [0.3, 0.9];
   const lift = Math.max(0, OVER_M - a[2]! + (a[2]! - b[2]!) * 0.16);
-  const aside = clamp(from.eye[2], -LANE_M, LANE_M) - from.eye[2];
+  const aside = clamp(clamp(from.eye[2], -LANE_M, LANE_M) - from.eye[2], -ASIDE_M, ASIDE_M);
 
   // The way back leads past what the shot looks at last: it looks there, but far behind it.
   const look = there.map((v, i) => v + (target[i]! - v) * (into ? 1 : 20));
