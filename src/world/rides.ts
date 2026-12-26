@@ -6,6 +6,8 @@ import { SHINE, Solid } from './solid';
 const PAINT = '#FFFFFF';
 const TYRE = '#1C1D1F';
 const METAL = '#8E9398';
+/** Dark enough that the paint of its instance does not show on it. */
+const STEEL = '#3A3D41';
 const ORANGE = '#E2662B';
 const BAND = '#F2F1EC';
 
@@ -32,16 +34,16 @@ export function motorcycle(): Solid {
   const s = new Solid().shade(1.25, 0.6);
   for (const x of [-0.56, 0.72]) {
     s.tube([x, 0.29, -0.05], [x, 0.29, 0.05], 0.29, 0.29, 10, TYRE);
-    for (const side of [-1, 1]) s.add(new CircleGeometry(0.17, 6).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.29, side * 0.052), METAL);
+    for (const side of [-1, 1]) s.add(new CircleGeometry(0.17, 6).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.29, side * 0.052), STEEL);
   }
   s.box([-0.5, 0.42, -0.11], [0.12, seat - 0.12, 0.11], PAINT);
   s.box([-0.92, 0.6, -0.09], [-0.5, 0.72, 0.09], PAINT);
   s.box([-0.1, 0.22, -0.1], [0.46, 0.42, 0.1], TYRE);
   s.tube([0.42, 0.32, 0], [0.56, 0.98, 0], 0.15, 0.11, 4, PAINT);
   s.box([-0.62, seat - 0.12, -0.13], [0.24, seat - 0.03, 0.13], TYRE);
-  s.tube([0.58, 0.9, 0], [0.72, 0.29, 0], 0.035, 0.035, 3, METAL);
+  s.tube([0.58, 0.9, 0], [0.72, 0.29, 0], 0.035, 0.035, 3, STEEL);
   s.tube([far, high - 0.02, -0.34], [far, high - 0.02, 0.34], 0.02, 0.02, 3, TYRE);
-  s.tube([-0.05, 0.27, 0.16], [-0.8, 0.38, 0.17], 0.03, 0.05, 5, METAL);
+  s.tube([-0.05, 0.27, 0.16], [-0.8, 0.38, 0.17], 0.03, 0.05, 5, STEEL);
   s.box([0.6, 0.84, -0.08], [0.69, 0.96, 0.08], '#FFF1D6', SHINE.night);
   return s.box([-0.95, 0.61, -0.06], [-0.91, 0.7, 0.06], '#D0261A', SHINE.night);
 }

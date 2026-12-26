@@ -136,7 +136,8 @@ describe('the live site with `replay`', () => {
     expect(people()).toBeGreaterThan(before);
     source.see(null);
     expect(location.search).toBe('?testHooks=1');
-    expect(time()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(time(), 'the recording has stopped').toBeUndefined();
     await first(live('12:00:05'));
     expect(time()).toBe('12:00:05');
     expect(socket()!.closeCalls).toBe(0);
@@ -180,25 +181,59 @@ describe('the live site with `replay`', () => {
     expect(store.getState().replay!.show).toBe('sunday');
   });
 
-  it('a recording that does not load leaves real time on, and the address as it is', async () => {
+  it('a recording that does not load leaves real time on, and the address as it is; that it loads and that it failed is known', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { store, source, socket, first, time } = setup(null, () => Promise.reject(new Error('404')));
+    let fail: (error: Error) => void = () => undefined;
+    const load = vi.fn(() => new Promise<string>((_, reject) => (fail = reject)));
+    const { store, source, socket, first, time } = setup(null, load);
     await first(live('12:00:00'));
     source.see('peak');
+    expect(store.getState().recording).toBe('loading');
+    source.see('peak');
+    expect(load, 'one download for all presses').toHaveBeenCalledTimes(1);
+    fail(new Error('404'));
     await vi.advanceTimersByTimeAsync(0);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(socket()!.closeCalls).toBe(0);
     expect(time()).toBe('12:00:00');
-    expect(store.getState()).toMatchObject({ connection: 'connected', replay: null });
+    expect(store.getState()).toMatchObject({ connection: 'connected', replay: null, recording: 'missing' });
     expect(location.search).toBe('?testHooks=1');
+    source.see('peak');
+    expect(load, 'the next press tries again').toHaveBeenCalledTimes(2);
+    expect(store.getState().recording).toBe('loading');
+  });
+
+  it('a link whose recording does not come is live, also when somebody pressed for it meanwhile', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let fail: (error: Error) => void = () => undefined;
+    const { store, source, first, time } = setup({ show: 'peak', t0: NOW_S }, () => new Promise((_, reject) => (fail = reject)));
+    source.see('peak');
+    fail(new Error('503'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.getState().recording).toBe('missing');
+    await first(live('12:00:00'));
+    expect(time()).toBe('12:00:00');
+  });
+
+  it('another recording that does not come leaves on the one that plays', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { store, source, time } = setup({ show: 'peak', t0: NOW_S - START_S }, (show) => (show === 'peak' ? Promise.resolve(TEXT) : Promise.reject(new Error('404'))));
+    await vi.advanceTimersByTimeAsync(0);
+    source.see('sunday');
+    expect(store.getState().recording).toBe('loading');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(time()).toBe('07:22:35');
+    expect(store.getState()).toMatchObject({ replay: { show: 'peak' }, recording: 'missing' });
   });
 
   it('a choice made while the recording loads wins; a stopped source plays nothing', async () => {
     let arrive: (text: string) => void = () => undefined;
-    const { source, first, time } = setup(null, () => new Promise((r) => (arrive = r)));
+    const { store, source, first, time } = setup(null, () => new Promise((r) => (arrive = r)));
     await first(live('12:00:00'));
     source.see('peak');
     source.see(null);
+    expect(store.getState().recording).toBeNull();
     arrive(TEXT);
     await first(live('12:00:05'));
     expect(time()).toBe('12:00:05');

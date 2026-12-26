@@ -1,4 +1,5 @@
 import {
+  address,
   distance,
   expect,
   facilityOutage,
@@ -23,7 +24,7 @@ test.describe('station panel at 1280x800', () => {
 
   test('open by default, keeps ≥ 70 % of the width for the 3D, remembers collapsing', async ({ page }) => {
     await serveFixture(page, [snapshotAt('07:16:30')]);
-    await page.goto('/?testHooks=1');
+    await page.goto(address());
     await waitScene(page);
     await expect(page.locator(panel)).toHaveAttribute('data-expanded', 'true');
     const box = (await page.locator(panel).boundingBox())!;

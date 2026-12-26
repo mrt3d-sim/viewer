@@ -1,15 +1,19 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { AppConfig } from '../config';
 import { useI18n, type MessageKey } from '../i18n/I18nProvider';
-import { useStation } from '../state/StoreProvider';
+import { useStation, useStationStore } from '../state/StoreProvider';
 import { isBusy, isClosed } from '../state/simTime';
 import type { StoreState } from '../state/store';
 import { carFreeAt } from '../world/carFree';
 import { useHeightVar } from './heightVar';
 import { useModePopover } from './ModePopover';
 
+/** So long the bar says that the recording did not come. */
+const MISSING_MS = 8000;
+
 /** What the bar says; null: the station is worth seeing as it is, or somebody gives a demo. */
-function notice({ replay, connection, station }: StoreState): MessageKey | null {
+function notice({ replay, recording, connection, station }: StoreState): MessageKey | null {
+  if (recording) return `replay.${recording}`;
   if (replay) return replay.show === 'peak' ? 'replay.on' : 'replay.sunday';
   const s = station?.snapshot;
   if (!s || connection !== 'connected') return null;
@@ -18,7 +22,7 @@ function notice({ replay, connection, station }: StoreState): MessageKey | null 
   return isClosed(s) ? 'closed.title' : 'replay.quiet';
 }
 
-function Bar({ text, action, onAction }: { text: string; action: string | null; onAction(): void }) {
+function Bar({ text, action, busy, onAction }: { text: string; action: string | null; busy: boolean; onAction(): void }) {
   const { keepFocus } = useModePopover();
   const ref = useRef<HTMLDivElement>(null);
   useHeightVar(ref, '--bar-h');
@@ -26,7 +30,7 @@ function Bar({ text, action, onAction }: { text: string; action: string | null; 
     <div className="replay-bar" ref={ref}>
       <p role="status">{text}</p>
       {action ? (
-        <button ref={keepFocus} type="button" className="btn-small" onClick={onAction}>
+        <button ref={keepFocus} type="button" className="btn-small" aria-disabled={busy} onClick={onAction}>
           {action}
         </button>
       ) : null}
@@ -38,9 +42,22 @@ function Bar({ text, action, onAction }: { text: string; action: string | null; 
 export function ReplayBar({ config }: { config: AppConfig }) {
   const { t } = useI18n();
   const { worlds } = useModePopover();
+  const store = useStationStore();
   const key = useStation(notice);
   const replaying = useStation((s) => s.replay !== null);
   const demo = useStation((s) => !s.replay && s.station?.snapshot.clock.mode !== 'realtime');
+  useEffect(() => {
+    if (key !== 'replay.missing') return;
+    const timer = setTimeout(() => store.setRecording(null), MISSING_MS);
+    return () => clearTimeout(timer);
+  }, [key, store]);
   if (config.mockMode || key === null) return null;
-  return <Bar text={t(key)} action={demo ? null : t(replaying ? 'replay.to_live' : 'replay.to_peak')} onAction={() => worlds.see(replaying ? null : 'peak')} />;
+  return (
+    <Bar
+      text={t(key)}
+      action={demo ? null : t(replaying ? 'replay.to_live' : 'replay.to_peak')}
+      busy={key === 'replay.loading' && !replaying}
+      onAction={() => worlds.see(replaying ? null : 'peak')}
+    />
+  );
 }

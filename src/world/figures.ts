@@ -80,8 +80,13 @@ vec3 bent(vec3 p, float point) {
   vec3 at = ${PARTS}.yzw * 0.01 * point;
   float share = 1.0;
   if (limb < 0.5) {
-    // A helmet lies over the hair; the head looks ahead, however far the body leans.
-    if (wear.a > 0.5 && position.y > head.x + 0.06 && (position.y > hair.x - 0.02 || position.z < hair.y + 0.02)) p.xyz = mix(p, vec3(p.x, p.y - head.y, p.z) * 1.18 + vec3(0.0, head.y, 0.0), point);
+    // A helmet: the hair as a smooth dome round the head.
+    if (wear.a > 0.5 && position.y > head.y - 0.06 && (position.y > hair.x - 0.03 || position.z < hair.y + 0.02)) {
+      vec3 middle = vec3(0.0, head.y, 0.0);
+      vec3 out_ = normalize(position - middle);
+      p = mix(out_, middle + out_ * vec3(0.14, 0.16, 0.155), point);
+    }
+    // The head looks ahead, however far the body leans.
     if (position.y > head.x) swing(p, at.y, 0.8 * body.x);
     share = clamp((position.y - ${PARTS}.w * 0.01 + 0.05) / 0.15, 0.0, 1.0);
   } else if (limb < 2.5) {
@@ -124,8 +129,9 @@ vec3 dressed() {
   if (pack && z < -0.125 && y < head.x + 0.05) return packColor;
   // Beside the neck the shoulders are as high as its lower end.
   if (scarf ? y > 1.2 : y > head.x + 0.07 || (y > head.x && wide < 0.085)) {
-    bool face = y < hair.x && (z > hair.y || (!scarf && y < hair.z)) && (z < 0.0 || wide < extra.y) && (!scarf || y > head.x);
-    if (!face) return vWear.a > 0.5 ? helmets[int(vWear.a + 0.5) - 1] : hairColor;
+    bool helmet = vWear.a > 0.5;
+    bool face = y < hair.x - (helmet ? 0.025 : 0.0) && (z > hair.y || (!scarf && y < hair.z)) && (z < 0.0 || wide < extra.y) && (!scarf || y > head.x);
+    if (!face) return helmet && y > head.y - 0.06 ? helmets[int(vWear.a + 0.5) - 1] : hairColor;
     return z > 0.0 && distance(vec2(wide, y), eyes) < 0.012 ? eyeColor : skin;
   }
   if (y > edges.x) {

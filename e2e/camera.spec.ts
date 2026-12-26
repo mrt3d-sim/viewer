@@ -170,6 +170,8 @@ test.describe('reduced motion', () => {
     await flyToOverview(page);
     await waitLanded(page, 'overview');
 
+    // A cut during a fade draws over the picture that is there: its size does not change.
+    await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
     await page.locator('.camera-crossfade').evaluate((el) => {
       new MutationObserver(() => {
         if ((el as HTMLCanvasElement).width > 0) el.setAttribute('data-e2e-faded', 'true');

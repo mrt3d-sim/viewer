@@ -71,12 +71,14 @@ function windowMap(): DataTexture {
 
 /** So many are made, one a frame, so that the page stays free. */
 export const PIECES = 16;
+/** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
+const SLICE_MS = 30;
 
-async function build(light: boolean, onPiece: (done: number) => void) {
+async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: number) => void) {
   let made = 0;
   const next = (): Promise<void> => {
     onPiece(++made / PIECES);
-    return nextFrame();
+    return turn();
   };
   const fade = fadeMap();
   const storey = storeyMap();
@@ -147,7 +149,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
   const get = useThree((s) => s.get);
   const store = useStationStore();
   const group = useRef<Group>(null);
-  const state = useRef({ ready: false, shown: false, late: false, whole: false, since: 0, opacity: 0, peopleSince: 0, before: undefined as Snapshot | undefined });
+  const state = useRef({ ready: false, shown: false, drawn: false, late: false, whole: false, slice: 0, since: 0, opacity: 0, peopleSince: 0, before: undefined as Snapshot | undefined });
   const reduced = useReducedMotion();
   const names = buildingNames.use();
   const others = otherNames.use();
@@ -156,13 +158,18 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
 
   const missing = useEffectEvent(onMissing);
   const piece = useEffectEvent(onPiece);
+  const turn = useEffectEvent(async () => {
+    if (covered && performance.now() - state.current.slice < SLICE_MS) return;
+    await nextFrame();
+    state.current.slice = performance.now();
+  });
   const isReady = useEffectEvent(() => {
     state.current.ready = true;
     onReady();
   });
   useEffect(() => {
     let live = true;
-    const building = build(light, (done) => live && piece(done));
+    const building = build(light, () => turn(), (done) => live && piece(done));
     building.then(
       (made) => {
         if (live) setParts(made);
@@ -241,10 +248,13 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
     if (!shown) s.late = outside && !covered;
     if (shown !== s.shown) {
       s.shown = shown;
-      group.current!.visible = shown;
       onShow(shown);
     }
-    if (shown) {
+    // Under the loading screen one picture brings them to the graphics chip. Then they rest: a slow chip has the station to take in.
+    const visible = shown && !(covered && s.drawn);
+    group.current!.visible = visible;
+    if (visible) {
+      s.drawn = true;
       const now = performance.now();
       const { snapshot } = store.getState().station ?? {};
       if (people) {

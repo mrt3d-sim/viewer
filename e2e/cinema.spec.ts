@@ -15,7 +15,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 test('from the menu: only the scene is left; Esc puts view, floor and focus back', async ({ page }) => {
   await installDrawSwitch(page, false);
-  await openViewer(page);
+  await openViewer(page, { world: 1 });
   await waitLanded(page, 'overview');
   const before = await cameraEye(page);
   const summary = page.locator('#station-summary');
@@ -40,7 +40,7 @@ test('from the menu: only the scene is left; Esc puts view, floor and focus back
 
 test('by key, over an open popup, which is there again after a click', async ({ page }) => {
   await installDrawSwitch(page, false);
-  await openViewer(page, { focus: 'LFT-1' });
+  await openViewer(page, { focus: 'LFT-1', world: 1 });
   const open = popup(page, 'facility:LFT-1');
   await expect(open).toHaveAttribute('data-placed', 'true');
   await page.keyboard.press('c');
@@ -63,7 +63,7 @@ for (const { width, height, shape } of [
       await installDrawSwitch(page, false);
       // As a person's browser on a first visit: the guided tour would open by itself.
       await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
-      await gotoViewer(page, { cinema: 1 });
+      await gotoViewer(page, { cinema: 1, world: 1 });
       await waitScene(page);
       await plays(page);
       const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
@@ -88,7 +88,7 @@ for (const { width, height, shape } of [
 test('when it does not come: a note says so, and the page stays as it is', async ({ page }) => {
   await installDrawSwitch(page, false);
   await page.route(/\/app\/Cinema-[^/]+\.js$/, (route) => route.abort());
-  await openViewer(page);
+  await openViewer(page, { world: 1 });
   await page.keyboard.press('c');
   await expect(page.locator('.cam-note')).toHaveText(id['camera.cinema.missing']!);
   await expect(shot(page)).toHaveCount(0);
@@ -100,7 +100,7 @@ test.describe('with less motion', () => {
 
   test('its link says why nothing plays', async ({ page }) => {
     await installDrawSwitch(page, false);
-    await gotoViewer(page, { cinema: 1 });
+    await gotoViewer(page, { cinema: 1, world: 1 });
     // It goes after three seconds, so nothing else is waited for.
     await expect(page.locator('.cam-note')).toHaveText(id['camera.cinema.reduced']!, { timeout: 45_000 });
     await expect(shot(page)).toHaveCount(0);
