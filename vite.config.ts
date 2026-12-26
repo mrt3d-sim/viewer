@@ -14,6 +14,8 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    // Some follow hundreds of people or a whole flight: 2 s alone, up to 8 s on a busy machine.
+    testTimeout: 20_000,
     include: ['src/**/*.test.{ts,tsx}', 'test/**/*.test.ts', 'vite-plugins/**/*.test.ts'],
   },
 });
