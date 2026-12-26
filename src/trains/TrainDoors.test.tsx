@@ -1,6 +1,6 @@
 import { act } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { Group, Object3D, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
 import { TRACK_Z, type Track } from '../scene/layout';
@@ -71,6 +71,12 @@ function train(id: string, track: Track, state: Train['state'], position_m = 150
   return { id, track, state, position_m, load: 0, delay_s: 0 } as Train;
 }
 
+function withTrain(): StationStore {
+  const store = createStationStore();
+  store.receive(makeSnapshot(1, { trains: [train('TS-01', 1, 'boarding')] }));
+  return store;
+}
+
 interface Mounted {
   root: TestRoot;
   store: StationStore;
@@ -113,6 +119,35 @@ async function mount(trains: Train[]): Promise<Mounted> {
     },
   };
 }
+
+it('the inside of a car gives way where it lies in one plane with the body: the ends flickered in the gap between two cars', async () => {
+  const car = (prefix: string): Object3D => {
+    const car = fakeCar(prefix);
+    for (const name of ['mat.train-body', 'interior.lining']) {
+      const material = new MeshStandardMaterial();
+      material.name = name;
+      car.add(new Mesh(new BoxGeometry(19.6, 3, 2.8), material));
+    }
+    return car;
+  };
+  const root = await mountScene(
+    <I18nProvider initialLang="id">
+      <StoreProvider store={withTrain()}>
+        <Trains head={car('ratangga-head-body')} middle={car('ratangga-middle')} />
+      </StoreProvider>
+    </I18nProvider>,
+    [0, 10, 60],
+    [0, 0, 0],
+  );
+  cleanups.push(root.unmount);
+  const offsets = (name: string) =>
+    (root.state.scene.getObjectsByProperty('isMesh', true) as Mesh[])
+      .map((mesh) => mesh.material as MeshStandardMaterial)
+      .filter((material) => material.name === name)
+      .map((material) => (material.polygonOffset ? Math.sign(material.polygonOffsetFactor) : 0));
+  expect(offsets('interior.lining')).toEqual(Array(6).fill(1));
+  expect(offsets('mat.train-body')).toEqual(Array(6).fill(0));
+});
 
 describe('train doors', () => {
   it.each([1, 2] as const)('track %s opens all 24 platform-side doors (48 leaves), none on the track side', async (track) => {
