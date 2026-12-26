@@ -24,13 +24,13 @@ import { useDataSource, type SourceControls } from './source/useDataSource';
 import { LoadingScreen, overall } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type SceneState } from './scene/StationCanvas';
-import { floorFor, floorToOpen, getFloor, setFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
+import { floorFor, floorToOpen, getFloor, setFloor, storeFloor, type Floor } from './scene/floors';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
 import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
-import { config, files, phone } from './station';
+import { asked, config, files, loadWorld, opensOutside, phone } from './station';
 import { TestHooks } from './testHooks';
 import { Announcer } from './text/Announcer';
 import { StationText, TITLE_ID } from './text/StationText';
@@ -41,7 +41,6 @@ import { trainDoorsOpen } from './trains/doors';
 import type { WorldProps } from './world/World';
 import { WorldCredit } from './world/WorldCredit';
 
-const loadWorld = () => import('./world/World');
 /** The streets round the station. When they do not come, the page is as without them. */
 const World = lazy<ComponentType<WorldProps>>(() => loadWorld().then((m) => ({ default: m.World }), () => ({ default: NoWorld })));
 function NoWorld({ onMissing }: { onMissing(): void }) {
@@ -60,8 +59,6 @@ const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
 
 const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
 
-/** The floor to open on: the link's, else the one chosen earlier in this tab. */
-const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
 // Opened as text, or where WebGL does not start, there is no camera that sets the floor.
 if (!config.capture) setFloor(floorToOpen());
 /** The capture orbit always goes round the overview (decision 75). */
@@ -69,9 +66,6 @@ const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[as
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
 const FIRST_POSE = config.capture || config.focus ? FLY_IN_START : approach(poseOf(FIRST_VIEW));
 const FIRST_FLOOR = floorAt(FIRST_POSE, config.focus ? null : FIRST_VIEW);
-/** The first picture shows the streets: they come with the station, and the loading screen waits for both. */
-const OPENS_OUTSIDE = config.world && !config.capture && FIRST_FLOOR === 'street';
-if (OPENS_OUTSIDE && files) void loadWorld().catch(() => undefined);
 /** What they take of the bar (`assumption`), and how long the page waits for them once the station stands. */
 const STREETS_SHARE = 0.1;
 const STREETS_MS = 5000;
@@ -120,7 +114,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const [worldShown, setWorldShown] = useState(false);
   const [streets, setStreets] = useState(0);
   /** The first picture still lacks the streets. */
-  const [lacking, setLacking] = useState(OPENS_OUTSIDE);
+  const [lacking, setLacking] = useState(opensOutside);
   /** The shot at the roundabout, and whether the names of the buildings may come back already. */
   const [cinema, setCinema] = useState<{ linked: boolean; back: boolean } | null>(null);
   const ready = scene !== null;
@@ -258,7 +252,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
             />
             {/* It looks up only once what the popups keep clear of, and the floor switch is part of that. */}
             {ready ? <PopupTracker /> : null}
-            {settings.world && (OPENS_OUTSIDE || !loading) ? (
+            {settings.world && (opensOutside || !loading) ? (
               <Suspense fallback={null}>
                 <World
                   light={phone}
@@ -333,7 +327,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
       {loading && !sceneFailed ? (
         <LoadingScreen
           step={progress.step}
-          progress={drawn ? 1 : OPENS_OUTSIDE ? progress.progress * (1 - STREETS_SHARE) + streets * STREETS_SHARE : progress.progress}
+          progress={drawn ? 1 : opensOutside ? progress.progress * (1 - STREETS_SHARE) + streets * STREETS_SHARE : progress.progress}
           ready={drawn}
           failed={loadFailed}
           onRetry={onRetryLoad}

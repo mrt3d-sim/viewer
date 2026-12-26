@@ -184,6 +184,16 @@ test.describe('station files', () => {
     expect(asked).toEqual([]);
   });
 
+  test('the streets are asked for before the station, so that their shapes are made while its files come', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => void asked.push(r.url()));
+    await gotoViewer(page);
+    await waitOpen(page);
+    const streets = asked.findIndex((url) => /\/World-[^/]*\.js$/.test(url));
+    expect(streets).toBeGreaterThan(-1);
+    expect(streets).toBeLessThan(asked.findIndex((url) => HASHED.test(url)));
+  });
+
   test('a failed download says so on the loading screen, and "Coba lagi" opens the scene', async ({ page }, testInfo) => {
     await page.route('**/assets/h/shell*', (r) => r.abort());
     await gotoViewer(page);
