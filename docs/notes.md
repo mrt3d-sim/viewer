@@ -361,7 +361,8 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   presses "Lihat jam sibuk" and gives it this recording. Build it with
   `VITE_AUTH_URL=http://auth.invalid VITE_API_BASE_URL=http://api.invalid pnpm exec vite build`.
 - `node scripts/capture.ts dusk <viewerUrl> <recording.ndjson> [outDir]`: `entrance-dusk.png`, entrance A at 17:55. The
-  recording is the command below with `--start 17:50:00 --until 17:56:00`, another output file and no `--script`.
+  recording is the command below with `--start 17:50:00 --until 17:56:00`, another output file and no `--script`. The script
+  also reads the `.history.json` that this command writes beside it.
 
 `?fixture=pm` plays `public/mock/bhi-weekday-pm-1630.ndjson` instead of the AM peak recording: a weekday from
 16:28 to 17:08 with ESC-P2 out of service from 16:30 to 16:40, so clock, sky and trains agree at about 16:30. It lives
