@@ -268,6 +268,7 @@ describe('the names of the buildings', () => {
   it('name the monument on top of the column in the pond, which is no figure', () => {
     const { eye, target } = presetPose('roundabout', false);
     const [monument] = names([...eye], [...target], DESKTOP).filter((s) => s.name === 'Monumen Selamat Datang');
+    expect(LABELS.find(({ id }) => id === monument!.id)!.en).toBe('Selamat Datang Monument');
     expect(monument!.at[1]).toBe(COLUMN.top);
     expect(Math.hypot(monument!.at[0] - POND.x, monument!.at[2] - POND.z)).toBeLessThanOrEqual(COLUMN.tip);
   });
