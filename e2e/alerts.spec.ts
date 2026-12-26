@@ -14,7 +14,7 @@ const boxes = (l: Locator): Promise<Box[]> =>
       .map(({ x, y, width, height }) => ({ x, y, width, height })),
   );
 
-async function openWithOutages(page: Page, panel: 'open' | 'collapsed'): Promise<void> {
+async function openWithOutages(page: Page, panel: 'open' | 'collapsed', query = {}): Promise<void> {
   await page.addInitScript((p) => localStorage.setItem('panel', p), panel);
   await serveFixture(page, [
     withOutages(snapshotAt('07:16:30'), [
@@ -23,7 +23,7 @@ async function openWithOutages(page: Page, panel: 'open' | 'collapsed'): Promise
       facilityOutage('GATE-1', 'critical', 3),
     ]),
   ]);
-  await gotoViewer(page);
+  await gotoViewer(page, query);
   await waitScene(page);
   await expect(page.locator('.toast')).toHaveCount(3);
 }
@@ -60,7 +60,7 @@ for (const [width, height] of [
 test('390x664, a phone with the bars of its browser: the newest toast is whole beside the map credit', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await setLang(page, 'en');
-  await openWithOutages(page, 'collapsed');
+  await openWithOutages(page, 'collapsed', { world: 1 });
   await expect(page.locator('.world-credit')).toBeVisible();
   const stack = (await page.locator('.toast-stack').boundingBox())!;
   const newest = (await page.locator('.toast').last().boundingBox())!;

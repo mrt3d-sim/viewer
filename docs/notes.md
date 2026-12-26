@@ -13,6 +13,8 @@ point to documents in the private companion repo `platform` (members only).
   including `false` and `0`, means log-only. The local acceptance run is `env -u CI pnpm e2e`; its log line reads
   `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends `log only (CI)`, so the
   recorded number shows which mode produced it.
+- CI has no graphics chip, and the first picture of the streets takes software drawing 10 to 20 s. There only the tests about the streets ask for them
+  (`world: 1`); every other one runs with `?world=0` (`address` in `e2e/helpers.ts`). With a graphics chip every test has them, as people do.
 - `PW_MOCK_PORT` (default 4175, not the 5174 of a running viewer) moves the mock preview to a free port. No run reuses a
   server that it did not start. `session.spec.ts` runs against a second build without mock mode on `PW_LIVE_PORT`
   (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in place of auth and the api's control endpoint; `replay.spec.ts`
@@ -44,8 +46,9 @@ A live build shows the stream of the api at every hour, also when the station is
   without a bar, is a weekday from 07:00 to 09:00, or an active incident (`isBusy`). In a demo the bar says only that the road is car-free, without a button.
 - The choice writes the number into the address, real time takes it out. The link to the dashboard carries `replay` too.
 - The choice starts a recording at 07:22:30: at the peak hour TS-16 has just opened its doors, on Sunday TS-12 is about to leave. All messages before that
-  moment are applied first, so the chart and the key figures have their history. The stream runs on until the recording is there: one that does not load changes nothing.
-- A change of source empties the store (`restart`): nothing of the other world stays in the chart, figures, alerts or toasts.
+  moment are applied first, so the chart and the key figures have their history. The stream runs on until the recording is there. Every press
+  shares one download; the bar says that it is on its way, or for 8 s that it did not come (`recording` in the store), at any hour.
+- A change of source empties the store (`restart`): nothing of the other world stays in the chart, figures, alerts, toasts or announcements.
 - Mock mode (`VITE_MOCK_MODE`) has none of this: no bar, neither word.
 
 The Sunday is recorded with the simulator, in `../simulator`. Its trains come every ten minutes and nothing breaks down:
@@ -121,6 +124,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   finished one. It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
   fade in over it. Where it opens inside or on "Semua", the chunk is asked for when the loading screen has gone, and nothing waits for it.
 - The shapes are made one piece a frame (`PIECES`), so that nothing stops for them, and shown when their shaders are ready.
+  Under the loading screen a frame takes as many as fit into 30 ms (`SLICE_MS`), and the finished streets are drawn once and then rest until it goes:
+  a slow graphics chip has the station to take in there.
   If the chunk does not come or a shape cannot be made, the page is as with `?world=0`, also without that view. The console says why, the page does not.
 - Shown whenever the outdoors is (`outdoorsActive()`): on the floor "Jalan", in the street views, and on the stairs and in the passages of the
   entrances, from where people look up at it. Never in the hall, on another floor or in the cutaway.
@@ -229,10 +234,11 @@ itself (`src/cinema/`). The view "Bundaran" and the plain orbit are something el
   (`navigator.webdriver`), so tests, `scripts/capture.ts` and the video never see it. To see it again as a first visit, delete that key.
 - `App.tsx` flies the camera per step through the same functions as the Views menu and the station panel. Step 2
   stands beside the rails, a few steps past the place where the train stops (`arrival-1` / `arrival-2`, in no menu), on the track of the
-  train that arrives, else of one that stands (`arrivalView`); without a train it is the platform view. In the recording it first
-  jumps forward, at most five minutes, to 5 s before the next train stops. In real time nothing jumps: when no train stands there or comes in
-  (`nextLeaves`; the simulator shows one 160 s before its doors open), the card says when the next one leaves, or that the station is closed, and
-  offers the recording, whose next arrival it then shows. Step 4 opens the popup of
+  train that arrives, else of one that stands, else of the next one to come (`arrivalView`); when the station is closed it is the platform view.
+  In the recording it first jumps forward, at most five minutes, to 5 s before the next train stops. In real time nothing jumps: when no train stands
+  there or comes within two minutes, the card says when the next one does (`nextTrain`: 7 minutes before it leaves, `assumption`), or that the station
+  is closed or not connected yet, and offers the recording, whose next arrival it then shows. That is decided when the step opens and stays until it
+  ends, so that nothing moves while one reads. Step 4 opens the popup of
   the train with its doors open, else of the platform lift, and closes it when the step ends.
 - Esc closes an open menu first, then the tour, then the popups.
 

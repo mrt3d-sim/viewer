@@ -22,7 +22,7 @@ async function open(page: Page, query: Record<string, string> = {}): Promise<str
   });
   await installDrawSwitch(page);
   await serveFixture(page, [snapshotAt('07:06:00')]);
-  await gotoViewer(page, query);
+  await gotoViewer(page, { world: '1', ...query });
   await waitScene(page);
   await stopDrawing(page);
   return asked;

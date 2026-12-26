@@ -332,7 +332,7 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
       test.setTimeout(180_000);
       await installDrawSwitch(page, false);
       await serveFixture(page, [snapshotAt('07:06:00')]);
-      await gotoViewer(page);
+      await gotoViewer(page, { world: 1 });
       await waitScene(page);
       const dock = page.locator(phone ? '.sheet-handle' : '.panel-tab');
       const button = (name: string) => page.getByRole('button', { name, exact: true });

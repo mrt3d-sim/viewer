@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { isPortrait } from '../src/camera/fov';
 import { presetPose } from '../src/camera/presets';
 import type { Snapshot } from '../src/contracts/types';
-import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, popup, serveFixture, setLang, snapshotAt, test, waitLanded, waitScene, waitStartView } from './helpers';
+import { address, cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, installDrawSwitch, MOBILE_VIEWPORT, popup, serveFixture, setLang, snapshotAt, test, waitLanded, waitScene, waitStartView } from './helpers';
 
 // A docked train and an incident with its toast.
 const DAY = snapshotAt('07:06:00');
@@ -19,11 +19,11 @@ const NIGHT: Snapshot = {
 test.use({ reducedMotion: 'reduce' });
 
 /** A person's browser on a first visit: the tour does not open for a script. */
-async function visit(page: Page, state: Snapshot, query = ''): Promise<void> {
+async function visit(page: Page, state: Snapshot, query = {}): Promise<void> {
   await installDrawSwitch(page, false);
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
   await serveFixture(page, [state]);
-  await page.goto(`/?testHooks=1${query}`);
+  await page.goto(address(query));
   await waitScene(page);
 }
 
@@ -61,7 +61,8 @@ for (const [viewport, lang, touch] of [
       const train = popup(page, `train:${DAY.trains.find((t) => t.state === 'boarding')!.id}`);
       for (const step of [1, 2, 3, 4, 5, 6]) {
         await expect(card.getByRole('heading')).toHaveText(text[`tour.${step}.title`]!);
-        await expect(card).toContainText(text[step === 3 && touch ? 'tour.3.body.touch' : `tour.${step}.body`]!);
+        // Mock mode has no way between real time and a recording to tell about.
+        await expect(card).toContainText(text[step === 3 && touch ? 'tour.3.body.touch' : step === 5 ? 'tour.5.body.mock' : `tour.${step}.body`]!);
         if (step === 1) await waitStartView(page);
         // TS-12 stands on track 1.
         if (step === 2) await expect.poll(() => cameraEye(page)).toEqual(presetPose('arrival-1', isPortrait(viewport.width, viewport.height)).eye);
@@ -122,11 +123,11 @@ test('at night without trains the tour shows the platform and the lift as exampl
 test('it does not open by itself with ?focus=, on a second visit or for a script', async ({ page, context }) => {
   // Longer than the first flight, after which the card comes.
   const wait = 3500;
-  await visit(page, DAY, '&focus=ESC-P2');
+  await visit(page, DAY, { focus: 'ESC-P2' });
   await page.waitForTimeout(wait);
   await expect(page.locator('.tour')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('tour')), 'a link to one object is not the first visit').toBeNull();
-  await page.goto('/?testHooks=1');
+  await page.goto(address());
   await expect(page.locator('.tour')).toBeVisible({ timeout: 45_000 });
   await page.reload();
   await waitScene(page);
