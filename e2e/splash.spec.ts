@@ -138,6 +138,11 @@ test('the drawing shows with the first paint, goes on when the app takes over, a
   expect(Math.abs(after.at(-1)!.at - before[0]!.at), 'the app goes on where index.html stands (ms)').toBeLessThan(40);
   expect(after.at(-1)!.top, 'and at the same place').toBe(before[0]!.top);
 
+  // A small phone held sideways.
+  await page.setViewportSize({ width: 667, height: 290 });
+  const edges = await page.evaluate(() => ['.splash-progress', '.disclaimer-bar'].map((part) => document.querySelector(part)!.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
+  expect(edges[0]!.bottom, 'the bar of the progress ends above the disclaimer').toBeLessThanOrEqual(edges[1]!.top);
+
   await page.waitForTimeout(DRAWN_MS);
   const mark = page.locator('.splash-mark');
   const first = await frame(mark);
@@ -198,29 +203,35 @@ test.describe('station files', () => {
     expect(streets).toBeLessThan(asked.findIndex((url) => HASHED.test(url)));
   });
 
-  test('nobody sees the street of the station file: the first picture has the finished streets, also when they come after the station', async ({ page }) => {
-    await page.route(/\/World-[^/]*\.js$/, async (r) => {
-      await new Promise((late) => setTimeout(late, 2500));
-      await r.continue();
-    });
-    await page.addInitScript(() => {
-      const plain: boolean[] = [];
-      Object.assign(window, { __plain: plain });
-      const look = () => {
-        // From the picture in which the loading screen begins to go.
-        if (window.__viewer && !document.querySelector('.splash:not([data-leaving])')) plain.push(window.__viewer.plainStreet());
+  for (const { late, name } of [
+    { late: 0, name: 'before the station' },
+    { late: 2500, name: 'after the station' },
+  ]) {
+    test(`the streets come ${name}: every picture that people see has the finished ones, on a slow phone too`, async ({ page }) => {
+      await page.setViewportSize(MOBILE_VIEWPORT);
+      await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await page.route(/\/World-[^/]*\.js$/, async (r) => {
+        await new Promise((go) => setTimeout(go, late));
+        await r.continue();
+      });
+      await page.addInitScript(() => {
+        const seen: { finished: boolean; plain: boolean }[] = [];
+        Object.assign(window, { __streets: seen });
+        const look = () => {
+          // From the picture in which the loading screen begins to go.
+          if (window.__viewer && !document.querySelector('.splash:not([data-leaving])')) seen.push(window.__viewer.streets());
+          requestAnimationFrame(look);
+        };
         requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
+      });
+      await gotoViewer(page);
+      await waitOpen(page);
+      await page.waitForTimeout(1000);
+      const seen = await page.evaluate(() => (window as unknown as { __streets: { finished: boolean; plain: boolean }[] }).__streets);
+      expect(seen.length).toBeGreaterThan(10);
+      expect(seen.filter((s) => !s.finished || s.plain)).toEqual([]);
     });
-    await gotoViewer(page);
-    await waitOpen(page);
-    await page.waitForTimeout(1000);
-    const plain = await page.evaluate(() => (window as unknown as { __plain: boolean[] }).__plain);
-    expect(plain.length).toBeGreaterThan(20);
-    expect(plain.filter(Boolean)).toEqual([]);
-    expect(await page.evaluate(() => window.__viewer!.streetShown())).toBe(true);
-  });
+  }
 
   test('a failed download says so on the loading screen, and "Coba lagi" opens the scene', async ({ page }, testInfo) => {
     await page.route('**/assets/h/shell*', (r) => r.abort());

@@ -5,6 +5,7 @@ import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
 import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
+import { shown as isDrawn } from '../scene/pickPoint';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
@@ -196,6 +197,12 @@ export function World({ light, bare, covered, onPiece, onReady, onShow, onMissin
     for (const part of parts) part.visible = !whole;
   };
 
+  /** Until all its programs are there it stands hidden. */
+  const stationStands = (): boolean => {
+    const station = get().scene.getObjectByName('station');
+    return station !== undefined && isDrawn(station);
+  };
+
   const away = useEffectEvent(() => {
     setWhole(false);
     onShow(false);
@@ -212,8 +219,9 @@ export function World({ light, bare, covered, onPiece, onReady, onShow, onMissin
       s.shown = shown;
       onShow(shown);
     }
-    // Under the loading screen one picture brings them to the graphics chip. Then they rest: a slow chip has the station to take in.
-    const visible = shown && !(covered && s.drawn);
+    // Under the loading screen one picture brings them to the graphics chip. Then they rest, because a slow chip has the station to take in. Once that stands,
+    // the next pictures are the first ones people see: the canvas hears later than the page that the loading screen goes.
+    const visible = shown && (!covered || !s.drawn || stationStands());
     group.current!.visible = visible;
     if (visible) {
       s.drawn = true;
