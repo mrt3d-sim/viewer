@@ -296,18 +296,18 @@ test('paused train popup equals the dashboard row (VIEW-05)', async ({ page, req
   const dashboard = await openDashboard(page);
   await page.bringToFront();
   await goPreset(page, 'platform');
-  const jump: Schemas['JumpRequest'] = { time: '06:58:30' };
+  const jump: Schemas['JumpRequest'] = { time: '07:03:00' };
   await control(request, 'jump', jump);
   await control(request, 'pause');
   await expect(page.locator('.mode-label')).toHaveText('Dijeda');
 
   const paused = await state(request);
-  const train = paused.trains.find((t) => trainCentreX(t.position_m) === 0);
-  expect(train, 'a train stands at the platform').toBeDefined();
+  const train = paused.trains.find((t) => t.track === 1 && trainCentreX(t.position_m) === 0);
+  expect(train, 'a train stands at track 1').toBeDefined();
   await expect.poll(() => simTime(page)).toBe(paused.sim_time);
   await expect(dashboard.locator('.clock-sim')).toHaveText(`${paused.sim_time.replaceAll(':', '.')} WIB`);
   await expect.poll(() => page.evaluate((id) => window.__viewer?.trainX(id) ?? null, train!.id)).toBe(0);
-  await clickTrain(page, train!.id, train!.track);
+  await clickTrain(page, train!.id);
 
   const box = popup(page, `train:${train!.id}`);
   await expect(box).toBeVisible();
