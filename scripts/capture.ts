@@ -1,4 +1,4 @@
-// Capture, three modes, everything from mock builds:
+// Capture, four modes, everything from mock builds:
 //
 //   node scripts/capture.ts hero <viewerUrl> [outDir]
 //     The web landing page, light and dark, without HUD and disclaimer bar (the page has its own): hero-<theme>-1600.mp4
@@ -9,20 +9,22 @@
 //     platform-light.png, incident-light.png (1280×800) and phone-light.png (390×844 at dpr 2).
 //   node scripts/capture.ts dusk <viewerUrl> <recording.ndjson> [outDir]
 //     docs/media/entrance-dusk.png (1280×800), from a recording of 17:55 (docs/notes.md has the command).
+//   node scripts/capture.ts sign-in <viewerUrl> [outDir]
+//     The pictures of the sign-in page, for ../auth/public: street-evening.webp (18:02) and street-night.webp (19:30), 1444×1636.
 //
-// All but `dusk` play the afternoon recording (`?fixture=pm`). The dashboard of `readme` is a live build whose services do
+// `hero` and `readme` play the afternoon recording (`?fixture=pm`). The dashboard of `readme` is a live build whose services do
 // not exist: the script answers for auth, and the recording comes from "Lihat jam sibuk", as for any visitor.
 // ffmpeg on PATH. Default outDir work/capture (gitignored); the files for docs/media are copied there by hand.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, type Browser, type Page } from '@playwright/test';
 
 const ROOT = join(import.meta.dirname, '..');
 const [mode, viewerUrl, ...rest] = process.argv.slice(2);
 const second = mode === 'readme' || mode === 'dusk' ? rest.shift() : undefined;
-if (!viewerUrl || !['hero', 'readme', 'dusk'].includes(mode ?? '') || (mode !== 'hero' && !second)) {
-  console.error('usage: capture.ts hero <viewerUrl> [outDir] | readme <viewerUrl> <dashboardUrl> [outDir] | dusk <viewerUrl> <recording.ndjson> [outDir]');
+if (!viewerUrl || !['hero', 'readme', 'dusk', 'sign-in'].includes(mode ?? '') || (['readme', 'dusk'].includes(mode ?? '') && !second)) {
+  console.error('usage: capture.ts hero|sign-in <viewerUrl> [outDir] | readme <viewerUrl> <dashboardUrl> [outDir] | dusk <viewerUrl> <recording.ndjson> [outDir]');
   process.exit(2);
 }
 const outDir = rest[0] ?? join(ROOT, 'work', 'capture');
@@ -77,6 +79,8 @@ async function passLoading(page: Page): Promise<void> {
   }
 }
 
+const sceneOnly = (page: Page) => page.addStyleTag({ content: 'body * { visibility: hidden !important } canvas { visibility: visible !important }' });
+
 // ---------- hero ----------
 
 const VIEW = { width: 1280, height: 720 };
@@ -108,7 +112,7 @@ async function hero(browser: Browser, theme: Theme): Promise<void> {
     const start = await serveFrom(page, '16:28:15');
     await page.goto(`${viewerUrl}/?testHooks=1&theme=${theme}&mockRate=${rate}`);
     await passLoading(page);
-    await page.addStyleTag({ content: 'body * { visibility: hidden !important } canvas { visibility: visible !important }' });
+    await sceneOnly(page);
     await look(page, pose);
     await page.clock.runFor(3000);
     start();
@@ -149,6 +153,44 @@ async function viewPicture(browser: Browser): Promise<void> {
   await look(page, VIEW_SHOT.pose);
   await page.waitForTimeout(3000);
   await page.screenshot({ path: out('view-light.png'), clip: { x: 0, y: 0, width: 1600, height: 946 } });
+  await page.close();
+}
+
+// ---------- sign-in ----------
+
+/** Entrance A over the bicycle rack, cut out of a large window: like a longer lens, so that the entrance is large in a narrow picture. */
+const STREET = {
+  pose: { eye: [-192, 18.7, -21.3], target: [-173, 18.3, -23.1] } satisfies Pose,
+  window: { width: 1680, height: 1904 },
+  clip: { x: 462, y: 514, width: 722, height: 818 },
+};
+
+/** A quiet moment of the recording with another time of day: the page says that time beside the picture. */
+async function streetPicture(browser: Browser, name: string, time: string): Promise<void> {
+  const page = await browser.newPage({ viewport: STREET.window, deviceScaleFactor: 2 });
+  await page.addInitScript(() => {
+    localStorage.setItem('panel', 'collapsed'); // an open panel moves the middle of the scene
+    localStorage.setItem('building-names', 'off');
+  });
+  await stopClock(page);
+  const body = RECORDING.find((l) => l.includes('"type":"snapshot"'))!.replace(/"sim_time":"[^"]+"/, `"sim_time":"${time}"`);
+  await page.route('**/mock/*.ndjson', (r) => r.fulfill({ body }));
+  await page.goto(`${viewerUrl}/?testHooks=1&theme=light`);
+  await passLoading(page);
+  await sceneOnly(page);
+  await look(page, STREET.pose);
+  await page.clock.runFor(4500);
+  const png = await page.screenshot({ clip: STREET.clip });
+  const webp = await page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    canvas.getContext('2d')!.drawImage(image, 0, 0);
+    return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer())];
+  }, `data:image/png;base64,${png.toString('base64')}`);
+  writeFileSync(out(`${name}.webp`), Buffer.from(webp));
+  console.log(name, await simTime(page), webp.length, 'bytes');
   await page.close();
 }
 
@@ -310,6 +352,9 @@ const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gp
 if (mode === 'hero') {
   for (const theme of THEMES) await hero(browser, theme);
   await viewPicture(browser);
+} else if (mode === 'sign-in') {
+  await streetPicture(browser, 'street-evening', '18:02:00');
+  await streetPicture(browser, 'street-night', '19:30:00');
 } else if (mode === 'dusk') {
   RECORDING = readRecording(second!);
   await still(browser, { name: 'entrance-dusk', theme: 'dark', view: 'street-a', from: '17:55:00' });

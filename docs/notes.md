@@ -337,7 +337,7 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 
 ## Capture
 
-`scripts/capture.ts` has three modes. All need a mock build of the viewer (`VITE_MOCK_MODE=true`) and ffmpeg on `PATH`,
+`scripts/capture.ts` has four modes. All need a mock build of the viewer (`VITE_MOCK_MODE=true`) and, but for `sign-in`, ffmpeg on `PATH`,
 and write to `work/capture` (gitignored) unless an output folder is given. The clips and the GIF are taken frame by frame
 on a stopped clock, so the motion is even however busy the machine is. The files are copied to their places by hand.
 
@@ -356,6 +356,8 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   `VITE_AUTH_URL=http://auth.invalid VITE_API_BASE_URL=http://api.invalid pnpm exec vite build`.
 - `node scripts/capture.ts dusk <viewerUrl> <recording.ndjson> [outDir]`: `entrance-dusk.png`, entrance A at 17:55. The
   recording is the command below with `--start 17:50:00 --until 17:56:00`, another output file and no `--script`.
+- `node scripts/capture.ts sign-in <viewerUrl> [outDir]`: `street-evening.webp` (18:02) and `street-night.webp` (19:30) for `../auth/public`, Entrance A
+  over the rack without controls and names of buildings. `auth` allows 120 kB for each; its page names the time and the source of the map.
 
 `?fixture=pm` plays `public/mock/bhi-weekday-pm-1630.ndjson` instead of the AM peak recording: a weekday from
 16:28 to 17:08 with ESC-P2 out of service from 16:30 to 16:40, so clock, sky and trains agree at about 16:30. It lives
