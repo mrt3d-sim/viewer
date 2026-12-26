@@ -91,6 +91,8 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-18 no sign-in on the page (decision 251); "Back to real time" is there only when the shared session holds
   `sim.control`
 - VIEW-19 guided tour of six steps: once per browser by itself, again from Bantuan (`src/tour/`)
+- VIEW-20 real time at every hour; the peak hour and a car-free Sunday morning are labelled recordings to choose
+  (`src/source/siteSource.ts`; docs/notes.md "The two recordings on the live site")
 - VIEW-21 floor switch: street, concourse, platform or the whole station; camera, tour, picking and links follow it
   (`src/scene/floors.ts`, `src/hud/FloorSwitch.tsx`; docs/notes.md "Floors")
 - VIEW-22 streets round the station from OpenStreetMap with fountain, trees, lamps, crossings and stops; `?world=0` leaves them out

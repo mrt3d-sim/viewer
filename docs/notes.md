@@ -340,7 +340,7 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
 - The files that are there now (2026-12-26, the station with walls beside its stairs) do not come from this script but from two outside the repos, with the cameras of
   this one: those in `docs/media` play the peak-hour recording that both apps ship (`?replay=`), and their arriving train is seen from beside the rails; those of the landing page play the afternoon below,
-  with the doors at normal speed. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
+  with the doors at normal speed. `entrance-dusk.png` and the landing page's four times of day show other hours: the morning recording with its clock moved. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
 - `node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]`: the files in `docs/media`, HUD on:
   `demo-light.gif` (800×500: a train arrives and opens its doors, escalator 2 stops, its alert and its card, the dashboard alert and
   "Lihat di 3D") and the light stills. The GIF plays the recording at 6x; cuts skip simulated time, never reorder it. The
