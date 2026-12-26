@@ -157,11 +157,12 @@ test.describe('390x844', () => {
   test('the sheet stays at peek and the popover is on screen above it', async ({ page }) => {
     await serveFixture(page, [snapshotAt(AT)]);
     await openViewer(page, { focus: 'ESC-P2' });
-    // Upright the picture shows the foot of the escalator, not its middle.
+    // Upright the picture shows the foot of the escalator; its middle, for which waitLandedOn waits, lies over it.
     await expect.poll(() => cameraEye(page), { timeout: 30_000 }).toEqual(presetPose('incident', true).eye);
     const sheet = page.locator('.bottom-sheet');
     await expect(sheet).toHaveAttribute('data-snap', 'peek');
     await expect(popup(page, 'facility:ESC-P2')).toHaveAttribute('data-placed', 'true');
+    await expect(popup(page, 'facility:ESC-P2'), 'its dot and its line show').not.toHaveAttribute('data-detached');
     const top = (await sheet.boundingBox())!.y;
     await expect
       .poll(async () => {
