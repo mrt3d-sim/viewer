@@ -131,9 +131,8 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
       await stopDrawing(page);
       await waitLanded(page, 'overview');
 
-      const train = STOPPED.trains.find((t) => t.position_m === 150)!;
-      const track = train.track as 1 | 2;
-      await clickScene(page, screenPoint(page, PRESETS.overview, [5, 2.5, TRACK_Z[track]]));
+      const train = STOPPED.trains.find((t) => t.position_m === 150 && t.track === 1)!;
+      await clickScene(page, screenPoint(page, PRESETS.overview, [5, 2.5, TRACK_Z[1]]));
       await expect(popup(page, `train:${train.id}`)).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(page.locator(SELECTED)).toHaveCount(0);
@@ -162,7 +161,7 @@ for (const viewport of [...NARROW_VIEWPORTS, MOBILE_VIEWPORT]) {
       await openViewer(page);
       await stopDrawing(page);
       await goPreset(page, 'platform');
-      const train = STOPPED.trains.find((t) => t.position_m === 150)!;
+      const train = STOPPED.trains.find((t) => t.position_m === 150 && t.track === 1)!;
       await clickTrain(page, train.id);
       await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
       await advanceState(page);

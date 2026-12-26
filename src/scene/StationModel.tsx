@@ -12,6 +12,7 @@ import {
   CONCOURSE_Y,
   FACILITY_BOXES,
   FACILITY_LAYOUT,
+  flightFoot,
   PLATFORM_Y,
   PLATFORM_HALVES,
   type Track,
@@ -35,7 +36,7 @@ const TRACKS: readonly Track[] = [1, 2];
 
 function FacilityVolume({ id }: { id: StationFacilityId }) {
   return (
-    <HitVolume centre={FACILITY_BOXES[id].centre}>
+    <HitVolume centre={FACILITY_BOXES[id].centre} foot={flightFoot(id)}>
       <PickGeometry id={id} />
     </HitVolume>
   );

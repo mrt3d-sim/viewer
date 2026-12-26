@@ -111,6 +111,19 @@ describe('a turn by the toolbar or the keys', () => {
     expect(standingAt(eye[1]).some((r) => inRect(r, eye[0], eye[2])), eye.join(' ')).toBe(false);
   });
 
+  it.each([[false], [true]])('from the outage view one gets nearer, and two presses of zoom out keep the eye clear of the walls, portrait %s', (portrait) => {
+    const view = presetPose('incident', portrait);
+    const metres = ({ eye, target }: CameraPose): number => new Vector3(...eye).distanceTo(new Vector3(...target));
+    expect(metres(zoomPose(view, ZOOM_STEP))).toBeLessThan(0.85 * metres(view));
+    let pose = view;
+    for (let press = 1; press <= 2; press++) {
+      pose = zoomPose(pose, 1 / ZOOM_STEP);
+      const { eye } = pose;
+      expect(roomOf(new Vector3(...eye)), `press ${press}: ${eye.join(' ')}`).toBe(roomOf(new Vector3(...view.eye)));
+      expect(standingAt(eye[1]).some((r) => inRect(r, eye[0], eye[2], -0.1)), `press ${press}: ${eye.join(' ')}`).toBe(false);
+    }
+  });
+
   it('stops at the side of the train too for an eye that is nearer to it than the gap', () => {
     let pose: CameraPose = { eye: [18.97, 1.6, -7.81], target: [13.6, 1.47, -6.4] };
     for (let press = 0; press < 24; press++) {
