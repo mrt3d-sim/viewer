@@ -29,7 +29,7 @@ pnpm lint
 pnpm typecheck
 pnpm test            # Vitest
 pnpm e2e             # Playwright against a mock-mode preview build
-pnpm sync:upstream   # copy and drift-check fixture, tokens, accessibility panel and mark from upstream
+pnpm sync:upstream   # copy and drift-check fixture, tokens and mark from upstream
 pnpm gen:types       # openapi-typescript from ../platform/contracts
 bash ../platform/scripts/check-secrets.sh .   # run before every commit
 ```
@@ -98,9 +98,8 @@ Owned (PRD `../platform/docs/PRD.md`):
 - VIEW-22 streets round the station from OpenStreetMap with fountain, trees, lamps, crossings and stops; `?world=0` leaves them out
 - VIEW-23 "Laporkan tampilan ini" in Bantuan opens the feedback form of `web` with floor, camera, simulated time and build
   (`src/hud/report.ts`)
-- VIEW-24 accessibility panel with "Bacakan", the same file in five apps (`src/a11y/a11y.js`, `src/styles/a11y.css`: synced, never hand-edited),
-  the 3D view in words (beside it, or instead of it), announcements (`src/a11y/`, `src/text/`; docs/notes.md "Accessibility"). Ask `lessMotion()`,
-  never the media query; what the scene newly shows is worth a line of text too, and "Bacakan" reads that line
+- VIEW-24 accessibility panel, the 3D view in words (beside it, or instead of it), announcements (`src/a11y/`, `src/text/`;
+  docs/notes.md "Accessibility"). Ask `lessMotion()`, never the media query; what the scene newly shows is worth a line of text too
 - VIEW-25 cinematic shot at the roundabout on request: menu, key C, `?cinema=1` (`src/cinema/`; docs/notes.md "The shot at the roundabout").
   Its path is only in `shot.ts`; the film tool of `platform` plays the same
 - VIEW-26 car-free Sunday, 05:30 to 10:00: people have the road instead of cars and motorcycles (`src/world/carFree.ts`;
