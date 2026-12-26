@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Plane, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial, type Object3D, type Ray } from 'three';
+import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Plane, PlaneGeometry, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial, type Object3D, type Ray } from 'three';
 import type { StationFacilityId } from '../assets/facilityIds';
 import type { SelectionTarget } from '../selection/selection';
 import { floorsOf, type Level } from './floors';
@@ -210,6 +210,26 @@ function sectionOf(stairs: Object3D, cutY: number): Group {
   return group;
 }
 
+const TUNNEL = new MeshBasicMaterial({ color: '#2A2A2A' });
+
+/**
+ * The tracks go on through the end walls of the box, where nothing is built: a dark face closes each end from outside, right
+ * behind the plane that cuts the trains, so that they come out of the dark and not out of the bright background.
+ */
+function closeTunnel(walls: Object3D): Mesh[] {
+  const { min, max } = new Box3().setFromObject(walls);
+  const face = new PlaneGeometry(max.z - min.z, max.y - min.y);
+  return [min.x - 0.01, max.x + 0.01].map((x, i) => {
+    const end = new Mesh(face, TUNNEL);
+    end.name = 'tunnel-end';
+    end.position.set(x, (min.y + max.y) / 2, (min.z + max.z) / 2);
+    end.rotation.y = (i === 0 ? 1 : -1) * (Math.PI / 2);
+    // A part of the walls: it fades and goes with them.
+    walls.attach(end);
+    return end;
+  });
+}
+
 /** Switches a shell between its views by swapping references: ghost materials are cloned once. */
 export function createCutaway(shell: Object3D): Cutaway {
   const clones = new Map<Material, Material>();
@@ -230,6 +250,8 @@ export function createCutaway(shell: Object3D): Cutaway {
   const ghosts: { part: string; mesh: Mesh; solid: Material | Material[]; faint: Material | Material[] }[] = [];
   const railed: { geometry: BufferGeometry; count: number }[] = [];
   shell.updateWorldMatrix(true, true);
+  const walls = shell.getObjectByName('SHELL-platform-walls');
+  const tunnelEnds = walls ? closeTunnel(walls) : [];
   shell.traverse((object) => {
     if (inAny(HIDDEN, object.name)) parts.push({ object, visible: object.visible });
     if (object.name === 'SHELL-tactile') {
@@ -294,6 +316,10 @@ export function createCutaway(shell: Object3D): Cutaway {
       set('solid');
       street(true);
       for (const clone of clones.values()) clone.dispose();
+      for (const end of tunnelEnds) {
+        end.removeFromParent();
+        end.geometry.dispose();
+      }
       for (const { group } of sections) {
         group.removeFromParent();
         for (const face of group.children) (face as Mesh).geometry.dispose();

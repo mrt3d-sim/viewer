@@ -170,6 +170,25 @@ describe('createCutaway', () => {
     }
   });
 
+  it('shuts the open ends of the tunnel with darkness, which fades and goes with the walls', () => {
+    const shell = makeShell();
+    const cutaway = createCutaway(shell.root);
+    const dark = () => shell.root.getObjectsByProperty('name', 'tunnel-end') as Mesh[];
+    // The walls of this shell reach from x -200 to 200, y 2.9 to 3.
+    const along = (from: number, way: number) => new Raycaster(new Vector3(from, 2.94, 3), new Vector3(way, 0, 0), 0, 20).intersectObjects(dark());
+    expect([along(-190, -1).length, along(190, 1).length], 'seen from inside, right behind the wall').toEqual([1, 1]);
+    expect(along(-190, -1)[0]!.distance).toBeCloseTo(10, 1);
+    expect([along(-210, 1).length, along(210, -1).length], 'not from outside').toEqual([0, 0]);
+    const opacity = () => dark().map((end) => (end.material as Material).opacity);
+    expect(opacity()).toEqual([1, 1]);
+    cutaway.set('all');
+    expect(opacity()).toEqual([0.12, 0.12]);
+    cutaway.set('concourse');
+    expect(dark().map(shown)).toEqual([false, false]);
+    cutaway.dispose();
+    expect(dark()).toEqual([]);
+  });
+
   it('clones each material once', () => {
     const shell = makeShell();
     const shared = shell.materials.get('SHELL-concourse-floor') as Material;
