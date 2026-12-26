@@ -18,6 +18,7 @@ export const INSIDE_VIEWS: { id: PresetId; label: MessageKey }[] = [
   { id: 'security', label: 'camera.security' },
   { id: 'lift', label: 'camera.lift' },
   { id: 'benches', label: 'camera.benches' },
+  { id: 'side-exit', label: 'camera.side_exit' },
   { id: 'scissors', label: 'camera.scissors' },
 ];
 export const STREET_VIEWS: { id: PresetId; label: MessageKey }[] = [

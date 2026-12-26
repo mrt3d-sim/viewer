@@ -18,6 +18,7 @@ export type PresetId =
   | 'scissors'
   | 'incident'
   | 'benches'
+  | 'side-exit'
   | 'lift'
   | 'street-a'
   | 'street-b'
@@ -72,6 +73,8 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   incident: { eye: [-17.3, 1.7, 1.7], target: [-14.46, 1.63, -0.16] },
   // Along the row of benches in the south, beside its first one: the second is near and whole, the next two lead to the stairs.
   benches: { eye: [-53.9, 1.7, -3.7], target: [-50.75, 0.8, -0.8] },
+  // The gates of the side exit and the sign over them, from the paid area, between the columns and the railing of the way down.
+  'side-exit': { eye: [1.75, 9.7, -2.4], target: [-1.32, 9.11, -5.21] },
   // The door of the platform lift and who waits before it, from the lane of track 2: from the other one they stand against the light.
   lift: { eye: [3.8, 2, 4], target: [4.7, 1.16, 1.28] },
   // Entrance A as you walk to it: over the crossing, then right. The eye is so low and so far back that the bicycle rack in front stands
@@ -117,6 +120,8 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   'ent-e': { eye: [-29.6, 9.6, 21.7], target: [-25.2, 10.3, 22.4] },
   // All four from the south end of the row: from the place of the wide view only two fit in, one of them under the toolbar.
   benches: { eye: [-60.7, 1.8, -1], target: [-56.55, 0.7, -0.15] },
+  // From before the lift: nearer, not all of the gates fit in. The sign is clear of the floor switch, in low windows too.
+  'side-exit': { eye: [3.8, 10.2, -0.3], target: [0.72, 10.33, -3.14] },
   // The door of the lift whole, between the toolbar and the floor switch: from the place of the wide view the switch covers it.
   lift: { eye: [3.1, 1.85, -4.2], target: [4.28, 1.47, -2.14] },
   // The three ways up of Entrance B from the side: from the front only the lift fits in.

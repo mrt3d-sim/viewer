@@ -262,6 +262,17 @@ const at = (x: number, y: number, z: number, yawDeg: number): Pose => ({ positio
 const row = (x: number, y: number, z: number, yawDeg: number, count: number, dx: number): Pose[] =>
   Array.from({ length: count }, (_, i) => at(x + i * dx, y, z, yawDeg));
 
+/**
+ * placements.json: three gates and a wide one in the opening of the side fence (shell.yaml paid_area.side_exit), for leaving only, so one walks −Z through them.
+ * No facility: no ID, no status, nothing to pick. Place chosen by the owner, by eye; assumption.
+ */
+export const SIDE_EXIT: { cabinets: readonly Pose[]; wide: Pose } = {
+  cabinets: row(-5.7, CONCOURSE_Y, -6.425, 90, 3, GATE_PITCH),
+  wide: at(-2.4, CONCOURSE_Y, -6.225, 90),
+};
+/** Their floor. The ends lie flush with the rail of the fence, so the passage behind it keeps its width. */
+export const SIDE_EXIT_RECT = rect(-5.85, -1.65, -7.225, -5.225);
+
 /** Along X from the lift of the platform to its door: −1 when its anchor turns the door +Z to −X (−90). */
 const LIFT_DOOR_SIDE = Math.sin(FACILITY_LAYOUT['LFT-1'].rotationDeg * DEG);
 /**
@@ -549,6 +560,8 @@ export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   rect(30.7, 32.3, 9.05, 9.65),
   // placements.json concourse props (y 8, extinguisher cabinets at 8.9).
   ...ambientRects((y) => y >= CONCOURSE_Y),
+  // The gates of the side exit and 1.5 m round them: who walks out needs the floor behind the lanes.
+  grow(SIDE_EXIT_RECT, 1.5),
   // shell.yaml paid_area: side fence between the gate lines, and a piece from each of them to the +Z wall.
   rect(GATE_X[0], GATE_X[1], PAID_FENCE_Z - FENCE_HALF, PAID_FENCE_Z + FENCE_HALF),
   ...GATE_X.map((x) => rect(x - FENCE_HALF, x + FENCE_HALF, 9.3, 9.7)),
