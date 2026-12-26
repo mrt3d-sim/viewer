@@ -14,7 +14,7 @@ vi.mock('./scene/StationCanvas', async () => {
   };
 });
 vi.mock('./splash/LoadingScreen', () => ({ LoadingScreen: () => null }));
-vi.mock('./source/useDataSource', () => ({ useDataSource: () => ({ opened: () => undefined }) }));
+vi.mock('./source/useDataSource', () => ({ useDataSource: () => ({}) }));
 vi.mock('./assets/stationFiles', () => ({ createStationFiles: () => ({}) }));
 
 // The address is read when the app is loaded.

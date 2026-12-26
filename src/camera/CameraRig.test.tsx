@@ -285,7 +285,7 @@ describe('CameraRig floor', () => {
     ['before it started: the floor asked for', '?floor=platform', null, 'platform', '?floor=platform'],
     ['before it started: that of the object asked for', '?focus=ESC-P2', null, 'platform', '?focus=ESC-P2'],
     ['after that: the floor in view, which the way back opens', '?floor=platform', 'concourse', 'concourse', '?floor=concourse'],
-    ['after that: the floor in view, not that of the object', '?focus=ESC-P2', 'concourse', 'concourse', '?replay=off&floor=concourse'],
+    ['after that: the floor in view, not that of the object', '?focus=ESC-P2', 'concourse', 'concourse', '?floor=concourse'],
     ['with the object in view: it stays in the address', '?focus=ESC-P2', 'platform', 'platform', '?focus=ESC-P2'],
   ] as const)('what it leaves when it goes %s', (_, address, view, left, after) => {
     history.replaceState(null, '', `/${address}`);

@@ -52,7 +52,7 @@ function mountTextView(over: Partial<Snapshot> | null, of: AppConfig = config) {
   return mount(
     over,
     <SelectionProvider store={createSelectionStore()}>
-      <TextView config={of} source={{ retry: none, opened: none, seeLive: none, seePeak: none, toArrival: none }} />
+      <TextView config={of} source={{ retry: none, seeLive: none, seePeak: none, toArrival: none }} />
     </SelectionProvider>,
   );
 }
@@ -175,6 +175,20 @@ describe('announcements', () => {
     act(() => void store.receive(makeDelta(102, { sim_time: '07:10:00', alerts: [{ ...DAY.alerts![0]!, cleared_at: '07:10:00' }], facilities: [{ id: 'ESC-P2', status: 'in_service' }] })));
     tick();
     expect(voice).toHaveTextContent('Selesai: Eskalator 2, peron tidak beroperasi.');
+  });
+
+  it('the recording and real time are two worlds, also when their clocks are minutes apart: what is there is no news', () => {
+    const store = mount({ ...DAY, sim_time: '07:20:00' }, <Announcer config={config} />);
+    tick();
+    act(() => {
+      store.restart(1);
+      store.receive(makeSnapshot(1, { ...DAY, sim_time: '07:22:30', alerts: [], facilities: [], trains: [{ ...DAY.trains![0]!, state: 'boarding' }] }));
+    });
+    tick();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    act(() => void store.receive(makeDelta(2, { sim_time: '07:22:40', trains: [{ ...DAY.trains![0]!, state: 'departing' }] })));
+    tick();
+    expect(screen.getByRole('status')).toHaveTextContent('Kereta TS-13 berangkat dari jalur 2.');
   });
 
   it('what begins while the tab is in the background is said on the way back, once', () => {

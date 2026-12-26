@@ -21,7 +21,7 @@ vi.mock('./splash/LoadingScreen', async (original) => ({
     return <p>loading</p>;
   },
 }));
-vi.mock('./source/useDataSource', () => ({ useDataSource: () => ({ opened: () => undefined }) }));
+vi.mock('./source/useDataSource', () => ({ useDataSource: () => ({}) }));
 vi.mock('./assets/stationFiles', () => ({ createStationFiles: () => ({}) }));
 
 const SCENE: SceneState = { mode: 'manifest', whole: false, lateFailed: false };

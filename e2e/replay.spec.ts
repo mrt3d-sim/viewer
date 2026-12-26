@@ -2,9 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { PRESETS } from '../src/camera/presets';
 import type { Schemas, Snapshot } from '../src/contracts/types';
-import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, setLang, snapshotAt, test, toSeconds, waitOpen, waitScene, waitSimTime } from './helpers';
+import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, setLang, snapshotAt, test, toSeconds, waitScene, waitSimTime } from './helpers';
 
-// Live build: what a visitor sees without a click at any hour, and the way between the recording of the peak hour and real time.
+// Live build: real time without a click at any hour, and the way to the recording of the peak hour and back.
 
 const BASE = snapshotAt('07:16:30');
 const real = (over: Partial<Snapshot>, clock: Partial<Schemas['Clock']> = {}): Snapshot => ({ ...BASE, clock: { ...BASE.clock, mode: 'realtime', ...clock }, ...over });
@@ -31,6 +31,13 @@ async function serve(page: Page, state: Snapshot): Promise<Api> {
     ws.send(JSON.stringify(api.state));
   });
   return api;
+}
+
+/** The recordings the page asks for. */
+function askedFor(page: Page): string[] {
+  const urls: string[] = [];
+  page.on('request', (r) => void (r.url().endsWith('.ndjson') && urls.push(r.url())));
+  return urls;
 }
 
 const search = (page: Page) => page.evaluate(() => new URLSearchParams(location.search).get('replay'));
@@ -67,54 +74,25 @@ for (const [viewport, colorScheme] of [
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport, colorScheme, hasTouch: viewport.width < 600 });
 
-    for (const [name, state] of [['midday', NOON], ['midnight, closed', CLOSED]] as const) {
-      test(`${name}, no click: people at the entrance, trains, and what it is; those on the platform once the camera is down there`, async ({ page }, testInfo) => {
-        await page.addInitScript(() => localStorage.setItem('panel', 'open'));
-        const api = await serve(page, state);
-        await gotoViewer(page);
-        await waitOpen(page);
-        // From the first look on: the recording waited for the loading screen.
-        expect(await simSeconds(page)).toBeLessThan(toSeconds('07:22:40'));
-        const first = await people(page);
-        expect(first).toBeGreaterThan(20);
-        await waitScene(page);
-        await expect(bar(page)).toContainText('Rekaman jam sibuk · hari kerja');
-        await expect(page.locator('.mode-label:visible')).toHaveText(RECORDING);
-        await expect.poll(() => people(page)).toBeGreaterThan(first);
-        await expect.poll(() => figures(page, 'entrance')).toBeGreaterThanOrEqual(12);
-        await expect.poll(() => figures(page, 'wheelchair')).toBeGreaterThan(0);
-        for (const id of ['TS-15', 'TS-16']) expect(await page.evaluate((t) => window.__viewer!.trainX(t), id), id).toBeCloseTo(0, 1);
-        expect(await search(page)).toBeNull();
-        expect(api.sockets).toHaveLength(1);
-        expect(await touching(page)).toEqual([]);
-        await expect(bar(page)).toBeInViewport({ ratio: 1 });
-        await expectOneLineDisclaimer(page.locator('.disclaimer-bar'), 'id');
-        await page.waitForTimeout(2600);
-        await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
-        // The street hides the platform below it, and its people with it.
-        expect(await figures(page, '1')).toBe(0);
-        await page.evaluate(() => window.__viewer!.preset('platform'));
-        await expect.poll(() => figures(page, '1')).toBeGreaterThan(0);
-      });
-    }
-
-    test('closed in real time says so; nobody is at the entrance or on the concourse', async ({ page }, testInfo) => {
-      await open(page, CLOSED, { replay: 'off' });
+    test('closed: real time without a click, and it says so; nobody is at the entrance or on the concourse', async ({ page }, testInfo) => {
+      const recordings = askedFor(page);
+      const api = await open(page, CLOSED);
       await expect(bar(page)).toContainText('Stasiun tutup');
       await expect(page.locator('.mode-label:visible')).toHaveText('Waktu nyata');
       await expect.poll(async () => [await figures(page, 'entrance'), await figures(page, 'concourse'), await figures(page, 'wheelchair')]).toEqual([0, 0, 0]);
-      expect(await search(page)).toBe('off');
+      expect(await search(page)).toBeNull();
+      expect(api.sockets).toHaveLength(1);
+      expect(recordings).toEqual([]);
       await page.waitForTimeout(2600);
       await page.screenshot({ path: testInfo.outputPath('closed.png') });
     });
 
     test('there and back: the address, the label and the dashboard link follow; one source at a time', async ({ page }, testInfo) => {
-      const recordings: string[] = [];
-      page.on('request', (r) => void (r.url().endsWith('.ndjson') && recordings.push(r.url())));
-      const api = await open(page, NOON, { replay: 'off' });
+      const recordings = askedFor(page);
+      const api = await open(page, NOON);
       await expect(bar(page)).toContainText('Stasiun sedang sepi');
       await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
-      expect(await dashboardReplay(page)).toBe('off');
+      expect(await dashboardReplay(page)).toBeNull();
       await page.waitForTimeout(2600);
       await page.screenshot({ path: testInfo.outputPath('quiet.png') });
 
@@ -131,17 +109,45 @@ for (const [viewport, colorScheme] of [
       expect(violations).toEqual([]);
 
       api.state = real({ sim_time: '12:00:30' });
-      await button.click();
+      if (viewport.width < 600) {
+        const clock = page.getByRole('button', { name: /^Jam / });
+        await clock.click();
+        const back = page.locator('.mode-choice button');
+        expect((await back.boundingBox())!.height, 'touch target').toBeGreaterThanOrEqual(44);
+        await back.click();
+        await expect(clock).toBeFocused();
+        await expect(page.locator('.mode-explainer')).toHaveCount(0);
+      } else {
+        await button.click();
+      }
       await expect(page.locator('.clock-sim')).toHaveText('12.00.30 WIB');
       await expect(bar(page)).toContainText('Stasiun sedang sepi');
-      expect(await search(page)).toBe('off');
-      expect(await dashboardReplay(page)).toBe('off');
+      expect(await search(page)).toBeNull();
+      expect(await dashboardReplay(page)).toBeNull();
       expect(api.sockets).toHaveLength(2);
       expect(recordings).toHaveLength(1);
-      await page.reload();
-      // The first snapshot decides, long before the station is on screen: whoever wants the recording asks for it then.
-      await expect(page.locator('.clock-sim')).toHaveText('12.00.30 WIB');
-      expect(recordings).toHaveLength(1);
+    });
+
+    test('the recording: people at the entrance, trains, and what it is; those on the platform once the camera is down there', async ({ page }, testInfo) => {
+      const api = await open(page, NOON, { replay: Math.floor(Date.now() / 1000) - 27.5 * 60 });
+      const first = await people(page);
+      expect(first).toBeGreaterThan(20);
+      await expect(bar(page)).toContainText('Rekaman jam sibuk · hari kerja');
+      await expect(page.locator('.mode-label:visible')).toHaveText(RECORDING);
+      await expect.poll(() => people(page)).toBeGreaterThan(first);
+      await expect.poll(() => figures(page, 'entrance')).toBeGreaterThanOrEqual(12);
+      await expect.poll(() => figures(page, 'wheelchair')).toBeGreaterThan(0);
+      for (const id of ['TS-15', 'TS-16']) expect(await page.evaluate((t) => window.__viewer!.trainX(t), id), id).toBeCloseTo(0, 1);
+      expect(api.sockets).toHaveLength(0);
+      expect(await touching(page)).toEqual([]);
+      await expect(bar(page)).toBeInViewport({ ratio: 1 });
+      await expectOneLineDisclaimer(page.locator('.disclaimer-bar'), 'id');
+      await page.waitForTimeout(2600);
+      await page.screenshot({ path: testInfo.outputPath('recording.png') });
+      // The street hides the platform below it, and its people with it.
+      expect(await figures(page, '1')).toBe(0);
+      await page.evaluate(() => window.__viewer!.preset('platform'));
+      await expect.poll(() => figures(page, '1')).toBeGreaterThan(0);
     });
   });
 }
@@ -152,11 +158,11 @@ for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 740 });
       await setLang(page, lang);
       const text = catalog(lang);
-      for (const [query, state, chip, words] of [
-        ['1', NOON, 'mode.peak', 'replay.on'],
-        ['off', NOON, 'mode.realtime', 'replay.quiet'],
+      for (const [name, query, chip, words] of [
+        ['recording', { replay: 1 }, 'mode.peak', 'replay.on'],
+        ['quiet', {}, 'mode.realtime', 'replay.quiet'],
       ] as const) {
-        await open(page, state, { replay: query, world: 1 });
+        await open(page, NOON, { ...query, world: 1 });
         await expect(bar(page)).toContainText(text[words]!);
         await expect(page.locator('.mode-label:visible')).toHaveText(text[chip]!);
         const cut = await page.evaluate(() =>
@@ -170,7 +176,7 @@ for (const width of [360, 390]) {
         expect(cut).toEqual([]);
         await expect(page.locator('.world-credit')).toBeVisible();
         expect(await touching(page)).toEqual([]);
-        await page.screenshot({ path: testInfo.outputPath(`${query}.png`) });
+        await page.screenshot({ path: testInfo.outputPath(`${name}.png`) });
       }
     });
   }
@@ -179,22 +185,25 @@ for (const width of [360, 390]) {
 test.describe('1280x800', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('07:30 on a weekday stays live, without a bar', async ({ page }) => {
+  test('07:30 on a weekday needs no bar; the clock leads to the recording all the same', async ({ page }) => {
     const api = await open(page, PEAK);
     await expect(page.locator('.clock-sim')).toHaveText('07.30.00 WIB');
     await expect(page.locator('.mode-label:visible')).toHaveText('Waktu nyata');
     await expect(bar(page)).toHaveCount(0);
-    expect(await search(page)).toBeNull();
-    // Nor does it change when the peak is over: only the first snapshot decides.
     api.sockets[0]!.send(JSON.stringify(real({ sim_time: '09:00:00', seq: BASE.seq + 1 })));
     await expect(bar(page)).toContainText('Stasiun sedang sepi');
-    await expect(page.locator('.clock-sim')).toHaveText('09.00.00 WIB');
+    api.sockets[0]!.send(JSON.stringify(real({ sim_time: '07:30:01', seq: BASE.seq + 2 })));
+    await expect(bar(page)).toHaveCount(0);
+    await page.getByRole('button', { name: /^Jam / }).click();
+    await page.getByRole('dialog', { name: 'Waktu nyata' }).getByRole('button', { name: 'Lihat jam sibuk' }).click();
+    await expect(page.locator('.mode-label:visible')).toHaveText(RECORDING);
+    await expect(bar(page)).toContainText('Rekaman jam sibuk');
   });
 
   test('as text only the recording runs too, and a train is announced', async ({ page, context, baseURL }) => {
     await context.addCookies([{ name: 'mrt3d_prefs', value: 'view=text', url: baseURL! }]);
     await serve(page, NOON);
-    await gotoViewer(page);
+    await gotoViewer(page, { replay: Math.round(Date.now() / 1000) - 28 * 60 });
     await expect(page.locator('.mode-label:visible')).toHaveText(RECORDING);
     const seen = toSeconds((await page.locator('.clock-sim .num').innerText()).replaceAll('.', ':'));
     await expect.poll(async () => toSeconds((await page.locator('.clock-sim .num').innerText()).replaceAll('.', ':')) - seen, { message: 'the clock runs' }).toBeGreaterThanOrEqual(3);
@@ -209,7 +218,7 @@ test.describe('1280x800', () => {
     await serve(page, NOON);
     for (const lang of ['id', 'en'] as const) {
       await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
-      await gotoViewer(page);
+      await gotoViewer(page, { replay: 1 });
       await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)['mode.peak']!);
       for (const size of ['', 'large', 'larger']) {
         await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
@@ -223,17 +232,26 @@ test.describe('1280x800', () => {
     }
   });
 
-  test('a demo at midday stays live', async ({ page }) => {
-    await open(page, real({ sim_time: '12:00:00' }, { mode: 'simulated', multiplier: 10 }));
-    await expect(page.locator('.mode-label:visible')).toHaveText('Simulasi 10×');
+  test('a recording on its way says so, and one that does not load too; real time stays on screen', async ({ page }) => {
+    let fail: () => void = () => undefined;
+    const answer = new Promise<void>((resolve) => (fail = resolve));
+    await page.route('**/mock/*.ndjson', async (r) => {
+      await answer;
+      await r.fulfill({ status: 503 });
+    });
+    const recordings = askedFor(page);
+    await open(page, PEAK);
     await expect(bar(page)).toHaveCount(0);
-  });
-
-  test('a recording that does not load leaves real time on screen', async ({ page }) => {
-    await page.route('**/mock/*.ndjson', (r) => r.fulfill({ status: 404 }));
-    await open(page, NOON);
-    await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
-    await expect(bar(page)).toContainText('Stasiun sedang sepi');
+    for (let press = 0; press < 2; press++) {
+      await page.getByRole('button', { name: /^Jam / }).click();
+      await page.locator('.mode-choice button').click();
+      await expect(bar(page)).toContainText('Rekaman sedang dimuat');
+    }
+    fail();
+    await expect(bar(page)).toContainText('Rekaman tidak bisa dimuat');
+    expect(recordings).toHaveLength(1);
+    await expect(page.locator('.clock-sim')).toHaveText('07.30.00 WIB');
+    await expect(bar(page)).toHaveCount(0, { timeout: 12_000 });
   });
 
   test('a link with t0 shows the same second in two tabs, never asks the api, and finds its train', async ({ page, context }) => {
@@ -248,21 +266,21 @@ test.describe('1280x800', () => {
     expect(await dashboardReplay(page)).toBe(String(t0));
   });
 
-  test('?focus= without replay is the live station', async ({ page }) => {
-    await open(page, NOON, { focus: 'ESC-P2' });
-    await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
-    await expect(page.locator('.popup-anchor[data-target="facility:ESC-P2"]')).toBeVisible();
-  });
-
-  test('the tour leads to a platform where a train rolls in', async ({ page }, testInfo) => {
+  test('the tour of a closed station says so, and leads to a platform where a train rolls in', async ({ page }, testInfo) => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
-    await open(page, NOON);
+    await open(page, CLOSED);
     const card = page.locator('.tour');
     await expect(card).toBeVisible({ timeout: 15_000 });
     expect(await touching(page)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('step-1.png') });
     await card.locator('.tour-next').click();
+    await expect(card).toContainText('Stasiun sedang tutup');
+    await expect.poll(() => cameraEye(page)).toEqual(PRESETS.platform.eye);
+    await page.screenshot({ path: testInfo.outputPath('step-2-closed.png') });
+    await card.getByRole('button', { name: 'Lihat jam sibuk' }).click();
+    await expect(card.locator('.tour-next')).toBeFocused();
     await waitSimTime(page, '07:27:05');
+    await expect(card).toContainText('Kereta tiba dan berangkat di dua jalur');
     await expect(card.getByRole('heading')).toHaveText('Kereta di peron');
     await expect.poll(() => cameraEye(page)).toEqual(PRESETS['arrival-2'].eye);
     const x = () => page.evaluate(() => window.__viewer!.trainX('TS-01'));
@@ -274,6 +292,24 @@ test.describe('1280x800', () => {
     await waitSimTime(page, '07:27:20');
     expect(await figures(page, '2')).toBeGreaterThan(0);
     await page.screenshot({ path: testInfo.outputPath('step-2-doors.png') });
+  });
+
+  test('the tour with no train near says when the next one comes and looks at its track; the card stays as it is when it does', async ({ page }, testInfo) => {
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+    const platforms = BASE.platforms.map((p) => ({ ...p, next_departure: p.track === 1 ? '12:20:00' : '12:13:30' }));
+    const api = await open(page, real({ sim_time: '12:03:20', trains: [], platforms }));
+    const card = page.locator('.tour');
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await card.locator('.tour-next').click();
+    await expect(card).toContainText('Kereta berikutnya tiba pukul 12.06.');
+    await expect.poll(() => cameraEye(page)).toEqual(PRESETS['arrival-2'].eye);
+    const before = await card.boundingBox();
+    await page.screenshot({ path: testInfo.outputPath('step-2-wait.png') });
+    const trains = [{ ...BASE.trains[0]!, id: 'TS-30', track: 2 as const, state: 'approaching' as const, scheduled_departure: '12:13:30' }];
+    api.sockets[0]!.send(JSON.stringify(real({ sim_time: '12:05:00', seq: BASE.seq + 1, trains, platforms })));
+    await expect(page.locator('.clock-sim')).toHaveText('12.05.00 WIB');
+    expect(await card.boundingBox()).toEqual(before);
+    await expect(card.getByRole('button', { name: 'Lihat jam sibuk' })).toBeVisible();
   });
 
   test('title in both languages; the icons are there', async ({ page }) => {

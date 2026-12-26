@@ -242,7 +242,7 @@ describe('doors open when the train stands still and are shut before it moves', 
     const source = createSiteSource({
       store: m.store,
       url: 'ws://api',
-      replay: from === 'the recording' ? Date.now() / 1000 : 'off',
+      replay: from === 'the recording' ? Date.now() / 1000 : null,
       load: () => Promise.resolve(PEAK),
       WebSocketImpl: FakeWebSocketCtor,
     });

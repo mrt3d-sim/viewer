@@ -34,8 +34,6 @@ export function storedFloor(): Floor | null {
 export function storeFloor(floor: Floor): void {
   const url = new URL(location.href);
   if (url.searchParams.has('floor') || url.searchParams.has('focus')) {
-    // The link to an object is what shows real time (config.ts); without it the page could change to the recording.
-    if (parseFocus(url.searchParams.get('focus')) && !url.searchParams.has('replay')) url.searchParams.set('replay', 'off');
     url.searchParams.delete('focus');
     url.searchParams.set('floor', floor);
     try {

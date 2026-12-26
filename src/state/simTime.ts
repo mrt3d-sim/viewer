@@ -1,6 +1,10 @@
-import type { Snapshot } from '../contracts/types';
+import type { Snapshot, Track } from '../contracts/types';
 
 const DAY_S = 86_400;
+/** Dwell between arrival and departure: `assumption`, simulator `internal/config/assumptions.json` `dwell_s`. */
+export const DWELL_S = 420;
+/** So near a train is worth waiting for. */
+const SOON_S = 120;
 /** A bigger step than this between two messages is a jump, not a running clock (or a short connection gap). */
 const JUMP_S = 15 * 60;
 
@@ -24,6 +28,15 @@ export function rebuilt(prev: Pick<Snapshot, 'sim_time' | 'clock'>, next: Pick<S
 /** Outside operating hours: no trains and no next departure on any platform (contracts README "Clock modes"). */
 export function isClosed(s: Snapshot): boolean {
   return s.trains.length === 0 && s.platforms.length > 0 && s.platforms.every((p) => !p.next_departure);
+}
+
+/** The next train and when it opens its doors, `DWELL_S` before it leaves; null while one stands at a platform or comes within two minutes, and when the station is closed. */
+export function nextTrain(s: Pick<Snapshot, 'sim_time' | 'platforms'>): { track: Track; at: number } | null {
+  const now = seconds(s.sim_time);
+  const [first] = s.platforms
+    .flatMap(({ track, next_departure: leaves }) => (leaves ? { track, at: near(leaves, now) - DWELL_S } : []))
+    .sort((a, b) => a.at - b.at);
+  return first && first.at > now + SOON_S ? first : null;
 }
 
 /** Worth seeing as it is: the morning peak of a weekday, or an incident. Everything else is quiet; the simulated evening most of all. */

@@ -61,7 +61,8 @@ for (const [viewport, lang, touch] of [
       const train = popup(page, `train:${DAY.trains.find((t) => t.state === 'boarding')!.id}`);
       for (const step of [1, 2, 3, 4, 5, 6]) {
         await expect(card.getByRole('heading')).toHaveText(text[`tour.${step}.title`]!);
-        await expect(card).toContainText(text[step === 3 && touch ? 'tour.3.body.touch' : `tour.${step}.body`]!);
+        // Mock mode has no way between real time and a recording to tell about.
+        await expect(card).toContainText(text[step === 3 && touch ? 'tour.3.body.touch' : step === 5 ? 'tour.5.body.mock' : `tour.${step}.body`]!);
         if (step === 1) await waitStartView(page);
         // TS-12 stands on track 1.
         if (step === 2) await expect.poll(() => cameraEye(page)).toEqual(presetPose('arrival-1', isPortrait(viewport.width, viewport.height)).eye);

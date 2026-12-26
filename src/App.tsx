@@ -77,16 +77,12 @@ function Shell() {
   const asText = useChoice('view') === 'text' && !config.capture;
   const [inWords, setInWords] = useState(asText);
   if (asText && !inWords) setInWords(true);
-  const { opened } = source;
-  // Not in TextView: its effects run before the one that makes the source, which would never learn that the page is open.
   useEffect(() => {
-    if (!inWords) return;
-    opened();
-    if (!files) return;
+    if (!inWords || !files) return;
     files.stop();
     // The switch that was pressed has gone with the 3D view.
     document.getElementById(TITLE_ID)?.focus();
-  }, [inWords, opened]);
+  }, [inWords]);
   const leave = !asText && (inWords || files === null);
   useEffect(() => {
     if (leave) location.reload();
@@ -95,7 +91,6 @@ function Shell() {
 }
 
 function SceneShell({ files, source }: { files: StationFiles; source: SourceControls }) {
-  const { retry, opened, seeLive, seePeak, toArrival } = source;
   const [shot, setShot] = useState<CameraRequest>(() => ({ id: FIRST_VIEW, pose: poseOf(FIRST_VIEW), durationMs: FLY_IN_MS }));
   const [orbiting, setOrbiting] = useState(false);
   const [shift, setShift] = useState({ x: 0, y: 0 });
@@ -123,9 +118,6 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const hasData = useStation((s) => s.station !== null);
   const replaying = useStation((s) => s.replay !== null);
   const opens = !loading || sceneFailed;
-  useEffect(() => {
-    if (opens) opened();
-  }, [opens, opened]);
   useEffect(() => {
     if (!lacking) return;
     const done = () => setLacking(false);
@@ -215,7 +207,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
     closeExample();
     if (step === 1) onPreset(START_VIEW);
     else if (step === 2) {
-      toArrival();
+      source.toArrival();
       onPreset(arrivalView(store.getState().station?.snapshot ?? null));
     } else if (step === 3) onPreset('concourse');
     else if (step === 4) {
@@ -310,9 +302,8 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
         onCinema={settings.world && ready && !loading && !sceneFailed ? playCinema : undefined}
         onFly={onFly}
         onDock={onDock}
-        onRetry={retry}
-        onLive={seeLive}
-        onPeak={seePeak}
+        onRetry={source.retry}
+        worlds={source}
         tour={{
           open: tour.open && !sceneFailed,
           start: () => {

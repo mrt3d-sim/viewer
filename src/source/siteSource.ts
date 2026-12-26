@@ -1,29 +1,26 @@
 import type { AppConfig } from '../config';
-import { isBusy } from '../state/simTime';
 import type { StationStore } from '../state/store';
 import type { DataSource } from './dataSource';
 import { createReplaySource, parseRecording, startNow, type Recording, type ReplaySource } from './replaySource';
 import { createWsSource } from './wsSource';
 
 export interface SiteSource extends DataSource {
-  /** The loading screen is gone. */
-  opened(): void;
   seeLive(): void;
   seePeak(): void;
   toArrival(): void;
 }
 
-/** The choice stays in the address bar, for a reload and for sharing. */
-function writeReplay(value: number | 'off'): void {
+/** The choice of the recording stays in the address bar, for a reload and for sharing; real time needs no word. */
+function writeReplay(value: number | null): void {
   const url = new URL(location.href);
-  url.searchParams.set('replay', String(value));
+  if (value === null) url.searchParams.delete('replay');
+  else url.searchParams.set('replay', String(value));
   history.replaceState(history.state, '', url);
 }
 
 /**
- * The live site: the stream of the api or, in its place, the recording of the peak hour. Without `replay` the first snapshot
- * decides, once: real time and quiet means the recording, a demo somebody gives (`simulated`) never does. The stream runs on
- * until the recording is there, so a recording that does not load changes nothing.
+ * The live site: the stream of the api or, where somebody chose it, the recording of the peak hour. The stream runs on until the
+ * recording is there; one that does not come changes nothing but `recording` in the store, which says so.
  */
 export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
   store: StationStore;
@@ -32,17 +29,15 @@ export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
   load: () => Promise<string>;
   WebSocketImpl?: typeof WebSocket;
 }): SiteSource {
-  let recording: Recording | null = null;
+  /** One download for all who ask while it runs; a failed one is asked for again. */
+  let recording: Promise<Recording> | null = null;
   let live: DataSource | null = null;
   let player: ReplaySource | null = null;
-  let open = false;
   /** Counts the choices: a recording that arrives after a later one is not played. */
   let turn = 0;
-  let unwatch = (): void => {};
 
   function halt(): void {
     turn += 1;
-    unwatch();
     live?.stop();
     player?.stop();
     live = player = null;
@@ -55,52 +50,41 @@ export function createSiteSource({ store, url, replay, load, WebSocketImpl }: {
     live.start();
   }
 
-  /** Whether it plays now; `null`: from the start, once the loading screen is gone. */
-  async function play(t0: number | null): Promise<boolean> {
+  /** Whether it plays now. */
+  async function play(t0?: number): Promise<boolean> {
     const mine = ++turn;
-    try {
-      recording ??= parseRecording(await load());
-    } catch (err) {
-      console.warn('the recording of the peak hour failed to load', err);
+    store.setRecording('loading');
+    const asked = (recording ??= load().then(parseRecording));
+    const came = await asked.catch((err: unknown) => {
+      if (recording === asked) recording = null;
+      if (mine === turn) console.warn('the recording of the peak hour failed to load', err);
+      return null;
+    });
+    if (mine !== turn) return false;
+    if (!came) {
+      if (!live) goLive();
+      store.setRecording('missing');
       return false;
     }
-    if (mine !== turn) return false;
     halt();
-    player = createReplaySource({ recording, store, t0: t0 ?? (open ? startNow() : null) });
+    player = createReplaySource({ recording: came, store, t0: t0 ?? startNow() });
     player.start();
     return true;
   }
 
   return {
     start() {
-      if (typeof replay === 'number') {
-        const mine = turn + 1;
-        void play(replay).then((plays) => {
-          if (!plays && mine === turn) goLive();
-        });
-        return;
-      }
-      goLive();
-      if (replay === 'off') return;
-      unwatch = store.subscribe(() => {
-        const s = store.getState().station?.snapshot;
-        if (!s) return;
-        unwatch();
-        if (s.clock.mode === 'realtime' && !isBusy(s)) void play(null);
-      });
+      if (replay === null) goLive();
+      else void play(replay);
     },
     stop: halt,
     retry: () => live?.retry(),
-    opened() {
-      open = true;
-      player?.release();
-    },
     seeLive() {
       goLive();
-      writeReplay('off');
+      writeReplay(null);
     },
     seePeak() {
-      void play(null).then((plays) => {
+      void play().then((plays) => {
         if (plays) writeReplay(store.getState().replay!);
       });
     },

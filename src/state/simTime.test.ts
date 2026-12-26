@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../contracts/types';
-import { isBusy } from './simTime';
+import { isBusy, nextTrain, seconds } from './simTime';
 import { makeSnapshot } from './testMessages';
 
 const at = (sim_time: string, day_type: 'weekday' | 'weekend_holiday' = 'weekday', over: Partial<Snapshot> = {}) =>
@@ -26,5 +26,27 @@ describe('isBusy', () => {
   it('an active incident is worth seeing at any hour, one that is over is not', () => {
     expect(isBusy(at('12:05:00', 'weekend_holiday', { incidents: [incident] }))).toBe(true);
     expect(isBusy(at('12:05:00', 'weekday', { incidents: [{ ...incident, cleared_at: '12:04:00' }] }))).toBe(false);
+  });
+});
+
+describe('nextTrain', () => {
+  const platforms = (...times: (string | undefined)[]) =>
+    times.map((next_departure, i) => ({ track: i + 1, waiting: 0, occupancy: 0, crowd_level: 'normal', ...(next_departure && { next_departure }) })) as Snapshot['platforms'];
+  const next = (time: string, ...times: (string | undefined)[]) => nextTrain(at(time, 'weekday', { platforms: platforms(...times) }));
+
+  it('the first to come on either track, seven minutes before it leaves, over midnight too', () => {
+    expect(next('12:00:00', '12:20:00', '12:10:00')).toEqual({ track: 2, at: seconds('12:03:00') });
+    expect(next('23:50:00', '00:05:00', '00:12:00')).toEqual({ track: 1, at: seconds('23:58:00') });
+    expect(next('23:50:00', undefined, '00:12:00')).toEqual({ track: 2, at: seconds('24:05:00') });
+  });
+
+  it('none while one comes within two minutes or stands at a platform', () => {
+    const near = (time: string) => next(time, '12:20:00', '12:10:00') === null;
+    expect(['12:00:59', '12:01:00', '12:03:00', '12:09:59'].map(near)).toEqual([false, true, true, true]);
+    expect(next('12:10:01', '12:20:00', '12:28:00'), 'the one of track 2 has left').toEqual({ track: 1, at: seconds('12:13:00') });
+  });
+
+  it('none when the station is closed', () => {
+    expect(next('00:30:00', undefined, undefined)).toBeNull();
   });
 });
