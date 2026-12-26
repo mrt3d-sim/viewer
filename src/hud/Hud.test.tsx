@@ -368,7 +368,7 @@ describe('Hud', () => {
       });
       expect(within(bar() as HTMLElement).getByRole('status')).toHaveTextContent('Rekaman · Car Free Day sampai 10.00');
       expect(within(bar() as HTMLElement).getByRole('button', { name: 'Lihat waktu nyata' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Rekaman Car Free Day' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Rekaman Minggu' })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: id['nav.dashboard'] }).getAttribute('href')).toBe('http://dash/?theme=system&lang=id');
     });
 

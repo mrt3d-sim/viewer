@@ -202,7 +202,7 @@ test.describe('1280x800', () => {
     await open(page, NOON);
     await page.getByRole('button', { name: /^Jam / }).click();
     await page.getByRole('dialog', { name: 'Waktu nyata' }).getByRole('button', { name: 'Car Free Day, Minggu pagi' }).click();
-    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Car Free Day');
+    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Minggu');
     await expect(bar(page)).toContainText('Rekaman · Car Free Day sampai 10.00');
     await expect(page.locator('.clock-sim')).toHaveText(/^07\.22\.3\d WIB$/);
     await expect(page.locator('main, body').first()).toContainText('Sekarang Car Free Day: sampai pukul 10.00');
@@ -212,7 +212,7 @@ test.describe('1280x800', () => {
     expect(recordings.map((url) => url.split('/').at(-1))).toEqual(['bhi-sunday-car-free.ndjson']);
     await page.screenshot({ path: testInfo.outputPath('sunday.png') });
     await page.reload();
-    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Car Free Day');
+    await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Minggu');
     expect(await search(page, 'carfree')).toBe(t0);
     await bar(page).getByRole('button', { name: 'Lihat waktu nyata' }).click();
     await expect(page.locator('.clock-sim')).toHaveText('12.00.00 WIB');
@@ -232,21 +232,21 @@ test.describe('1280x800', () => {
     await expect(page.locator('canvas')).toHaveCount(0);
   });
 
-  test('640 px, a laptop at 200 %: the header keeps one row and every button, with the longest label', async ({ page, context, baseURL }) => {
+  test('640 px, a laptop at 200 %: the header keeps one row and every button, with the label of each recording', async ({ page, context, baseURL }) => {
     await page.setViewportSize({ width: 640, height: 400 });
     await serve(page, NOON);
-    for (const lang of ['id', 'en'] as const) {
+    for (const [lang, recording, label] of [['id', 'replay', 'mode.peak'], ['en', 'replay', 'mode.peak'], ['id', 'carfree', 'mode.sunday'], ['en', 'carfree', 'mode.sunday']] as const) {
       await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
-      await gotoViewer(page, { carfree: 1 });
-      await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)['mode.sunday']!);
+      await gotoViewer(page, { [recording]: 1 });
+      await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)[label]!);
       for (const size of ['', 'large', 'larger']) {
         await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
         const header = await page.evaluate(() => ({
           height: document.querySelector('.header')!.getBoundingClientRect().height,
           right: Math.max(...Array.from(document.querySelectorAll('.header :is(a, button)'), (el) => el.getBoundingClientRect().right)),
         }));
-        expect.soft(header.height, `${lang}, ${size || 'normal'}`).toBeLessThan(60);
-        expect.soft(header.right, `${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(640);
+        expect.soft(header.height, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThan(60);
+        expect.soft(header.right, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(640);
       }
     }
   });

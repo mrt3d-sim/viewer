@@ -265,7 +265,7 @@
   "mode.recording.body": "Data diputar ulang dari rekaman pada {speed}, tanpa simulator. Jam menunjukkan waktu di dalam rekaman, dan kontrol simulasi nonaktif.",
   "mode.peak": "Rekaman jam sibuk",
   "mode.peak.body": "Ini rekaman jam sibuk pagi: hari kerja pukul 06.55 sampai 07.50, diputar berulang pada {speed}. Jam menunjukkan waktu di dalam rekaman. Tombol “Lihat waktu nyata” membawa Anda ke keadaan sekarang.",
-  "mode.sunday": "Rekaman Car Free Day",
+  "mode.sunday": "Rekaman Minggu",
   "mode.sunday.body": "Ini rekaman Minggu pagi saat Car Free Day: pukul 06.55 sampai 07.50, diputar berulang pada {speed}. Jalan di atas stasiun ditutup untuk mobil dan sepeda motor. Jam menunjukkan waktu di dalam rekaman. Tombol “Lihat waktu nyata” membawa Anda ke keadaan sekarang.",
   "mode.golive": "Untuk simulasi langsung, jalankan simulator dan api, lalu buka viewer tanpa mode rekaman (pnpm dev).",
   "mode.paused": "Dijeda",
