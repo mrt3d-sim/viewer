@@ -143,6 +143,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - Two draws, and one for the named buildings, whose windows the shader paints. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
   paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can
   flicker. It is drawn after what stands on it: whatever reaches under the ground would show through it otherwise.
+  Between the kerbs of that street the ground goes without light while the streets show whole (`roadOver`): nobody sees it there, and its light
+  took 1.5 ms of a frame on the crossing (M1, resolution 2). It keeps its depth, which the road does not write.
   `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
