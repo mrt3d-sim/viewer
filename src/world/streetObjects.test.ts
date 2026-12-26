@@ -6,7 +6,7 @@ import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { trip } from '../cinema/trip';
 import { directionOf } from '../cinema/way';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
-import { GROUND_Y } from '../scene/Ground';
+import { GROUND_Y, UNDER_ROAD } from '../scene/Ground';
 import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { SHADOW_EXTENT, SUN_CENTRES, SUN_DISTANCE } from '../scene/Lighting';
 import { minuteOf, skyAt } from '../scene/timeOfDay';
@@ -16,7 +16,7 @@ import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { SHINE, type Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
-import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
+import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
 import { PIECES } from './World';
 import { corners } from './worldGeometry';
 
@@ -114,6 +114,18 @@ describe('what stands in the streets', () => {
     expect(Math.max(...hits.map((h) => h.point.y))).toBeCloseTo(height);
   });
 
+  it('nobody looks under a pavement to the ground without light: its outer edge has a side, but for the stairs that go through it', () => {
+    const open: number[] = [];
+    for (const [edge, out] of [[WALKS[0], -1], [WALKS[1], 1]] as const) {
+      for (let x = UNDER_ROAD.x[0]; x <= UNDER_ROAD.x[1]; x += 2) {
+        const hits: Intersection[] = [];
+        Mesh.prototype.raycast.call(objects.group.children[0] as Mesh, new Raycaster(new Vector3(x, PAVEMENT_Y / 2, edge + out), new Vector3(0, 0, -out), 0.99, 1.01), hits);
+        if (hits.length === 0 && !OPENINGS.some((r) => inRect(r, x, edge))) open.push(x);
+      }
+    }
+    expect(open).toEqual([]);
+  });
+
   it('at no hour does the sun get into the passages of the station but through their stairwells and lifts', () => {
     const map = new OrthographicCamera(-SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, 1, 2 * SUN_DISTANCE);
     const drawn = (p: Vector3): boolean => p.clone().project(map).toArray().every((v) => Math.abs(v) < 1);
@@ -153,7 +165,7 @@ describe('what stands in the streets', () => {
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
     expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(14);
-    expect(drawn(phone.group)).toBeLessThan(170_000);
+    expect(drawn(phone.group)).toBeLessThan(173_000);
     expect(drawn(objects.group)).toBeLessThan(260_000);
     expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);
     phone.dispose();

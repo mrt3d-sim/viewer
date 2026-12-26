@@ -39,6 +39,7 @@ declare global {
       themeMix(): number;
       figures(group: 'entrance' | 'concourse' | 'wheelchair' | '1' | '2'): number;
       preset(id: PresetId): void;
+      look(pose: CameraPose): void;
       camera(): { eye: Vec3; dir: Vec3 };
       pictureDpr(): number;
       streetShown(): boolean;

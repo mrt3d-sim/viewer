@@ -5,6 +5,7 @@ import type { Snapshot } from '../contracts/types';
 import { buildingNames, otherNames, storedSwitch } from '../hud/stored';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { setOutdoors, setShellView, type ShellView } from '../scene/cutaway';
+import { roadOver } from '../scene/Ground';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
@@ -50,6 +51,7 @@ let root: TestRoot | undefined;
 afterEach(() => {
   root?.unmount();
   root = undefined;
+  expect(roadOver.value, 'the ground has its light back once the streets are gone').toBe(false);
   asked.fails = false;
   vi.restoreAllMocks();
   buildingNames.set(true);
@@ -95,7 +97,9 @@ function drawn(view: ShellView, outdoors: boolean): [streets: boolean, standIns:
   setOutdoors(outdoors);
   root!.state.advance(0);
   const { scene } = root!.state;
-  return [scene.getObjectByName('world')?.visible ?? false, STAND_INS.filter((name) => scene.getObjectByName(name)?.visible).length];
+  const standIns = STAND_INS.filter((name) => scene.getObjectByName(name)?.visible).length;
+  expect(roadOver.value, 'the ground goes without light only while the road stands in for that of the model').toBe(model.children.length > 0 && standIns === 0);
+  return [scene.getObjectByName('world')?.visible ?? false, standIns];
 }
 
 it('one street at a time: the streets wherever people see the outdoors, the one of the model elsewhere and until they are there', async () => {

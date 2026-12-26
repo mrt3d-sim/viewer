@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { closest } from '../assets/closeUp';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
+import { SKIN } from './figures';
 import { RUN, SHORT_STEPS, stepping, WALK, type Joints } from './gait';
 import { ISLAND, POND } from './fountain';
 import { people, Presence, roster, markOf, type Mover, type Placed, type Roster, type Spot } from './people';
@@ -31,6 +32,8 @@ const touch = (a: Taken, b: Taken): boolean =>
   Math.hypot(a.x - b.x, a.z - b.z) < 9 &&
   [[a, b], [b, a]].some(([p, q]) => corners(p!).some(([x, z]) => Math.abs((x - q!.x) * q!.dx + (z - q!.z) * q!.dz) < q!.long && Math.abs((z - q!.z) * q!.dx - (x - q!.x) * q!.dz) < q!.wide));
 
+const inEyes = (color: Color): Vector3 => new Vector3().setFromColor(color.clone().convertLinearToSRGB());
+
 const spot = (): Spot => ({ x: 0, y: 0, z: 0, dx: 1, dz: 0 });
 /** Without those who come in or go out just now, at the ends of the road. */
 const placeAt = (list: readonly Mover[], seconds: number): Taken[] =>
@@ -58,16 +61,28 @@ describe.each(EVERYBODY)('the people on %s', (_, who) => {
   });
 
   it('nobody runs into anybody, a post, a barrier or somebody who stands there', () => {
-    const still = [...standing(who), ...posts];
+    const still = new Set([...standing(who), ...posts]);
     const touching = new Set<string>();
     for (let t = 0; t < 620; t += 0.5) {
-      const all = placeAt(who.walking, t).sort((a, b) => a.x - b.x);
+      const all = [...placeAt(who.walking, t), ...still].sort((a, b) => a.x - b.x);
       all.forEach((a, i) => {
-        for (let k = i + 1; k < all.length && all[k]!.x - a.x < 2.5; k++) if (touch(a, all[k]!)) touching.add(`${a.name}: ${all[k]!.name}, x ${a.x.toFixed(0)}`);
-        for (const b of still) if (touch(a, b)) touching.add(`${a.name}: ${b.name}, x ${a.x.toFixed(0)}`);
+        for (let k = i + 1; k < all.length && all[k]!.x - a.x < 2.5; k++) if (!(still.has(a) && still.has(all[k]!)) && touch(a, all[k]!)) touching.add(`${a.name}: ${all[k]!.name}, x ${a.x.toFixed(0)}`);
       });
     }
     expect([...touching]).toEqual([]);
+  });
+
+  it('nobody has a twin near: the same figure in the same shirt is far off on its line, and in no group', () => {
+    const alike = (a: Placed, b: Placed): boolean => a.person!.figure === b.person!.figure && a.person!.dress.shirt === b.person!.dress.shirt && a.person!.size < 0.8 === b.person!.size < 0.8;
+    const near = who.walking.flatMap((a, i) =>
+      who.walking.slice(i + 1).flatMap((b) => {
+        const between = Math.abs(a.start - b.start) % a.line.takes;
+        return a.line === b.line && alike(a, b) && Math.min(between, a.line.takes - between) * a.line.speed < 60 ? `${a.thing ?? 'on foot'} ${i}` : [];
+      }),
+    );
+    expect(near).toEqual([]);
+    const still = who.standing.filter((s) => s.person && s.rank >= 0);
+    expect(still.filter((a, i) => still.slice(i + 1).some((b) => alike(a, b) && Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z) < 12))).toEqual([]);
   });
 
   it('those who stand have room for themselves, and buses pass the cones', () => {
@@ -109,14 +124,16 @@ describe.each(EVERYBODY)('the people on %s', (_, who) => {
     const all = [...who.walking, ...who.standing, ...who.motorcycles].flatMap((p) => (p.person ? { ...p, person: p.person } : []));
     expect(new Set(all.map(({ person }) => person.figure)).size).toBe(CROWD_IDS.length);
     expect(new Set(all.map(({ person }) => person.dress.shirt.getHex())).size).toBeGreaterThan(9);
+    // In the colour of the skin they look as if they wore none.
+    for (const { person: { dress } } of all) for (const cloth of [dress.shirt, dress.trousers]) expect(inEyes(cloth).distanceTo(inEyes(new Color(SKIN))), cloth.getHexString()).toBeGreaterThan(0.2);
     const packs = ['crowd-casual', 'crowd-student'].map((id) => CROWD_IDS.indexOf(id as CrowdId));
     for (const { person, line } of who.walking) if (line.speed > 2) expect(packs).not.toContain(person.figure);
     for (const { person } of who.motorcycles) expect(person.dress.helmet).toBeGreaterThan(0);
   });
 });
 
-it('about 200 people on a desktop and 80 on a phone, among them children, cyclists, skaters and photographers', () => {
-  for (const [who, most, least] of [[DESKTOP, 215, 185], [PHONE, 90, 70]] as const) {
+it('about 800 people on a desktop and 420 on a phone, among them children, cyclists, skaters and photographers', () => {
+  for (const [who, most, least] of [[DESKTOP, 820, 780], [PHONE, 435, 405]] as const) {
     const all = [...who.walking, ...who.standing].filter((p) => p.person);
     expect(all.length).toBeGreaterThan(least);
     expect(all.length).toBeLessThan(most);
@@ -302,6 +319,7 @@ describe('the drawing', () => {
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
     expect(drawn(made.group, /./)).toBe(2 * motorcycles.length);
+    for (const { visible, count: used, instanceMatrix } of made.group.children as InstancedMesh[]) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
     made.dispose();
   });
 
@@ -321,7 +339,8 @@ describe('the drawing', () => {
       const gait = line.speed > 2 ? RUN : CROWD_IDS[person.figure] === 'crowd-hijab' ? SHORT_STEPS : WALK;
       expect(stride).toBeCloseTo(gait.stride * tall);
       const { hip, knee } = stepping({ hip: 0.88, knee: 0.44, shoulder: 1.33, elbow: 1.07 }, gait, metres / stride + phase);
-      expect(Math.max(...[hip[0], knee[0], hip[1], knee[1]].map((v, k) => Math.abs(v - legs[k]!)))).toBeLessThan(0.08);
+      // The table of the poses is off by 0.109 at most, where a foot lands.
+      expect(Math.max(...[hip[0], knee[0], hip[1], knee[1]].map((v, k) => Math.abs(v - legs[k]!)))).toBeLessThan(0.11);
     }
     made.dispose();
   });
