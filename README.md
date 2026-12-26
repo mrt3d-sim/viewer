@@ -73,9 +73,9 @@ The GIFs show the Indonesian UI. All of it is the peak-hour recording, but for t
 | Ready to use after | 1.7 s (was 13.4 s) | 4.7 s (was 22.7 s) |
 | Downloaded in all | 10.8 MB (was 19.3 MB) | 7.8 MB (was 19.3 MB) |
 
-Until the first useful frame about 3.7 MB arrive on the desktop and 1.8 MB on the phone; people and furniture follow. "Was" is before the station
+Until the first useful frame about 3.7 MB arrive on the desktop and 1.9 MB on the phone; people and furniture follow. "Was" is before the station
 was loaded in stages. The times were measured side by side on 22 December 2026, with other programs running; on a quiet computer the version of
-26 December is ready after 1.3 s and 3.3 s, with the streets complete in its first picture. All of it in Chrome on a MacBook Air M1 with a local
+27 December is ready after 1.4 s and 3.3 s, with the streets complete in its first picture. All of it in Chrome on a MacBook Air M1 with a local
 server. The phone is a phone-sized window on that Mac with a slower line and processor, not a real phone, and the live site was not measured again
 after the change. How it works: [Loading order](docs/notes.md#loading-order).
 
