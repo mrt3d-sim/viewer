@@ -13,6 +13,8 @@ point to documents in the private companion repo `platform` (members only).
   including `false` and `0`, means log-only. The local acceptance run is `env -u CI pnpm e2e`; its log line reads
   `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends `log only (CI)`, so the
   recorded number shows which mode produced it.
+- CI has no graphics chip, and the first picture of the streets takes software drawing 10 to 20 s. There only the tests about the streets ask for them
+  (`world: 1`); every other one runs with `?world=0` (`address` in `e2e/helpers.ts`). With a graphics chip every test has them, as people do.
 - `PW_MOCK_PORT` (default 4175, not the 5174 of a running viewer) moves the mock preview to a free port. No run reuses a
   server that it did not start. `session.spec.ts` runs against a second build without mock mode on `PW_LIVE_PORT`
   (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in place of auth and the api's control endpoint; `replay.spec.ts`

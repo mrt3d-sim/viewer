@@ -156,7 +156,7 @@ for (const width of [360, 390]) {
         ['1', NOON, 'mode.peak', 'replay.on'],
         ['off', NOON, 'mode.realtime', 'replay.quiet'],
       ] as const) {
-        await open(page, state, { replay: query });
+        await open(page, state, { replay: query, world: 1 });
         await expect(bar(page)).toContainText(text[words]!);
         await expect(page.locator('.mode-label:visible')).toHaveText(text[chip]!);
         const cut = await page.evaluate(() =>

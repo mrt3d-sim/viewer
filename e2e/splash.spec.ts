@@ -125,7 +125,7 @@ test('the drawing shows with the first paint, goes on when the app takes over, a
   const asked: string[] = [];
   page.on('request', (r) => void asked.push(r.url()));
   const release = await holdRequests(page, '**/assets/manifest.json');
-  await gotoViewer(page);
+  await gotoViewer(page, { world: 1 });
   await page.locator('.splash-progress-text [role="status"]').waitFor();
   await page.waitForTimeout(200);
   const seen = await page.evaluate(() => (window as unknown as { __drawing: { app: boolean; at: number }[] }).__drawing);
