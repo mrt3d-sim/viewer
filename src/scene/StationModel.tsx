@@ -28,6 +28,7 @@ import { drawnOn, useShellCutaway } from './cutaway';
 import type { Level } from './floors';
 import { PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
+import { SecurityChecks } from './SecurityChecks';
 import { OutageMarkers } from '../alerts/OutageMarkers';
 import { Crowd } from '../crowd/Crowd';
 import { Trains } from '../trains/Trains';
@@ -169,6 +170,9 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
       <OnFloor floors={CONCOURSE}>
         <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
         <BusGates cabinet={props['ticket-gate']} />
+        <Blocker>
+          <SecurityChecks cabinet={props['ticket-gate']} />
+        </Blocker>
       </OnFloor>
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
       <Lifts platform={props.lift} street={props['lift-street']} anchors={anchors} />

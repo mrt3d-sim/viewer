@@ -663,6 +663,7 @@ describe('Hud', () => {
       `${id['camera.platform']}3`,
       `${id['camera.paid']}4`,
       'A', 'B', 'C', 'D', 'E', 'F',
+      id['camera.security'],
       id['camera.lift'],
       id['camera.benches'],
       id['camera.scissors'],
