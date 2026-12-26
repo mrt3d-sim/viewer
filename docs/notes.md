@@ -324,7 +324,8 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 - Larger text and the wider space of "Mudah dibaca": the block at the end of `src/styles/app.css`, all of it under `:root[data-text]` or
   `[data-read]`, so the normal look stays as it was. Checked from 320 px up, and in 640x400, which is 1280x800 at 200 % zoom. On a low phone the
   chart in the sheet waits until the sheet is pulled up, and with both the day type and the number of those who wait. Pulled up, the whole sheet
-  scrolls, not only its list. Below 375 px the level of crowding is a word without its drawing.
+  scrolls, not only its list. Below 375 px the level of crowding is a word without its drawing. In a row without room the figures and the button go
+  under the words, and a popup or a menu that is higher than the window scrolls.
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest
