@@ -472,7 +472,8 @@ test('axe finds nothing on the whole page, with the panel open and high contrast
 for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1280, height: 800 }]) {
   const phone = viewport.width < 600;
   test.describe(`${viewport.width}x${viewport.height}`, () => {
-    test.use({ viewport, hasTouch: phone, isMobile: phone });
+    // Without motion each part stands in its place at once.
+    test.use({ viewport, hasTouch: phone, isMobile: phone, reducedMotion: 'reduce' });
 
     test('larger text and "Mudah dibaca": nothing lies over anything else and nothing is cut, whatever is open', async ({ page }, testInfo) => {
       test.setTimeout(240_000);
@@ -500,6 +501,7 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
           },
         ],
         ['dock', () => dock.click()],
+        ...(phone ? [['full', () => dock.click()] as [string, () => Promise<void>]] : []),
       ];
       // What a small window has no room for at the normal size either is not the larger text's doing.
       const before = new Map<string, string[]>();
@@ -519,6 +521,11 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
           else before.set(what, await crowded(page));
           await expect.soft(page.getByText(DISCLAIMER_ID)).toBeInViewport({ ratio: 1 });
           if (what === 'start') await expect.soft(page.getByRole('link', { name: CREDIT })).toBeInViewport({ ratio: 1 });
+          if (look && phone && ['dock', 'full'].includes(what)) {
+            await page.mouse.move(viewport.width / 2, viewport.height / 2);
+            await page.mouse.wheel(0, 5000);
+            await expect.soft(page.locator('.panel-body .panel-row').last(), `${look}, ${what}: the end of the list can be reached`).toBeInViewport({ ratio: 1 });
+          }
           await page.keyboard.press('Escape');
           await page.keyboard.press('Escape');
         }
