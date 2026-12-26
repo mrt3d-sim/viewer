@@ -482,7 +482,7 @@ input {
   right: 0;
   z-index: var(--z-menu);
   min-width: 220px;
-  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - var(--space-1));
+  max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - var(--space-2));
   overflow-y: auto;
   box-sizing: border-box;
   padding: 6px;
@@ -894,6 +894,11 @@ input {
     left: calc(var(--space-3) + var(--toolbar-w, 44px) + var(--space-3));
   }
 
+  /* Its four rows share what the header and the strip leave, or the last one lies under the strip. */
+  .floor-switch > button {
+    max-height: max(24px, (100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - var(--strip-h, 0px) - 2 * var(--space-3) - 3px) / 4);
+  }
+
   .camera-toolbar-wrap {
     top: calc(50% + (var(--hud-top-h, 52px) - var(--disclaimer-h, 32px)) / 2);
     transform: translateY(-50%);
@@ -945,7 +950,8 @@ input {
   display: grid;
   place-items: center;
   width: 36px;
-  height: 36px;
+  /* The eight of them share what a low window, such as a laptop at 200 %, leaves between the header and the disclaimer. */
+  height: clamp(24px, (100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - var(--space-2)) / 8, 36px);
   padding: 0;
   border: 0;
   border-radius: calc(var(--radius-control) - 1px);
@@ -3661,10 +3667,13 @@ html[data-tour='6'] .cam-views {
   }
 
   /* With wider spaces the words take the condensed cut, as on a phone, and give up the air above and below: the toolbar needs all that is left. */
-  :root[data-read] .disclaimer-bar {
-    padding-block: 0;
+  :root[data-read] :is(.disclaimer-bar, .strip-head h2) {
     font-stretch: 75%;
     font-variation-settings: 'wdth' 75;
+  }
+
+  :root[data-read] .disclaimer-bar {
+    padding-block: 0;
   }
 
   :root[data-read]:has(.world-credit) .disclaimer-bar {

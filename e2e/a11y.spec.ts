@@ -70,6 +70,14 @@ async function expectNoViolations(page: Page, scope = 'body'): Promise<void> {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
 
+/** The tools of the camera that lie under the header, the sheet at rest or the disclaimer. */
+const coveredTools = (page: Page) =>
+  page.locator('.cam-tool:visible').evaluateAll((tools) => {
+    const top = document.querySelector('.header')!.getBoundingClientRect().bottom;
+    const bottom = (document.querySelector('.bottom-sheet') ?? document.querySelector('.disclaimer-bar')!).getBoundingClientRect().top;
+    return tools.filter((tool) => tool.getBoundingClientRect().top < top || tool.getBoundingClientRect().bottom > bottom).map((tool) => tool.getAttribute('aria-label'));
+  });
+
 /** Parts of the page that lie over each other, and text that is cut off or leaves the window. */
 function crowded(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -92,7 +100,7 @@ function crowded(page: Page): Promise<string[]> {
     const name = (el: Element) => `${el.tagName.toLowerCase()}.${el.getAttribute('class')?.split(' ').join('.') ?? ''}`;
     const bad = new Set<string>();
     // The map credit may stand in the disclaimer's bar, beside its text.
-    const parts = ['.header', '.replay-bar', '.floor-switch', '.camera-toolbar', '.station-panel[data-expanded="true"]', '.panel-tab', '.bottom-sheet', '.occupancy-strip:not([data-compact])', '.toast', '.world-credit a', '.disclaimer-bar p']
+    const parts = ['.header', '.replay-bar', '.floor-switch', '.camera-toolbar', '.station-panel[data-expanded="true"]', '.panel-tab', '.bottom-sheet', '.occupancy-strip[data-compact="false"]', '.toast', '.world-credit a', '.disclaimer-bar p']
       .flatMap((selector) => Array.from(document.querySelectorAll(selector)))
       .filter(shown)
       .map((el) => ({ el, r: visible(el) }))
@@ -519,7 +527,7 @@ test('axe finds nothing on the whole page, with the panel open and high contrast
   }
 });
 
-for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1024, height: 768 }]) {
+for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 640, height: 360 }, { width: 640, height: 400 }, { width: 720, height: 780 }, { width: 1024, height: 768 }]) {
   const phone = viewport.width < 600;
   for (const lang of ['id', 'en'] as const) {
     test.describe(`${viewport.width}x${viewport.height} ${lang}`, () => {
@@ -603,6 +611,7 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
             else before.set(what, await crowded(page));
             await expect.soft(page.getByText(lang === 'id' ? DISCLAIMER_ID : DISCLAIMER_EN)).toBeInViewport({ ratio: 1 });
             if (what === 'start') await expect.soft(page.getByRole('link', { name: CREDIT })).toBeInViewport({ ratio: 1 });
+            if (what === 'start') await expect.soft.poll(() => coveredTools(page), `${look}: every tool of the camera is free`).toEqual([]);
             if (what === 'full') await expect.soft(page.getByRole('link', { name: CREDIT }), 'covered with the scene, so it goes with it').toHaveCount(0);
             if (look && phone && ['dock', 'full'].includes(what)) {
               await page.mouse.move(viewport.width / 2, viewport.height / 2);
