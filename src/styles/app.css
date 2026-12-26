@@ -3567,6 +3567,11 @@ html[data-tour='6'] .cam-views {
   white-space: normal;
 }
 
+/* Where the note leaves it no room it takes the next line, and stands at the end there too. */
+:root:is([data-text], [data-read]) .strip-note + .strip-toggle {
+  margin-left: auto;
+}
+
 :root:is([data-text], [data-read]) .occupancy-strip:not([data-compact='true']) .strip-body {
   height: auto;
   min-height: clamp(72px, calc(13dvh - 32px), 120px);
