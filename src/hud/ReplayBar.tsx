@@ -30,7 +30,7 @@ function Bar({ text, action, busy, onAction }: { text: string; action: string | 
     <div className="replay-bar" ref={ref}>
       <p role="status">{text}</p>
       {action ? (
-        <button ref={keepFocus} type="button" className="btn-small" aria-disabled={busy} onClick={onAction}>
+        <button ref={keepFocus} type="button" className="btn-small" aria-disabled={busy} onClick={busy ? undefined : onAction}>
           {action}
         </button>
       ) : null}
