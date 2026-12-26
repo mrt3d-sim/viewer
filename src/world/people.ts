@@ -291,7 +291,7 @@ export class Presence {
   readonly standing: Float32Array;
   readonly motorcycles: Float32Array;
   private readonly turns: Record<'walking' | 'motorcycles', Turns>;
-  private readonly placed: Uint8Array;
+  private readonly stands: Uint8Array;
   private readonly who: Roster;
   private last = NaN;
 
@@ -300,7 +300,7 @@ export class Presence {
     this.walking = new Float32Array(who.walking.length);
     this.standing = new Float32Array(who.standing.length);
     this.motorcycles = new Float32Array(who.motorcycles.length);
-    this.placed = new Uint8Array(who.standing.length);
+    this.stands = new Uint8Array(who.standing.length);
     this.turns = { walking: new Turns(who.walking.length), motorcycles: new Turns(who.motorcycles.length) };
   }
 
@@ -312,7 +312,9 @@ export class Presence {
   /** `cars`: one of them is still on the road. `seen`: whether somebody could see what happens at a place. */
   update(seconds: number | null, { closed, minute, fast, jump }: RoadNow, cars: boolean, seen: (at: Spot) => boolean): void {
     const now = seconds ?? STILL_S;
-    const atOnce = jump || seconds === null;
+    // They come some pictures after the streets: nobody has seen the road without them, unless a car is on it.
+    const atOnce = jump || seconds === null || (Number.isNaN(this.last) && !cars);
+    const placed = atOnce || fast;
     const step = atOnce ? 1 : Math.min(1, Math.max(0, now - this.last) / GROW_S) || 0;
     this.last = now;
     const grow = (size: Float32Array, i: number, there: boolean, by = step): void => {
@@ -324,15 +326,14 @@ export class Presence {
     this.who.walking.forEach(({ line: { takes }, start, rank }, i) => {
       const turn = Math.floor((start + now) / takes);
       const wanted = roadFree && rank < share;
-      if (fast) return grow(this.walking, i, wanted);
       // At the speed of life everybody walks on to the end of the road, and nobody starts who would be there after ten.
-      grow(this.walking, i, this.turns.walking.there(i, turn, wanted && left > (jump ? (turn + 1) * takes - start - now : takes), atOnce), 1);
+      grow(this.walking, i, this.turns.walking.there(i, turn, wanted && left > (placed ? (turn + 1) * takes - start - now : takes), placed), fast ? step : 1);
     });
     const [soon, busy] = [crowdedness(minute + 5), !atOnce && this.busy];
     this.who.standing.forEach(({ at, rank }, i) => {
       const wanted = roadFree && rank < soon ? 1 : 0;
-      if (wanted !== this.placed[i] && (atOnce || fast || !closed || !seen(at))) this.placed[i] = wanted;
-      grow(this.standing, i, this.placed[i] === 1);
+      if (wanted !== this.stands[i] && (placed || !closed || !seen(at))) this.stands[i] = wanted;
+      grow(this.standing, i, this.stands[i] === 1);
     });
     this.who.motorcycles.forEach(({ line: { takes }, start }, i) => {
       const there = this.turns.motorcycles.there(i, Math.floor((start + now) / takes), !closed && !busy, atOnce);

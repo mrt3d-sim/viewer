@@ -179,8 +179,8 @@ The streets follow that. All of it is decoration, not data, like the traffic.
 - **When** (`carFree.ts`): in real time the date in Jakarta tells, because `weekend_holiday` is Saturday too, and Saturday has none. A demo and a recording have no
   date, there `weekend_holiday` counts as Sunday. Nothing of it is in the contracts.
 - **Cars and motorcycles** leave the road at its ends and come back there: whether one is on the road is asked only when its line begins anew (`Turns`). People come
-  when the last car has gone, cars when the last person has gone. Where the clock jumps, runs faster than life or shows its first second, everything is as it
-  belongs at once.
+  when the last car has gone, cars when the last person has gone. Where the clock jumps or shows its first second, everything is as it belongs at once. On a clock
+  that runs faster than life people come and go where they are, in 0.6 s; cars still drive at the speed of life, so by such a clock the change takes longer.
 - **Who has which part of the road** (`assumption`): from the bus lane outwards wheels, runners, walkers, each on two lines at one speed a line, the second against
   the traffic. Bicycles beside the busway, runners left of them and walkers outside is how
   [Kompas](https://megapolitan.kompas.com/read/2020/06/21/06242831/car-free-day-sudirman-thamrin-kembali-digelar-simak-segala-info-yang?page=all) described an

@@ -389,7 +389,8 @@ describe('Hud', () => {
     it('says at any hour that the recording loads, and for a while that it did not come', () => {
       vi.useFakeTimers();
       onTestFinished(() => void vi.useRealTimers());
-      const { store } = mount({}, 'connected');
+      const worlds = { see: vi.fn() };
+      const { store } = mount({}, 'connected', null, { worlds });
       act(() => void store.receive(makeSnapshot(101, { sim_time: '07:30:00', clock: { ...CLOCK, ...live } })));
       const says = (recording: 'loading' | 'missing') => {
         act(() => store.setRecording(recording));
@@ -397,6 +398,8 @@ describe('Hud', () => {
         return within(bar() as HTMLElement).getByRole('button');
       };
       expect(says('loading')).toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(says('loading'));
+      expect(worlds.see, 'one is on its way').not.toHaveBeenCalled();
       expect(says('missing')).toHaveAttribute('aria-disabled', 'false');
       expect(says('missing')).toHaveTextContent(id['replay.to_peak']);
       act(() => vi.advanceTimersByTime(8000));
@@ -405,6 +408,8 @@ describe('Hud', () => {
       act(() => store.restart({ show: 'sunday', t0: 1 }));
       expect(says('loading')).toHaveTextContent(id['replay.to_live']);
       expect(says('loading')).toHaveAttribute('aria-disabled', 'false');
+      fireEvent.click(says('loading'));
+      expect(worlds.see).toHaveBeenLastCalledWith(null);
     });
 
     it('is not there in mock mode, whose link carries no replay', () => {

@@ -214,6 +214,19 @@ it('people come once the figures of the station are there; cars wait until the l
   await vi.waitFor(() => expect(walkers.dispose).toHaveBeenCalledTimes(1));
 });
 
+it('on the way from a recording to real time the road stays as it was until the station answers', async () => {
+  await mountWorld();
+  store.receive(makeSnapshot(100, { sim_time: '07:30:00', clock: { ...makeSnapshot().clock, mode: 'recording', day_type: 'weekend_holiday' } }));
+  await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
+  expect(asked.open).toBe(false);
+  store.restart(null);
+  drawn('street', true);
+  expect(asked.open, 'nothing is known of real time yet').toBe(false);
+  store.receive(makeSnapshot(101, { sim_time: '12:00:00', clock: { ...makeSnapshot().clock, mode: 'realtime', day_type: 'weekday' } }));
+  drawn('street', true);
+  expect(asked.open).toBe(true);
+});
+
 it('names the seven best known from the start; the others have a switch of their own', async () => {
   const known = ['Plaza Indonesia', 'Grand Hyatt Jakarta', 'Wisma Nusantara', 'Pullman Jakarta', 'Plaza Bank Index', 'Monumen Selamat Datang · patung tidak dimodelkan', 'Halte Bundaran HI'];
   const all = LABELS.map((l) => l.name);
