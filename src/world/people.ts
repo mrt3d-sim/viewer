@@ -106,7 +106,7 @@ const LINES = {
   walkers: [[0.62, 1.25], [0.8, 1.15]],
 } as const;
 /** On each of the four lines of a kind, on a desktop and on a phone; of the walkers: groups. */
-const MANY = { wheels: [9, 4], runners: [8, 3], walkers: [12, 5], motorcycles: [8, 5], photographers: [10, 5], parties: [5, 2] } as const;
+const MANY = { wheels: [30, 16], runners: [32, 17], walkers: [64, 34], motorcycles: [8, 5], photographers: [10, 5], parties: [5, 2] } as const;
 /** Who walks together: metres to the right and before the middle, and whether it is a child. */
 const TOGETHER: readonly (readonly (readonly [right: number, before: number, child?: true])[])[] = [
   [[0, 0]],

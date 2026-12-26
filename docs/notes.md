@@ -197,7 +197,8 @@ The streets follow that. All of it is decoration, not data, like the traffic.
 - **They are the six figures of the station** (`figures.ts`, `gait.ts`), without a skeleton: every vertex knows its part of the body (`_part`, written once by
   `scripts/body-parts.ts` in `assets`), and hip, knee, shoulder and elbow swing in the vertex shader. Files without it show nobody. Their clothes are coloured by the
   part of the body, so each person has a shirt of its own. Bicycles, skates, boards, cameras, helmets, cones and barriers are made in code (`rides.ts`).
-- **How many:** 198 people on a desktop and 83 on a phone; the finer figures only nearer than 45 m, on a phone 20 m. A dark patch under each, no shadows. On all
+- **How many** (`MANY`): 798 people on a desktop and 421 on a phone, four and five times as many as before batch A7.8, when the road looked empty. That is about what
+  16.7 ms a frame allow on the road beside the bus station; the finer figures only nearer than 45 m, on a phone 20 m. A dark patch under each, no shadows. On all
   other days 32 motorcycles, on a phone 20, drive between and beside the cars with a rider in a helmet.
 - **No twins:** there are six figures only, so each of them wears the 15 shirts in turn, and nobody on a line has one like himself nearer than 60 m (`people.test.ts`).
 - With reduced motion people stand still on the road, and nobody drives.
