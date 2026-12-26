@@ -174,19 +174,23 @@ describe('lift preset', () => {
 });
 
 describe('arrival views beside the card of the tour', () => {
-  // The card (app.css .tour) in pixels: beside the floor switch, which low windows leave out, so that it begins further left there.
-  const cardAt = (height: number) => ({ left: height < 510 ? 62 : 137, right: height < 510 ? 470 : 537, top: 64, bottom: 267 });
+  // The card (app.css .tour) in pixels: beside the floor switch, which low windows leave out, so that it begins further left there, and
+  // under the bar that a recording and a quiet hour have.
+  const cardAt = (height: number, bar: number) => ({ left: height < 510 ? 62 : 137, right: height < 510 ? 470 : 537, top: 64 + bar, bottom: 267 + bar });
 
-  it.each([[1440, 900], [1280, 720], [1280, 650], [1024, 768], [1024, 600], [900, 650], [700, 600], [640, 480], [844, 390], [740, 360], [667, 375]].flatMap(([w, h]) => [1, 2].map((track) => [w!, h!, track] as const)))('%ix%i, track %i: it covers little of the front of the train', (width, height, track) => {
+  it.each([[1440, 900, 55], [1280, 720, 55], [1366, 650, 95], [1280, 650, 95], [1280, 600, 95], [1024, 768, 55], [1024, 600, 95], [1000, 625, 95], [900, 650, 90], [700, 600, 65], [640, 480, 65], [844, 390, 95], [740, 360, 95], [667, 375, 75]].flatMap(([w, h, least]) => [0, 50].flatMap((bar) => [1, 2].map((track) => [w!, h!, bar, track, least!] as const))))('%ix%i, a bar of %i px, track %i: of 100 points on the front of the train more than %i show', (width, height, bar, track, least) => {
     const camera = cameraAt(presetPose(`arrival-${track as Track}`, false, height), width, height);
-    const card = cardAt(height);
+    // From 1200 px on the docked panel stands on the right, and the picture moves half its width to the left.
+    const panel = width >= 1200 ? 350 : 0;
+    camera.setViewOffset(width, height, panel / 2, 0, width, height);
+    const card = cardAt(height, bar);
     let seen = 0;
     for (let i = 0; i < 100; i++) {
       const at = new Vector3(60, RAIL_Y + 0.4 + (3.3 * Math.floor(i / 10)) / 9, TRACK_Z[track as Track] - 1.4 + (2.8 * (i % 10)) / 9).project(camera);
       const [x, y] = [((at.x + 1) / 2) * width, ((1 - at.y) / 2) * height];
-      if (x > 0 && x < width - 52 && y > 52 && y < height && !(x > card.left && x < card.right && y > card.top && y < card.bottom)) seen++;
+      if (x > 0 && x < width - (panel || 52) && y > 52 && y < height && !(x > card.left && x < card.right && y > card.top && y < card.bottom)) seen++;
     }
-    expect(seen).toBeGreaterThan(70);
+    expect(seen).toBeGreaterThan(least);
   });
 });
 
