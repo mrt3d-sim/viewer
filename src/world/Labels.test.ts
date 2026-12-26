@@ -5,7 +5,7 @@ import { LABELS } from './labelPlaces';
 import { createLabels } from './Labels';
 
 it('looks for the places of the names ten times a second, and at once after a cut', () => {
-  const labels = createLabels(LABELS, 'id', 1440);
+  const labels = createLabels(LABELS, 'id');
   const camera = new PerspectiveCamera(50, 1.6, 0.1, 2000);
   const place = (labels.mesh as Mesh).geometry.getAttribute('place') as InstancedBufferAttribute;
   const frame = (view: PresetId, north: number, k = 1): number[] => {

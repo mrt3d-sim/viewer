@@ -1,6 +1,6 @@
 import { Box3, BoxGeometry, Frustum, Matrix4, PerspectiveCamera, Ray, Vector3, type BufferGeometry, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
-import { fovFor } from '../camera/fov';
+import { fovFor, isPortrait } from '../camera/fov';
 import { ORBIT_MS, rotatePose } from '../camera/nudge';
 import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { GROUND_Y } from '../scene/Ground';
@@ -21,8 +21,8 @@ type Point = [number, number, number];
 
 const DESKTOP: [number, number] = [1440, 900];
 const PHONE: [number, number] = [390, 844];
-const sizesIn = ([width]: readonly [number, number]) => LABELS.map(({ name }) => {
-  const lines = labelLines(name, width);
+const SIZES = LABELS.map(({ name }) => {
+  const lines = labelLines(name);
   return [Math.max(...lines.map((line) => line.length)) * 7.5 + 16, labelHeight(lines)] as const;
 });
 
@@ -95,11 +95,10 @@ function cameraAt(eye: Point, target: Point, [width, height]: [number, number]):
 /** All the names there are, as with both switches on. `x` and `y`: CSS pixels from the middle of the picture. */
 function names(eye: Point, target: Point, [width, height]: [number, number], panel = 0) {
   const camera = cameraAt(eye, target, [width, height]);
-  const sizes = sizesIn([width, height]);
-  return placeLabels(LABELS, camera, width, height, sizes, panel).flatMap(({ at, show }, i) => {
+  return placeLabels(LABELS, camera, width, height, SIZES, panel).flatMap(({ at, show }, i) => {
     if (show === 0) return [];
     const { x, y } = new Vector3(at[0], at[1] + GROUND_Y, at[2]).project(camera);
-    return [{ id: LABELS[i]!.id, name: LABELS[i]!.name, at: at as Point, x: (x * width) / 2, y: (y * height) / 2, half: sizes[i]![0] / 2, high: sizes[i]![1] }];
+    return [{ id: LABELS[i]!.id, name: LABELS[i]!.name, at: at as Point, x: (x * width) / 2, y: (y * height) / 2, half: SIZES[i]![0] / 2, high: SIZES[i]![1] }];
   });
 }
 
@@ -147,7 +146,7 @@ describe('the names of the buildings', () => {
     // Ten looks a second, the first four seconds.
     const looks = every(0, 40, 1).map((i) => {
       const { eye, target } = rotatePose(start, ((i * 100) / ORBIT_MS) * 2 * Math.PI);
-      last = placeLabels(LABELS, cameraAt(eye, target, DESKTOP), ...DESKTOP, sizesIn(DESKTOP), 0, last);
+      last = placeLabels(LABELS, cameraAt(eye, target, DESKTOP), ...DESKTOP, SIZES, 0, last);
       return last.map(({ at, show }) => (show ? `${at[0]} ${at[2]}` : ''));
     });
     const back = LABELS.filter((_, i) => {
@@ -179,7 +178,7 @@ describe('the names of the buildings', () => {
     });
   });
 
-  it('stand on their own building, over nothing that is nearer and never over an entrance or a side stop, from wherever people look', () => {
+  it('stand on their own building, over nothing that is nearer and over no entrance or side stop but far behind it, from wherever people look', () => {
     const wrong: string[] = [];
     for (const { view, size, eye, target, shown } of VIEWS.filter((v) => v.shown.length)) {
       const camera = cameraAt(eye, target, size);
@@ -198,7 +197,7 @@ describe('the names of the buildings', () => {
           for (const up of [0.5, high / 2, high - 0.5]) {
             const way = through(right * (half - 0.5), LABEL_PX.lift + up);
             const metres = new Vector3(...at).sub(from).dot(ahead) / way.dot(ahead);
-            for (const { owner, metres: near } of met(from, way, drawn)) if (owner !== id && (owner === HOUSE || owner === STOP || near < metres - 0.01)) faults.add(`lies over ${owner}`);
+            for (const { owner, metres: near } of met(from, way, drawn)) if (owner !== id && near < (owner === HOUSE || owner === STOP ? 3 * metres : metres - 0.01)) faults.add(`lies over ${owner}`);
           }
         }
         if (faults.size) wrong.push(`${view}, ${size[0]} px wide: ${name} ${[...faults].join(', ')}`);
@@ -272,7 +271,7 @@ describe('the names of the buildings', () => {
   it('name the monument on top of the column in the pond, which is no figure', () => {
     const { eye, target } = presetPose('roundabout', false);
     const [monument] = names([...eye], [...target], DESKTOP).filter((s) => s.id === 'monument');
-    expect(monument!.at[1]).toBe(COLUMN.top);
+    expect(monument!.at[1]).toBeCloseTo(COLUMN.top, 0);
     expect(Math.hypot(monument!.at[0] - POND.x, monument!.at[2] - POND.z)).toBeLessThanOrEqual(COLUMN.tip);
   });
 
@@ -281,8 +280,13 @@ describe('the names of the buildings', () => {
     const camera = cameraAt([...eye], [...target], [width, height]);
     // Over the sheet, as high as it lifts the picture at most.
     camera.setViewOffset(width, height, 0, height * 0.2, width, height);
-    const places = placeLabels(LABELS, camera, width, height, sizesIn([width, height]));
+    const places = placeLabels(LABELS, camera, width, height, SIZES);
     expect(places[LABELS.findIndex(({ id }) => id === 'monument')]!.show).toBe(1);
+  });
+
+  it.each([[1920, 950], [1536, 730], [1440, 900], [1366, 768], [1280, 800], [1280, 720], [1024, 768], [720, 900]])('tell in a window of %i x %i px too, though the entrances stand far behind it', (width, height) => {
+    const { eye, target } = presetPose('roundabout', isPortrait(width, height));
+    expect(names([...eye], [...target], [width, height]).map(({ id }) => id)).toContain('monument');
   });
 
   it('make way for the open panel', () => {

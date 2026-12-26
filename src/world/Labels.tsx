@@ -4,7 +4,7 @@ import { CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBuf
 import { useI18n, type Lang } from '../i18n/I18nProvider';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TOKENS } from '../styles/tokens';
-import { labelHeight, labelLines, LABEL_PX, LABELS, NARROW_PX, placeLabels, type Label, type Place } from './labelPlaces';
+import { labelHeight, labelLines, LABEL_PX, LABELS, placeLabels, type Label, type Place } from './labelPlaces';
 
 const FONT = '600 13px "Archivo Variable", Archivo, system-ui, sans-serif';
 const PAD_PX = 8;
@@ -41,9 +41,9 @@ const LOOK_S = 0.1;
 /** Metres from one frame to the next that only a cut of the camera makes, no flight. */
 const CUT_M = 20;
 
-/** One draw: a plate for each name, always turned to the camera and always of one size. Nearer things hide it. `across`: how wide the picture is, for their lines. */
-export function createLabels(labels: readonly Label[], lang: Lang, across: number) {
-  const names = labels.map(({ name, en }) => labelLines((lang === 'en' && en) || name, across));
+/** One draw: a plate for each name, always turned to the camera and always of one size. Nearer things hide it. */
+export function createLabels(labels: readonly Label[], lang: Lang) {
+  const names = labels.map(({ name, en }) => labelLines((lang === 'en' && en) || name));
   const tops = names.reduce((at, lines) => [...at, at.at(-1)! + labelHeight(lines)], [0]);
   const canvas = document.createElement('canvas');
   const picture = new CanvasTexture(canvas);
@@ -152,8 +152,7 @@ export function Labels({ known, others }: { known: boolean; others: boolean }) {
   const { lang } = useI18n();
   const { width, height } = useThree((s) => s.size);
   const reduced = useReducedMotion();
-  const across = width < NARROW_PX ? 0 : Infinity;
-  const labels = useMemo(() => createLabels(LABELS.filter((l) => (l.known ? known : others)), lang, across), [lang, known, others, across]);
+  const labels = useMemo(() => createLabels(LABELS.filter((l) => (l.known ? known : others)), lang), [lang, known, others]);
   useEffect(() => () => labels.dispose(), [labels]);
   useFrame(({ camera }, dt) => {
     if (!labels.mesh.parent?.visible) return;
