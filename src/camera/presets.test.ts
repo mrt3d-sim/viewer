@@ -2,7 +2,7 @@ import { Box3, Line3, MathUtils, PerspectiveCamera, Ray, Raycaster, Spherical, V
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { markerPosition, markerScale } from '../alerts/outages';
-import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, SECURITY_CHECKS, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
+import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_Y, FACILITY_BOXES, FACILITY_LAYOUT, facilityRect, footprint, HALL_COLUMNS, HALL_ROOMS, inRect, PASSAGES, PLATFORM_COLUMNS, PLATFORM_FACILITIES, PSD_Z, RAIL_Y, SECURITY_CHECKS, SIDE_EXIT, STAIR_GROUPS, TRACK_Z, WHEELCHAIRS, type Rect, type Track, type Vec3 } from '../scene/layout';
 import { BLOCK_B } from '../world/entranceHouses';
 import { concourseSlots, crowdSlots, eyeBlocks } from '../crowd/crowdMath';
 import { fovFor } from './fov';
@@ -173,6 +173,15 @@ describe('lift preset', () => {
   });
 });
 
+/** From 1200 px on the station panel (350 px) stands open on the right when the page starts, and the picture moves half its width to the left. */
+const WINDOWS = [['a wide window', 1440, 900, 0], ['a wide window with the station panel', 1440, 900, 350], ['an upright phone', 390, 844, 0]] as const;
+
+function cameraBeside(panel: number, view: CameraPose, width: number, height: number): PerspectiveCamera {
+  const camera = cameraAt(view, width, height);
+  camera.setViewOffset(width, height, panel / 2, 0, width, height);
+  return camera;
+}
+
 describe('security preset', () => {
   const [{ machine: { position: [machine, , belt] }, detector: { position: [x, , z] }, people }] = SECURITY_CHECKS as [(typeof SECURITY_CHECKS)[number]];
   /** The sides of the detector at the floor and at its top, and the bag that waits at the end of the belt. */
@@ -213,20 +222,57 @@ describe('security preset', () => {
 });
 
 describe('benches preset', () => {
-  it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('has at least two benches whole in the picture and nothing before them, the nearest over a quarter of its width, in %s', (_, width, height) => {
+  it.each(WINDOWS)('has at least two benches whole in the picture and nothing before them, the nearest over a quarter of its width, in %s', (_, width, height, panel) => {
     const phone = height > width;
     const view = presetPose('benches', phone);
-    const camera = cameraAt(view, width, height);
+    const camera = cameraBeside(panel, view, width, height);
+    const right = panel ? 1 - (2 * panel) / width : 0.95;
     const [length, depth] = AMBIENT_FOOTPRINT['platform-bench'];
     const widths = AMBIENT_PROPS['platform-bench'].flatMap(({ position: [x, , z] }) => {
       const corners = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [0, 0.49].map((y) => new Vector3(x + a * length, y, z + b * depth))));
       const hidden = corners.some((at) => Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100)).some((p) => [...PLATFORM_COLUMNS, ...PLATFORM_FACILITIES].some((r) => inRect(r, p.x, p.z))));
       const seen = corners.map((at) => at.project(camera));
-      const free = seen.every((at) => at.z < 1 && at.y > (phone ? PHONE_FREE.bottom : -0.6) && at.x > (phone ? PHONE_FREE.left : -0.8) && at.x < (phone && at.y > PHONE_FREE.switchBottom ? PHONE_FREE.right : 0.95));
+      const free = seen.every((at) => at.z < 1 && at.y > (phone ? PHONE_FREE.bottom : -0.6) && at.x > (phone ? PHONE_FREE.left : -0.8) && at.x < (phone && at.y > PHONE_FREE.switchBottom ? PHONE_FREE.right : right));
       return hidden || !free ? [] : [(Math.max(...seen.map((at) => at.x)) - Math.min(...seen.map((at) => at.x))) / 2];
     });
     expect(widths.length).toBeGreaterThanOrEqual(2);
     expect(Math.max(...widths)).toBeGreaterThan(0.25);
+  });
+});
+
+describe('side exit preset', () => {
+  const gates = [...SIDE_EXIT.cabinets, SIDE_EXIT.wide].flatMap(({ position: [x, , z], yaw }, i) => {
+    const place = footprint(x, z, i < 3 ? [1.6, 0.3] : [2, 1.5], yaw);
+    return place.x.flatMap((cx) => place.z.flatMap((cz) => [0, 1].map((high) => new Vector3(cx, CONCOURSE_Y + high, cz))));
+  });
+  /** SIGN-exit-5 in ../assets/params/signage.yaml. */
+  const sign = [-5.15, -2.35].flatMap((x) => [10.45, 11.05].map((y) => new Vector3(x, y, -6.9)));
+
+  it.each(WINDOWS)('has all its gates and the sign over them in the picture and no column before them, in %s', (_, width, height, panel) => {
+    const phone = height > width;
+    const view = presetPose('side-exit', phone);
+    const camera = cameraBeside(panel, view, width, height);
+    const right = panel ? 1 - (2 * panel) / width : 0.95;
+    for (const at of [...gates, ...sign]) {
+      const between = Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100));
+      expect(between.some((p) => HALL_COLUMNS.some((r) => inRect(r, p.x, p.z)))).toBe(false);
+      const { x, y } = at.clone().project(camera);
+      expect(x).toBeGreaterThan(phone ? (y > PHONE_FREE.switchBottom ? PHONE_FREE.left : -0.95) : -0.8);
+      expect(x).toBeLessThan(phone && y > PHONE_FREE.switchBottom ? PHONE_FREE.right : right);
+      // Over the strip and under the bar.
+      expect(y).toBeGreaterThan(phone ? PHONE_FREE.bottom : -0.64);
+      expect(y).toBeLessThan(0.86);
+    }
+  });
+
+  // In a lower window the picture gets smaller, but the toolbar and the floor switch do not. They end 242 px from the top; the sheet lifts the picture by 129 px.
+  it.each([[390, 664], [375, 667], [360, 780], [360, 640]])('has the whole sign between the toolbar and the floor switch, or under them, on a phone of %i x %i px', (width, height) => {
+    const camera = cameraAt(presetPose('side-exit', true), width, height);
+    camera.setViewOffset(width, height, 0, 129, width, height);
+    for (const { x, y } of sign.map((at) => at.clone().project(camera))) {
+      const across = ((1 + x) * width) / 2;
+      expect(((1 - y) * height) / 2 > 242 || (across > 62 && across < width - 124), `${across.toFixed()} px`).toBe(true);
+    }
   });
 });
 
