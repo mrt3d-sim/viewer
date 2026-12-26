@@ -1,19 +1,10 @@
-import { DotLottieReact, type DotLottie } from '@lottiefiles/dotlottie-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { LoadStep } from '../assets/useStationAssets';
 import { AsText, ErrorPanel } from '../errors/ErrorPanel';
 import { DisclaimerBar } from '../hud/DisclaimerBar';
 import { useI18n } from '../i18n/I18nProvider';
-import { useTheme } from '../theme/theme';
-import './wasm';
-import { INTRO, LOOP, REDUCED_MOTION_FRAME } from './markers';
+import { Mark } from './Mark';
 
-/** Light and dark variants from the assets manifest (`splash.path`, `splash.dark.path`), picked by resolved theme. */
-const SRC = {
-  light: `${import.meta.env.BASE_URL}splash-light.lottie`,
-  dark: `${import.meta.env.BASE_URL}splash-dark.lottie`,
-} as const;
-const INTRO_SEGMENT: [number, number] = [INTRO[0], INTRO[1]];
 /** `--dur-base`: the screen fades out over the finished scene. */
 export const FADE_MS = 200;
 
@@ -32,16 +23,13 @@ export interface LoadingScreenProps {
   progress: number;
   ready: boolean;
   failed: boolean;
-  reducedMotion: boolean;
   onRetry(): void;
   onDone(): void;
 }
 
 /** Stays until the scene is drawn, however long that takes; a failure shows what to do about it. */
-export function LoadingScreen({ step, progress, ready, failed, reducedMotion, onRetry, onDone }: LoadingScreenProps) {
+export function LoadingScreen({ step, progress, ready, failed, onRetry, onDone }: LoadingScreenProps) {
   const { t } = useI18n();
-  const { resolved } = useTheme();
-  const [player, setPlayer] = useState<DotLottie | null>(null);
   const onDoneRef = useRef(onDone);
 
   useEffect(() => {
@@ -53,26 +41,6 @@ export function LoadingScreen({ step, progress, ready, failed, reducedMotion, on
     const id = setTimeout(() => onDoneRef.current(), FADE_MS);
     return () => clearTimeout(id);
   }, [ready]);
-
-  useEffect(() => {
-    if (!player) return;
-    const onLoad = () => {
-      if (reducedMotion) player.setFrame(REDUCED_MOTION_FRAME);
-    };
-    const onComplete = () => {
-      if (reducedMotion) return;
-      player.setLoop(true);
-      player.setSegment(LOOP[0], LOOP[1]);
-      player.play();
-    };
-    player.addEventListener('load', onLoad);
-    player.addEventListener('complete', onComplete);
-    if (player.isLoaded) onLoad();
-    return () => {
-      player.removeEventListener('load', onLoad);
-      player.removeEventListener('complete', onComplete);
-    };
-  }, [player, reducedMotion]);
 
   const pct = Math.round(Math.min(1, Math.max(0, progress)) * 100);
   const text = t(STEP_TEXT[step]);
@@ -86,15 +54,7 @@ export function LoadingScreen({ step, progress, ready, failed, reducedMotion, on
           </ErrorPanel>
         ) : (
           <>
-            <div className="splash-player" aria-hidden="true">
-              <DotLottieReact
-                src={SRC[resolved]}
-                autoplay={!reducedMotion}
-                loop={false}
-                segment={reducedMotion ? undefined : INTRO_SEGMENT}
-                dotLottieRefCallback={setPlayer}
-              />
-            </div>
+            <Mark />
             <p className="splash-progress-text">
               {/* Announced when the step changes; the figure is read from the bar. */}
               <span role="status">{text}</span> <span className="splash-pct num" aria-hidden="true">{pct} %</span>

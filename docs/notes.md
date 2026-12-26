@@ -13,6 +13,8 @@ point to documents in the private companion repo `platform` (members only).
   including `false` and `0`, means log-only. The local acceptance run is `env -u CI pnpm e2e`; its log line reads
   `NFR-03 loading screen gone after <ms> ms (limit 10000 ms, hard limit)` and the CI one ends `log only (CI)`, so the
   recorded number shows which mode produced it.
+- CI has no graphics chip, and the first picture of the streets takes software drawing 10 to 20 s. There only the tests about the streets ask for them
+  (`world: 1`); every other one runs with `?world=0` (`address` in `e2e/helpers.ts`). With a graphics chip every test has them, as people do.
 - `PW_MOCK_PORT` (default 4175, not the 5174 of a running viewer) moves the mock preview to a free port. No run reuses a
   server that it did not start. `session.spec.ts` runs against a second build without mock mode on `PW_LIVE_PORT`
   (4174), with `e2e/fake-auth.ts` on `PW_AUTH_PORT` (4184) in place of auth and the api's control endpoint; `replay.spec.ts`
@@ -109,15 +111,20 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.
 - Data: `src/world/street.json`, 32 kB (13 kB gzip); source, licence (ODbL 1.0), assumptions and how to make it again: `src/world/LICENSE-street.md`. Its axes are
   those of the station: +x north, +z east.
-- `World.tsx` and the data are one lazy chunk, asked for when the loading screen has gone. It is not in the progress bar. The shapes
-  are made one piece a frame, so that the opening flight does not stop for them, and fade in when their shaders are ready (reduced motion: they appear).
+- `World.tsx` and the data are one lazy chunk. Where the page opens on the street (`opensOutside` in `station.ts`) it is asked for right before the
+  station files, so that its shapes are made while those come (0.3 s sooner on a phone); they are the last tenth of the progress bar, and the loading screen stays until they stand whole: the first picture is the
+  finished one. It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
+  fade in over it. Where it opens inside or on "Semua", the chunk is asked for when the loading screen has gone, and nothing waits for it.
+- The shapes are made one piece a frame (`PIECES`), so that nothing stops for them, and shown when their shaders are ready.
+  Under the loading screen a frame takes as many as fit into 30 ms (`SLICE_MS`), and the finished streets are drawn once and then rest until it goes:
+  a slow graphics chip has the station to take in there.
   If the chunk does not come or a shape cannot be made, the page is as with `?world=0`, also without that view. The console says why, the page does not.
 - Shown whenever the outdoors is (`outdoorsActive()`): on the floor "Jalan", in the street views, and on the stairs and in the passages of the
   entrances, from where people look up at it. Never in the hall, on another floor or in the cutaway.
 - The street over the station (`thamrin.ts`) is made in code, not from the data, because it has heights. All its measures come from one table
   (`SECTIONS`: medians, kerbs and the width of the bus lanes along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
-  `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for the time before the
-  streets are there: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
+  `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for when the
+  streets do not come: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
   out from the houses, the lift between D and E with its ramp and bicycle rack, and the shelters, so nothing is to be changed when one of them moves.
 - The sun gets into the station only through the stairwells and lifts: a copy of the ground, half a metre lower, throws its shadow and is never drawn itself
@@ -338,8 +345,9 @@ first frame waits for 0.48 instead of 1.09 MB of models. Dev and preview send th
    hash are kept in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is
    deleted once the station is whole.
 2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws six views under the
-   loading screen, so that the first flight does not stop for them. Then the screen goes.
-3. After that, in this order: people from afar (some stand at the entrance), lightmaps (until then an even light stands
+   loading screen, so that the first flight does not stop for them. Then the screen goes; on the street it waits for the
+   streets too ("The streets round the station").
+3. After that, in this order: people from afar (some stand at the entrance; they fade in over 0.6 s), lightmaps (until then an even light stands
    in), furniture, people from close by. They download meanwhile, but decoding and warming them waits until the first view
    is drawn, or it would hold that up. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and
    `__viewer.ready` for everything.
@@ -374,7 +382,7 @@ public source.
 | Static people | 120 on the concourse and 17 at Entrance A (`ENTRANCE_PEOPLE`: pavement, steps, under the canopy), all `assumption`: the figures have one standing pose, so nobody walks. The ones at the entrance are drawn only with the street. When the station is closed neither group is there | owner, batch A3 |
 | Facility names | From the catalog (`facility.name` = "{type} {n}, {level}"), same keys as the dashboard; no REST call | dashboard parity (VIEW-07 "values equal the dashboard") |
 | Next departure | `Platform.next_departure` from the stream; no REST timetable | contract |
-| Splash | Played on every load (it is the loading screen): `intro`, then `loop` until the first view is ready, a 200 ms fade, then the fly-in. No time limit, not skippable. Reduced motion: frame 72 plus progress bar | DESIGN "Splash" Duration (viewer) row |
+| Splash | Shown on every load (it is the loading screen): the mark draws itself in 2.4 s, then a dot runs along the track until the first view is ready, a 200 ms fade, then the fly-in. No time limit, not skippable. The drawing is inline SVG in `index.html`, moved by CSS (`.splash-mark` in `app.css`), so it shows with the first paint; `src/splash/Mark.tsx` goes on with it where it stands. Reduced motion: the drawing whole and at rest, plus progress bar | DESIGN "Splash" Duration (viewer) row |
 | Assets absent | Manifest answers 404 or is not valid: placeholder scene (same IDs), console warning, test hook `assetsMode: 'placeholder'` | NFR-17 fresh clone |
 | Facilities | The 20 IDs of contract 0.2.0: 6 escalators (ESC-C1..C4, ESC-P1..P2), 7 stairs (STR-C1..C4, STR-P1..P3), 3 lifts (LFT-1..3), 2 ticket gate lines, 2 sets of screen doors; Entrance C's stair has no ID. Manifest props `escalator` (ESC-P), `escalator-concourse` (ESC-C), `lift` (LFT-1, door side −X by the anchor's −90°) and `lift-street` (LFT-2, LFT-3). Lift cars stay at the lower landing. Entrances are part of the shell (layout v2); positions `assumption` until the owner site check. Placeholder mode draws primitives in the same convention | assets README "Manifest contract" |
 | Bus gates | Before the stair of Entrance C one pays for the bus: three low cabinets, each with a turnstile on the left, between two glass fences (`src/scene/BusGates.tsx`), as on two free photos of November 2022 ([125985077](https://commons.wikimedia.org/?curid=125985077), [125985078](https://commons.wikimedia.org/?curid=125985078), CC0), without the stickers on them. Sizes read from the photos; the place is an `assumption`: straight before the stair, because ours has no landing where the real one turns. They have no ID and no state | public photos |

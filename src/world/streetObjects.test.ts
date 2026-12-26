@@ -17,6 +17,7 @@ import street from './street.json';
 import { SHINE, type Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD } from './thamrin';
+import { PIECES } from './World';
 import { corners } from './worldGeometry';
 
 const objects = await createStreetObjects(street, false);
@@ -146,7 +147,9 @@ describe('what stands in the streets', () => {
   });
 
   it('stays light enough for a phone', async () => {
-    const phone = await createStreetObjects(street, true);
+    let pieces = 4;
+    const phone = await createStreetObjects(street, true, async () => void pieces++);
+    expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
     expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(14);

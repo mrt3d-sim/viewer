@@ -16,7 +16,6 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
-  '.lottie': 'application/zip',
   '.wasm': 'application/wasm',
   '.bin': 'application/octet-stream',
 };

@@ -31,20 +31,20 @@ export function lampLevel(minute: number): number {
 const tuples = (flat: readonly number[], size: number): number[][] => Array.from({ length: flat.length / size }, (_, i) => flat.slice(i * size, i * size + size));
 
 /** What stands on its own and only once: the street over the station, stops, signals, the island with its basin. One piece a frame, see `World.tsx`. */
-async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> {
+async function ground(glowing: Glow[], next: () => Promise<void>): Promise<{ solid: Solid; glass: Solid }> {
   const solid = new Solid();
   const glass = new Solid();
   thamrinSolids(solid);
 
   for (const make of [() => busStation(MEDIAN_Y), entranceHouses]) {
-    await nextFrame();
+    await next();
     const made = make();
     solid.put(made.solid, [0, 0, 0]);
     glass.put(made.glass, [0, 0, 0]);
     for (const [x, y, z0] of made.lamps) glowing.push({ at: [x, y + POOL_LIFT, z0], radius: 4, pool: true, color: LANTERN_COLOR, power: 0.5 });
   }
 
-  await nextFrame();
+  await next();
   const side = shelter();
   for (const { x, z: z0 } of STOPS) {
     const turn = z0 < 0 ? 0 : 180;
@@ -55,7 +55,7 @@ async function ground(glowing: Glow[]): Promise<{ solid: Solid; glass: Solid }> 
   // Lights for people on both pavements and on the median, each looking over its half of the road and clear of the way to Entrance A; for cars between the lanes and the cycle lane, behind the crossing.
   for (const [out, z0, turn] of [[-3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
   for (const [out, z0, turn] of [[6, -16.6, 180], [-6, 15.8, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
-  await nextFrame();
+  await next();
   island(solid);
   return { solid, glass };
 }
@@ -82,15 +82,15 @@ export interface StreetObjects {
 
 /**
  * What stands in the streets (batch A7), made here and not downloaded. Lamps, trees and jets are drawn as instances; everything else
- * is one mesh. `light`: for a phone, with fewer leaves and jets.
+ * is one mesh. `light`: for a phone, with fewer leaves and jets. `next`: waited for between two pieces.
  */
-export async function createStreetObjects(street: Street, light: boolean): Promise<StreetObjects> {
+export async function createStreetObjects(street: Street, light: boolean, next: () => Promise<void> = nextFrame): Promise<StreetObjects> {
   const lit = { value: 0 };
   const material = solidMaterial(lit);
   const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.1, transparent: true, depthWrite: false });
   const glowing: Glow[] = [];
-  const { solid, glass } = await ground(glowing);
-  await nextFrame();
+  const { solid, glass } = await ground(glowing, next);
+  await next();
 
   const lamps = tuples(street.lamps, 3).map(([x, z, turn]) => [x! / 10, z! / 10, turn!] as const);
   for (const [x, z, turn] of lamps) {
@@ -151,7 +151,7 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
   cover.castShadow = true;
   const panes = new Mesh(glass.geometry(), pane);
   const solids: Mesh[] = [body];
-  for (const next of [
+  for (const make of [
     () => instanced('lamps', roadLamp().geometry(), material, posts.map(([x, z, turn]) => placing(x, groundAt(x, z), z, turn))),
     () => instanced('lanterns', lantern().geometry(), material, lanterns.map(([x, y, z], i) => placing(x, y, z, i * 40))),
     () => instanced('trees', roundTree(light ? 110 : 340), material, stand(near, 0.8, 1.2)),
@@ -160,11 +160,11 @@ export async function createStreetObjects(street: Street, light: boolean): Promi
     () => instanced('palms', palm(), material, stand(tuples(street.palms, 2), 1.35, 1.6)),
     () => instanced('bushes', bush(light ? 16 : 36), material, planted.map(({ at: [x, y, z], size = 1 }, i) => placing(x, y, z, i * 137, size * (0.85 + rand() * 0.35))), (i) => tints[i]!),
   ]) {
-    await nextFrame();
-    solids.push(next());
+    await next();
+    solids.push(make());
   }
   for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
-  await nextFrame();
+  await next();
   const vehicles = traffic(material);
   const group = new Group();
   group.name = 'street-objects';

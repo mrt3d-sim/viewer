@@ -11,7 +11,7 @@ operational data is simulated.
 
 - **React + Vite + React Three Fiber** (one main framework; ADR 0007). TypeScript strict.
 - Go in `simulator` and `api`; Rust in `cms` and `auth`; neither in this repo. Assets come
-  from the `assets` repo output (static glTF/dotLottie files).
+  from the `assets` repo output (static glTF files).
 - Dev port 5174 (port map in ARCHITECTURE).
 - Public repo. CI publishes the image of green `main` to GHCR; the hosted stack is in `platform/deploy` (ADR 0015). `../platform` is the private companion repo `platform`
   (members only); paths below point into a sibling clone of it.
@@ -29,7 +29,7 @@ pnpm lint
 pnpm typecheck
 pnpm test            # Vitest
 pnpm e2e             # Playwright against a mock-mode preview build
-pnpm sync:upstream   # copy and drift-check fixture and splash from upstream
+pnpm sync:upstream   # copy and drift-check fixture, tokens and mark from upstream
 pnpm gen:types       # openapi-typescript from ../platform/contracts
 bash ../platform/scripts/check-secrets.sh .   # run before every commit
 ```
@@ -72,7 +72,7 @@ At a quiet hour the live build plays the same recording instead of the stream (`
 
 Owned (PRD `../platform/docs/PRD.md`):
 
-- VIEW-01 load scene from assets manifest with Lottie splash and progress
+- VIEW-01 load scene from assets manifest behind the loading screen: the drawn mark and progress
 - VIEW-02 scene: entrance stub, B1 concourse, B2 island platform, gates, escalators, stairs, lift
 - VIEW-03 trains at simulated positions, interpolated between ticks
 - VIEW-04 platform crowd density by waiting count, colored by crowd level

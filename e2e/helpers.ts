@@ -42,6 +42,7 @@ declare global {
       camera(): { eye: Vec3; dir: Vec3 };
       pictureDpr(): number;
       streetShown(): boolean;
+      streets(): { finished: boolean; plain: boolean };
       sun(): DirectionalLight;
       casts(at: Vec3): boolean;
     };
@@ -133,14 +134,19 @@ export function catalog(lang: 'id' | 'en'): Record<string, string> {
   return JSON.parse(readFileSync(new URL(`../src/i18n/${lang}.json`, import.meta.url), 'utf8')) as Record<string, string>;
 }
 
+/**
+ * CI draws in software: the first picture of the streets takes it 10 to 20 s, and every other one up to a second. There only the tests that
+ * are about the streets ask for them (`world: 1`); with a graphics chip every test has them, as people do.
+ */
+const STREETS = process.env['CI'] ? { world: '0' } : {};
+export const address = (query: Record<string, string | number> = {}): string => `/?${new URLSearchParams({ testHooks: '1', ...STREETS, ...query } as Record<string, string>).toString()}`;
+
 export async function gotoViewer(page: Page, query: Record<string, string | number> = {}): Promise<void> {
-  const params = new URLSearchParams({ testHooks: '1' });
-  for (const [k, v] of Object.entries(query)) params.set(k, String(v));
   // The scene specs click across the full width: the station panel starts collapsed unless a spec stored a state.
   await page.addInitScript(() => {
     if (localStorage.getItem('panel') === null) localStorage.setItem('panel', 'collapsed');
   });
-  await page.goto(`/?${params.toString()}`);
+  await page.goto(address(query));
 }
 
 export async function waitHooks(page: Page): Promise<void> {

@@ -5,55 +5,17 @@ import { I18nProvider } from '../i18n/I18nProvider';
 import type { LoadStep } from '../assets/useStationAssets';
 import { FADE_MS, LoadingScreen, overall } from './LoadingScreen';
 
-type Listener = () => void;
-class FakeLottie {
-  isLoaded = false;
-  listeners = new Map<string, Set<Listener>>();
-  setFrame = vi.fn();
-  setSegment = vi.fn();
-  setLoop = vi.fn();
-  play = vi.fn();
-  addEventListener(type: string, cb: Listener) {
-    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
-    this.listeners.get(type)?.add(cb);
-  }
-  removeEventListener(type: string, cb: Listener) {
-    this.listeners.get(type)?.delete(cb);
-  }
-  emit(type: string) {
-    if (type === 'load') this.isLoaded = true;
-    for (const cb of [...(this.listeners.get(type) ?? [])]) cb();
-  }
-}
-
-const h = vi.hoisted(() => ({ props: [] as Record<string, unknown>[], fake: null as unknown }));
-const fake = () => h.fake as FakeLottie;
-const lastProps = () => h.props[h.props.length - 1] ?? {};
-
-vi.mock('@lottiefiles/dotlottie-react', async () => {
-  const React = await import('react');
-  return {
-    setWasmUrl: vi.fn(),
-    DotLottieReact: (props: Record<string, unknown>) => {
-      h.props.push(props);
-      const cb = props.dotLottieRefCallback as ((d: unknown) => void) | undefined;
-      const segment = props.segment as [number, number] | undefined;
-      React.useEffect(() => {
-        if (segment) (h.fake as FakeLottie).setSegment(segment[0], segment[1]);
-      }, [segment]);
-      React.useEffect(() => {
-        cb?.(h.fake);
-        return () => cb?.(null);
-      }, [cb]);
-      return React.createElement('canvas', { 'data-testid': 'lottie' });
-    },
-  };
+/** What the browser shows before React: LoadingScreen takes the drawing from there when it is loaded. */
+const { begun } = vi.hoisted(() => {
+  const html = process.getBuiltinModule('node:fs').readFileSync('index.html', 'utf8');
+  document.body.innerHTML = /<body>([\s\S]*)<script/.exec(html)![1]!;
+  document.querySelector('.splash-mark')!.getAnimations = () => [{ startTime: 40 } as Animation];
+  return { begun: 40 };
 });
 
 interface Opts {
   progress?: number;
   ready?: boolean;
-  reducedMotion?: boolean;
   step?: LoadStep['step'];
   failed?: boolean;
   onRetry?: () => void;
@@ -68,7 +30,6 @@ function ui(onDone: () => void, o: Opts) {
         failed={o.failed ?? false}
         onRetry={o.onRetry ?? (() => undefined)}
         ready={o.ready ?? false}
-        reducedMotion={o.reducedMotion ?? false}
         onDone={onDone}
       />
     </I18nProvider>
@@ -81,23 +42,37 @@ function mount(o: Opts = {}) {
   return { onDone, rerenderWith: (n: Opts) => view.rerender(ui(onDone, n)), ...view };
 }
 
-const lastSegment = () => fake().setSegment.mock.calls.at(-1)?.join(',');
-
 beforeEach(() => {
   vi.useFakeTimers();
-  h.props.length = 0;
-  h.fake = new FakeLottie();
 });
 afterEach(() => vi.useRealTimers());
 
 describe('LoadingScreen', () => {
+  it('goes on with the drawing of index.html where that one stands', () => {
+    const drawing = document.querySelector('.splash-mark')!;
+    const goesOn = { startTime: null };
+    Element.prototype.getAnimations = () => [goesOn as unknown as Animation];
+    const { container, rerenderWith } = mount();
+    expect(container.querySelector('.splash-mark')!.innerHTML).toBe(drawing.innerHTML);
+    expect(container.querySelectorAll('.splash-mark svg')).toHaveLength(6);
+    expect(goesOn.startTime).toBe(begun);
+    // React has cleared the page by then: after a failure it begins anew.
+    document.getElementById('root')!.remove();
+    goesOn.startTime = null;
+    rerenderWith({ failed: true });
+    expect(container.querySelector('.splash-mark')).toBeNull();
+    rerenderWith({});
+    expect(container.querySelectorAll('.splash-mark svg')).toHaveLength(6);
+    expect(goesOn.startTime).toBeNull();
+  });
+
   it('is a busy region labelled Memuat, pins the disclaimer, hides the animation', () => {
     mount();
     const region = screen.getByLabelText(id['splash.loading']);
     expect(region.getAttribute('aria-busy')).toBe('true');
     expect(screen.getByText(id['disclaimer.id'])).toBeTruthy();
     expect(screen.queryByText(id['disclaimer.en'])).toBeNull();
-    expect(screen.getByTestId('lottie').closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(document.querySelector('.splash-mark')!.getAttribute('aria-hidden')).toBe('true');
     expect(document.querySelector('.splash-disclaimer')).not.toBeNull();
   });
 
@@ -111,18 +86,7 @@ describe('LoadingScreen', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('plays intro, then loops while not ready', () => {
-    mount();
-    expect(lastProps().segment).toEqual([0, 72]);
-    expect(lastProps().loop).toBe(false);
-    act(() => fake().emit('load'));
-    act(() => fake().emit('complete'));
-    expect(lastSegment()).toBe('72,120');
-    expect(fake().setLoop).toHaveBeenCalledWith(true);
-    expect(fake().play).toHaveBeenCalled();
-  });
-
-  it('leaves as soon as the scene is ready, also in the middle of the intro or without the animation', () => {
+  it('leaves as soon as the scene is ready, also in the middle of the drawing', () => {
     const { onDone, rerenderWith } = mount();
     act(() => void vi.advanceTimersByTime(60_000));
     expect(onDone, 'no time limit: an empty scene is never shown').not.toHaveBeenCalled();
@@ -146,15 +110,6 @@ describe('LoadingScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: id['error.scene.text'] }));
     expect(sharePref).toHaveBeenCalledWith('view', 'text');
     vi.unstubAllGlobals();
-  });
-
-  it('reduced motion: static frame 72, no loop', () => {
-    mount({ reducedMotion: true });
-    expect(lastProps().autoplay).toBe(false);
-    act(() => fake().emit('load'));
-    expect(fake().setFrame).toHaveBeenCalledWith(72);
-    act(() => fake().emit('complete'));
-    expect(fake().play).not.toHaveBeenCalled();
   });
 });
 

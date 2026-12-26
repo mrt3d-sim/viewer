@@ -40,6 +40,8 @@ interface StationProps extends Omit<StationLoading, 'opened'> {
   look(pose: CameraPose, id?: PresetId): void;
   onFail(): void;
   onReady(scene: SceneState): void;
+  /** The loading screen lies over everything. */
+  covered: boolean;
 }
 
 interface StationCanvasProps extends StationProps {
@@ -59,7 +61,7 @@ const drawn = async (): Promise<void> => {
   await nextFrame();
 };
 
-function Station({ files, start, look, onFail, onReady, ...loading }: StationProps) {
+function Station({ files, start, look, onFail, onReady, covered, ...loading }: StationProps) {
   const { until, onStep, retry } = loading;
   const [opening] = useState(() => {
     let open = (): void => {};
@@ -136,7 +138,7 @@ function Station({ files, start, look, onFail, onReady, ...loading }: StationPro
 
   return assets ? (
     <group ref={group} visible={warm}>
-      <StationModel assets={assets} />
+      <StationModel assets={assets} covered={covered} />
     </group>
   ) : null;
 }

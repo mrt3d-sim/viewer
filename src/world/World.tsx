@@ -5,9 +5,10 @@ import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
 import { fadeMap, GROUND_Y, groundFade } from '../scene/Ground';
+import { shown as isDrawn } from '../scene/pickPoint';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
-import { nextFrame, programsReady, startPrograms } from '../scene/warmUp';
+import { COME_MS, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
 import { buildingNames, otherNames } from '../hud/stored';
 import { Labels } from './Labels';
@@ -15,9 +16,6 @@ import { landmarks as makeLandmarks } from './landmarks';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { blockGeometry, flatGeometry, ROAD_ORDER } from './worldGeometry';
-
-/** DESIGN `--dur-slow` is for the page; a street that comes in needs longer (assumption, by eye). */
-const FADE_MS = 600;
 
 /** Windows in each direction of the night picture, and pixels of one. */
 const WINDOWS = 16;
@@ -68,19 +66,28 @@ function windowMap(): DataTexture {
   return map;
 }
 
-/** One piece a frame: it comes while the camera flies in. */
-async function build(light: boolean) {
+/** So many are made, one a frame, so that the page stays free. */
+export const PIECES = 16;
+/** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
+const SLICE_MS = 30;
+
+async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: number) => void) {
+  let made = 0;
+  const next = (): Promise<void> => {
+    onPiece(++made / PIECES);
+    return turn();
+  };
   const fade = fadeMap();
   const storey = storeyMap();
   const windows = windowMap();
-  await nextFrame();
+  await next();
   const flat = flatGeometry(street);
-  await nextFrame();
+  await next();
   const blocks = blockGeometry(street, groundFade);
-  await nextFrame();
+  await next();
   const landmarks = makeLandmarks(windows, groundFade);
-  await nextFrame();
-  const objects = await createStreetObjects(street, light);
+  await next();
+  const objects = await createStreetObjects(street, light, next);
   // At one height the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in.
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
@@ -108,29 +115,50 @@ async function build(light: boolean) {
 /** Of the station model: what stands in for the street and the houses of the entrances as long as the streets are not there. */
 const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'] as const;
 
+export interface WorldProps {
+  /** For a phone. */
+  light: boolean;
+  /** Without the names. */
+  bare: boolean;
+  /** The loading screen lies over it: nothing comes in softly, the first picture is the whole one. */
+  covered: boolean;
+  /** Share of the pieces that are made. */
+  onPiece(done: number): void;
+  /** They can stand whole in the next picture. */
+  onReady(): void;
+  onShow(shown: boolean): void;
+  onMissing(): void;
+}
+
 /**
  * The streets round the station (none with `?world=0`): roads, pavements and plain blocks from OpenStreetMap, and what stands there. Drawn
  * with the street of the model: outside, and on the stairs and in the passages, from where people look up at it. Never in the hall, in the
- * cutaway or on another floor. `light`: for a phone; `bare`: without the names. `onReady`: they can stand whole in the next picture.
+ * cutaway or on another floor.
  */
-export function World({ light, bare, onReady, onShow, onMissing }: { light: boolean; bare: boolean; onReady(): void; onShow(shown: boolean): void; onMissing(): void }) {
+export function World({ light, bare, covered, onPiece, onReady, onShow, onMissing }: WorldProps) {
   const get = useThree((s) => s.get);
   const store = useStationStore();
   const group = useRef<Group>(null);
-  const state = useRef({ ready: false, shown: false, late: false, whole: false, since: 0, opacity: 0 });
+  const state = useRef({ ready: false, shown: false, drawn: false, late: false, whole: false, slice: 0, since: 0, opacity: 0 });
   const reduced = useReducedMotion();
   const names = buildingNames.use();
   const others = otherNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
 
   const missing = useEffectEvent(onMissing);
+  const piece = useEffectEvent(onPiece);
+  const turn = useEffectEvent(async () => {
+    if (covered && performance.now() - state.current.slice < SLICE_MS) return;
+    await nextFrame();
+    state.current.slice = performance.now();
+  });
   const isReady = useEffectEvent(() => {
     state.current.ready = true;
     onReady();
   });
   useEffect(() => {
     let live = true;
-    const building = build(light);
+    const building = build(light, () => turn(), (done) => live && piece(done));
     building.then(
       (made) => {
         if (live) setParts(made);
@@ -162,11 +190,17 @@ export function World({ light, bare, onReady, onShow, onMissing }: { light: bool
   /** The streets show whole, so nothing of the model may show through them. */
   const setWhole = (whole: boolean): void => {
     if (whole === state.current.whole) return;
+    const parts = STAND_INS.flatMap((name) => get().scene.getObjectByName(name) ?? []);
+    // The streets can be there before the station is.
+    if (whole && parts.length === 0) return;
     state.current.whole = whole;
-    for (const name of STAND_INS) {
-      const part = get().scene.getObjectByName(name);
-      if (part) part.visible = !whole;
-    }
+    for (const part of parts) part.visible = !whole;
+  };
+
+  /** Until all its programs are there it stands hidden. */
+  const stationStands = (): boolean => {
+    const station = get().scene.getObjectByName('station');
+    return station !== undefined && isDrawn(station);
   };
 
   const away = useEffectEvent(() => {
@@ -180,18 +214,22 @@ export function World({ light, bare, onReady, onShow, onMissing }: { light: bool
     const outside = outdoorsActive();
     const shown = parts !== null && s.ready && outside;
     // Until they come, the street of the model is in the picture: over that they fade in.
-    if (!shown) s.late = outside;
+    if (!shown) s.late = outside && !covered;
     if (shown !== s.shown) {
       s.shown = shown;
-      group.current!.visible = shown;
       onShow(shown);
     }
-    if (shown) {
+    // Under the loading screen one picture brings them to the graphics chip. Then they rest, because a slow chip has the station to take in. Once that stands,
+    // the next pictures are the first ones people see: the canvas hears later than the page that the loading screen goes.
+    const visible = shown && (!covered || !s.drawn || stationStands());
+    group.current!.visible = visible;
+    if (visible) {
+      s.drawn = true;
       const now = performance.now();
       parts.update(store.getState().station?.snapshot.sim_time, reduced.current ? null : now / 1000);
       if (s.opacity < 1) {
         s.since ||= now;
-        s.opacity = reduced.current || !s.late ? 1 : Math.min(1, (now - s.since) / FADE_MS);
+        s.opacity = reduced.current || !s.late ? 1 : Math.min(1, (now - s.since) / COME_MS);
         parts.setOpacity(s.opacity);
       }
     }

@@ -2635,10 +2635,20 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* In normal flow inside the splash and the app fallback, which lay it out as their last row. */
-.splash .disclaimer-bar,
+/*
+ * In normal flow under a message, which needs the room above it. The drawing of the loading screen stands in the middle of the window whatever
+ * the height of the bar is: index.html does not know that yet.
+ */
+.splash[aria-busy='false'] .disclaimer-bar,
 .app-fallback .disclaimer-bar {
   position: static;
+}
+
+/* A phone held sideways: drawing, words and progress need all the room above the bar. */
+@media (height < 340px) {
+  .splash .disclaimer-bar {
+    position: static;
+  }
 }
 
 /* ---------- loading screen: the active theme's ground, so dark never flashes white ---------- */
@@ -2661,14 +2671,131 @@ html[data-tour='6'] .cam-views {
   gap: var(--space-3);
 }
 
-.splash-player {
+/*
+ * The project mark over a track: the word from left to right (0.8 s), the bar under it (0.4 s), the track with the train (0.8 s), "Sim" (0.4 s), then
+ * a dot runs along the track. Only moves and fades, which go on while the page starts up. Each part rests where it ends.
+ */
+.splash-mark {
+  position: relative;
   width: 200px;
   height: 200px;
+  /* The train comes in from outside. */
+  overflow: hidden;
 }
 
-.splash-player canvas {
+.splash-mark svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+/* A window that comes in from the left over a drawing that stands still. On whole pixels, or the browser rounds each part on its own and the word leaves its line. */
+.mark-wipe {
+  position: absolute;
+  left: 15px;
+  width: 170px;
+  height: 6px;
+  overflow: hidden;
+  color: var(--accent);
+  animation: mark-window 0.8s cubic-bezier(0.33, 0, 0.2, 1) backwards;
+}
+
+.mark-wipe svg {
+  animation: mark-still 0.8s cubic-bezier(0.33, 0, 0.2, 1) backwards;
+}
+
+@keyframes mark-window {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes mark-still {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.mark-word {
+  top: 58px;
+  width: 108px;
+  height: 25px;
+  color: inherit;
+}
+
+.mark-bar {
+  top: 87px;
+}
+
+.mark-bar,
+.mark-bar svg {
+  animation-delay: 0.8s;
+  animation-duration: 0.4s;
+}
+
+.mark-track {
+  top: 163px;
+}
+
+.mark-track,
+.mark-track svg {
+  animation-delay: 1.2s;
+}
+
+.mark-sim {
+  animation: mark-fade 0.4s cubic-bezier(0.33, 0, 0.2, 1) 2s backwards;
+}
+
+.mark-train {
+  animation:
+    mark-train 0.8s cubic-bezier(0.33, 0, 0.2, 1) 1.2s backwards,
+    mark-fade 0.2s linear 1.2s backwards;
+}
+
+.mark-lights {
+  fill: var(--accent);
+}
+
+.mark-dot {
+  opacity: 0;
+  animation: mark-dot 1.6s linear 2.4s infinite;
+}
+
+@keyframes mark-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mark-train {
+  from {
+    transform: translateX(calc(-100% * 320 / 480));
+  }
+}
+
+@keyframes mark-dot {
+  from {
+    opacity: 0;
+    transform: none;
+  }
+  12.5% {
+    opacity: 1;
+  }
+  79.2% {
+    opacity: 1;
+  }
+  91.7%,
+  to {
+    opacity: 0;
+    transform: translateX(calc(100% * 400 / 480));
+  }
+}
+
+:root[data-motion='less'] .splash-mark * {
+  animation: none;
 }
 
 .splash-progress-text {

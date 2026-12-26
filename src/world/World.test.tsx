@@ -1,18 +1,30 @@
 import { act } from '@testing-library/react';
-import { Group } from 'three';
+import type { ComponentProps } from 'react';
+import { BufferGeometry, Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
-import { buildingNames, otherNames } from '../hud/stored';
+import { buildingNames, otherNames, storedSwitch } from '../hud/stored';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { setOutdoors, setShellView, type ShellView } from '../scene/cutaway';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { LABELS, type Label } from './labelPlaces';
-import { World } from './World';
+import { PIECES, World } from './World';
 
-vi.mock('../scene/warmUp', () => ({ nextFrame: () => Promise.resolve(), startPrograms() {}, programsReady: () => Promise.resolve() }));
-vi.mock('./streetObjects', () => ({ lampLevel: () => 0, createStreetObjects: () => Promise.resolve({ group: new Group(), setOpacity() {}, update: (_: string, seconds: number | null) => (asked.seconds = seconds), dispose() {} }) }));
-const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null }));
+vi.mock('../scene/warmUp', () => ({
+  COME_MS: 600,
+  nextFrame: () => Promise.resolve(void asked.frames++),
+  startPrograms() {},
+  programsReady: () => Promise.resolve(),
+}));
+vi.mock('./streetObjects', () => ({
+  lampLevel: () => 0,
+  createStreetObjects: () =>
+    asked.fails
+      ? Promise.reject(new Error('a shape cannot be made'))
+      : Promise.resolve({ group: new Group(), setOpacity() {}, update: (_: string, seconds: number | null) => (asked.seconds = seconds), dispose: asked.dispose }),
+}));
+const asked = vi.hoisted(() => ({ names: [] as string[], seconds: null as number | null, frames: 0, fails: false, dispose: vi.fn() }));
 vi.mock('./labelPlaces', async (original) => ({
   ...(await original<typeof import('./labelPlaces')>()),
   placeLabels(labels: readonly Label[]) {
@@ -27,6 +39,8 @@ let root: TestRoot | undefined;
 afterEach(() => {
   root?.unmount();
   root = undefined;
+  asked.fails = false;
+  vi.restoreAllMocks();
   buildingNames.set(true);
   otherNames.set(false);
   delete document.documentElement.dataset['motion'];
@@ -35,21 +49,33 @@ afterEach(() => {
 });
 
 const ready = vi.fn();
-async function mountWorld(onShow: (on: boolean) => void = () => {}, bare = false): Promise<void> {
+const model = new Group();
+/** The loading screen lies over it. */
+const cover = storedSwitch('cover', false);
+const Streets = (props: Omit<ComponentProps<typeof World>, 'covered'>) => <World covered={cover.use()} {...props} />;
+async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = false, covered = false, station = true, onMissing = (): void => expect.unreachable('the streets are missing') } = {}): Promise<void> {
   ready.mockClear();
+  asked.frames = 0;
+  cover.set(covered);
+  model.clear();
+  model.visible = true;
+  const addModel = (): void => void model.add(...['station', ...STAND_INS].map((name) => Object.assign(new Group(), { name })));
+  if (station) addModel();
+  else come = addModel;
   root = await mountScene(
     <StoreProvider store={createStationStore()}>
-      {STAND_INS.map((name) => (
-        <group key={name} name={name} />
-      ))}
+      <primitive object={model} />
       <I18nProvider>
-        <World light bare={bare} onReady={ready} onShow={onShow} onMissing={() => expect.unreachable('the streets are missing')} />
+        <Streets light bare={bare} onPiece={(done) => pieces.push(done)} onReady={ready} onShow={onShow} onMissing={onMissing} />
       </I18nProvider>
     </StoreProvider>,
     [0, 30, 30],
     [0, 0, 0],
   );
 }
+/** The station of a mount without it comes. */
+let come: () => void;
+const pieces: number[] = [];
 
 /** What is drawn in the next frame: the streets, and how many of the parts of the model that stand in for them. */
 function drawn(view: ShellView, outdoors: boolean): [streets: boolean, standIns: number] {
@@ -57,7 +83,7 @@ function drawn(view: ShellView, outdoors: boolean): [streets: boolean, standIns:
   setOutdoors(outdoors);
   root!.state.advance(0);
   const { scene } = root!.state;
-  return [scene.getObjectByName('world')?.visible ?? false, STAND_INS.filter((name) => scene.getObjectByName(name)!.visible).length];
+  return [scene.getObjectByName('world')?.visible ?? false, STAND_INS.filter((name) => scene.getObjectByName(name)?.visible).length];
 }
 
 it('one street at a time: the streets wherever people see the outdoors, the one of the model elsewhere and until they are there', async () => {
@@ -79,6 +105,60 @@ it('stands whole in the first picture when it was ready before the streets were 
   await vi.waitFor(() => expect(ready).toHaveBeenCalledTimes(1), { timeout: 5000, interval: 5 });
   expect(drawn('platform', false)).toEqual([false, STAND_INS.length]);
   expect(drawn('street', true)).toEqual([true, 0]);
+});
+
+it('is drawn once under the loading screen, to be on the graphics chip, and rests until the station stands: the pictures from there on are the first ones people see', async () => {
+  await mountWorld(undefined, { covered: true, station: false });
+  await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000, interval: 5 });
+  expect(drawn('street', true), 'at rest').toEqual([false, 0]);
+  model.visible = false;
+  come();
+  expect(drawn('street', true), 'the station waits for its programs: nor the street of the model').toEqual([false, 0]);
+  model.visible = true;
+  expect(drawn('platform', false), 'the warm-up goes through the floors').toEqual([false, STAND_INS.length]);
+  expect(drawn('street', true), 'before the loading screen goes').toEqual([true, 0]);
+  expect(drawn('street', true)).toEqual([true, 0]);
+  act(() => cover.set(false));
+  expect(drawn('street', true)).toEqual([true, 0]);
+});
+
+it('makes one piece a frame, and several under the loading screen: a slow graphics chip needs long for a frame', async () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(60_000);
+  for (const [covered, frames] of [[true, 1], [false, 4]] as const) {
+    await mountWorld(undefined, { covered });
+    await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
+    expect(asked.frames).toBe(frames);
+    root!.unmount();
+  }
+  clock.mockRestore();
+});
+
+it('says at once when a shape cannot be made', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  asked.fails = true;
+  const onMissing = vi.fn();
+  await mountWorld(undefined, { covered: true, onMissing });
+  await vi.waitFor(() => expect(onMissing).toHaveBeenCalledTimes(1), { timeout: 5000, interval: 5 });
+  expect(ready).not.toHaveBeenCalled();
+});
+
+it('gives back what it made', async () => {
+  await mountWorld();
+  await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
+  const free = vi.spyOn(BufferGeometry.prototype, 'dispose');
+  asked.dispose.mockClear();
+  root!.unmount();
+  await vi.waitFor(() => expect(asked.dispose).toHaveBeenCalledTimes(1));
+  expect(free).toHaveBeenCalled();
+});
+
+it('counts the pieces it makes for the bar of the loading screen, up to one', async () => {
+  pieces.length = 0;
+  await mountWorld();
+  await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
+  expect(pieces).toEqual([...pieces].sort((a, b) => a - b));
+  // Without the street objects, which are made elsewhere: src/world/streetObjects.test.ts has the whole count.
+  expect(pieces).toEqual([1, 2, 3, 4].map((n) => n / PIECES));
 });
 
 it('tells the water and the vehicles the seconds since the page was opened, after an hour too; with less motion none', async () => {
@@ -115,7 +195,7 @@ it('names the seven best known from the start; the others have a switch of their
 
 it('names nothing in the shot at the roundabout', async () => {
   const shown = vi.fn();
-  await mountWorld(shown, true);
+  await mountWorld(shown, { bare: true });
   await vi.waitFor(() => expect(drawn('street', true)[0]).toBe(true), { timeout: 5000, interval: 5 });
   asked.names = [];
   drawn('street', true);

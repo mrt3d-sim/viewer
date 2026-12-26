@@ -1,14 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
 import { ASSETS_MANIFEST, expect, gotoViewer, holdRequests, MOBILE_VIEWPORT, pixels, pixelsOf, test, waitHooks, waitOpen, waitScene, type Point } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-const markers = JSON.parse(readFileSync(new URL('../src/splash/splash-markers.json', import.meta.url), 'utf8')) as {
-  markers: { name: string; start: number; end: number }[];
-};
-/** Longer than the intro at 30 fps or faster, so a loop segment would be playing by then. */
-const PAST_INTRO_MS = (markers.markers.find((m) => m.name === 'intro')!.end / 30) * 1000 + 300;
+/** The mark is drawn (app.css, `.splash-mark`); from here on only the dot runs along the track. */
+const DRAWN_MS = 2400;
 
 const frame = (el: Locator) => el.screenshot().then((b) => b.toString('base64'));
 
@@ -33,7 +30,7 @@ test('cold load paints the splash 200 ms after commit, then the scene, with no u
   const size = page.viewportSize()!;
   const splash = page.locator('.splash');
   expect(await splash.isVisible(), 'splash is up 200 ms after navigation').toBe(true);
-  await page.locator('.splash-progress-text').waitFor();
+  await page.locator('.splash-progress-text [role="status"]').waitFor();
   const boxes = await page.evaluate(() => {
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON() as DOMRect;
     const words = document.querySelector('.splash-progress-text')!.textContent;
@@ -83,7 +80,6 @@ for (const [name, setup] of [
     await page.emulateMedia({ colorScheme: setup.colorScheme });
     if (setup.stored) await page.addInitScript((t) => localStorage.setItem('theme', t), setup.stored);
     const release = await holdRequests(page, '**/assets/manifest.json');
-    const lottie = page.waitForRequest((r) => /splash-(light|dark)\.lottie$/.test(r.url()));
     // At DOMContentLoaded the stylesheet is in: the inline head script (stored) or tokens.css (system) gives the ground.
     await page.goto('/?testHooks=1', { waitUntil: 'domcontentloaded' });
     const first = await page.evaluate(() => ({
@@ -92,8 +88,8 @@ for (const [name, setup] of [
     }));
     expect(first.theme).toBe(setup.stored);
     expect(first.bg).toBe('rgb(16, 21, 20)');
-    expect((await lottie).url()).toMatch(/splash-dark\.lottie$/);
     await expect(page.locator('.splash')).toHaveCSS('background-color', 'rgb(16, 21, 20)');
+    await expect(page.locator('.mark-train'), '--text of the dark theme').toHaveCSS('fill', 'rgb(229, 236, 233)');
     release();
     await waitScene(page);
   });
@@ -113,14 +109,45 @@ test(`loading screen is gone (NFR-03 smoke, ${CI ? 'log only (CI), must finish w
   if (!CI) expect(ms).toBeLessThanOrEqual(NFR03_LIMIT_MS);
 });
 
-test('splash loops while the scene loads', async ({ page }) => {
+test('the drawing shows with the first paint, goes on when the app takes over, and its dot runs while the scene loads', async ({ page }) => {
+  // So narrow that the bar of the app is higher than the empty one of index.html.
+  await page.setViewportSize({ width: 320, height: 640 });
+  // The drawing at each picture: whose it is, when it began to move and how high it stands.
+  await page.addInitScript(() => {
+    const seen: { app: boolean; at: number; top: number }[] = [];
+    Object.assign(window, { __drawing: seen });
+    const look = () => {
+      const mark = document.querySelector('.splash-mark');
+      // Without a start time it waits for its first picture.
+      const at = mark?.getAnimations({ subtree: true })[0]?.startTime;
+      if (typeof at === 'number') seen.push({ app: document.querySelector('.splash [role="status"]') !== null, at, top: mark!.getBoundingClientRect().top });
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const asked: string[] = [];
+  page.on('request', (r) => void asked.push(r.url()));
   const release = await holdRequests(page, '**/assets/manifest.json');
-  await gotoViewer(page);
-  const canvas = page.locator('.splash-player canvas');
-  await expect(canvas).toBeVisible();
-  await page.waitForTimeout(PAST_INTRO_MS);
-  const before = await frame(canvas);
-  await expect.poll(() => frame(canvas), { intervals: [100], timeout: 5000 }).not.toBe(before);
+  await gotoViewer(page, { world: 1 });
+  await page.locator('.splash-progress-text [role="status"]').waitFor();
+  await page.waitForTimeout(200);
+  const seen = await page.evaluate(() => (window as unknown as { __drawing: { app: boolean; at: number; top: number }[] }).__drawing);
+  const [before, after] = [seen.filter((s) => !s.app), seen.filter((s) => s.app)];
+  expect(before.length, 'drawn before React').toBeGreaterThan(0);
+  expect(after.length).toBeGreaterThan(0);
+  expect(Math.abs(after.at(-1)!.at - before[0]!.at), 'the app goes on where index.html stands (ms)').toBeLessThan(40);
+  expect(after.at(-1)!.top, 'and at the same place').toBe(before[0]!.top);
+
+  // A small phone held sideways.
+  await page.setViewportSize({ width: 667, height: 290 });
+  const edges = await page.evaluate(() => ['.splash-progress', '.disclaimer-bar'].map((part) => document.querySelector(part)!.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
+  expect(edges[0]!.bottom, 'the bar of the progress ends above the disclaimer').toBeLessThanOrEqual(edges[1]!.top);
+
+  await page.waitForTimeout(DRAWN_MS);
+  const mark = page.locator('.splash-mark');
+  const first = await frame(mark);
+  await expect.poll(() => frame(mark), { intervals: [100], timeout: 5000 }).not.toBe(first);
+  expect(asked.filter((url) => /lottie|\.wasm/.test(url) && !url.includes('basis'))).toEqual([]);
   release();
   await waitScene(page);
 });
@@ -128,20 +155,21 @@ test('splash loops while the scene loads', async ({ page }) => {
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('no loop segment, progress bar visible', async ({ page }, testInfo) => {
+  test('the drawing is whole and at rest, progress bar visible', async ({ page }, testInfo) => {
     const release = await holdRequests(page, '**/assets/manifest.json');
-    const wasm = page.waitForResponse((r) => /\/dotlottie-player-[\w-]+\.wasm$/.test(r.url()));
     await gotoViewer(page);
-    expect((await wasm).status()).toBe(200);
-    const canvas = page.locator('.splash-player canvas');
-    await expect(canvas).toBeVisible();
-    await page.waitForTimeout(1000);
-    const still = await frame(canvas);
-    const until = Date.now() + PAST_INTRO_MS + 1000;
-    while (Date.now() < until) {
-      expect(await frame(canvas), 'splash frame under reduced motion').toBe(still);
-      await page.waitForTimeout(250);
-    }
+    const mark = page.locator('.splash-mark');
+    await expect(mark).toBeVisible();
+    await page.locator('.splash-progress-text [role="status"]').waitFor();
+    expect(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    // One point of each part, in the units of the drawing: 480 on 200 px.
+    const points = [['word', 45, 170], ['bar', 240, 216], ['sim', 370, 180], ['track', 60, 398], ['train', 240, 350]] as const;
+    const missing = await mark.evaluate((el, all) => {
+      const { x, y } = el.getBoundingClientRect();
+      return all.filter(([part, u, v]) => !document.elementsFromPoint(x + u / 2.4, y + v / 2.4).some((e) => e.matches(`.mark-${part} :is(path, rect)`)));
+    }, points);
+    expect(missing).toEqual([]);
+    await expect(page.locator('.mark-dot')).toHaveCSS('opacity', '0');
     await expect(page.locator('.splash-progress')).toBeVisible();
     await expect(page.locator('.splash-progress-text')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('splash-reduced.png') });
@@ -164,6 +192,46 @@ test.describe('station files', () => {
     await waitScene(page);
     expect(asked).toEqual([]);
   });
+
+  test('the streets are asked for before the station, so that their shapes are made while its files come', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => void asked.push(r.url()));
+    await gotoViewer(page);
+    await waitOpen(page);
+    const streets = asked.findIndex((url) => /\/World-[^/]*\.js$/.test(url));
+    expect(streets).toBeGreaterThan(-1);
+    expect(streets).toBeLessThan(asked.findIndex((url) => HASHED.test(url)));
+  });
+
+  for (const { late, name } of [
+    { late: 0, name: 'before the station' },
+    { late: 2500, name: 'after the station' },
+  ]) {
+    test(`the streets come ${name}: every picture that people see has the finished ones, on a slow phone too`, async ({ page }) => {
+      await page.setViewportSize(MOBILE_VIEWPORT);
+      await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await page.route(/\/World-[^/]*\.js$/, async (r) => {
+        await new Promise((go) => setTimeout(go, late));
+        await r.continue();
+      });
+      await page.addInitScript(() => {
+        const seen: { finished: boolean; plain: boolean }[] = [];
+        Object.assign(window, { __streets: seen });
+        const look = () => {
+          // From the picture in which the loading screen begins to go.
+          if (window.__viewer && !document.querySelector('.splash:not([data-leaving])')) seen.push(window.__viewer.streets());
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await gotoViewer(page);
+      await waitOpen(page);
+      await page.waitForTimeout(1000);
+      const seen = await page.evaluate(() => (window as unknown as { __streets: { finished: boolean; plain: boolean }[] }).__streets);
+      expect(seen.length).toBeGreaterThan(10);
+      expect(seen.filter((s) => !s.finished || s.plain)).toEqual([]);
+    });
+  }
 
   test('a failed download says so on the loading screen, and "Coba lagi" opens the scene', async ({ page }, testInfo) => {
     await page.route('**/assets/h/shell*', (r) => r.abort());

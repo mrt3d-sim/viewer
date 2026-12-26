@@ -1,11 +1,13 @@
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { lessMotion } from '../a11y/motion';
 import { Matrix4, MeshStandardMaterial, Quaternion, RingGeometry, Vector3, type Group, type InstancedMesh, type Object3D } from 'three';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import { meshPart, type MeshPart } from '../scene/meshPart';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { cutawayActive, drawnOn, outdoorsActive } from '../scene/cutaway';
 import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, STREET_Y, type Track } from '../scene/layout';
+import { COME_MS, programsReady, startPrograms } from '../scene/warmUp';
 import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import {
@@ -201,9 +203,38 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
  * is selected its figures stand on a faint ring in the crowd-level colour with an ink rim. The always-visible crowd labels carry the
  * level in text (NFR-22). Plus
  * CONCOURSE_CROWD static figures on the concourse and ENTRANCE_PEOPLE at Entrance A, without a ring (they carry no crowd level).
+ * They come after the first picture, so they come in softly, unless the loading screen still lies over it (`covered`).
  */
-export function Crowd({ figures }: { figures: Record<CrowdId, Object3D[]> }) {
-  const parts = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
+export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[]>; covered: boolean }) {
+  const own = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
+  /** See-through copies of the materials for as long as they come in: as own ones they would cost every later frame. */
+  const [faint, setFaint] = useState(() =>
+    covered || lessMotion() ? null : own.map((lods) => lods.map((part) => ({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0 }) }))),
+  );
+  const parts = faint ?? own;
+  const root = useRef<Group>(null);
+  const since = useRef(Infinity);
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    if (!faint) return;
+    let live = true;
+    const { gl, scene, camera } = get();
+    startPrograms(gl, root.current!, camera, scene);
+    void programsReady(gl).then(() => {
+      if (live) since.current = performance.now();
+    });
+    return () => {
+      live = false;
+      for (const { material } of faint.flat()) material.dispose();
+    };
+  }, [faint, get]);
+  useFrame(() => {
+    if (!faint) return;
+    const come = Math.min(1, Math.max(0, performance.now() - since.current) / COME_MS);
+    root.current!.visible = come > 0;
+    for (const { material } of faint.flat()) material.opacity = come;
+    if (come === 1) setFaint(null);
+  });
   const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
   const ink = useMemo(() => new RingGeometry(0.34, 0.38, 16), []);
   const groups = useMemo(
@@ -218,7 +249,7 @@ export function Crowd({ figures }: { figures: Record<CrowdId, Object3D[]> }) {
     [rim, ink],
   );
   return (
-    <group name="crowd">
+    <group name="crowd" ref={root}>
       {groups.map((g) => (
         <Figures key={g.name} group={g} parts={parts} rim={rim} ink={ink} />
       ))}

@@ -20,8 +20,6 @@
   "dependencies": {
     "@fontsource-variable/archivo": "5.3.1",
     "@fontsource-variable/sometype-mono": "5.3.1",
-    "@lottiefiles/dotlottie-react": "0.22.3",
-    "@lottiefiles/dotlottie-web": "0.83.2",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
     "@react-three/postprocessing": "3.2.2",

@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentType } from 'react';
 import { useChoice } from './a11y/choices';
-import { lessMotion } from './a11y/motion';
 import type { StationFiles } from './assets/stationFiles';
 import type { LoadStep } from './assets/useStationAssets';
 import { CameraRig, type CameraHandle, type CameraRequest } from './camera/CameraRig';
@@ -25,13 +24,13 @@ import { useDataSource, type SourceControls } from './source/useDataSource';
 import { LoadingScreen, overall } from './splash/LoadingScreen';
 import { StoreProvider, useStation } from './state/StoreProvider';
 import { StationCanvas, type SceneState } from './scene/StationCanvas';
-import { floorFor, floorToOpen, getFloor, setFloor, storedFloor, storeFloor, type Floor } from './scene/floors';
+import { floorFor, floorToOpen, getFloor, setFloor, storeFloor, type Floor } from './scene/floors';
 import { SelectionOutline } from './scene/SelectionOutline';
 import { PopupLayer, PopupTracker } from './selection/Popups';
 import { createSelectionStore, findTarget, targetKey, type SelectionTarget } from './selection/selection';
 import { SelectionProvider } from './selection/SelectionProvider';
 import { createStationStore } from './state/store';
-import { config, files, phone } from './station';
+import { asked, config, files, loadWorld, opensOutside, phone } from './station';
 import { TestHooks } from './testHooks';
 import { Announcer } from './text/Announcer';
 import { StationText, TITLE_ID } from './text/StationText';
@@ -39,12 +38,11 @@ import { TextView } from './text/TextView';
 import type { TourStep } from './tour/Tour';
 import { useTour } from './tour/useTour';
 import { trainDoorsOpen } from './trains/doors';
+import type { WorldProps } from './world/World';
 import { WorldCredit } from './world/WorldCredit';
 
 /** The streets round the station. When they do not come, the page is as without them. */
-const World = lazy<ComponentType<{ light: boolean; bare: boolean; onReady(): void; onShow(shown: boolean): void; onMissing(): void }>>(() =>
-  import('./world/World').then((m) => ({ default: m.World }), () => ({ default: NoWorld })),
-);
+const World = lazy<ComponentType<WorldProps>>(() => loadWorld().then((m) => ({ default: m.World }), () => ({ default: NoWorld })));
 function NoWorld({ onMissing }: { onMissing(): void }) {
   useEffect(onMissing, [onMissing]);
   return null;
@@ -61,8 +59,6 @@ const auth = config.authUrl ? createSessionClient(config.authUrl) : null;
 
 const poseOf = (id: PresetId): CameraPose => presetPose(id, isPortrait(window.innerWidth, window.innerHeight));
 
-/** The floor to open on: the link's, else the one chosen earlier in this tab. */
-const asked = config.capture || config.focus ? null : (config.floor ?? storedFloor());
 // Opened as text, or where WebGL does not start, there is no camera that sets the floor.
 if (!config.capture) setFloor(floorToOpen());
 /** The capture orbit always goes round the overview (decision 75). */
@@ -70,6 +66,9 @@ const FIRST_VIEW: PresetId = config.capture ? 'overview' : asked ? FLOOR_VIEW[as
 /** Where the camera waits under the loading screen: a flight into the station needs more room than the entrance gives. */
 const FIRST_POSE = config.capture || config.focus ? FLY_IN_START : approach(poseOf(FIRST_VIEW));
 const FIRST_FLOOR = floorAt(FIRST_POSE, config.focus ? null : FIRST_VIEW);
+/** What they take of the bar (`assumption`), and how long the page waits for them once the station stands. */
+const STREETS_SHARE = 0.1;
+const STREETS_MS = 5000;
 const NOTHING_YET: { step: LoadStep['step']; progress: number } = { step: 'download', progress: 0 };
 
 /** The 3D view, or the same in words (VIEW-24). The way back loads the page again, because nothing of the 3D view has been started. */
@@ -113,15 +112,42 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
   const [settings, setSettings] = useState(config);
   const [worldReady, setWorldReady] = useState(false);
   const [worldShown, setWorldShown] = useState(false);
+  const [streets, setStreets] = useState(0);
+  /** The first picture still lacks the streets. */
+  const [lacking, setLacking] = useState(opensOutside);
   /** The shot at the roundabout, and whether the names of the buildings may come back already. */
   const [cinema, setCinema] = useState<{ linked: boolean; back: boolean } | null>(null);
   const ready = scene !== null;
+  /** The first picture is drawn: the loading screen may go. */
+  const drawn = ready && !lacking;
   const hasData = useStation((s) => s.station !== null);
   const replaying = useStation((s) => s.replay !== null);
   const opens = !loading || sceneFailed;
   useEffect(() => {
     if (opens) opened();
   }, [opens, opened]);
+  useEffect(() => {
+    if (!lacking) return;
+    const done = () => setLacking(false);
+    if (worldShown) {
+      // From the frame that first draws them to the next.
+      let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(done)));
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!ready) return;
+    let id: ReturnType<typeof setTimeout>;
+    // A tab in the background draws nothing, so the streets cannot come there: it waits anew when it is back.
+    const wait = () => {
+      clearTimeout(id);
+      if (!document.hidden) id = setTimeout(done, STREETS_MS);
+    };
+    wait();
+    document.addEventListener('visibilitychange', wait);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener('visibilitychange', wait);
+    };
+  }, [lacking, worldShown, ready]);
   /** `?focus=` until it is used: once, or never when the user flies somewhere first. */
   const focus = useRef(config.focus);
 
@@ -216,6 +242,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
             start={FIRST_POSE}
             look={look}
             open={!loading}
+            covered={!drawn}
             onStep={onStep}
             onFail={() => setLoadFailed(true)}
             onReady={setScene}
@@ -223,6 +250,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
           >
             <CameraRig
               start={FIRST_POSE}
+              floor={FIRST_FLOOR}
               started={!loading}
               request={shot}
               overlay={crossfade}
@@ -235,9 +263,20 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
             />
             {/* It looks up only once what the popups keep clear of, and the floor switch is part of that. */}
             {ready ? <PopupTracker /> : null}
-            {settings.world && !loading ? (
+            {settings.world && (opensOutside || !loading) ? (
               <Suspense fallback={null}>
-                <World light={phone} bare={playing !== null && !playing.back} onReady={() => setWorldReady(true)} onShow={setWorldShown} onMissing={() => setSettings({ ...config, world: false })} />
+                <World
+                  light={phone}
+                  bare={playing !== null && !playing.back}
+                  covered={!drawn}
+                  onPiece={setStreets}
+                  onReady={() => setWorldReady(true)}
+                  onShow={setWorldShown}
+                  onMissing={() => {
+                    setSettings({ ...config, world: false });
+                    setLacking(false);
+                  }}
+                />
               </Suspense>
             ) : null}
             <SelectionOutline />
@@ -299,10 +338,9 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
       {loading && !sceneFailed ? (
         <LoadingScreen
           step={progress.step}
-          progress={ready ? 1 : progress.progress}
-          ready={ready}
+          progress={drawn ? 1 : opensOutside ? progress.progress * (1 - STREETS_SHARE) + streets * STREETS_SHARE : progress.progress}
+          ready={drawn}
           failed={loadFailed}
-          reducedMotion={lessMotion()}
           onRetry={onRetryLoad}
           onDone={() => {
             // In one commit with the end of loading, so the fly-in itself goes to the focused object.
