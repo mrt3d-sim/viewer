@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, DoubleSide, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { fovFor, isPortrait } from '../camera/fov';
@@ -121,6 +121,15 @@ describe('the houses of the entrances', () => {
       expect(beside, 'the strip goes straight past them').toHaveLength(1);
       expect(beside[0]!.z[1] - beside[0]!.z[0]).toBeLessThan(0.31);
       expect(beside[0]!.z[0] - max.z).toBeGreaterThan(0.6);
+    });
+
+    it('the tube of the rack shows no corner: it turns by 22 degrees at most from piece to piece', () => {
+      const blue = Array.from({ length: position!.count }, (_, i) => i).filter((i) => new Color().fromBufferAttribute(color!, i).getHexString() === '27365f' && inRect({ x: [min.x, max.x], z: [min.z, max.z] }, position!.getX(i), position!.getZ(i)));
+      // Rings of six sides, whose first corner is there twice.
+      const middles = Array.from({ length: blue.length / 7 }, (_, n) => blue.slice(n * 7, n * 7 + 6).reduce((sum, i) => sum.add(corner(i)), new Vector3()).divideScalar(6));
+      const ways = middles.slice(1).map((m, n) => m.clone().sub(middles[n]!));
+      expect(middles[0]!.distanceTo(middles.at(-1)!), 'from the hub of one wheel to that of the other').toBeCloseTo(4.46);
+      expect(Math.max(...ways.slice(1).map((way, n) => MathUtils.radToDeg(way.angleTo(ways[n]!))))).toBeLessThan(22);
     });
 
     it('the bicycle goes through no tube of the rack', () => {
