@@ -106,6 +106,17 @@ function crowded(page: Page): Promise<string[]> {
       const r = visible(menu);
       if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > bar.top + 0.5) bad.add(`${name(menu)} has no room`);
     }
+    const sheet = document.querySelector('.bottom-sheet')?.getBoundingClientRect();
+    if (sheet && sheet.bottom < bar.top - 0.01) bad.add('the scene shows between the sheet and the disclaimer');
+    for (const plot of Array.from(document.querySelectorAll('.strip-plot')).filter(shown)) {
+      if (plot.getBoundingClientRect().bottom > plot.closest('.occupancy-strip')!.getBoundingClientRect().bottom + 0.5) bad.add('the chart leaves its strip');
+    }
+    for (const kpi of Array.from(document.querySelectorAll('.kpi + .kpi')).filter(shown)) {
+      const range = document.createRange();
+      range.selectNodeContents(kpi.previousElementSibling!);
+      const [r, o] = [range.getBoundingClientRect(), kpi.getBoundingClientRect()];
+      if (r.right > o.left && r.top < o.bottom && r.bottom > o.top) bad.add(`${kpi.previousElementSibling!.textContent} lies over the next figure`);
+    }
     const texts = document.createTreeWalker(document.querySelector('.app')!, NodeFilter.SHOW_TEXT);
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
       const el = node.parentElement!;
@@ -243,6 +254,7 @@ test('the panel has room under its button at every width, also when the header t
       expect(menu.width, at).toBeGreaterThan(300);
       expect(menu.bottom, at).toBeLessThanOrEqual(bar.top);
       expect(menu.top, `${at}: under the header`).toBeGreaterThanOrEqual(header.bottom - 12);
+      if (width >= 600 && !look.includes('text')) expect(bar.height, `${at}: the disclaimer keeps one line`).toBe(32);
       if (width < 600) {
         const [own, toggle] = [await box('.a11y-button'), await box('.header-toggle')];
         expect([own.top, own.height, own.width], `${at}: beside the menu button, for a finger`).toEqual([toggle.top, 44, 44]);
@@ -468,6 +480,10 @@ for (const viewport of [{ width: 320, height: 640 }, MOBILE_VIEWPORT, { width: 6
       await serveFixture(page, [snapshotAt('07:06:00')]);
       await gotoViewer(page, { world: 1 });
       await waitScene(page);
+      // The longest word for a level of crowding; this recording does not get there.
+      await page.locator('.sheet-kpis .status-badge > span').evaluateAll((labels, word) => {
+        for (const label of labels) label.textContent = word;
+      }, catalog('en')['crowd.crowded']!);
       const dock = page.locator(phone ? '.sheet-handle' : '.panel-tab');
       const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
       const states: [string, () => Promise<void>][] = [
