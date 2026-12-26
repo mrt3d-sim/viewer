@@ -107,13 +107,13 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The buildings a visitor knows stand at their true height with walls of their own (`landmarks.json`, `landmarks.ts`) and carry their names as
   plain text (decision 602): never a logo, a brand colour, a sponsor's name or the picture of a facade. The monument is a work of art and is not
   copied (decision 603): a plain column stands in the pond, with no figure. Its label is only the name, "Monumen Selamat Datang"; that the statue is not modelled
-  stands on the about page. On a phone, where the bars leave no room on the column, the name lies on the water under it.
+  stands on the about page of `web`. On a phone, where the bars leave no room on the column, the name lies on the water under it.
   The bus station says "Halte Bundaran HI", without the sponsor in its real name.
 - Two switches in the Views menu, neither of which depends on the other (decision 650), kept in `localStorage` as `on` | `off`: "Nama gedung" / "Building names" for the seven
   best known (`known` in `landmarks.ts`, the monument and the bus station; `building-names`, default `on`) and "Nama gedung lain" / "Other building names" for the rest
   (`other-building-names`, default `off`).
 - `labelPlaces.ts` says where a name stands for this camera: on a wall of its own building that is in sight, as near to the middle of what shows of it as the rules allow. Behind
-  the plate lies nothing that is nearer than the building, and never the house of an entrance, a lift tower or the roof of a side stop, however far off: there it would read as theirs. A name without
+  the plate lies nothing that is nearer than the building, and no house of an entrance, lift tower or roof of a side stop, unless it is three times as far off as the building: nearer it would read as theirs. A name without
   such a place does not show, nor one over a nearer name, under a bar or farther off than 520 m, and none at all from inside an entrance or under the bus station. It asks the outlines
   of the buildings and rough shapes of the rest (`HOUSE_HULLS`, `STATION_BOXES`), never the meshes. `Labels.tsx` asks ten times a second and draws them all in one draw.
 - A flight from or to a view beside the road goes over the road (`toRoad` in `flight.ts`): a straight one would lead through buildings.

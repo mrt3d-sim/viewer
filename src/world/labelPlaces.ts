@@ -42,7 +42,7 @@ const pillar = (r: number): Prism => prism(Array.from({ length: 12 }, (_, i) => 
 
 const BUILDINGS: readonly Prism[] = [...LANDMARK_PARTS.map((p) => prism(p.outline, p.from, p.top, p.id)), ...street.blocks.map(([top, ...ring]) => prism(corners(ring), 0, top!))];
 const WALLS: readonly Prism[] = [...BUILDINGS, ...STATION_BOXES.map(rough)];
-/** Over these no name lies but their own, also when they stand behind its building: it would read as theirs. */
+/** Over these no name lies but their own, also when they stand behind its building, unless `FAR_BEHIND`: it would read as theirs. */
 const APART: readonly Pick<Prism, 'id' | 'box'>[] = [
   ...HOUSE_HULLS.map((box) => ({ box })),
   // The stop on the east side is turned round.

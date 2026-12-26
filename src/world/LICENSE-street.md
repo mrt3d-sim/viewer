@@ -86,7 +86,7 @@ photos (`assumption`): tone and rhythm only, no sign and no picture of a facade.
   parts of the mall below. Four street pictures (Wikimedia Commons 187282817, 187282840, 187282874, 187282888) show the towers farther north.
   The outline "The Plaza" (483368939) is the brown stone front of the mall.
 
-`landmarks.test.ts` checks the named buildings, `labelPlaces.test.ts` that each name stands on its own, over nothing nearer and never over an entrance.
+`landmarks.test.ts` checks the named buildings, `labelPlaces.test.ts` that each name stands on its own, over nothing nearer, and over no entrance unless it is three times as far off as the building.
 `worldGeometry.test.ts` checks the limits: size, heights, and that nothing of the map lies over our street, a stair or a lift.
 `streetObjects.test.ts` checks that nothing stands on a road, in a block, in a stairwell, among the people, before the camera or before the pond;
 `walkToA.test.ts` that the way from the crossing to Entrance A and the ground before the steps of every entrance are free.
