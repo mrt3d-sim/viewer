@@ -4,7 +4,7 @@ import type { AppConfig } from '../config';
 import { useMode } from '../hud/mode';
 import { useI18n } from '../i18n/I18nProvider';
 import { resolveMsg } from '../i18n/message';
-import { useStationStore } from '../state/StoreProvider';
+import { useStation, useStationStore } from '../state/StoreProvider';
 import { whatToSay, type Heard } from './whatToSay';
 
 const CHECK_MS = 1000;
@@ -19,8 +19,7 @@ function Voice({ config, quiet }: { config: AppConfig; quiet: boolean }) {
   const [said, setSaid] = useState<{ at: number; text: string } | null>(null);
   const check = useEffectEvent(() => {
     const snapshot = store.getState().station?.snapshot;
-    // Another world, the recording or real time: what is there is no news.
-    if (!snapshot) return void (heard.current = null);
+    if (!snapshot) return;
     const now = Date.now();
     // Nothing is read out in a tab in the background: what began there is said on the way back.
     const next = whatToSay(heard.current, snapshot, now, { quiet: quiet || document.hidden, speed });
@@ -41,5 +40,7 @@ function Voice({ config, quiet }: { config: AppConfig; quiet: boolean }) {
 
 /** The one place that tells a screen reader about trains and faults, politely (VIEW-24). Mounted when the loading screen has gone. */
 export function Announcer({ config, quiet = false }: { config: AppConfig; quiet?: boolean }) {
-  return useChoice('announce') === 'off' ? null : <Voice config={config} quiet={quiet} />;
+  const replaying = useStation((s) => s.replay !== null);
+  // Real time and the recording are two worlds: what is there on the way from one to the other is no news.
+  return useChoice('announce') === 'off' ? null : <Voice key={String(replaying)} config={config} quiet={quiet} />;
 }
