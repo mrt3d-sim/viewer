@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, HALL_COLUMNS, HALL_ROOMS, inRect, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, STREET_Y, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
+import { CONCOURSE_Y, DETECTORS, HALL_COLUMNS, HALL_ROOMS, inRect, PLATFORM_COLUMNS, PLATFORM_ENDS, PLATFORM_FACILITIES, STREET_Y, VOIDS, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { easeInOutCubic, flightPath, FLY_IN_MS, PRESET_MS, roomOf, shaftOf, streetAt } from './flight';
 import { approach, FLY_IN_START, presetPose, PRESETS, SAFE_Y, type CameraPose, type PresetId } from './presets';
 
@@ -48,7 +48,8 @@ describe('presets', () => {
       'floor-platform': { eye: [-70, 40, -26], target: [-22, 0, 0] },
       concourse: { eye: [-13.2, 10.3, -4.7], target: [-19, 9.94, -3.24] },
       platform: { eye: [-41.4, 1.7, -3.3], target: [-37.6, 1.57, -2.75] },
-      paid: { eye: [-45.2, 10, -7.2], target: [-39.6, 9.6, -3.8] },
+      paid: { eye: [-41.2, 10.1, -8], target: [-36.2, 9.5, -4.2] },
+      security: { eye: [-38.3, 10, -5.3], target: [-42.4, 9.1, -4.4] },
       'ent-a': { eye: [-138.7, 9.6, -21.7], target: [-143.3, 10.4, -22] },
       'ent-b': { eye: [31.4, 9.6, -18.3], target: [31.2, 9.9, -25.15] },
       'ent-c': { eye: [-125, 9.1, 0.7], target: [-130.9, 9.5, 0.9] },
@@ -60,7 +61,7 @@ describe('presets', () => {
       benches: { eye: [-53.9, 1.7, -3.7], target: [-50.75, 0.8, -0.8] },
       'side-exit': { eye: [1.75, 9.7, -2.4], target: [-1.32, 9.11, -5.21] },
       lift: { eye: [3.8, 2, 4], target: [4.7, 1.16, 1.28] },
-      'street-a': { eye: [-186.5, 20.2, -20.8], target: [-166, 18.7, -22.4] },
+      'street-a': { eye: [-192.1, 19.7, -21.6], target: [-173, 18.1, -23.1] },
       'street-b': { eye: [15.6, 20.4, -6.2], target: [30, 18.8, -21.5] },
       roundabout: { eye: [-462, 43, 16.5], target: [-378, 18, -2] },
       'train-1': { eye: [18.5, 1.6, -7.1], target: [13, 1.467, -6.8] },
@@ -207,8 +208,8 @@ describe('flightPath', () => {
     expect(sample(from, to).filter(({ eye }) => roomOf(new Vector3(...eye)) && inCeiling(eye))).toEqual([]);
   });
 
-  it.each(pairs)('%s passes through no column, stair, lift, end wall or office', (_, from, to) => {
-    const solid = (y: number) => (y < CONCOURSE_Y ? [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS] : [...HALL_COLUMNS, ...HALL_ROOMS]);
+  it.each(pairs)('%s passes through no column, stair, lift, end wall, office or metal detector', (_, from, to) => {
+    const solid = (y: number) => (y < CONCOURSE_Y ? [...PLATFORM_FACILITIES, ...PLATFORM_COLUMNS, ...PLATFORM_ENDS] : [...HALL_COLUMNS, ...HALL_ROOMS, ...DETECTORS]);
     const through = sample(from, to).filter(({ eye: [x, y, z] }) => roomOf({ x, y, z }) && solid(y).some((r) => inRect(r, x, z, -0.15)));
     expect(through.map(({ eye }) => eye.map((v) => +v.toFixed(1)).join(' '))).toEqual([]);
   });

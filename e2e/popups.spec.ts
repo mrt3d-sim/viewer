@@ -224,3 +224,23 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test('a click on the security check opens nothing, though the gates stand behind it', async ({ page }) => {
+  await openUndrawn(page);
+  const gate: Vec3 = [-35.8, 8.8, -4.4];
+  const clickGateFrom = async (eye: Vec3): Promise<void> => {
+    const pose = { eye, target: gate };
+    await page.evaluate((p) => window.__viewer!.look(p), pose);
+    await expect.poll(() => cameraEye(page)).toEqual(eye);
+    await settleViewOffset(page);
+    await clickScene(page, screenPoint(page, pose, gate));
+  };
+  await clickGateFrom([-40, 9.2, -4.2]);
+  await expect(popup(page, 'facility:GATE-1')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(SELECTED)).toHaveCount(0);
+  // From here the machine stands before that gate.
+  await clickGateFrom([-48.8, 9.2, -3.9]);
+  await nextFrames(page, 2);
+  await expect(page.locator(SELECTED)).toHaveCount(0);
+});

@@ -1,16 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lessMotion } from '../a11y/motion';
-import { Matrix4, MeshStandardMaterial, Quaternion, RingGeometry, Vector3, type Group, type InstancedMesh, type Object3D } from 'three';
+import { Matrix4, MeshStandardMaterial, Quaternion, RingGeometry, Vector3, type Group, type InstancedMesh, type Material, type Object3D } from 'three';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import { meshPart, type MeshPart } from '../scene/meshPart';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { cutawayActive, drawnOn, outdoorsActive } from '../scene/cutaway';
-import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, STREET_Y, type Track } from '../scene/layout';
+import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, SECURITY_CHECKS, STREET_Y, type Track } from '../scene/layout';
 import { COME_MS, programsReady, startPrograms } from '../scene/warmUp';
 import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import {
+  CONCOURSE_CROWD,
   CROWD_COLOR,
   CROWD_RIM,
   concourseSlots,
@@ -50,7 +51,15 @@ function platformGroup(track: Track, variants: number): CrowdGroup {
 function concourseGroup(variants: number): CrowdGroup {
   const look = crowdLook(1, variants, 99);
   look.yaw.forEach((yaw, i) => (look.yaw[i] = yaw + i * GOLDEN));
-  return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: concourseSlots(), look };
+  // After those whom chance has put there.
+  const atChecks = SECURITY_CHECKS.flatMap((check) => check.people);
+  atChecks.forEach(({ yaw, figure }, i) => {
+    look.yaw[CONCOURSE_CROWD + i] = yaw;
+    look.variant[CONCOURSE_CROWD + i] = figure === 'guard' ? variants : CROWD_IDS.indexOf(figure);
+    // As tall as they were made: `inDark` goes by the height.
+    look.scale[CONCOURSE_CROWD + i] = 1;
+  });
+  return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: Float32Array.from([...concourseSlots(), ...atChecks.flatMap(({ position: [x, , z] }) => [x, z])]), look };
 }
 
 function entranceGroup(variants: number): CrowdGroup {
@@ -67,6 +76,24 @@ function entranceGroup(variants: number): CrowdGroup {
     look,
     street: ENTRANCE_PEOPLE.map((p) => p.position[1] - STREET_Y),
   };
+}
+
+/**
+ * The guard is the office man in plain dark clothes. On his picture only the skin has much more red than blue. Where pieces of it meet, along the jaw and down the front of the
+ * shirt, their colours mix, so the height decides too: his head stays as it is, between jaw and collar only what is nearly white gets dark, and from there to the cuffs everything.
+ */
+function inDark(material: Material): Material {
+  const own = Object.assign(material.clone(), { transparent: true, roughness: 0.9, roughnessMap: null, metalness: 0, metalnessMap: null });
+  own.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float high = ((vec4(-vViewPosition, 1.0) - viewMatrix[3]) * viewMatrix).y - ${CONCOURSE_Y.toFixed(1)};
+      float skin = high > 1.48 ? -1.0 : high > 1.46 ? 0.25 : high > 1.38 || high < 0.88 ? 0.45 : 2.0;
+      diffuseColor.rgb = mix(min(diffuseColor.rgb, 0.02 + 0.035 * diffuseColor.rgb), diffuseColor.rgb, smoothstep(skin, skin + 0.2, diffuseColor.r - diffuseColor.b));`,
+    );
+  };
+  return own;
 }
 
 /** Ring opacity: feedback for the selected platform, not a marker that competes with the figures. */
@@ -174,8 +201,8 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
         lods.map((part, lod) => (
           <instancedMesh
             key={`${variant}-${lod}`}
-            // LOD 0 has the figures nearest to the camera: closeUp.ts finds them by this name.
-            name={lod === 0 ? CROWD_IDS[variant] : ''}
+            // LOD 0 has the figures nearest to the camera: closeUp.ts finds them by this name. After the six comes the guard.
+            name={lod === 0 ? (CROWD_IDS[variant] ?? 'crowd-office') : ''}
             ref={(m) => {
               meshes.current[variant * CROWD_LODS.length + lod] = m;
             }}
@@ -185,6 +212,8 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
             raycast={noRaycast}
             frustumCulled={false}
             castShadow
+            // For three the guard is see-through (`inDark`): he is drawn before all glass, as those who are not.
+            renderOrder={variant < CROWD_IDS.length ? 0 : -1}
           />
         )),
       )}
@@ -212,6 +241,14 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
     covered || lessMotion() ? null : own.map((lods) => lods.map((part) => ({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0 }) }))),
   );
   const parts = faint ?? own;
+  const office = figures['crowd-office'];
+  /**
+   * three throws his shaders away with the last of his materials, and builds them again while the visitor looks on. So he is always see-through and comes in without copies,
+   * and his materials are made anew only when his own figure is.
+   */
+  const guard = useMemo(() => office.map(meshPart).map((part) => ({ ...part, material: inDark(part.material) })), [office]);
+  useEffect(() => () => guard.forEach(({ material }) => material.dispose()), [guard]);
+  const inHall = useMemo(() => [...parts, guard], [parts, guard]);
   const root = useRef<Group>(null);
   const since = useRef(Infinity);
   const get = useThree((s) => s.get);
@@ -232,7 +269,7 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
     if (!faint) return;
     const come = Math.min(1, Math.max(0, performance.now() - since.current) / COME_MS);
     root.current!.visible = come > 0;
-    for (const { material } of faint.flat()) material.opacity = come;
+    for (const { material } of [...faint.flat(), ...guard]) material.opacity = come;
     if (come === 1) setFaint(null);
   });
   const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
@@ -251,7 +288,7 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
   return (
     <group name="crowd" ref={root}>
       {groups.map((g) => (
-        <Figures key={g.name} group={g} parts={parts} rim={rim} ink={ink} />
+        <Figures key={g.name} group={g} parts={g.name === 'crowd-concourse' ? inHall : parts} rim={rim} ink={ink} />
       ))}
     </group>
   );

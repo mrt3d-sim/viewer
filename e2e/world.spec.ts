@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { presetPose } from '../src/camera/presets';
 import { FACILITY_BOXES } from '../src/scene/layout';
-import { cameraEye, catalog, clickScene, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, popup, screenPoint, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene } from './helpers';
+import { cameraEye, catalog, clickScene, DISCLAIMER_ID, drawFrames, expect, gotoViewer, installDrawSwitch, popup, screenPoint, serveFixture, SMALLEST_VIEWPORT, snapshotAt, stopDrawing, test, waitScene, waitStartView } from './helpers';
 
 /** The streets round the station; `?world=0` leaves them out. */
 const CHUNK = /\/app\/World-[^/]+\.js$/;
@@ -149,6 +149,7 @@ test.describe('a window where a popup would lie over the credit', () => {
       await route.continue();
     });
     await open(page);
+    await waitStartView(page);
     const { centre: [x, , z] } = FACILITY_BOXES['LFT-2'];
     await clickScene(page, screenPoint(page, presetPose('street-a', false), [x, 20, z]));
     await expect(popup(page, 'facility:LFT-2')).toHaveAttribute('data-placed', 'true');
