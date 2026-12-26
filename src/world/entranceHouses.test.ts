@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, Color, DoubleSide, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { fovFor, isPortrait } from '../camera/fov';
@@ -123,6 +123,15 @@ describe('the houses of the entrances', () => {
       expect(beside[0]!.z[0] - max.z).toBeGreaterThan(0.6);
     });
 
+    it('the tube of the rack shows no corner: it turns by 22 degrees at most from piece to piece', () => {
+      const blue = Array.from({ length: position!.count }, (_, i) => i).filter((i) => new Color().fromBufferAttribute(color!, i).getHexString() === '27365f' && inRect({ x: [min.x, max.x], z: [min.z, max.z] }, position!.getX(i), position!.getZ(i)));
+      // Rings of six sides, whose first corner is there twice.
+      const middles = Array.from({ length: blue.length / 7 }, (_, n) => blue.slice(n * 7, n * 7 + 6).reduce((sum, i) => sum.add(corner(i)), new Vector3()).divideScalar(6));
+      const ways = middles.slice(1).map((m, n) => m.clone().sub(middles[n]!));
+      expect(middles[0]!.distanceTo(middles.at(-1)!), 'from the hub of one wheel to that of the other').toBeCloseTo(4.46);
+      expect(Math.max(...ways.slice(1).map((way, n) => MathUtils.radToDeg(way.angleTo(ways[n]!))))).toBeLessThan(22);
+    });
+
     it('the bicycle goes through no tube of the rack', () => {
       const of = (...colors: string[]): number[] => there.filter((i) => colors.includes(`#${new Color().fromBufferAttribute(color!, i).getHexString()}`.toUpperCase()));
       const rack = of('#27365F', '#DADBD7');
@@ -155,6 +164,9 @@ describe('the houses of the entrances', () => {
         ...[-24.2, -22.4, -20.6].flatMap((z) => [0.1, 2].map((up): Place => [wellA.x[0] - 1, FLOOR + up, z])),
       ];
       expect(things.filter((to) => between(from, to).some(([x]) => x < max.x))).toEqual([]);
+      // On an upright phone the floor switch lies in the upper right corner.
+      const wayIn = [-24.4, -23.4, -22.4, -21.4, -20.4].flatMap((z) => [0.1, 0.9, 1.7, 2.5].map((up) => new Vector3(wellA.x[0] - 1, GROUND_Y + FLOOR + up, z).project(camera)));
+      expect(isPortrait(width, height) ? wayIn.filter(({ x, y }) => ((1 + x) * width) / 2 > width - 124 && ((1 - y) * height) / 2 < 242) : []).toEqual([]);
     });
   });
 
