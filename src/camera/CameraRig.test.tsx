@@ -72,13 +72,19 @@ function mount(reduced: boolean, size = { width: 1280, height: 800 }, world = fa
     for (const [fn] of ordered.filter(([, priority]) => priority > 1)) fn();
     return rendered;
   };
-  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor, started = true) => act(() => view.rerender(ui(started, { id, pose, floor, durationMs: PRESET_MS })));
+  let asking: CameraRequest = first;
+  const show = (pose: CameraPose, id: PresetId | null, floor?: Floor, started = true) => act(() => view.rerender(ui(started, (asking = { id, pose, floor, durationMs: PRESET_MS }))));
   const go = (id: PresetId, floor?: Floor) => show(PRESETS[id], id, floor);
   const resize = (next: { width: number; height: number }) => {
     r3f.state = { ...r3f.state, size: next };
     act(() => view.rerender(ui(false, first)));
   };
-  return { frame, show, go, camera, resize, commands, unmount: view.unmount };
+  /** The panel beside the picture changes. */
+  const dock = (px: number) => {
+    offsetX = px;
+    act(() => view.rerender(ui(true, asking)));
+  };
+  return { frame, show, go, camera, resize, dock, commands, unmount: view.unmount };
 }
 
 const at = (id: PresetId) => new Vector3(...PRESETS[id].eye);
@@ -175,6 +181,20 @@ describe('CameraRig lent', () => {
     frame();
     expect(camera.position).toEqual(at('concourse'));
     now.mockRestore();
+  });
+
+  it('the panel changes meanwhile: it comes back beside the new one', () => {
+    const { frame, go, dock, camera, commands } = mount(false, undefined, true, 'overview', undefined, 160);
+    go('platform');
+    for (let i = 0; i < 60; i++) frame();
+    expect(camera.view?.offsetX).toBe(160);
+    const loan = commands.current!.lend(() => undefined)!;
+    expect(loan.offset()).toEqual({ x: 160, y: 0 });
+    dock(40);
+    expect(loan.offset()).toEqual({ x: 40, y: 0 });
+    loan.end(0);
+    frame();
+    expect(camera.view?.offsetX).toBe(40);
   });
 
   it.each(['a key', 'a view asked for'])('%s between its end and the next picture does not keep it', (what) => {
