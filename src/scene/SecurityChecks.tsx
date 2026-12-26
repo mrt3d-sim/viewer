@@ -158,7 +158,8 @@ export function SecurityChecks({ cabinet }: { cabinet: Object3D }) {
   const meshes = useMemo(() => securityChecks(cabinet), [cabinet]);
   const [scan, luggage] = useMemo(() => [canvasTexture(drawScan), bag()] as const, []);
   const bags = useRef<(Group | null)[]>([]);
-  const seconds = useRef(0);
+  // A page that opens while the simulation is paused has a bag on the belt too.
+  const seconds = useRef(COME_S);
   useEffect(
     () => () => {
       for (const mesh of meshes) mesh.geometry.dispose();

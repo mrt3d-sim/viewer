@@ -8,6 +8,7 @@ import { makeSnapshot } from '../state/testMessages';
 import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_PUBLIC, CONCOURSE_Y, facilityRect, footprint, grow, HALL_COLUMNS, HALL_ROOMS, inRect, SECURITY_CHECKS, SECURITY_RECTS, type Rect } from './layout';
 import { bagAt, ROUND_S, SecurityChecks, securityChecks } from './SecurityChecks';
 import { mountScene, type TestRoot } from './testRoot';
+import { COME_MS } from './warmUp';
 
 const part = (name: string): Mesh<BoxGeometry, MeshStandardMaterial> => Object.assign(new Mesh(new BoxGeometry(), new MeshStandardMaterial({ roughness: 0.4 })), { name, castShadow: true, receiveShadow: true });
 const [steel, top] = [part('ticket-gate-body'), part('ticket-gate-top')];
@@ -144,7 +145,8 @@ describe('the bag', () => {
     return root.state.scene.getObjectsByProperty('name', 'bag').map((bag) => [+bag.position.x.toFixed(3), bag.visible]);
   }
   const clock = { day_type: 'weekday', multiplier: 1, paused: false, seed: 42 } as const;
-  const both = (seconds: number): [number, boolean][] => Array<[number, boolean]>(2).fill([+bagAt(seconds).along.toFixed(3), true]);
+  /** The same, counted from the first bag, which lies on the belt when the page opens. */
+  const both = (seconds: number): [number, boolean][] => Array<[number, boolean]>(2).fill([+bagAt(COME_MS / 1000 + seconds).along.toFixed(3), true]);
 
   it('moves at both ends in real time, also when the simulation runs faster', async () => {
     expect(await after(5, { clock })).toEqual(both(5));
@@ -153,9 +155,8 @@ describe('the bag', () => {
     expect(both(5)).not.toEqual(both(6));
   });
 
-  it('stands while the simulation is paused', async () => {
-    const [[first]] = (await after(5, { clock: { ...clock, paused: true } })) as [[number, boolean], unknown];
-    expect(first).toBe(+bagAt(0).along.toFixed(3));
+  it('stands on the belt while the simulation is paused, also when the page opens then', async () => {
+    expect(await after(5, { clock: { ...clock, paused: true } })).toEqual(both(0));
   });
 
   it('with less motion one waits at the end of each belt', async () => {
