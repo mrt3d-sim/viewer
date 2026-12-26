@@ -69,7 +69,8 @@ async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = fal
   asked.frames = 0;
   cover.set(covered);
   model.clear();
-  const addModel = (): void => void model.add(...STAND_INS.map((name) => Object.assign(new Group(), { name })));
+  model.visible = true;
+  const addModel = (): void => void model.add(...['station', ...STAND_INS].map((name) => Object.assign(new Group(), { name })));
   if (station) addModel();
   else come = addModel;
   root = await mountScene(
@@ -118,16 +119,18 @@ it('stands whole in the first picture when it was ready before the streets were 
   expect(drawn('street', true)).toEqual([true, 0]);
 });
 
-it('is drawn once under the loading screen, to be on the graphics chip, and rests until that goes: then it stands whole, also when the station came after it', async () => {
+it('is drawn once under the loading screen, to be on the graphics chip, and rests until the station stands: the pictures from there on are the first ones people see', async () => {
   await mountWorld(undefined, { covered: true, station: false });
   await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000, interval: 5 });
   expect(drawn('street', true), 'at rest').toEqual([false, 0]);
+  model.visible = false;
   come();
-  expect(drawn('street', true), 'nor the street of the model').toEqual([false, 0]);
+  expect(drawn('street', true), 'the station waits for its programs: nor the street of the model').toEqual([false, 0]);
+  model.visible = true;
   expect(drawn('platform', false), 'the warm-up goes through the floors').toEqual([false, STAND_INS.length]);
-  expect(drawn('street', true)).toEqual([false, 0]);
-  act(() => cover.set(false));
+  expect(drawn('street', true), 'before the loading screen goes').toEqual([true, 0]);
   expect(drawn('street', true)).toEqual([true, 0]);
+  act(() => cover.set(false));
   expect(drawn('street', true)).toEqual([true, 0]);
 });
 
