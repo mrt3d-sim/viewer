@@ -66,7 +66,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   scissors: { eye: [-150, 3.2, -1], target: [-128, -1, 0] },
   // Demo incident: the open front of ESC-P2, from the side of the stair, so that the platform shows beside it. Walls close the other sides:
   // only from here, between the south group and this one, nothing stands before the outage marker.
-  incident: { eye: [-17.5, 2, 1.1], target: [-15.73, 1.8, 0.18] },
+  incident: { eye: [-17.3, 1.7, 1.7], target: [-14.46, 1.63, -0.16] },
   // The south end: the benches back to back.
   benches: { eye: [-53.4, 1.7, -3.3], target: [-49.4, 1.05, -1.3] },
   // The door of the platform lift and who waits before it, from the lane of track 2: from the other one they stand against the light.
@@ -102,7 +102,7 @@ const PORTRAIT: Partial<Record<PresetId, CameraPose>> = {
   // Nearer to the screen doors: from the place of the wide view the first column fills the middle.
   platform: { eye: [-41.4, 1.7, -3.9], target: [-38.42, 1.58, -3.59] },
   // Turned less: the marker lies between the toolbar and the floor switch, over the foot of the escalator.
-  incident: { eye: [-17.5, 2, 1.6], target: [-15.75, 1.64, 0.69] },
+  incident: { eye: [-17.4, 1.8, 2.3], target: [-15.1, 1.49, 0.73] },
   // More of the gates beside the office.
   paid: { eye: [-45.6, 10, -6.2], target: [-39, 9.5, -4.6] },
   // The escalator, and its sign when it is out of service, away from the edge.
