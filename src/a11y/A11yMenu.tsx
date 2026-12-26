@@ -33,9 +33,10 @@ export function A11yMenu({ config: { webUrl } }: { config: AppConfig }) {
       }),
     [webUrl, theme, close],
   );
+  // A theme that changes by itself, as at sunset, fills the panel anew: what had the focus is gone.
   useEffect(() => {
     if (open) panel.current!.focus();
-  }, [open]);
+  }, [open, theme]);
   const { title } = WORDS[lang];
   return (
     <div className="a11y-root" ref={root}>

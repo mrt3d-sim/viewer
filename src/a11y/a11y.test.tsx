@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readConfig } from '../config';
 import { I18nProvider } from '../i18n/I18nProvider';
+import { setTheme } from '../theme/theme';
 import { CHOICES, WORDS } from './a11y.js';
 import { A11yMenu } from './A11yMenu';
 import { choose } from './choices';
@@ -141,6 +142,14 @@ describe('A11yMenu: the shared panel under its button', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(button).toHaveFocus();
     act(() => button.blur());
+  });
+
+  it('keeps the focus when the theme changes under it', async () => {
+    const { user } = await show('id');
+    await user.tab();
+    act(() => setTheme('light'));
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    act(() => setTheme('dark'));
   });
 
   it.each([
