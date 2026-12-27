@@ -160,10 +160,10 @@ export function polishFloors(lit: readonly MeshStandardMaterial[]): void {
   }
 }
 
-function materialsOf(root: Object3D, name: string): MeshStandardMaterial[] {
+function materialsOf(root: Object3D, name?: string): MeshStandardMaterial[] {
   const found = new Set<MeshStandardMaterial>();
   root.traverse((o) => {
-    for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) if (m.name === name) found.add(m);
+    for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) if (!name || m.name === name) found.add(m);
   });
   return [...found];
 }
@@ -185,6 +185,8 @@ function alone(gl: WebGLRenderer, scene: Scene, { parts }: Room, draw: () => voi
   for (const light of scene.getObjectsByProperty('isLight', true) as Light[]) set(light, 'intensity', 0);
   for (const lamp of materialsOf(scene, 'mat.led-strip')) set(lamp, 'emissiveIntensity', (lamp.emissiveIntensity * LAMP) / REST);
   if (scene.fog) set(scene.fog as FogExp2, 'density', 0);
+  // Matt, or steel and glass show the light panels of the environment, which this station does not have: the sill of an open screen door lay on the floor as a white patch.
+  for (const material of materialsOf(scene)) if (material.roughness < 1) set(material, 'roughness', 1);
   set(scene, 'environmentIntensity', ENV_INTENSITY);
   set(gl.shadowMap, 'autoUpdate', false);
   try {
