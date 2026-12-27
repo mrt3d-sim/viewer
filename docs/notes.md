@@ -456,7 +456,7 @@ first frame waits for 0.48 instead of 1.08 MB of models. Dev and preview send th
    texture decoder. React and three start once these requests are out, because starting them holds the page. Files with a
    hash are kept in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is
    deleted once the station is whole.
-2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws six views under the
+2. `useStationAssets.ts` decodes them. `StationCanvas.tsx` then compiles all shaders and draws six views, each in one frame, under the
    loading screen, so that the first flight does not stop for them. Then the screen goes; on the street it waits for the
    streets too ("The streets round the station").
 3. After that, in this order: people from afar (some stand at the entrance; they fade in over 0.6 s), lightmaps (until then an even light stands

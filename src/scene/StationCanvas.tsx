@@ -1,5 +1,5 @@
 import { PerformanceMonitor } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { addAfterEffect, Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ACESFilmicToneMapping, Color, SRGBColorSpace, type Group } from 'three';
 import type { StationFiles } from '../assets/stationFiles';
@@ -16,7 +16,7 @@ import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
 import { SUMMARY_ID } from '../text/StationText';
 import { useTheme } from '../theme/theme';
-import { furnitureLike, nextFrame, programsReady, startPrograms } from './warmUp';
+import { furnitureLike, programsReady, startPrograms } from './warmUp';
 
 /** fps band of the dpr monitor: drei's default upper bound (60) is never exceeded on a 60 Hz screen, so dpr could only fall. */
 const DPR_BOUNDS = (): [number, number] => [50, 58];
@@ -56,11 +56,14 @@ interface StationCanvasProps extends StationProps {
 /** Views that between them use every program and texture of the first part, solid and cut away. */
 const TOUR: readonly PresetId[] = ['concourse', 'platform', 'floor-concourse', 'floor-platform', 'overview'];
 
-/** Two, so that at least one frame of the scene has been drawn between them. */
-const drawn = async (): Promise<void> => {
-  await nextFrame();
-  await nextFrame();
-};
+/** The scene as it is now has been drawn once. */
+const drawn = (): Promise<void> =>
+  new Promise((resolve) => {
+    const stop = addAfterEffect(() => {
+      stop();
+      resolve();
+    });
+  });
 
 function Station({ files, start, look, onFail, onReady, covered, ...loading }: StationProps) {
   const { until, onStep, retry } = loading;
