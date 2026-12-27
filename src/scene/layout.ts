@@ -366,8 +366,10 @@ export const AMBIENT_PROPS: Record<AmbientPropId, readonly Pose[]> = {
     at(25, 8.9, 9.515, 180),
     at(48.4, 8.9, 9.515, 180),
   ],
-  // On the centreline: without a backrest a bench serves both sides.
-  'platform-bench': row(-56.5, 0, 0, 0, 4, 5),
+  // On the centreline, along the platform: without a backrest a bench serves both sides. Four in the south, and in the north one where
+  // a photo of 30 March 2019 shows it: in the third bay from the foot of STR-P3, 3.2 m past its columns
+  // (../assets/params/props.yaml platform-bench has the page).
+  'platform-bench': [...row(-56.5, 0, 0, 0, 4, 5), at(51.1, 0, 0, 0)],
   'crowd-wheelchair': WHEELCHAIRS,
 };
 
@@ -378,7 +380,7 @@ export const AMBIENT_FOOTPRINT: Record<AmbientPropId, [number, number]> = {
   'waste-bin': [0.6, 0.5],
   planter: [1.0, 1.0],
   'extinguisher-cabinet': [0.6, 0.35],
-  'platform-bench': [1.8, 0.7],
+  'platform-bench': [1.57, 0.47],
   'crowd-wheelchair': [0.73, 1.15],
 };
 

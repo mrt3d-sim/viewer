@@ -72,7 +72,7 @@ export const PRESETS: Record<PresetId, CameraPose> = {
   // only from here, between the south group and this one, nothing stands before the outage marker.
   incident: { eye: [-17.3, 1.7, 1.7], target: [-14.46, 1.63, -0.16] },
   // Along the row of benches in the south, beside its first one: the second is near and whole, the next two lead to the stairs.
-  benches: { eye: [-53.9, 1.7, -3.7], target: [-50.75, 0.8, -0.8] },
+  benches: { eye: [-53.8, 1.65, -3.5], target: [-50.75, 0.8, -0.8] },
   // The gates of the side exit and the sign over them, from the paid area, between the columns and the railing of the way down.
   'side-exit': { eye: [1.75, 9.7, -2.4], target: [-1.32, 9.11, -5.21] },
   // The door of the platform lift and who waits before it, from the lane of track 2: from the other one they stand against the light.
