@@ -3882,13 +3882,13 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* The longest mode in one row with the rest, also where letters are drawn a little wider. */
-@media (760px <= width < 840px) and (height < 510px) {
-  :root:is([data-text='larger'], [data-text][data-read]) .header-tools {
+/* The longest mode in one row with the rest, also where letters are drawn a little wider, as on Linux, and beside the large clock from 900 px. */
+@media (760px <= width < 960px) and (height < 510px) {
+  :root:is([data-text], [data-read]) .header-tools {
     gap: var(--space-1);
   }
 
-  :root:is([data-text='larger'], [data-text][data-read]) .header .mode-label {
+  :root:is([data-text], [data-read]) .header .mode-label {
     font-stretch: 75%;
     font-variation-settings: 'wdth' 75;
   }

@@ -361,8 +361,8 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
 - In a low window, in every look, the eight tools of the camera share what the header and the disclaimer leave, and the four floors what the header and
   the strip leave: their buttons get lower, down to 24 px, before one of them lies under something. With the largest
   text, or larger text and "Mudah dibaca", such a window also goes without the station menu, the word beside the mark, the drawing of the mode and the
-  legend of the strip, and under 720 px the gaps of the header give way, from 760 to 839 px the width of the mode's name: a second row there would take
-  the height of the floors.
+  legend of the strip, and under 720 px the gaps of the header give way. With any larger text, or "Mudah dibaca", the name of the mode is narrower up to
+  960 px. A second row there would take the height of the floors.
 - On a phone the four tools and the four floors share in the same way what the sheet at rest leaves, or the card of the tour in its place. The sheet
   gives way first, and shows the rest when it is pulled up. In every look it goes without the chart below 660 px, and below 520 px without the figures
   under the bar of a recording or of a quiet station. With larger text or "Mudah dibaca" that is 700 and 660 px, with the largest text and "Mudah
