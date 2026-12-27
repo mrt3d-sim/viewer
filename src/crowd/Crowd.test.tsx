@@ -1,16 +1,18 @@
 import { act } from '@testing-library/react';
 import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, ShaderLib, Vector3, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import { inRect, SECURITY_CHECKS, SECURITY_RECTS } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
+import { COME_MS } from '../scene/warmUp';
 import { createSelectionStore } from '../selection/selection';
 import { SelectionProvider } from '../selection/SelectionProvider';
 import { createStationStore, type StationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { Crowd } from './Crowd';
+import { CHANGE_MS } from './crowdMath';
 
 const programs = vi.hoisted(() => ({ ready: () => {} }));
 vi.mock('../scene/warmUp', async (original) => ({
@@ -87,6 +89,75 @@ it('nobody comes in softly under the loading screen, or with less motion', async
   document.documentElement.dataset['motion'] = 'less';
   await mountCrowd(false);
   expect(await at(1000)).toEqual([true, 1, true]);
+});
+
+describe('a platform whose count changes', () => {
+  let seq = 0;
+  const count = (waiting: number, sim_time = '07:00:00'): ReturnType<typeof makeSnapshot> =>
+    makeSnapshot(++seq, { sim_time, platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting, next_departure: '07:30:00' }] });
+  const drawnWith = (which: (material: MeshStandardMaterial) => boolean): InstancedMesh[] =>
+    (root!.state.scene.getObjectByName('crowd-1')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).filter((mesh) => which(mesh.material as MeshStandardMaterial));
+  /** How many stand there at `ms`, how many come or go, how strongly one sees these, and whether they have a shadow. */
+  async function standing(ms: number): Promise<[stay: number, others: number, there?: number, shadow?: boolean]> {
+    await at(ms);
+    const soft = drawnWith((material) => material.forceSinglePass);
+    const [stay, others] = [drawnWith((material) => material === own), soft].map((list) => list.reduce((n, mesh) => n + (mesh.visible ? mesh.count : 0), 0)) as [number, number];
+    return others === 0 ? [stay, 0] : [stay, others, (soft[0]!.material as MeshStandardMaterial).opacity, soft[0]!.castShadow];
+  }
+
+  it('lets those who come later come in softly, with see-through copies that stay, and the others stand', async () => {
+    const store = createStationStore();
+    store.receive(count(10));
+    await mountCrowd(true, store);
+    expect(await standing(1000), 'the first picture').toEqual([10, 0]);
+    store.receive(count(12));
+    expect(await standing(1000), 'the shaders are not ready').toEqual([12, 0]);
+    await act(async () => programs.ready());
+    const free = vi.spyOn(MeshStandardMaterial.prototype, 'dispose');
+    store.receive(count(15));
+    expect(await standing(1000 + COME_MS)).toEqual([12, 3, 0, false]);
+    expect(await standing(1000 + COME_MS + CHANGE_MS / 2)).toEqual([12, 3, 0.5, true]);
+    expect(await standing(1000 + COME_MS + CHANGE_MS)).toEqual([15, 0]);
+    store.receive(count(11));
+    expect(await standing(3000)).toEqual([11, 4, 1, true]);
+    expect(await standing(3000 + (CHANGE_MS * 3) / 4)).toEqual([11, 4, 0.25, false]);
+    expect(await standing(3000 + CHANGE_MS)).toEqual([11, 0]);
+    // A figure gets its fine model.
+    root!.render(crowd(true, store, { ...figures, 'crowd-elder': [...figures['crowd-elder']] }));
+    await standing(5000);
+    expect(free, 'three would build their shader again').not.toHaveBeenCalled();
+  });
+
+  it.each([['on the platform', 3, 1], ['on the track', -9, -1]])('draws those who come on the right side of the glass of the screen doors, seen from %s', async (_, z, order) => {
+    const store = createStationStore();
+    store.receive(count(10));
+    await mountCrowd(true, store);
+    await act(async () => programs.ready());
+    await standing(5000);
+    root!.state.camera.position.z = z;
+    store.receive(count(15));
+    await standing(5000);
+    expect(drawnWith((material) => material.forceSinglePass).every((mesh) => mesh.renderOrder === order)).toBe(true);
+  });
+
+  it('has other people at once after a jump in time, and with less motion', async () => {
+    const store = createStationStore();
+    store.receive(count(10));
+    await mountCrowd(true, store);
+    await act(async () => programs.ready());
+    await standing(5000);
+    store.receive(count(80, '08:30:00'));
+    expect(await standing(5000), 'forward').toEqual([80, 0]);
+    store.receive(count(20, '08:29:00'));
+    expect(await standing(5000), 'back by a minute').toEqual([20, 0]);
+    root!.unmount();
+    document.documentElement.dataset['motion'] = 'less';
+    await mountCrowd(true, store);
+    await act(async () => programs.ready());
+    await standing(9000);
+    store.receive(count(24, '08:29:01'));
+    expect(await standing(9000), 'less motion').toEqual([24, 0]);
+  });
 });
 
 it('at each security check stand a guard in clothes of his own and three others, and nobody while the station is closed', async () => {

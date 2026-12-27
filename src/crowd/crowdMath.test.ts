@@ -23,6 +23,7 @@ import {
   type Rect,
 } from '../scene/layout';
 import {
+  CHANGE_MS,
   CONCOURSE_CROWD,
   CONCOURSE_WALKABLE,
   CROWD_FULL,
@@ -34,6 +35,9 @@ import {
   crowdLook,
   crowdMarkerCount,
   crowdSlots,
+  duringChange,
+  nextChange,
+  type Change,
 } from './crowdMath';
 
 const p = (waiting: number, occupancy: number): Platform =>
@@ -48,6 +52,51 @@ describe('crowdMarkerCount', () => {
     expect(crowdMarkerCount(p(12, 1))).toBe(150);
     expect(crowdMarkerCount(p(0, 0))).toBe(0);
     expect(crowdMarkerCount(p(900, 1))).toBe(600);
+  });
+});
+
+describe('a platform between two counts', () => {
+  /** Who stands there, who comes or goes, and how strongly one sees these, `ms` after the last of the counts: each is [when it came, how many]. */
+  const at = (counts: readonly (readonly [ms: number, count: number])[], ms: number, softly = true): ReturnType<typeof duringChange> => {
+    let change: Change = { from: 10, to: 10, since: -Infinity };
+    // As the frames see it: every 20 ms, with the count of that moment.
+    for (let now = 0; now <= ms; now += 20) change = nextChange(change, counts.filter(([from]) => from <= now).at(-1)![1], now, softly);
+    return duringChange(change, ms);
+  };
+
+  it('those who come are there after CHANGE_MS, little by little, and nobody else changes', () => {
+    expect(at([[0, 12]], 0)).toEqual({ stay: 10, drawn: 12, there: 0 });
+    expect(at([[0, 12]], CHANGE_MS / 4)).toEqual({ stay: 10, drawn: 12, there: 0.25 });
+    expect(at([[0, 12]], CHANGE_MS)).toMatchObject({ stay: 12, drawn: 12 });
+  });
+
+  it('those who go are the last of the places, and go the same way', () => {
+    expect(at([[0, 7]], 0)).toEqual({ stay: 7, drawn: 10, there: 1 });
+    expect(at([[0, 7]], CHANGE_MS / 4)).toEqual({ stay: 7, drawn: 10, there: 0.75 });
+    expect(at([[0, 7]], CHANGE_MS)).toMatchObject({ stay: 7, drawn: 7 });
+  });
+
+  it('a count that comes in between waits, and then the latest one counts', () => {
+    const counts = [[0, 12], [100, 15], [200, 11]] as const;
+    expect(at(counts, 200)).toEqual({ stay: 10, drawn: 12, there: 0.5 });
+    expect(at(counts, CHANGE_MS)).toEqual({ stay: 11, drawn: 12, there: 1 });
+    expect(at(counts, 2 * CHANGE_MS)).toMatchObject({ stay: 11, drawn: 11 });
+  });
+
+  it('at once, also in the middle of a change', () => {
+    expect(at([[0, 300]], 0, false)).toMatchObject({ stay: 300, drawn: 300 });
+    const half = nextChange({ from: 10, to: 10, since: -Infinity }, 12, 0, true);
+    expect(duringChange(nextChange(half, 12, 100, false), 100)).toMatchObject({ stay: 12, drawn: 12 });
+    const others = nextChange(half, 4, 100, false);
+    expect(duringChange(others, 100)).toMatchObject({ stay: 4, drawn: 4 });
+    expect(duringChange(nextChange(others, 6, 120, true), 120), 'nothing to wait for').toEqual({ stay: 4, drawn: 6, there: 0 });
+  });
+
+  it('is the same object while nothing changes, so that the figures are not sorted anew', () => {
+    const rest = { from: 10, to: 10, since: 0 };
+    expect(nextChange(rest, 10, 5000, true)).toBe(rest);
+    const half = nextChange(rest, 12, 5000, true);
+    expect(nextChange(half, 12, 5000 + CHANGE_MS / 2, true)).toBe(half);
   });
 });
 
