@@ -23,6 +23,16 @@ it('goes round one half in each layer, also from one side to the other: a surfac
   expect(steps(255)).toBeLessThanOrEqual(1.5 * Math.max(...Array.from({ length: 255 }, (_, x) => steps(x))));
 });
 
+it('is what the worker sends before it ends itself', async () => {
+  const sent = vi.fn();
+  const ended = vi.fn();
+  vi.stubGlobal('postMessage', sent);
+  vi.stubGlobal('close', ended);
+  await import('./grain.worker');
+  expect(sent.mock.calls).toEqual([[grainPixels()]]);
+  expect(ended).toHaveBeenCalledOnce();
+});
+
 it('is no pattern until its worker answers', () => {
   const workers: { onmessage?: (e: { data: Uint8Array }) => void }[] = [];
   vi.stubGlobal('Worker', function (this: (typeof workers)[number]) {

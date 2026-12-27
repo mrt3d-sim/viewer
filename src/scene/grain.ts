@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 
 const SIZE = 256;
 /** Leaves from one side to the other. */

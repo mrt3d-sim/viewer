@@ -1,5 +1,5 @@
 import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Vector3, type Material } from 'three';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 import { ARCHES } from './busStation';
 import { ISLAND } from './fountain';
 import { SHINE, Solid, type Shine } from './solid';

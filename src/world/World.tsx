@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Camera, type Group, type Object3D } from 'three';
 import type { CrowdId } from '../assets/manifest';
 import type { Snapshot } from '../contracts/types';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
 import { grainMap } from '../scene/grain';

@@ -1,6 +1,6 @@
 import { Color, DynamicDrawUsage, Frustum, Group, InstancedMesh, MathUtils, Matrix4, Sphere, Vector3, type Camera, type CatmullRomCurve3, type IUniform, type Material, type Object3D } from 'three';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 import { meshPart } from '../scene/meshPart';
 import { nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
