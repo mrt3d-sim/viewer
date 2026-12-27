@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
 import { grainMap } from '../scene/grain';
 
 export type P3 = readonly [number, number, number];
@@ -137,10 +137,17 @@ const LEAFY = /* glsl */ `
     return 1.0 + 1.25 * leaf + 1.3 * clump;
   }`;
 
+/**
+ * The matt materials of the street mirror nothing: the light panels, with all that a standard material works out for them, took 2 to 3 ms of a frame (M1, resolution 2).
+ * On things this rough they gave a pale sheen, stronger the flatter one looks along them: this much of the light, in white. The strengths are read off pictures from before
+ * (`assumption`): the road, near and far, is within 5 of 255 of what it was.
+ */
+export const SHEEN = 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.013 + 0.058 * pow3(1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal)))));';
+
 /** For everything made of `Solid`. `night`: how bright the faces are that shine at night. */
-export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
+export function solidMaterial(night: IUniform<number>): MeshLambertMaterial {
   // Shadows from both sides, as the street model throws them: another kind would need programs of its own, in the first frame.
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, shadowSide: DoubleSide });
+  const material = new MeshLambertMaterial({ vertexColors: true, transparent: true, shadowSide: DoubleSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['night'] = night;
     shader.uniforms['grain'] = { value: grainMap() };
@@ -160,7 +167,8 @@ export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
         if (lamp == ${SHINE.shade}) {
           vec2 off = pow(abs(vColor.rg * 2.0 - 1.0), vec2(3.0));
           diffuseColor = vec4(vec3(0.0), opacity * 0.62 * (1.0 - smoothstep(0.35, 1.0, off.x + off.y)));
-        }`,
+        }
+        ${SHEEN}`,
       )
       .replace(
         '#include <emissivemap_fragment>',

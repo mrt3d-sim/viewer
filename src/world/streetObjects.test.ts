@@ -1,4 +1,4 @@
-import { DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, Raycaster, ShaderLib, Vector3, type ShaderMaterial, type BufferGeometry, type Intersection, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, Raycaster, ShaderLib, Vector3, type ShaderMaterial, type BufferGeometry, type Intersection, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { ROTATE_STEP, rotatePose, turnPose } from '../camera/nudge';
@@ -14,7 +14,7 @@ import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
-import { SHINE, type Solid } from './solid';
+import { SHEEN, SHINE, type Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
 import { PIECES } from './World';
@@ -384,9 +384,10 @@ describe('the clock', () => {
   });
 
   it('lights the lamps at night', () => {
-    const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
-    (mesh('lamps').material as MeshStandardMaterial).onBeforeCompile(shader, {} as WebGLRenderer);
-    for (const line of ['uniform float night;', 'int lamp = ', 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
+    const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as WebGLProgramParametersWithUniforms;
+    (mesh('lamps').material as Material).onBeforeCompile(shader, {} as WebGLRenderer);
+    for (const line of ['uniform float night;', 'int lamp = ', SHEEN, 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
+    expect(shader.fragmentShader.indexOf(SHEEN), 'the dark patch under a car has the sheen too').toBeGreaterThan(shader.fragmentShader.indexOf('diffuseColor = vec4(vec3(0.0)'));
     const night = (time: string): number => {
       objects.update(time, 0);
       return shader.uniforms['night']!.value as number;
