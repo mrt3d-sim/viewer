@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
 import { grainMap } from '../scene/grain';
 
 export type P3 = readonly [number, number, number];
@@ -137,10 +137,13 @@ const LEAFY = /* glsl */ `
     return 1.0 + 1.25 * leaf + 1.3 * clump;
   }`;
 
+/** The matt materials of the street mirror nothing, because the look-up in the picture of the sky took 2 ms of a frame (M1, resolution 2). On things this rough what it gave was nearly the same everywhere: this much of the light, in white (by eye, `assumption`). */
+export const SHEEN = 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.036);';
+
 /** For everything made of `Solid`. `night`: how bright the faces are that shine at night. */
-export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
+export function solidMaterial(night: IUniform<number>): MeshLambertMaterial {
   // Shadows from both sides, as the street model throws them: another kind would need programs of its own, in the first frame.
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, shadowSide: DoubleSide });
+  const material = new MeshLambertMaterial({ vertexColors: true, transparent: true, shadowSide: DoubleSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['night'] = night;
     shader.uniforms['grain'] = { value: grainMap() };
@@ -156,6 +159,7 @@ export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
         else if (lamp >= ${SHINE.leaf}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
         else if (lamp > ${SHINE.night}) diffuseColor.rgb *= 0.12;
+        ${SHEEN}
         diffuseColor.a = opacity;
         if (lamp == ${SHINE.shade}) {
           vec2 off = pow(abs(vColor.rg * 2.0 - 1.0), vec2(3.0));

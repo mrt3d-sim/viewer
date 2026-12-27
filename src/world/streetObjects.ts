@@ -1,4 +1,4 @@
-import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, ShaderMaterial, type BufferGeometry, type IUniform, type Matrix4 } from 'three';
+import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, type BufferGeometry, type IUniform, type Material, type Matrix4 } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
@@ -60,7 +60,7 @@ async function ground(glowing: Glow[], next: () => Promise<void>): Promise<{ sol
   return { solid, glass };
 }
 
-function instanced(name: string, geometry: BufferGeometry, material: MeshStandardMaterial, places: readonly Matrix4[], tint?: (i: number) => Color): InstancedMesh {
+function instanced(name: string, geometry: BufferGeometry, material: Material, places: readonly Matrix4[], tint?: (i: number) => Color): InstancedMesh {
   const mesh = new InstancedMesh(geometry, material, places.length);
   mesh.name = name;
   places.forEach((place, i) => {
@@ -206,7 +206,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       return cars;
     },
     dispose() {
-      for (const mesh of group.children as Mesh<BufferGeometry, MeshStandardMaterial | ShaderMaterial>[]) {
+      for (const mesh of group.children as Mesh<BufferGeometry, Material>[]) {
         mesh.geometry.dispose();
         mesh.material.dispose();
         if (mesh instanceof InstancedMesh) mesh.dispose();
