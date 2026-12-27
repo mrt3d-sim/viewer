@@ -927,6 +927,11 @@ input {
   html[data-tour] :is(.occupancy-strip, .toast-stack) {
     visibility: hidden;
   }
+
+  /* Not in step 4, where the card makes room for one. */
+  html[data-tour='4'] .occupancy-strip {
+    display: none;
+  }
 }
 
 .camera-toolbar {
@@ -1464,6 +1469,7 @@ kbd {
   /* Over the strip in a low window. */
   z-index: 1;
   max-height: calc(100dvh - var(--scene-top) - var(--disclaimer-h, 32px) - var(--space-3));
+  container-type: inline-size;
   padding: var(--space-4);
   overflow-y: auto;
   border: var(--hairline) solid var(--border-control);
@@ -1494,12 +1500,19 @@ kbd {
 .tour-peak {
   min-height: var(--target-min);
   margin-top: var(--space-3);
+  /* The keyboard brings it up to the row of buttons, not under it. */
+  scroll-margin-bottom: calc(var(--target-min) + var(--space-6));
 }
 
 .tour-buttons {
+  /* In sight also where a low window makes the words scroll. A browser counts from inside the padding of the card. */
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
   display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-4);
+  margin: var(--space-2) 0 calc(-1 * var(--space-4));
+  padding: var(--space-2) 0 var(--space-4);
+  background: var(--surface);
 }
 
 .tour-buttons > button {
@@ -1531,6 +1544,108 @@ kbd {
 
 .tour-skip:hover {
   color: var(--text);
+}
+
+/* In a low window the bar of a recording or of a quiet station waits too: the words of the card need its height. */
+@media (width >= 600px) and (height < 510px) {
+  :root[data-tour] {
+    --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  }
+
+  html[data-tour] .replay-bar {
+    display: none;
+  }
+}
+
+/*
+ * Step 4 opens a popup, which would lie on the words and the buttons of the card. A window too low for one under the other has them side by side:
+ * the floor switch and the bar above give way, and both are narrower where the width asks for it. The tab of the panel stays beside them; below
+ * 640 px and with larger text the popup covers it until it is closed.
+ */
+@media (600px <= width < 946px) and (height < 700px) {
+  :root[data-tour='4'] {
+    --rail-w: var(--toolbar-w, 44px);
+    --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  }
+
+  html[data-tour='4'] :is(.floor-switch, .replay-bar) {
+    display: none;
+  }
+}
+
+@media (600px <= width < 844px) and (height < 700px) {
+  html[data-tour='4'] {
+    --popup-w: 240px;
+    --tab-w: var(--dock-w, 52px);
+  }
+
+  html[data-tour='4'] .popup-box {
+    width: var(--popup-w);
+    min-width: 0;
+  }
+
+  html[data-tour='4'] .tour {
+    width: min(400px, calc(100% - var(--rail-w) - var(--popup-w) - var(--tab-w) - 2 * var(--space-3) - 2 * var(--space-2)));
+    /* The popup measures it at once, and with less motion every change is a transition. */
+    transition: none;
+  }
+
+  html[data-tour='4'] .tour-buttons > .btn-small {
+    padding-inline: var(--space-3);
+  }
+
+  :root:is([data-text], [data-read])[data-tour='4'] {
+    --popup-w: 264px;
+    --tab-w: 0px;
+  }
+
+  :root:is([data-text], [data-read])[data-tour='4'] .popup-card {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+}
+
+@media (600px <= width < 640px) {
+  html[data-tour='4'] {
+    --tab-w: 0px;
+  }
+}
+
+/* In larger text a narrow card keeps its buttons in one row, which leaves the words a line more. */
+@container (width < 350px) {
+  :root:is([data-text], [data-read]) .tour-buttons {
+    gap: var(--space-1);
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+
+  :root:is([data-text], [data-read]) .tour-buttons > button {
+    padding-inline: 6px;
+  }
+}
+
+/*
+ * In larger text a phone has no room for the card, the whole popup of step 4 and the floor switch. The popup keeps its name and first figure, and the
+ * switch waits: the tour sets the floor itself.
+ */
+@media (width < 600px) and (height < 600px) {
+  :root:is([data-text], [data-read])[data-tour] .floor-switch,
+  :root:is([data-text], [data-read])[data-tour='4'] .popup-row:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 860px) {
+  :root[data-text][data-read][data-tour] .floor-switch,
+  :root[data-text][data-read][data-tour='4'] .popup-row:nth-child(n + 2) {
+    display: none;
+  }
+
+  /* 192 px for the popup, and the words of the card scroll. */
+  :root[data-text][data-read][data-tour='4'] .tour {
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 192px - 2 * var(--space-2));
+    transition: none;
+  }
 }
 
 /* What the step talks about. The camera shows the first four. */

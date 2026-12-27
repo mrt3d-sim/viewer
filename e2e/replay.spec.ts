@@ -372,7 +372,18 @@ test.describe('1280x800', () => {
     api.sockets[0]!.send(JSON.stringify(real({ sim_time: '12:05:00', seq: BASE.seq + 1, trains, platforms })));
     await expect(page.locator('.clock-sim')).toHaveText('12.05.00 WIB');
     expect(await card.boundingBox()).toEqual(before);
-    await expect(card.getByRole('button', { name: 'Lihat jam sibuk' })).toBeVisible();
+    const offer = card.getByRole('button', { name: 'Lihat jam sibuk' });
+    await expect(offer).toBeVisible();
+
+    // In a low window the bar waits until the tour ends, and larger words scroll under the buttons of the card: the keyboard brings this one above them.
+    await expect(bar(page)).toBeVisible();
+    await page.evaluate(() => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', 'larger'));
+    await page.setViewportSize({ width: 640, height: 360 });
+    await expect(bar(page)).toBeHidden();
+    await card.locator('.tour-next').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(offer).toBeFocused();
+    await expect.poll(async () => { const [a, b] = await Promise.all([offer, card.locator('.tour-buttons')].map((l) => l.boundingBox())); return b!.y - a!.y - a!.height; }).toBeGreaterThanOrEqual(0);
   });
 
   test('title in both languages; the icons are there', async ({ page }) => {

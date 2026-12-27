@@ -57,6 +57,15 @@ describe('readLayout', () => {
     box('world-credit', { left: 1037, top: 618, width: 179, height: 24 });
     expect(readLayout(canvas).credit).toEqual({ left: 1037, top: 618, right: 1216, bottom: 642 });
   });
+
+  it('lets a popup lie on the station panel rather than on the card of the guided tour', () => {
+    const canvas = box('scene', { left: 0, top: 0, width: 640, height: 400 });
+    box('station-panel', { left: 588, top: 64, width: 40, height: 292 });
+    const panel = { left: 588, top: 64, right: 628, bottom: 356 };
+    expect(readLayout(canvas)).toMatchObject({ panel, prefer: [] });
+    box('tour', { left: 62, top: 64, width: 264, height: 244 });
+    expect(readLayout(canvas)).toMatchObject({ panel: null, prefer: [panel] });
+  });
 });
 
 describe('useLayoutRects', () => {

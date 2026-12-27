@@ -76,6 +76,8 @@ function toastRects(stack: HTMLElement | null, origin: DOMRect): Rect[] {
 export function readLayout(canvas: HTMLElement): Layout {
   const origin = (document.querySelector('.popup-layer') ?? canvas).getBoundingClientRect();
   const toolbar = relRect(document.querySelector('.camera-toolbar'), origin);
+  const panel = relRect(document.querySelector('.station-panel'), origin);
+  const tour = relRect(document.querySelector('.tour'), origin);
   return {
     origin,
     canvas: canvas.getBoundingClientRect(),
@@ -83,10 +85,11 @@ export function readLayout(canvas: HTMLElement): Layout {
     chip: relRect(document.querySelector('.disclaimer-bar'), origin),
     labels: relRect(document.querySelector('.occupancy-strip'), origin),
     floors: relRect(document.querySelector('.floor-switch'), origin),
-    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[toolbar].filter((r) => r !== null)],
-    panel: relRect(document.querySelector('.station-panel'), origin),
+    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[toolbar, tour && panel].filter((r) => r !== null)],
+    // Where a narrow window has no room beside the card of the guided tour, a popup lies on the tab and not on the words.
+    panel: tour ? null : panel,
     bar: relRect(document.querySelector('.replay-bar'), origin),
-    tour: relRect(document.querySelector('.tour'), origin),
+    tour,
     credit: relRect(document.querySelector('.world-credit'), origin),
   };
 }
