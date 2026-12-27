@@ -17,6 +17,7 @@ const ROOF = [
   'SHELL-baffles',
   'SHELL-concourse-ceiling',
   'SHELL-platform-ceiling',
+  'SHELL-column-heads',
   'SHELL-led-strips',
   'SHELL-passage-ceiling',
   'SHELL-street',
