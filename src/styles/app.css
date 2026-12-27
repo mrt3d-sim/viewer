@@ -3432,6 +3432,11 @@ html[data-tour='6'] .cam-views {
   container-type: size;
 }
 
+/* The keyboard brings one that waits into the first column, whole. */
+.toast-stack:focus-within {
+  scroll-snap-type: x mandatory;
+}
+
 /* The first column is as wide as the stack, and even the newest toast may leave it. */
 .toast-stack::before {
   content: '';
@@ -3448,6 +3453,7 @@ html[data-tour='6'] .cam-views {
 
 .toast {
   flex: none;
+  scroll-snap-align: start;
   box-sizing: border-box;
   width: min(440px, 100%);
   display: flex;
@@ -3550,6 +3556,13 @@ html[data-tour='6'] .cam-views {
 /* Not a slip of it without a word. */
 @container (height < 36px) {
   .toast {
+    display: none;
+  }
+}
+
+/* In a low room its level and time wait in the bell: without them the words are whole, and the buttons. */
+@container (height < 7.5rem) {
+  .toast[data-cleared='false'] .toast-meta {
     display: none;
   }
 }
@@ -3977,11 +3990,6 @@ html[data-tour='6'] .cam-views {
   :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .occupancy-strip,
   :root[data-text][data-read] .bottom-sheet[data-snap='peek'] :is(.kpi-note, .panel-daytype),
   :root[data-text][data-read]:has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
-    display: none;
-  }
-
-  /* Its level and time stand in the bell; without them a message of two lines is whole over the sheet. */
-  .toast[data-cleared='false'] .toast-meta {
     display: none;
   }
 }

@@ -16,8 +16,9 @@ const boxes = (l: Locator): Promise<Box[]> =>
 
 /** A toast without room is in a second column of the stack, which is not drawn; the newest comes first. Each of the others is whole. */
 async function inSight(page: Page): Promise<Box[]> {
+  await page.locator('.toast').evaluateAll((toasts) => Promise.allSettled(toasts.flatMap((t) => t.getAnimations()).map((a) => a.finished)));
   const stack = (await page.locator('.toast-stack').boundingBox())!;
-  const toasts = (await boxes(page.locator('.toast'))).filter((t) => t.x < stack.x + stack.width);
+  const toasts = (await boxes(page.locator('.toast'))).filter((t) => t.x < stack.x + stack.width && t.x + t.width > stack.x);
   for (const t of toasts) expect(t.y >= stack.y && t.y + t.height <= stack.y + stack.height + 0.5, `toast ${JSON.stringify(t)} whole in ${JSON.stringify(stack)}`).toBe(true);
   return toasts;
 }
@@ -66,8 +67,15 @@ for (const lang of ['id', 'en'] as const) {
     await expect(page.locator('.world-credit')).toBeVisible();
     for (const [width, height] of [[390, 664], [375, 667], [375, 553], [360, 640]] as const) {
       await page.setViewportSize({ width, height });
-      await expect.poll(async () => (await inSight(page))[0]?.y, `${width}x${height}`).toBe((await page.locator('.toast').first().boundingBox())!.y);
+      await expect(async () => {
+        const [newest] = await boxes(page.locator('.toast').first());
+        expect(await inSight(page), `${width}x${height}`).toContainEqual(newest);
+      }).toPass({ timeout: 10_000 });
     }
+    // The keyboard brings one that waits into its place.
+    const second = page.locator('.toast').nth(1);
+    await second.getByRole('button').first().focus();
+    await expect(async () => expect(await inSight(page)).toEqual(await boxes(second))).toPass({ timeout: 10_000 });
   });
 }
 
