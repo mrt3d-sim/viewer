@@ -16,7 +16,7 @@ const CLOSED = real({
   platforms: BASE.platforms.map(({ track }) => ({ track, waiting: 0, occupancy: 0, crowd_level: 'normal' as const })),
 });
 const RECORDING = 'Rekaman jam sibuk';
-/** `?replay=` is the second in which the recording began. This one stands at 07:22:30; with a fixed number it would stand anywhere, and for 8 of its 55 minutes a message on an outage is up. */
+/** `?replay=` is the second in which the recording began. This one stands at 07:22:30; with a fixed number it would stand anywhere, and for 8 of its 55 minutes a message is up. */
 const began = () => Math.floor(Date.now() / 1000) - 27.5 * 60;
 
 interface Api {
@@ -142,7 +142,7 @@ for (const [viewport, colorScheme] of [
     });
 
     test('the recording: people at the entrance, trains, and what it is; those on the platform once the camera is down there', async ({ page }, testInfo) => {
-      const api = await open(page, NOON, { replay: Math.floor(Date.now() / 1000) - 27.5 * 60 });
+      const api = await open(page, NOON, { replay: began() });
       const first = await people(page);
       expect(first).toBeGreaterThan(20);
       await expect(bar(page)).toContainText('Rekaman jam sibuk · hari kerja');
@@ -302,7 +302,7 @@ test.describe('1280x800', () => {
     await serve(page, NOON);
     for (const [lang, recording, label] of [['id', 'replay', 'mode.peak'], ['en', 'replay', 'mode.peak'], ['id', 'carfree', 'mode.sunday'], ['en', 'carfree', 'mode.sunday']] as const) {
       await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
-      await gotoViewer(page, { [recording]: 1 });
+      await gotoViewer(page, { [recording]: began() });
       await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)[label]!);
       for (const size of ['', 'large', 'larger', ', easy', 'larger, easy']) {
         const [text, read = ''] = size.split(', ');
