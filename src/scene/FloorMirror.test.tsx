@@ -72,19 +72,20 @@ describe('FloorMirror', () => {
   async function mount() {
     const floors = [floorOf(hall.floor), floorOf(platform.floor)] as const;
     const lamps = new THREE.MeshStandardMaterial({ name: 'mat.led-strip', emissiveIntensity: 2 });
+    const steel = new THREE.MeshStandardMaterial({ roughness: 0.3 });
     const shell = new THREE.Group();
-    shell.add(mesh('SHELL-concourse-floor', floors[0]), mesh('SHELL-platform-floor', floors[1]), mesh('SHELL-concourse-ceiling'), mesh('SHELL-platform-ceiling'), mesh('SHELL-platform-columns'), mesh('SHELL-led-strips', lamps));
+    shell.add(mesh('SHELL-concourse-floor', floors[0]), mesh('SHELL-platform-floor', floors[1]), mesh('SHELL-concourse-ceiling'), mesh('SHELL-platform-ceiling', steel), mesh('SHELL-platform-columns'), mesh('SHELL-led-strips', lamps));
     shell.getObjectByName('SHELL-platform-columns')!.visible = false;
     const [people, sun, fog] = [mesh('crowd'), new THREE.DirectionalLight(0xffffff, 3), new THREE.FogExp2(0, 0.5)];
 
     /** What each picture is taken of. */
-    const pictures: { shown: string[]; lamps: number; sun: number; fog: number; at: THREE.Vector3 }[] = [];
+    const pictures: { shown: string[]; lamps: number; steel: number; sun: number; fog: number; at: THREE.Vector3 }[] = [];
     const freed = vi.fn();
     const generator = vi.spyOn(THREE.PMREMGenerator.prototype, 'dispose');
     const take = vi.spyOn(THREE.PMREMGenerator.prototype, 'fromScene').mockImplementation(((scene: THREE.Scene, _s: number, _n: number, _f: number, { position }: { position: THREE.Vector3 }) => {
       const shown: string[] = [];
       scene.traverseVisible((o) => (o as THREE.Mesh).isMesh && shown.push(o.name));
-      pictures.push({ shown, lamps: lamps.emissiveIntensity, sun: sun.intensity, fog: fog.density, at: position });
+      pictures.push({ shown, lamps: lamps.emissiveIntensity, steel: steel.roughness, sun: sun.intensity, fog: fog.density, at: position });
       return { texture: new THREE.Texture(), dispose: freed };
     }) as never);
     extend(THREE as never);
@@ -101,10 +102,10 @@ describe('FloorMirror', () => {
     /** One picture on the screen, so many milliseconds after the last. */
     const frame = (ms: number) => act(() => r3f.advance((now += ms / 1000)));
     /** What a picture changes for its moment. */
-    const now3d = () => [people.visible, shell.children.map((o) => o.visible), sun.intensity, fog.density, lamps.emissiveIntensity, gl.shadowMap.autoUpdate];
+    const now3d = () => [people.visible, shell.children.map((o) => o.visible), sun.intensity, fog.density, lamps.emissiveIntensity, steel.roughness, gl.shadowMap.autoUpdate];
     return { root, now3d, floors, take, pictures, freed, generator, shine, frame };
   }
-  const UNTOUCHED = [true, [true, true, true, true, false, true], 3, 0.5, 2, true];
+  const UNTOUCHED = [true, [true, true, true, true, false, true], 3, 0.5, 2, 0.3, true];
 
   it('takes one picture of each room, of what is built there with its lamps far brighter, puts everything back and frees what it took', async () => {
     const { root, now3d, floors, pictures, freed, generator, frame } = await mount();
@@ -112,7 +113,7 @@ describe('FloorMirror', () => {
     for (let i = 0; i < 4; i++) frame(10);
     expect(pictures.map((p) => p.shown)).toEqual([['SHELL-concourse-ceiling', 'SHELL-led-strips'], ['SHELL-platform-ceiling', 'SHELL-led-strips']]);
     for (const [i, p] of pictures.entries()) {
-      expect(p).toMatchObject({ sun: 0, fog: 0 });
+      expect(p).toMatchObject({ sun: 0, fog: 0, steel: 1 });
       expect(p.lamps).toBeGreaterThan(20);
       expect(p.at.toArray()).toEqual(ROOMS[i]!.eye);
     }
