@@ -86,6 +86,8 @@ function paintedPieces(): BufferGeometry[] {
   return [
     dark(box([0.04 - WIDE / 2, 0, 0.03 - DEEP / 2], [WIDE / 2 - 0.04, FEET, DEEP / 2 - 0.06])),
     dark(new PlaneGeometry(WIDE - 2 * EDGE, HIGH - FEET - 2 * EDGE).translate(0, (FEET + HIGH) / 2, INSIDE)),
+    // The back: from above one looks over the wall behind it.
+    dark(new PlaneGeometry(WIDE - 2 * EDGE, HIGH - FEET - 2 * EDGE).rotateY(Math.PI).translate(0, (FEET + HIGH) / 2, 0.02 - DEEP / 2)),
     // Right behind the slits between doors and faces, where one would see the steel of the sides at their ends.
     dark(new PlaneGeometry(WIDE - 2 * EDGE, 0.03).translate(0, (DOOR[1] + FACE[0]) / 2, FRONT - 0.003)),
     dark(box([-WIDE / 2, HIGH, -DEEP / 2], [WIDE / 2, HIGH + SIGN, 0.028 - DEEP / 2])),

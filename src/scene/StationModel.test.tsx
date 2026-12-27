@@ -53,3 +53,11 @@ it('has the plates round the heads of the columns with the light of the rooms, a
   setShellView('solid');
   expect(shown('SHELL-column-heads')).toBe(1);
 });
+
+it('has the sorted bins with the furniture, not before', async () => {
+  const { 'waste-bin': late, ...props } = createPlaceholderAssets().props;
+  root = await mountScene(model({ props }), [0, 10, 0], [0, 8, 5]);
+  expect(shown('sorted-bins')).toBe(0);
+  root.render(model({ props: { ...props, 'waste-bin': late } }));
+  expect(shown('sorted-bins')).toBe(2);
+});

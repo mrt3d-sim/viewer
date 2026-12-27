@@ -80,6 +80,13 @@ describe.each(SORTED_BINS.map((pose, i) => [i === 0 ? 'before the ticket machine
     expect([...props, ...SECURITY_RECTS, ...HALL_COLUMNS, ...HALL_ROOMS, ...WHEELCHAIR_RECTS.slice(2), facilityRect('GATE-1'), facilityRect('GATE-2')].filter((r) => overlaps(r, rect))).toEqual([]);
   });
 
+  it('has a back, because the views from above look at it from behind its wall', () => {
+    for (const i of [0, 1, 2, 3]) {
+      const behind = new Vector3(...position).addScaledVector(forth, -1).addScaledVector(right, (i - 1.5) * 0.45).add(new Vector3(0, 0.5, 0));
+      expect(new Raycaster(behind, forth).intersectObjects([body, fronts])[0]?.distance, `${i}`).toBeCloseTo(1 - 0.23 + 0.02);
+    }
+  });
+
   it('shows each kind in its colour, on its door and behind its word', () => {
     for (const [i, { color }] of fields.entries()) {
       const middle = (i - 1.5) * 0.45;
