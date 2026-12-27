@@ -20,7 +20,8 @@ test('initial payload is at most 40 MB and same-host only (NFR-02)', async ({ pa
   const untilReady = responses.filter((r) => r.url().startsWith('http'));
   expect(untilReady.filter((r) => r.url().endsWith('.glb')).length, 'station models loaded').toBeGreaterThanOrEqual(ASSET_IDS.length + CROWD_IDS.length * CROWD_LODS.length);
   let bytes = 0;
-  for (const r of untilReady) bytes += (await r.body()).length;
+  // The body of a worker's file goes when the worker ends itself: then the header has its size.
+  for (const r of untilReady) bytes += (await r.body().catch(() => null))?.length ?? Number(r.headers()['content-length']);
   console.log(`NFR-02 payload until ready: ${bytes} B in ${untilReady.length} responses`);
   expect(bytes).toBeLessThanOrEqual(MAX_BYTES);
   // Requests to other hosts fail every test through the guard in helpers.ts.

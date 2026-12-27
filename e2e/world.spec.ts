@@ -85,6 +85,13 @@ test('with the street and its credit, away on the other floors', async ({ page }
   await expect(page.getByRole('dialog').getByRole('link', { name: 'OpenStreetMap' })).toBeVisible();
 });
 
+test('the noise of its surfaces is made beside the page', async ({ page }) => {
+  // The worker ends itself when it has given its pixels away.
+  const ended = page.waitForEvent('worker', (w) => w.url().includes('grain')).then((w) => w.waitForEvent('close'));
+  await open(page);
+  await ended;
+});
+
 test('when the streets do not load, the page is as without them', async ({ page }) => {
   await page.route(CHUNK, (route) => route.abort());
   const asked = await open(page);

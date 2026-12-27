@@ -171,8 +171,9 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   patches on the asphalt, grain and stains on the concrete of the bus lanes and the median, a worn cycle lane. Paint, kerbs, the yellow strip, soil and grass are plain. Which one a
   shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. Hedges and planters show leaves in the same way (`SHINE.leaf` in
   `solid.ts`), trees only a little (`SHINE.tree`). Sizes and strengths are chosen by eye (`assumption`).
-- All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`): grain, clouds and leaves, one a channel. Each goes round one half, and its smaller
-  pictures come to just that, so from afar a surface has its plain colour again. The joints of the slabs get weaker instead of finer than a pixel. So nothing flickers.
+- All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`), in a worker, so that the first picture does not wait
+  for it: grain, clouds and leaves, one a channel. Each goes round one half, and its smaller pictures come to just that, so from afar a surface has its plain colour again.
+  The joints of the slabs get weaker instead of finer than a pixel. So nothing flickers.
 - Roads, pavements and everything of `Solid` are matt (`MeshLambertMaterial`). The light panels that they mirrored took 2 to 3 ms of a frame (M1, resolution 2), and on things this rough they gave
   only a pale sheen, stronger the flatter one looks along them. `SHEEN` in `solid.ts` works that out without a look-up. The plain ground round the streets (`Ground.tsx`), glass, windows and people still mirror the light panels, the water the sky.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once

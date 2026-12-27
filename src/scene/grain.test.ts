@@ -1,5 +1,7 @@
-import { expect, it } from 'vitest';
-import { grainPixels } from './grain';
+import { afterEach, expect, it, vi } from 'vitest';
+import { grainMap, grainPixels } from './grain';
+
+afterEach(() => vi.unstubAllGlobals());
 
 it('goes round one half in each layer, also from one side to the other: a surface keeps its colour from afar', () => {
   const data = grainPixels();
@@ -19,4 +21,20 @@ it('goes round one half in each layer, also from one side to the other: a surfac
   // It repeats without a seam: over the edge the clouds go on as softly as everywhere.
   const steps = (x: number): number => Math.max(...Array.from({ length: 256 }, (_, y) => Math.abs(at(x + 1, y, 1) - at(x, y, 1))));
   expect(steps(255)).toBeLessThanOrEqual(1.5 * Math.max(...Array.from({ length: 255 }, (_, x) => steps(x))));
+});
+
+it('is no pattern until its worker answers', () => {
+  const workers: { onmessage?: (e: { data: Uint8Array }) => void }[] = [];
+  vi.stubGlobal('Worker', function (this: (typeof workers)[number]) {
+    workers.push(this);
+  });
+  const map = grainMap();
+  expect(grainMap(), 'one for all').toBe(map);
+  expect(workers).toHaveLength(1);
+  expect(map.image.data!.every((v) => v === 128)).toBe(true);
+  const before = map.version;
+  const pixels = grainPixels();
+  workers[0]!.onmessage!({ data: pixels });
+  expect(map.image.data).toBe(pixels);
+  expect(map.version, 'sent to the graphics chip again').toBeGreaterThan(before);
 });
