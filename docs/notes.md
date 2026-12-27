@@ -366,9 +366,17 @@ A link in the help sheet to the feedback form of `web` (`/masukan/`, `/en/feedba
   legend of the strip, and under 720 px the gaps of the header give way. With any larger text, or "Mudah dibaca", the name of the mode is narrower up to
   960 px. A second row there would take the height of the floors.
 - On a phone the four tools and the four floors share in the same way what the sheet at rest leaves, or the card of the tour in its place. The sheet
-  gives way first, and shows the rest when it is pulled up. In every look it goes without the chart below 660 px, and below 520 px without the figures
-  under the bar of a recording or of a quiet station. With larger text or "Mudah dibaca" that is 700 and 660 px, with the largest text and "Mudah
-  dibaca" 800 and 700 px. With both choices, below 700 px, the day type and the number of those who wait go too.
+  gives way first, and shows the rest when it is pulled up. Below these heights of the window it goes without ("bar": that of a recording or of a
+  quiet station):
+
+  | | Usual look | Larger text or "Mudah dibaca" | Both |
+  |---|---|---|---|
+  | its chart | 553 px | 700 px | 760 px (largest text) |
+  | its chart, under the bar or while a message shows | 660 px, with bar and message 700 px | 700 px | 800 px (largest text) |
+  | its figures | 400 px | 553 px | 553 px |
+  | its figures, under the bar | 520 px | 660 px | 700 px |
+  | the day type and the number of those who wait | | | 700 px |
+
 - The station in words (`src/text/StationText.tsx`): hidden beside the canvas, before the controls, and the description of the canvas; at most one
   update a second, no live region. It names a floor and a view only while the scene is there, and the streets only while they show.
 - "Tampilan 3D sebagai teks" (`view=text`) shows it instead of the 3D view. No station file is asked for and WebGL does not start; the manifest

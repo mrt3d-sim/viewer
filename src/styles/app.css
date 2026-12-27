@@ -3988,16 +3988,24 @@ html[data-tour='6'] .cam-views {
 }
 
 /*
- * The sheet at rest must leave the camera's tools and the floors free. On a low phone its chart waits until the sheet is pulled up, with both
- * choices the day and the number of those who wait too, and under the bar of a recording or of a quiet station all its figures.
+ * The sheet at rest must leave the camera's tools and the floors free, and a message its place. On a low phone its chart waits until the sheet
+ * is pulled up, sooner under the bar of a recording or of a quiet station and while a message shows; with both choices the day and the number
+ * of those who wait too, and last all its figures.
  */
 @media (width < 600px) and (height < 800px) {
+  :root[data-text='larger'][data-read]:has(:is(.replay-bar, .toast)) .bottom-sheet[data-snap='peek'] .occupancy-strip {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 760px) {
   :root[data-text='larger'][data-read] .bottom-sheet[data-snap='peek'] .occupancy-strip {
     display: none;
   }
 }
 
 @media (width < 600px) and (height < 700px) {
+  :root:has(.replay-bar):has(.toast) .bottom-sheet[data-snap='peek'] .occupancy-strip,
   :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .occupancy-strip,
   :root[data-text][data-read] .bottom-sheet[data-snap='peek'] :is(.kpi-note, .panel-daytype),
   :root[data-text][data-read]:has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
@@ -4006,7 +4014,7 @@ html[data-tour='6'] .cam-views {
 }
 
 @media (width < 600px) and (height < 660px) {
-  .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root:has(:is(.replay-bar, .toast)) .bottom-sheet[data-snap='peek'] .occupancy-strip,
   :root:is([data-text], [data-read]):has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
     display: none;
   }
@@ -4022,8 +4030,22 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+@media (width < 600px) and (height < 553px) {
+  .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+}
+
 @media (width < 600px) and (height < 520px) {
   :root:has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+}
+
+/* On a small phone held sideways also without a bar. */
+@media (width < 600px) and (height < 400px) {
+  .bottom-sheet[data-snap='peek'] .sheet-kpis {
     display: none;
   }
 }

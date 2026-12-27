@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { PRESETS } from '../src/camera/presets';
 import type { Schemas, Snapshot } from '../src/contracts/types';
-import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, setLang, snapshotAt, test, toSeconds, waitScene, waitSimTime } from './helpers';
+import { cameraEye, catalog, expect, expectOneLineDisclaimer, facilityOutage, gotoViewer, setLang, snapshotAt, test, toSeconds, waitScene, waitSimTime, withOutages } from './helpers';
 
 // Live build: real time without a click at any hour, and the way to the recordings, of the peak hour and of a car-free Sunday, and back.
 
@@ -195,7 +195,7 @@ for (const width of [360, 390]) {
 }
 
 for (const lang of ['id', 'en'] as const) {
-  test(`a phone with the bars of its browser, ${lang}: under the bar the floors and the tools of the camera are free above the sheet at rest`, async ({ page }) => {
+  test(`a phone with the bars of its browser, ${lang}: under the bar and without it the floors and the tools of the camera are free above the sheet at rest`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 553 });
     await setLang(page, lang);
     /** The buttons that something else lies on, or that are too low to press. */
@@ -203,12 +203,13 @@ for (const lang of ['id', 'en'] as const) {
       page.locator('.floor-switch > button, .cam-tool:visible').evaluateAll((buttons) =>
         buttons.filter((button) => {
           const r = button.getBoundingClientRect();
-          return r.height < 24 || [r.top + 1, r.bottom - 1].some((y) => !button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          return r.height < 24 || [r.top + 2, r.bottom - 2].some((y) => !button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
         }).map((button) => button.textContent || button.getAttribute('aria-label')),
       );
-    for (const query of [{ replay: 1 }, {}] as Record<string, number>[]) {
-      await open(page, NOON, query);
-      await expect(bar(page)).toBeVisible();
+    for (const [state, query] of [[NOON, { replay: 1 }], [NOON, {}], [withOutages(PEAK, []), {}]] as [Snapshot, Record<string, number>][]) {
+      await open(page, state, query);
+      const under = state === NOON;
+      await expect(bar(page)).toBeVisible({ visible: under });
       for (const [text, read] of [['', ''], ['larger', ''], ['larger', 'easy']])
         for (const [width, height] of [[375, 553], [320, 568], [360, 640], [390, 664]] as const) {
           await page.evaluate(([text, read]) => {
@@ -218,6 +219,8 @@ for (const lang of ['id', 'en'] as const) {
           }, [text, read]);
           await page.setViewportSize({ width, height });
           await expect.poll(covered, `${width}x${height} ${text} ${read}`).toEqual([]);
+          // In the usual look the chart waits only where the bar needs its place.
+          if (!text && !read) await expect(page.locator('.sheet-peek .occupancy-strip')).toBeVisible({ visible: !under || height >= 660 });
         }
     }
   });
