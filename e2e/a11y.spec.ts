@@ -327,6 +327,25 @@ test('the panel has room under its button at every width, also when the header t
   await expect(page.getByRole('menuitemradio').last()).toBeInViewport({ ratio: 0.99 });
 });
 
+test('the note beside the camera tools keeps its words with "Mudah dibaca" and the largest text', async ({ page }) => {
+  await prefer(page, 'read=easy&text=larger');
+  await installDrawSwitch(page, false);
+  await openViewer(page);
+  const note = page.locator('.cam-note');
+  for (const [width, height] of [[1280, 800], [640, 360], [320, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    // It goes by itself after three seconds, so everything is asked at once: its words, how far they stand out, and whether all of it is in the window.
+    await expect(async () => {
+      await page.keyboard.press('i');
+      const seen = await note.evaluate((el) => {
+        const { left, top, right, bottom } = el.getBoundingClientRect();
+        return [el.textContent, el.scrollWidth - el.clientWidth, left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight];
+      });
+      expect(seen, `${width}x${height}`).toEqual([id['camera.to_incident.none'], 0, true]);
+    }).toPass({ timeout: 15_000 });
+  }
+});
+
 for (const prefs of ['theme=light', 'theme=dark', 'theme=light&contrast=more', 'theme=dark&contrast=more', 'read=easy&text=larger']) {
   test(`axe finds nothing in the text view with the panel open: ${prefs}`, async ({ page }) => {
     await fakeVoice(page);
