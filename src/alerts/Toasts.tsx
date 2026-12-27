@@ -1,5 +1,5 @@
 import { Info, OctagonAlert, TriangleAlert, X, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Severity } from '../contracts/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatHm } from '../selection/format';
@@ -84,12 +84,18 @@ function Toast({ item, onFly, onClose }: { item: ToastItem; onFly?: OnFly | unde
  * Alert toasts (VIEW-10, DESIGN "Alerts center"): top centre of the scene, clear of the toolbar and the panel (above
  * the sheet on phones), newest first, max 3; info goes to the bell after 6 s, warnings and criticals stay until
  * cleared or closed. Every alert stays in the bell's history. No live region: Announcer says the same in its turn.
+ * One without room is out of sight until the keyboard gets to it; the newest comes back when the focus leaves.
  */
 export function Toasts({ now = Date.now, onFly }: { now?: () => number; onFly?: OnFly }) {
   const log = useStation((s) => s.station?.alertLog) ?? NO_LOG;
   const [toasts, dismiss] = useToastQueue(log, now);
+  const stack = useRef<HTMLElement>(null);
+  // A toast that goes with the focus in it sends no blur.
+  useEffect(() => {
+    if (!stack.current!.contains(document.activeElement)) stack.current!.scrollLeft = 0;
+  }, [toasts]);
   return (
-    <section className="toast-stack">
+    <section ref={stack} className="toast-stack" onBlur={(e) => (e.currentTarget.scrollLeft = 0)}>
       {visibleToasts(toasts).map((item) => (
         <Toast key={item.key} item={item} onFly={onFly} onClose={() => dismiss(item.key)} />
       ))}

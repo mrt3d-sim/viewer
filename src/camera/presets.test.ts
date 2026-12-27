@@ -184,9 +184,9 @@ function cameraBeside(panel: number, view: CameraPose, width: number, height: nu
 
 describe('security preset', () => {
   const [{ machine: { position: [machine, , belt] }, detector: { position: [x, , z] }, people }] = SECURITY_CHECKS as [(typeof SECURITY_CHECKS)[number]];
-  /** The sides of the detector at the floor and at its top, and the bag that waits at the end of the belt. */
+  /** The sides of the detector at the floor and at its top, and the middle of the suitcase or the backpack that waits at the end of the belt. */
   const sides = [-0.45, 0.45].flatMap((side) => [0, 2.24].map((high) => new Vector3(x, CONCOURSE_Y + high, z + side)));
-  const bag = new Vector3(machine + 1.43, CONCOURSE_Y + 0.85, belt);
+  const bag = new Vector3(machine + 1.43, CONCOURSE_Y + 0.82, belt);
   const heads = people.map(({ position: [px, , pz] }) => new Vector3(px, CONCOURSE_Y + 1.6, pz));
 
   it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('has the whole detector, the bag that waits and everyone there in the picture, and nothing before them, in %s', (_, width, height) => {
@@ -229,7 +229,7 @@ describe('benches preset', () => {
     const right = panel ? 1 - (2 * panel) / width : 0.95;
     const [length, depth] = AMBIENT_FOOTPRINT['platform-bench'];
     const widths = AMBIENT_PROPS['platform-bench'].flatMap(({ position: [x, , z] }) => {
-      const corners = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [0, 0.49].map((y) => new Vector3(x + a * length, y, z + b * depth))));
+      const corners = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [0, 0.5].map((y) => new Vector3(x + a * length, y, z + b * depth))));
       const hidden = corners.some((at) => Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100)).some((p) => [...PLATFORM_COLUMNS, ...PLATFORM_FACILITIES].some((r) => inRect(r, p.x, p.z))));
       const seen = corners.map((at) => at.project(camera));
       const free = seen.every((at) => at.z < 1 && at.y > (phone ? PHONE_FREE.bottom : -0.6) && at.x > (phone ? PHONE_FREE.left : -0.8) && at.x < (phone && at.y > PHONE_FREE.switchBottom ? PHONE_FREE.right : right));

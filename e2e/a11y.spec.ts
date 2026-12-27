@@ -86,6 +86,9 @@ function crowded(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const shown = (el: Element) => {
       const r = el.getBoundingClientRect();
+      // A message without room is in a second column of its stack, which is not drawn: it waits in the bell.
+      const toast = el.closest<HTMLElement>('.toast');
+      if (toast && toast.offsetLeft >= toast.parentElement!.clientWidth) return false;
       return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility === 'visible';
     };
     /** The part of it that shows: toasts without room are clipped by their stack. */

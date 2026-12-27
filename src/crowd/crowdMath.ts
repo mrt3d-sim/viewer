@@ -29,7 +29,7 @@ export const CROWD_COLOR: Record<CrowdLevel, string> = {
 /** Ink rim round each crowd marker: no crowd colour reaches 3:1 on the light platform floor, the rim does (9.09). */
 export const CROWD_RIM = TOKENS.light.text;
 
-/** Platform slot band per side (assumption): x −60..60, |z| 0.95..4.5 (0.6 m beside the benches on the centreline, PSD rail at 4.75). */
+/** Platform slot band per side (assumption): x −60..60, |z| 0.95..4.5 (0.7 m beside the benches on the centreline, PSD rail at 4.75). */
 const SLOT_X_HALF = 60;
 const SLOT_Z: readonly [number, number] = [0.95, 4.5];
 /** Clearance of a figure from any obstacle (assumption). */
@@ -42,6 +42,30 @@ const TRIES = 10_000;
 
 export function crowdMarkerCount(p: Platform): number {
   return Math.min(CROWD_MAX, Math.max(p.waiting, Math.round(p.occupancy * CROWD_FULL)));
+}
+
+/** How long somebody takes to come to a platform or to leave it (`assumption`, by eye): done before the next message, a second later, brings others. */
+export const CHANGE_MS = 400;
+
+/** A platform between two counts: `from` people stood there, `to` will, and some of them come or go since `since` (ms). */
+export interface Change {
+  from: number;
+  to: number;
+  since: number;
+}
+
+/** What follows `last` when `count` people are to be there. Softly, a new count waits until the last change is over; otherwise all of them stand there now. */
+export function nextChange(last: Change, count: number, now: number, softly: boolean): Change {
+  const rest = last.from === last.to;
+  if (softly && !rest && now < last.since + CHANGE_MS) return last;
+  if (count !== last.to) return { from: softly ? last.to : count, to: count, since: now };
+  return rest ? last : { ...last, from: last.to };
+}
+
+/** The first `stay` places belong to people who stand there, those up to `drawn` to people who come or go, and of these one sees `there` (0 to 1). */
+export function duringChange({ from, to, since }: Change, now: number): { stay: number; drawn: number; there: number } {
+  const done = Math.min(1, (now - since) / CHANGE_MS);
+  return { stay: Math.min(from, to), drawn: Math.max(from, to), there: to > from ? done : 1 - done };
 }
 
 export function mulberry32(seed: number): () => number {

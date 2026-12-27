@@ -23,8 +23,10 @@ export function mergeParts(roots: readonly Object3D[]): Mesh[] {
       const before = into.position.length / 3;
       turn.getNormalMatrix(mesh.matrixWorld);
       for (let i = 0; i < position.count; i++) {
-        into.position.push(...at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
-        into.normal.push(...at.fromBufferAttribute(attributes['normal']!, i).applyNormalMatrix(turn));
+        at.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld);
+        into.position.push(at.x, at.y, at.z);
+        at.fromBufferAttribute(attributes['normal']!, i).applyNormalMatrix(turn);
+        into.normal.push(at.x, at.y, at.z);
       }
       for (let i = 0; i < (index ?? position).count; i++) into.index.push(before + (index ? index.getX(i) : i));
     });

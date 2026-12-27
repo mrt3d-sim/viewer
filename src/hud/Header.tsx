@@ -37,7 +37,17 @@ export function Header({ config, onFly, onRetry }: { config: AppConfig; onFly?: 
   const first = (
     <>
       <ModeChip config={config} onRetry={onRetry} />
-      <AlertsBell onFly={onFly} />
+      <AlertsBell
+        onFly={
+          onFly &&
+          ((target) => {
+            // On a phone the bell stands in this menu, which would lie over what it shows.
+            toggle.current?.focus();
+            close();
+            onFly(target);
+          })
+        }
+      />
       <LanguageMenu />
       <ThemeMenu />
     </>

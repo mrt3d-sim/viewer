@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
+import type { ReactNode } from 'react';
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, type BufferAttribute, type BufferGeometry } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Snapshot } from '../contracts/types';
 import { createStationStore } from '../state/store';
@@ -130,23 +131,26 @@ describe('the bag', () => {
     root?.unmount();
     delete document.documentElement.dataset['motion'];
   });
-  /** Where the bags are on their belts, and whether one sees them, that many seconds later. */
-  async function after(seconds: number, over: Partial<Snapshot> = {}): Promise<[along: number, shown: boolean][]> {
+  function checks(over: Partial<Snapshot>, covered = false): ReactNode {
     const store = createStationStore();
     store.receive(makeSnapshot(1, over));
-    root = await mountScene(
+    return (
       <StoreProvider store={store}>
-        <SecurityChecks cabinet={cabinet} />
-      </StoreProvider>,
-      [0, 10, 0],
-      [-40, 9, -4],
+        <SecurityChecks cabinet={cabinet} covered={covered} />
+      </StoreProvider>
     );
+  }
+  /** The first of the two meshes of a bag. */
+  const cloth = (kind: string): Mesh<BufferGeometry, MeshStandardMaterial> => root!.state.scene.getObjectByName(kind)!.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
+  /** Where the bags are on their belts, and which of the two one sees, that many seconds later. */
+  async function after(seconds: number, over: Partial<Snapshot> = {}): Promise<[along: number, seen: string][]> {
+    root = await mountScene(checks(over), [0, 10, 0], [-40, 9, -4]);
     act(() => root!.state.advance(seconds));
-    return root.state.scene.getObjectsByProperty('name', 'bag').map((bag) => [+bag.position.x.toFixed(3), bag.visible]);
+    return root.state.scene.getObjectsByProperty('name', 'bag').map((bag) => [+bag.position.x.toFixed(3), bag.children.filter(({ visible }) => visible && bag.visible).map(({ name }) => name).join()]);
   }
   const clock = { day_type: 'weekday', multiplier: 1, paused: false, seed: 42 } as const;
   /** The same, counted from the first bag, which lies on the belt when the page opens. */
-  const both = (seconds: number): [number, boolean][] => Array<[number, boolean]>(2).fill([+bagAt(COME_MS / 1000 + seconds).along.toFixed(3), true]);
+  const both = (seconds: number): [number, string][] => ['suitcase', 'backpack'].map((kind) => [+bagAt(COME_MS / 1000 + seconds).along.toFixed(3), kind]);
 
   it('moves at both ends in real time, also when the simulation runs faster', async () => {
     expect(await after(5, { clock })).toEqual(both(5));
@@ -155,11 +159,60 @@ describe('the bag', () => {
     expect(both(5)).not.toEqual(both(6));
   });
 
+  it('is a suitcase and a backpack in turn, and never the same one at both checks', async () => {
+    const seen: string[][] = [];
+    for (const round of [0, 1, 2]) {
+      seen.push((await after(round * ROUND_S + 5, { clock })).map(([, kind]) => kind));
+      root!.unmount();
+    }
+    expect(seen).toEqual([['suitcase', 'backpack'], ['backpack', 'suitcase'], ['suitcase', 'backpack']]);
+  });
+
+  it('is there at once, and goes softly', async () => {
+    await after(ROUND_S / 2, { clock });
+    expect(cloth('suitcase').material.opacity).toBe(1);
+    act(() => root!.state.advance(ROUND_S - 1.5 * (COME_MS / 1000)));
+    expect(cloth('suitcase').material.opacity).toBeCloseTo(0.5, 5);
+  });
+
+  it('is made when the loading screen goes; before that a speck in its materials stands for it', async () => {
+    const long = (kind: string): number => new Box3().setFromBufferAttribute(cloth(kind).geometry.attributes['position'] as BufferAttribute).getSize(new Vector3()).x;
+    root = await mountScene(checks({ clock }, true), [0, 10, 0], [-40, 9, -4]);
+    const before = ['suitcase', 'backpack'].map((kind) => cloth(kind).material);
+    for (const kind of ['suitcase', 'backpack']) {
+      expect(long(kind)).toBeCloseTo(0.01, 5);
+      expect(cloth(kind).geometry.attributes['normal']).toBeDefined();
+    }
+    root.render(checks({ clock }));
+    for (const kind of ['suitcase', 'backpack']) expect(long(kind)).toBeGreaterThan(0.4);
+    expect(['suitcase', 'backpack'].map((kind) => cloth(kind).material)).toEqual(before);
+  });
+
+  it.each(['suitcase', 'backpack'])('a %s lies on the belt and goes through the tunnel with room to spare', async (kind) => {
+    const [{ machine: { position: [x, , z] } }] = SECURITY_CHECKS as [(typeof SECURITY_CHECKS)[number]];
+    await after(0, { clock });
+    const box = (): Box3 => {
+      root!.state.scene.updateMatrixWorld();
+      return new Box3().setFromObject(root!.state.scene.getObjectByName(kind)!).translate(new Vector3(-x, -CONCOURSE_Y - 0.72, -z));
+    };
+    const laid = box();
+    expect(laid.min.y).toBeCloseTo(0, 2);
+    // The tunnel is 0.64 m wide and 0.43 m high over the belt, the belt itself 0.6 m wide.
+    expect(laid.max.y).toBeLessThan(0.33);
+    expect(Math.max(-laid.min.z, laid.max.z)).toBeLessThan(0.27);
+    // Whole on the belt before the machine, and behind it.
+    expect(laid.min.x).toBeGreaterThan(-1.55);
+    expect(laid.max.x).toBeLessThan(-0.72);
+    act(() => root!.state.advance(ROUND_S - 1.5));
+    expect(box().min.x).toBeGreaterThan(0.72);
+    expect(box().max.x).toBeLessThan(1.75);
+  });
+
   it('stands on the belt while the simulation is paused, also when the page opens then', async () => {
     expect(await after(5, { clock: { ...clock, paused: true } })).toEqual(both(0));
   });
 
-  it('with less motion one waits at the end of each belt', async () => {
+  it('with less motion one of each waits at the end of the belts', async () => {
     document.documentElement.dataset['motion'] = 'less';
     const waits = await after(5, { clock });
     expect(waits).toEqual(both(ROUND_S - 1));
@@ -172,7 +225,7 @@ describe('the bag', () => {
     await after(5);
     expect(pictures()).toEqual([true, true]);
     root!.unmount();
-    expect((await after(5, { platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting: 0 }] })).map(([, shown]) => shown)).toEqual([false, false]);
+    expect((await after(5, { platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting: 0 }] })).map(([, seen]) => seen)).toEqual(['', '']);
     expect(pictures()).toEqual([false, false]);
   });
 });

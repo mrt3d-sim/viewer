@@ -511,6 +511,16 @@ describe('Hud', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lihat di 3D: Peron jalur 2 padat' }));
     expect(flown).toEqual([{ kind: 'platform', track: 2 }]);
     expect(screen.queryByRole('dialog')).toBeNull();
+
+    // On a phone the bell stands in the menu of the header, which goes too.
+    const menu = screen.getByRole('button', { name: 'Menu, 1 peringatan aktif' });
+    fireEvent.click(menu);
+    const sheet = within(document.querySelector<HTMLElement>('.header-sheet')!);
+    fireEvent.click(sheet.getByRole('button', { name: 'Pusat peringatan, 1 aktif' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Lihat di 3D: Peron jalur 2 padat' }));
+    expect(flown).toHaveLength(2);
+    expect(document.querySelector('.header-sheet')).toBeNull();
+    expect(document.activeElement).toBe(menu);
   });
 
   it('disclaimer bar: one line in the active language, language switch without remount (decision 142)', () => {

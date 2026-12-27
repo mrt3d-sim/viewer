@@ -22,12 +22,12 @@ function notice({ replay, recording, connection, station }: StoreState): Message
   return isClosed(s) ? 'closed.title' : 'replay.quiet';
 }
 
-function Bar({ text, action, busy, onAction }: { text: string; action: string | null; busy: boolean; onAction(): void }) {
+function Bar({ text, passing, action, busy, onAction }: { text: string; passing: boolean; action: string | null; busy: boolean; onAction(): void }) {
   const { keepFocus } = useModePopover();
   const ref = useRef<HTMLDivElement>(null);
   useHeightVar(ref, '--bar-h');
   return (
-    <div className="replay-bar" ref={ref}>
+    <div className="replay-bar" data-passing={passing} ref={ref}>
       <p role="status">{text}</p>
       {action ? (
         <button ref={keepFocus} type="button" className="btn-small" aria-disabled={busy} onClick={busy ? undefined : onAction}>
@@ -45,6 +45,8 @@ export function ReplayBar({ config }: { config: AppConfig }) {
   const store = useStationStore();
   const key = useStation(notice);
   const replaying = useStation((s) => s.replay !== null);
+  // Only the bar says that a recording is on its way or did not come: it stays where a low window has no room for the others beside the tour.
+  const passing = useStation((s) => s.recording !== null);
   const demo = useStation((s) => !s.replay && s.station?.snapshot.clock.mode !== 'realtime');
   useEffect(() => {
     if (key !== 'replay.missing') return;
@@ -55,6 +57,7 @@ export function ReplayBar({ config }: { config: AppConfig }) {
   return (
     <Bar
       text={t(key)}
+      passing={passing}
       action={demo ? null : t(replaying ? 'replay.to_live' : 'replay.to_peak')}
       busy={key === 'replay.loading' && !replaying}
       onAction={() => worlds.see(replaying ? null : 'peak')}
