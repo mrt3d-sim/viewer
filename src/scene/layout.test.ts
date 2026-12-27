@@ -226,7 +226,6 @@ describe('layout', () => {
     expect(AMBIENT_PROPS['platform-bench'].map((p) => p.position)).toEqual([-56.5, -51.5, -46.5, -41.5, 51.1].map((x) => [x, 0, 0]));
     expect(AMBIENT_PROPS.tvm).toHaveLength(6);
     expect(AMBIENT_PROPS.planter).toHaveLength(8);
-    expect(AMBIENT_PROPS['waste-bin']).toHaveLength(7);
     // Entrance B forecourt: planters 2.4 m apart against both walls, a bin against the west one.
     expect(AMBIENT_PROPS.planter.slice(4).map((p) => p.position.map((v) => +v.toFixed(6)))).toEqual([
       [37.4, 8, -25.28],
@@ -234,7 +233,7 @@ describe('layout', () => {
       [27.2, 8, -18.4],
       [29.6, 8, -18.4],
     ]);
-    expect(AMBIENT_PROPS['waste-bin'].filter(({ position: [, , z] }) => z < -10).map((p) => p.position)).toEqual([[42.4, 8, -25.53]]);
+    expect(AMBIENT_PROPS['waste-bin'].map((p) => p.position)).toEqual([[42.4, 8, -25.53]]);
     expect(AMBIENT_PROPS['crowd-wheelchair']).toHaveLength(6);
     for (const [id, poses] of Object.entries(AMBIENT_PROPS)) {
       for (const p of poses) expect([0, 8, 8.9], id).toContain(p.position[1]);

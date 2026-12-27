@@ -335,6 +335,9 @@ function securityCheck(x: number, way: 1 | -1) {
 }
 export const SECURITY_CHECKS = [securityCheck(-42.9, 1), securityCheck(34.9, -1)];
 
+/** Four bins in one body, for sorted waste: at the wall before the ticket machines, and at the wall on the way from Entrance B. Places by eye; assumption. */
+export const SORTED_BINS: readonly Pose[] = [at(-51.4, CONCOURSE_Y, -9.45, 0), at(43.19, CONCOURSE_Y, -12.6, -90)];
+
 /**
  * Static ambient props, copied from ../assets/tools/preview/placements.json (layout v2, repeats expanded). Every
  * position is `assumption` (platform decision 84; not from a site survey). Yaw turns the +Z front.
@@ -343,16 +346,8 @@ export const SECURITY_CHECKS = [securityCheck(-42.9, 1), securityCheck(34.9, -1)
 export const AMBIENT_PROPS: Record<AmbientPropId, readonly Pose[]> = {
   tvm: [...row(-41, 8, -9.2, 0, 2, 1.2), ...row(-45, 8, -9.2, 0, 2, 1.2), ...row(45.5, 8, 9.2, 180, 2, 1.2)],
   'service-booth': [at(50.6, 8, 8.85, 180)],
-  'waste-bin': [
-    at(-38, 8, -9.4, 0),
-    at(47.6, 8, -9.4, 0),
-    // Entrance B forecourt.
-    at(42.4, 8, -25.53, 0),
-    at(-61, 0, 0.5, 0),
-    at(-61, 0, -0.5, 180),
-    at(61, 0, 0.5, 0),
-    at(61, 0, -0.5, 180),
-  ],
+  // Entrance B forecourt. In the hall stand the SORTED_BINS.
+  'waste-bin': [at(42.4, 8, -25.53, 0)],
   planter: [
     ...row(-20, 8, 9.15, 180, 2, 40),
     ...row(-15, 8, -6.45, 0, 2, 30),
@@ -407,6 +402,9 @@ export function containsRect(outer: Rect, inner: Rect): boolean {
 export const DETECTORS: readonly Rect[] = SECURITY_CHECKS.map(({ detector: { position: [x, , z] } }) => footprint(x, z, [0.66, 0.9]));
 /** The floor of each security check with its posts and the people at it: nobody else stands there. */
 export const SECURITY_RECTS: readonly Rect[] = SECURITY_CHECKS.map(({ machine: { position: [x], yaw } }) => footprint(x - Math.cos(yaw) * 0.6, -4.3, [6.5, 3.2]));
+
+/** Each of the SORTED_BINS, 1.8 x 0.46 m, with the metre of floor before it that people leave free. */
+export const SORTED_BIN_RECTS: readonly Rect[] = SORTED_BINS.map(({ position: [x, , z], yaw }) => footprint(x + Math.sin(yaw) / 2, z + Math.cos(yaw) / 2, [1.8, 1.46], yaw));
 
 export function facilityRect(id: FacilityId): Rect {
   const { size, centre } = FACILITY_BOXES[id];
@@ -481,7 +479,7 @@ export const PLATFORM_OBSTACLES: readonly Rect[] = [
   ...PLATFORM_COLUMNS,
   ...PLATFORM_ENDS,
   ...PLATFORM_SIDES,
-  // placements.json platform-bench and waste-bin (y 0); WHEELCHAIRS are kept apart (WHEELCHAIR_RECTS).
+  // placements.json platform-bench (y 0); WHEELCHAIRS are kept apart (WHEELCHAIR_RECTS).
   ...ambientRects((y) => y === PLATFORM_Y),
 ];
 
@@ -563,6 +561,7 @@ export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   ...WELLS.map((r) => grow(r, 0.4)),
   grow(BUS_GATES, 0.6),
   ...SECURITY_RECTS,
+  ...SORTED_BIN_RECTS,
   ...HALL_ROOMS,
   ...HALL_COLUMNS,
   // shell.yaml kiosks (vending 1.0 × 0.8, atm 0.8 × 0.8, topup 0.6 × 0.5) and info_points (1.6 × 0.6), 0.05 m off the wall.
