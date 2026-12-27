@@ -1,6 +1,7 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { polishFloors } from '../scene/FloorMirror';
 import { prepare } from '../scene/warmUp';
 import { readAnchors, type Anchors } from './anchors';
 import { closest } from './closeUp';
@@ -147,6 +148,7 @@ export function useStationAssets(
         });
         const { shell, signage, ...props } = Object.fromEntries(await Promise.all(scenes)) as unknown as Record<FirstId, Object3D>;
         const lit = applyLightmaps(shell, get().scene.environment);
+        polishFloors(lit);
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');

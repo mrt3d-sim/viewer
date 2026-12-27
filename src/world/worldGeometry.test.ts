@@ -2,9 +2,11 @@ import { gzipSync } from 'node:zlib';
 import { Box2, Color, ShapeUtils, Triangle, Vector2, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
+import { ISLAND as ROUNDABOUT } from './fountain';
 import { KERB_M } from './furniture';
 import { guideStrip } from './guideStrip';
 import street from './street.json';
+import { SURFACE } from './surfaces';
 import { busLaneAt, DIVIDER, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
 import { blockGeometry, corners, flatGeometry } from './worldGeometry';
 
@@ -34,6 +36,10 @@ function covered(places: Rect[], shapes: Vector2[][][]): string | null {
   }
   return null;
 }
+
+/** In the order they are painted: the last one over a place is the one to be seen. */
+const facesOf = ({ index, attributes: { position } }: BufferGeometry): Triangle[] =>
+  Array.from({ length: index!.count / 3 }, (_, i) => new Triangle(...([0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position!, index!.getX(i * 3 + k))) as [Vector3, Vector3, Vector3])));
 
 /** The height of a triangle over a place, or null where it does not lie. */
 function heightOver({ a, b, c }: Triangle, x: number, z: number): number | null {
@@ -130,8 +136,7 @@ describe('the shapes of the streets', () => {
   });
 
   it('cover the street made in code from edge to edge at its heights, and leave every stair and lift open', () => {
-    const { index, attributes: { position } } = flatGeometry(street);
-    const faces = Array.from({ length: index!.count / 3 }, (_, i) => new Triangle(...([0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position!, index!.getX(i * 3 + k))) as [Vector3, Vector3, Vector3])));
+    const faces = facesOf(flatGeometry(street));
     /** What is painted there, the last one on top. */
     const over = ({ x: [x0, x1], z: [z0, z1] }: Rect, [dx, dz]: [number, number], check: (x: number, z: number, heights: number[]) => void): void => {
       for (let x = x0 + dx / 3; x < x1; x += dx) {
@@ -150,6 +155,22 @@ describe('the shapes of the streets', () => {
       if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${last}, not ${stone ? 'a kerb stone' : here}`);
     });
     expect(wrong).toEqual([]);
+  });
+
+  it('know what they are made of by a number of their own, not by their colour', () => {
+    const geometry = flatGeometry(street);
+    const { index, attributes: { color } } = geometry;
+    const faces = facesOf(geometry);
+    const kind = (corner: number): number => color!.getW(index!.getX(corner)) - 1;
+    for (let i = 0; i < index!.count; i += 3) expect([kind(i + 1), kind(i + 2)], 'no pattern runs into another').toEqual([kind(i), kind(i)]);
+    const at = (x: number, z: number): number => kind(3 * faces.reduce((last, face, i) => (heightOver(face, x, z) === null ? last : i), -1));
+    const x = -180;
+    for (const side of [-1, 1] as const) {
+      const over = [kerbAt(side, x) + side, kerbAt(side, x) + side * 0.15, kerbAt(side, x) - side * 0.8, busLaneAt(side, x) + side * 1.2, busLaneAt(side, x) - side].map((z) => at(x, z));
+      expect(over).toEqual([SURFACE.slabs, SURFACE.plain, SURFACE.worn, SURFACE.asphalt, SURFACE.concrete]);
+    }
+    // On the streets of the map: round the roundabout go the buses on concrete, then the rest.
+    expect([2, 10].map((out) => at(ROUNDABOUT.x, ROUNDABOUT.z + ROUNDABOUT.r + out))).toEqual([SURFACE.concrete, SURFACE.asphalt]);
   });
 
   it('are blocks that face outwards, closed on top, fainter towards the edge', () => {

@@ -1,4 +1,5 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { grainMap } from '../scene/grain';
 
 export type P3 = readonly [number, number, number];
 
@@ -6,8 +7,9 @@ export type P3 = readonly [number, number, number];
  * What makes a face shine: nothing, the night, or a signal that is out or on. Kept in the alpha of its colour.
  * `metal` is punched metal: its colour holds a place on the wall instead, in diamonds along and up, and how light the wall is there.
  * `shade` is the dark patch on the road under a vehicle: its colour holds a place in it instead, from 0 to 1 along and across.
+ * `leaf` is a clipped hedge, whose flat sides show leaves; those of a `tree` have faces of their own and get only a little of it. These two stay the last.
  */
-export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, shade: 5 } as const;
+export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, shade: 5, leaf: 6, tree: 7 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
@@ -48,7 +50,7 @@ export class Solid {
   }
 
   /** A flat face; its corners go round against the clock, seen from the side that shows. `normal`: lit as if it lay that way. */
-  quad(a: P3, b: P3, c: P3, d: P3, color: ColorRepresentation, normal?: P3): this {
+  quad(a: P3, b: P3, c: P3, d: P3, color: ColorRepresentation, normal?: P3, shine: Shine = SHINE.no): this {
     const at = [a, b, c, d].map((p) => new Vector3(...p));
     // Of the two diagonals: two corners may be the same point, and a face without a normal is black on some GPUs.
     const n = normal ?? at[2]!.clone().sub(at[0]!).cross(at[3]!.clone().sub(at[1]!)).normalize().toArray();
@@ -57,18 +59,18 @@ export class Solid {
     for (const p of at) {
       this.position.push(p.x, p.y, p.z);
       this.normal.push(...n);
-      this.color.push(r, g, blue, 1);
+      this.color.push(r, g, blue, 1 + shine);
     }
     this.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
     return this;
   }
 
   /** A top with four corners, against the clock from above, and its walls down to `low`. */
-  block(top: readonly [P3, P3, P3, P3], low: number, color: string): this {
-    this.quad(...top, color);
+  block(top: readonly [P3, P3, P3, P3], low: number, color: string, shine?: Shine): this {
+    this.quad(...top, color, undefined, shine);
     top.forEach((from, i) => {
       const to = top[(i + 1) % 4]!;
-      this.quad(from, [from[0], low, from[2]], [to[0], low, to[2]], to, color);
+      this.quad(from, [from[0], low, from[2]], [to[0], low, to[2]], to, color, undefined, shine);
     });
     return this;
   }
@@ -124,28 +126,49 @@ const PUNCHED = /* glsl */ `
     return vec3(0.212, 0.224, 0.232) * mix(shade, 0.95, clamp(soft * 2.4 - 0.25, 0.0, 1.0)) * at.z;
   }`;
 
+/** Leaves, light and dark, in larger clumps. One slanted way to lay the noise on serves the top and all sides. */
+const LEAFY = /* glsl */ `
+  uniform sampler2D grain;
+  varying vec3 vPlace;
+  float leafy() {
+    vec2 at = vec2(vPlace.x + 0.71 * vPlace.z, vPlace.y + 0.71 * vPlace.z);
+    float leaf = texture2D(grain, at / 2.3).b - 0.5;
+    float clump = texture2D(grain, at / 11.0).g - 0.5;
+    return 1.0 + 1.25 * leaf + 1.3 * clump;
+  }`;
+
+/**
+ * The matt materials of the street mirror nothing: the light panels, with all that a standard material works out for them, took 2 to 3 ms of a frame (M1, resolution 2).
+ * On things this rough they gave a pale sheen, stronger the flatter one looks along them: this much of the light, in white. The strengths are read off pictures from before
+ * (`assumption`): the road, near and far, is within 5 of 255 of what it was.
+ */
+export const SHEEN = 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.013 + 0.058 * pow3(1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal)))));';
+
 /** For everything made of `Solid`. `night`: how bright the faces are that shine at night. */
-export function solidMaterial(night: IUniform<number>): MeshStandardMaterial {
+export function solidMaterial(night: IUniform<number>): MeshLambertMaterial {
   // Shadows from both sides, as the street model throws them: another kind would need programs of its own, in the first frame.
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, shadowSide: DoubleSide });
+  const material = new MeshLambertMaterial({ vertexColors: true, transparent: true, shadowSide: DoubleSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['night'] = night;
-    // The tint of a car is that of its paint: its lamps stay as bright as they are.
-    shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5) vColor = color;\n#endif');
+    shader.uniforms['grain'] = { value: grainMap() };
+    // The tint of a car is that of its paint: its lamps stay as bright as they are. A plant has it on its leaves.
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec3 vPlace;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;').replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.leaf}.5) vColor = color;\n#endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}`)
+      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${LEAFY}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         int lamp = int(vColor.a + 0.5) - 1;
         float lit = lamp == ${SHINE.night} ? night : lamp == ${SHINE.on} ? 1.8 : 0.0;
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
+        else if (lamp >= ${SHINE.leaf}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
         else if (lamp > ${SHINE.night}) diffuseColor.rgb *= 0.12;
         diffuseColor.a = opacity;
         if (lamp == ${SHINE.shade}) {
           vec2 off = pow(abs(vColor.rg * 2.0 - 1.0), vec2(3.0));
           diffuseColor = vec4(vec3(0.0), opacity * 0.62 * (1.0 - smoothstep(0.35, 1.0, off.x + off.y)));
-        }`,
+        }
+        ${SHEEN}`,
       )
       .replace(
         '#include <emissivemap_fragment>',

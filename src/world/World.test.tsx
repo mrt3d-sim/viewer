@@ -140,7 +140,7 @@ it('is drawn once under the loading screen, to be on the graphics chip, and rest
 
 it('makes one piece a frame, and several under the loading screen: a slow graphics chip needs long for a frame', async () => {
   const clock = vi.spyOn(performance, 'now').mockReturnValue(60_000);
-  for (const [covered, frames] of [[true, 1], [false, 4]] as const) {
+  for (const [covered, frames] of [[true, 1], [false, 5]] as const) {
     await mountWorld(undefined, { covered });
     await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
     expect(asked.frames).toBe(frames);
@@ -174,7 +174,7 @@ it('counts the pieces it makes for the bar of the loading screen, up to one', as
   await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
   expect(pieces).toEqual([...pieces].sort((a, b) => a - b));
   // Without the street objects, which are made elsewhere: src/world/streetObjects.test.ts has the whole count.
-  expect(pieces).toEqual([1, 2, 3, 4].map((n) => n / PIECES));
+  expect(pieces).toEqual([1, 2, 3, 4, 5].map((n) => n / PIECES));
 });
 
 it('tells the water and the vehicles the seconds since the page was opened, after an hour too; with less motion none', async () => {
