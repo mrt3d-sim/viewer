@@ -94,7 +94,7 @@ const TRACKSIDE: Pose = { eye: [53, 1.9, -9.4], target: [40, 1.75, -0.8] };
 /** On the platform before track 1: the doors open on the right, behind them the north stair. */
 const DOORS: Pose = { eye: [47.5, 1.85, 0.9], target: [40, 1.45, -2.6] };
 /** At the north end beside the bench: the doors open right before the eye and no passenger comes in the picture during the shot. Bench and door stand whole in what a flat window and a phone show of it, and the sign of the stair hangs free under the label of the page. */
-const NORTH_END: Pose = { eye: [57.2, 1.6, 2.0], target: [48.29, 1.251, -2.54] };
+const NORTH_END: Pose = { eye: [57.2, 1.6, 2.0], target: [48.29, 1.333, -2.54] };
 /** The two shots, in simulated time. Both play at normal speed: the page has no place for a speed label. */
 const HERO_SHOTS = [
   { pose: TRACKSIDE, at: '16:28:25', seconds: 5, rate: 1 },
@@ -117,6 +117,11 @@ async function hero(browser: Browser, theme: Theme): Promise<void> {
     await page.goto(`${viewerUrl}/?testHooks=1&theme=${theme}&mockRate=${rate}`);
     await passLoading(page);
     await sceneOnly(page);
+    // The stopped clock draws every 16 ms, a picture is taken every 40: a train would move 32 and 48 ms in turn. With 20 ms every picture is two steps.
+    await page.evaluate(
+      (ms) => Object.assign(window, { requestAnimationFrame: (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), ms), cancelAnimationFrame: clearTimeout }),
+      500 / HERO_FPS,
+    );
     await look(page, pose);
     await page.clock.runFor(3000);
     start();
