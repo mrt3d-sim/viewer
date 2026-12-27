@@ -412,9 +412,10 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   bar, because the page has its own. `hero-<theme>-1600.mp4` (1600×900) and `hero-<theme>-1080.mp4` (1080×810, for phones)
   are 9 s at 25 fps that loop, in real time: beside the rails a train pulls in, then its doors open on the platform.
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
-- The files that are there now (2026-12-27, the station with its side exit, its security checks and the rack before Entrance A; `floors.gif`, `tour.gif`, `phone-light*.png` and the film of the landing page taken again with the steel benches and the two bags) do not come from this script but from two outside the repos, with the cameras of
+- The files that are there now (2026-12-28, all of them taken again with the escalators, column heads, sorted bins, floors, surfaces and haze of batch A7.10) do not come from this script but from two outside the repos, with the cameras of
   this one: those in `docs/media` play the peak-hour recording that both apps ship (`?replay=`), and their arriving train is seen from beside the rails; those of the landing page play the afternoon below,
   with the doors at normal speed. `entrance-dusk.png` and the landing page's four times of day show other hours: the morning recording with its clock moved. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
+  A clip starts at the earliest when the floors have their reflection (about 4 s after the first picture), or it would fade in on film. In `train.gif` and `tour.gif` the colour table counts the part with the people as much as the whole picture, or their skin turns yellow.
 - `node scripts/capture.ts readme <viewerUrl> <dashboardUrl> [outDir]`: the files in `docs/media`, HUD on:
   `demo-light.gif` (800×500: a train arrives and opens its doors, escalator 2 stops, its alert and its card, the dashboard alert and
   "Lihat di 3D") and the light stills. The GIF plays the recording at 6x; cuts skip simulated time, never reorder it. The
