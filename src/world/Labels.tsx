@@ -4,6 +4,7 @@ import { CanvasTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBuf
 import { useI18n, type Lang } from '../i18n/I18nProvider';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TOKENS } from '../styles/tokens';
+import { hazeUniforms, THROUGH_HAZE } from './haze';
 import { LABEL_PX, LABELS, placeLabels, type Label, type Place } from './labelPlaces';
 
 const FONT = '600 13px "Archivo Variable", Archivo, system-ui, sans-serif';
@@ -60,7 +61,8 @@ export function createLabels(labels: readonly Label[], lang: Lang) {
   geometry.setAttribute('place', place);
   geometry.instanceCount = names.length;
   const material = new ShaderMaterial({
-    uniforms: { picture: { value: picture }, page: { value: new Vector2(1, 1) }, count: { value: names.length }, widest: { value: 1 } },
+    uniforms: { ...hazeUniforms(), picture: { value: picture }, page: { value: new Vector2(1, 1) }, count: { value: names.length }, widest: { value: 1 } },
+    fog: true,
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
@@ -71,11 +73,13 @@ export function createLabels(labels: readonly Label[], lang: Lang) {
       attribute vec4 place;
       varying vec2 vAt;
       varying float vShow;
+      #include <fog_pars_vertex>
       void main() {
         vShow = place.w;
         vAt = vec2(uv.x * size.x / widest, 1.0 - (size.y + 1.0 - uv.y) / count);
         vec4 seen = modelViewMatrix * vec4(place.xyz, 1.0);
         gl_Position = projectionMatrix * seen;
+        vFogDepth = -seen.z;
         // What stands right before the eye hides it, such as a roof. Whether a building does was asked before: half a name says nothing.
         vec4 nearer = projectionMatrix * vec4(seen.xyz * min(0.95, ${NEAR_M.toFixed(1)} / length(seen.xyz)), 1.0);
         gl_Position.z = nearer.z / nearer.w * gl_Position.w;
@@ -85,9 +89,10 @@ export function createLabels(labels: readonly Label[], lang: Lang) {
       uniform sampler2D picture;
       varying vec2 vAt;
       varying float vShow;
+      #include <fog_pars_fragment>
       void main() {
         gl_FragColor = texture2D(picture, vAt);
-        gl_FragColor.a *= vShow;
+        gl_FragColor.a *= vShow * ${THROUGH_HAZE};
         #include <colorspace_fragment>
       }`,
   });
