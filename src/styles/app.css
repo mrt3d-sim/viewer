@@ -914,7 +914,7 @@ input {
 }
 
 /* Nor for the switch beside the guided tour, which sets the floor itself, for the strip under its card and for a message, which the bell keeps. */
-@media (width >= 600px) and (height < 510px) {
+@media (height < 510px) {
   html[data-tour] {
     --rail-w: var(--toolbar-w, 44px);
   }
@@ -2273,6 +2273,8 @@ html[data-tour='6'] .cam-views {
     bottom: var(--disclaimer-h, 32px);
     left: 0;
     width: auto;
+    /* The four tools of the camera keep 99 px, their smallest. */
+    max-height: calc(100dvh - max(var(--scene-top), var(--hud-top-h, 52px) + var(--space-3) + 99px) - var(--disclaimer-h, 32px) - var(--space-3));
     border-width: var(--hairline) 0 0;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }

@@ -272,7 +272,7 @@ itself (`src/cinema/`). The view "Bundaran" and the plain orbit are something el
 - In a window from 600 to 945 px wide and lower than 700 px the card and the popup of step 4 stand side by side: the floor switch and the bar of a
   recording wait for the next step, and below 844 px card and popup are narrower. Lower than 510 px the bar waits until the tour ends, as the switch
   does. With larger text on a phone lower than 600 px (with "Mudah dibaca" too: 860 px) the switch waits as well, and the popup keeps its name and first
-  figure. Where the words of the card scroll, its buttons stay in sight.
+  figure. The card of a phone leaves the four tools their lowest height. Where its words scroll, its buttons stay in sight.
 - Esc closes an open menu first, then the tour, then the popups.
 
 "Pintasan satu tombol" / "Single-key shortcuts" in that sheet turns every single-character shortcut off (WCAG 2.1.4); Esc, Tab, arrows and Enter
