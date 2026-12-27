@@ -16,6 +16,8 @@ const CLOSED = real({
   platforms: BASE.platforms.map(({ track }) => ({ track, waiting: 0, occupancy: 0, crowd_level: 'normal' as const })),
 });
 const RECORDING = 'Rekaman jam sibuk';
+/** `?replay=` is the second in which the recording began. This one stands at 07:22:30; with a fixed number it would stand anywhere, and for 8 of its 55 minutes a message on an outage is up. */
+const began = () => Math.floor(Date.now() / 1000) - 27.5 * 60;
 
 interface Api {
   sockets: WebSocketRoute[];
@@ -170,7 +172,7 @@ for (const width of [360, 390]) {
       await setLang(page, lang);
       const text = catalog(lang);
       for (const [name, query, chip, words] of [
-        ['recording', { replay: 1 }, 'mode.peak', 'replay.on'],
+        ['recording', { replay: began() }, 'mode.peak', 'replay.on'],
         ['sunday', { carfree: 1 }, 'mode.sunday', 'replay.sunday'],
         ['quiet', {}, 'mode.realtime', 'replay.quiet'],
       ] as const) {
@@ -206,7 +208,7 @@ for (const lang of ['id', 'en'] as const) {
           return r.height < 24 || [r.top + 2, r.bottom - 2].some((y) => !button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
         }).map((button) => button.textContent || button.getAttribute('aria-label')),
       );
-    for (const [state, query] of [[NOON, { replay: 1 }], [NOON, {}], [withOutages(PEAK, []), {}]] as [Snapshot, Record<string, number>][]) {
+    for (const [state, query] of [[NOON, { replay: began() }], [NOON, {}], [withOutages(PEAK, []), {}]] as [Snapshot, Record<string, number>][]) {
       await open(page, state, query);
       const under = state === NOON;
       await expect(bar(page)).toBeVisible({ visible: under });
