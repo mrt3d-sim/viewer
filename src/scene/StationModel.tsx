@@ -5,6 +5,7 @@ import { FACILITY_IDS, type Anchors, type StationFacilityId } from '../assets/an
 import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
 import { PlainGates } from './BusGates';
+import { ColumnHeads } from './ColumnHeads';
 import { Escalators } from './Escalators';
 import { Gates } from './Gates';
 import { Ground } from './Ground';
@@ -90,6 +91,7 @@ function Shell({ shell, lit }: { shell: Object3D | null; lit: boolean }) {
   return (
     <group ref={ref} name="shell">
       {shell ? <primitive object={shell} /> : <PlaceholderShell />}
+      {shell ? <ColumnHeads shell={shell} /> : null}
       <Ground />
     </group>
   );

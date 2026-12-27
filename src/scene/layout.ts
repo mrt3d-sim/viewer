@@ -505,6 +505,21 @@ const openingOver = (stair: 'STR-P1' | 'STR-P2' | 'STR-P3'): Rect => {
 };
 export const VOIDS: readonly Rect[] = [openingOver('STR-P1'), openingOver('STR-P2'), openingOver('STR-P3'), facilityRect('LFT-1')];
 
+/** shell.yaml platform.ceiling: how far from the middle of the platform its blades end, and how deep they hang under it. Over the openings there are none (shell.py). */
+const [BLADES_REACH, BLADES_DEPTH] = [3.3, 0.1];
+/**
+ * The plate in the ceiling round the head of each column of the platform, 1.56 m square, and the height of its underside: 1 cm, a thin joint, under what
+ * is round it, the blades or the bare ceiling. Read off two public photos (docs/notes.md "Column heads"). On the outside it covers the ends of the
+ * blades, or 2 cm of them would show; beside the stairs it ends at the wall round them.
+ */
+export const COLUMN_HEADS: readonly (Rect & { y: number })[] = PLATFORM_COLUMNS.map((column) => {
+  const { x, z: [z0, z1] } = grow(column, 0.205);
+  const [west, east] = STAIR_GROUPS.find((group) => overlaps(group, { x, z: [z0, z1] }))?.z ?? [0, 0];
+  const bare = VOIDS.some((opening) => opening.x[0] < x[1] && opening.x[1] > x[0]);
+  const outer = BLADES_REACH + 0.005;
+  return { x, z: z0 < 0 ? [-outer, Math.min(z1, west)] : [Math.max(z0, east), outer], y: PLATFORM_HEIGHT - (bare ? 0 : BLADES_DEPTH) - 0.01 };
+});
+
 /** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a floor opening. */
 const RAILING_OUT = 0.15;
 /** shell.yaml railings.height. */

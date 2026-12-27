@@ -7,6 +7,7 @@ import {
   BOX_CENTRE_X,
   BOX_LENGTH,
   BOX_WIDTH,
+  COLUMN_HEADS,
   CONCOURSE_PUBLIC,
   CONCOURSE_Y,
   ESCALATOR_PROP_IDS,
@@ -146,6 +147,28 @@ describe('layout', () => {
     // A round column touches the wall in one line only, in its middle.
     for (const { x: [a, b] } of STAIR_GROUPS) for (const middle of PLATFORM_COLUMNS.map((c) => (c.x[0] + c.x[1]) / 2).filter((x) => x > a - 0.6 && x < b + 0.6))
       expect(middle > a + 0.02 && middle < b - 0.02, `a slit beside the column at ${middle}`).toBe(true);
+  });
+
+  it('has a square plate round the head of every column of the platform, a joint under the blades or the bare ceiling, which ends at the wall round the stairs', () => {
+    const middles = COLUMN_HEADS.map((head, i) => {
+      const column = PLATFORM_COLUMNS[i]!;
+      const x = (column.x[0] + column.x[1]) / 2;
+      expect(containsRect(grow(head, 1e-6), column), `${x}`).toBe(true);
+      expect(head.x[1] - head.x[0]).toBeCloseTo(1.56);
+      // Nothing of it shows in a stairwell, nor in the shaft of the lift.
+      expect([...STAIR_GROUPS, facilityRect('LFT-1')].filter((r) => overlaps(grow(head, -1e-6), r)), `${x}`).toEqual([]);
+      const [inner, outer] = head.z.map(Math.abs).sort((a, b) => a - b);
+      // The blades end 3.3 m from the middle, the light rows begin at 3.45 m (../assets/params/shell.yaml).
+      expect(outer! > 3.3 && outer! < 3.32, `${x} ${outer}`).toBe(true);
+      return { x: +x.toFixed(1), inner: +inner!.toFixed(3), y: +head.y.toFixed(3) };
+    });
+    const at = (wanted: (head: (typeof middles)[number]) => boolean): number[] => [...new Set(middles.filter(wanted).map(({ x }) => x))];
+    expect(middles).toHaveLength(PLATFORM_COLUMNS.length);
+    expect(at(({ inner }) => inner === 1.925)).toEqual([-34.8, -24.5, -14.1, -3.8, 16.9, 27.2]);
+    expect(at(({ inner }) => inner === 1.72)).toEqual([-55.5, -45.1, 6.5, 37.5, 47.9, 58.2]);
+    // The blades of dist/shell.glb leave out x -33.3 to -18.1, -11.9 to 3.3, 5.9 to 7.9 and 10.5 to 25.7.
+    expect(at(({ y }) => y === 3.39)).toEqual([-24.5, -3.8, 6.5, 16.9]);
+    expect(at(({ y }) => y === 3.29)).toEqual([-55.5, -45.1, -34.8, -14.1, 27.2, 37.5, 47.9, 58.2]);
   });
 
   it('opens the concourse floor over the stairs and escalators whose heads are in line, and round the lift', () => {
