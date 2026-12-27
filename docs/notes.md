@@ -137,7 +137,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   those of the station: +x north, +z east.
 - `World.tsx` and the data are one lazy chunk. Where the page opens on the street (`opensOutside` in `station.ts`) it is asked for right before the
   station files, so that its shapes are made while those come (0.3 s sooner on a phone); they are the last tenth of the progress bar, and the loading screen stays until they stand whole: the first picture is the
-  finished one. It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
+  finished one, but for the pattern of the surfaces if its worker is late (`grain.ts`). It waits at most 5 s after the station is ready (`STREETS_MS`); then the page opens on the street of the station file and the streets
   fade in over it. Where it opens inside or on "Semua", the chunk is asked for when the loading screen has gone, and nothing waits for it.
 - The shapes are made one piece a frame (`PIECES`), so that nothing stops for them, and shown when their shaders are ready.
   Under the loading screen a frame takes as many as fit into 30 ms (`SLICE_MS`), and the finished streets are drawn once and then rest until it goes:
@@ -171,8 +171,10 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   patches on the asphalt, grain and stains on the concrete of the bus lanes and the median, a worn cycle lane. Paint, kerbs, the yellow strip, soil and grass are plain. Which one a
   shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. Hedges and planters show leaves in the same way (`SHINE.leaf` in
   `solid.ts`), trees only a little (`SHINE.tree`). Sizes and strengths are chosen by eye (`assumption`).
-- All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`): grain, clouds and leaves, one a channel. Each goes round one half, and its smaller
-  pictures come to just that, so from afar a surface has its plain colour again. The joints of the slabs get weaker instead of finer than a pixel. So nothing flickers.
+- All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`), in a worker, so that the first picture does not wait
+  for it: grain, clouds and leaves, one a channel. It is there about 2 s before the loading screen goes; without it hedges are one flat green, and roads and pavements have no
+  grain. If the worker cannot start, the page makes the picture itself. Each goes round one half, and its smaller pictures come to just that, so from afar a surface has its plain colour again.
+  The joints of the slabs get weaker instead of finer than a pixel. So nothing flickers.
 - Roads, pavements and everything of `Solid` are matt (`MeshLambertMaterial`). The light panels that they mirrored took 2 to 3 ms of a frame (M1, resolution 2), and on things this rough they gave
   only a pale sheen, stronger the flatter one looks along them. `SHEEN` in `solid.ts` works that out without a look-up. The plain ground round the streets (`Ground.tsx`), glass, windows and people still mirror the light panels, the water the sky.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once

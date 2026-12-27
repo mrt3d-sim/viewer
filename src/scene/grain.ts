@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 
 const SIZE = 256;
 /** Leaves from one side to the other. */
@@ -57,7 +57,6 @@ function leaves(rand: () => number): Float32Array {
 /**
  * The one noise of all surfaces, which repeats: fine grain in red, soft clouds in green, leaves in blue. Each goes round one half, and that
  * is what its smaller pictures come to: from afar a surface has its own colour again, before its pattern is finer than a pixel and flickers.
- * In plain loops: it is made before the first picture, and small arrays for every pixel took four times as long.
  */
 export function grainPixels(): Uint8Array {
   const rand = mulberry32(11);
@@ -95,14 +94,28 @@ export const SLABS = /* glsl */ `
     return (1.0 + shade * anyOf(floor(cell)) * seen) * (1.0 - dark * max(joint.x, joint.y));
   }`;
 
-/** Made once and kept: the street and the platform read the same one. */
+/**
+ * Made once and kept: the street and the platform read the same one. A worker makes its pixels, or the first picture would wait for them;
+ * until they come it is one half everywhere, which is no pattern. If the worker cannot start, the page makes them itself.
+ */
 export function grainMap(): DataTexture {
   if (map) return map;
-  map = new DataTexture(grainPixels(), SIZE, SIZE);
-  map.wrapS = map.wrapT = RepeatWrapping;
-  map.magFilter = LinearFilter;
-  map.minFilter = LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.needsUpdate = true;
-  return map;
+  const texture = new DataTexture(null, SIZE, SIZE);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  const fill = (pixels: Uint8Array): void => {
+    texture.image.data = pixels;
+    texture.needsUpdate = true;
+  };
+  fill(new Uint8Array(SIZE * SIZE * 4).fill(128));
+  // The unit tests have no workers.
+  if (typeof Worker === 'undefined') fill(grainPixels());
+  else {
+    const worker = new Worker(new URL('./grain.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<Uint8Array>) => fill(e.data);
+    worker.onerror = () => fill(grainPixels());
+  }
+  return (map = texture);
 }

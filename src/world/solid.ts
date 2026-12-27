@@ -88,8 +88,8 @@ export class Solid {
     const place = placing(x, y, z, degrees);
     const p = new Vector3();
     for (let i = 0; i < other.position.length; i += 3) {
-      this.position.push(...p.fromArray(other.position, i).applyMatrix4(place).toArray());
-      this.normal.push(...p.fromArray(other.normal, i).transformDirection(place).toArray());
+      p.fromArray(other.position, i).applyMatrix4(place).toArray(this.position, this.position.length);
+      p.fromArray(other.normal, i).transformDirection(place).toArray(this.normal, this.normal.length);
     }
     for (const c of other.color) this.color.push(c);
     for (const i of other.index) this.index.push(first + i);

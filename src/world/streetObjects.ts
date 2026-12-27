@@ -1,5 +1,5 @@
 import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, type BufferGeometry, type IUniform, type Material, type Matrix4 } from 'three';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
 import { SUN_CENTRES } from '../scene/Lighting';
