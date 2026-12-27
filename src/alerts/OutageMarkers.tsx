@@ -40,10 +40,10 @@ const ICON_ORDER = 1001;
 const noRaycast = (): void => {};
 const noGlow = (): void => {};
 
-export function canvasTexture(draw: (ctx: CanvasRenderingContext2D) => void): CanvasTexture {
+export function canvasTexture(draw: (ctx: CanvasRenderingContext2D) => void, [width, height]: readonly [number, number] = [TEXTURE_PX, TEXTURE_PX]): CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = TEXTURE_PX;
-  canvas.height = TEXTURE_PX;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (ctx) draw(ctx);
   const texture = new CanvasTexture(canvas);

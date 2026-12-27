@@ -6,7 +6,7 @@ import type { Snapshot } from '../contracts/types';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
-import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_PUBLIC, CONCOURSE_Y, facilityRect, footprint, grow, HALL_COLUMNS, HALL_ROOMS, inRect, SECURITY_CHECKS, SECURITY_RECTS, type Rect } from './layout';
+import { AMBIENT_FOOTPRINT, AMBIENT_PROPS, CONCOURSE_PUBLIC, CONCOURSE_Y, facilityRect, footprint, grow, HALL_COLUMNS, HALL_ROOMS, inRect, SECURITY_CHECKS, SECURITY_RECTS, SORTED_BIN_RECTS, type Rect } from './layout';
 import { bagAt, ROUND_S, SecurityChecks, securityChecks } from './SecurityChecks';
 import { mountScene, type TestRoot } from './testRoot';
 import { COME_MS } from './warmUp';
@@ -62,7 +62,7 @@ describe.each(ENDS)('before %s', (_, x, way) => {
 
 it('leaves a way 1.5 m wide to the ticket machines, the counters, the wide gates and every way out', () => {
   const machines = AMBIENT_PROPS.tvm.map(({ position: [x, , z], yaw }) => footprint(x, z, AMBIENT_FOOTPRINT.tvm, yaw));
-  const taken = [...SECURITY_RECTS, ...HALL_COLUMNS, ...HALL_ROOMS, ...machines, facilityRect('GATE-1'), facilityRect('GATE-2')].map((r) => grow(r, 0.75));
+  const taken = [...SECURITY_RECTS, ...SORTED_BIN_RECTS, ...HALL_COLUMNS, ...HALL_ROOMS, ...machines, facilityRect('GATE-1'), facilityRect('GATE-2')].map((r) => grow(r, 0.75));
   const round = Array.from({ length: 16 }, (_, i) => [0.75 * Math.cos((i * Math.PI) / 8), 0.75 * Math.sin((i * Math.PI) / 8)] as const);
   const free = (x: number, z: number): boolean => !taken.some((r) => inRect(r, x, z, 0.001)) && round.every(([dx, dz]) => CONCOURSE_PUBLIC.some((r) => inRect(r, x + dx, z + dz)));
   /** Where one gets from there in steps of 0.2 m, along 24 m of the hall. */

@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, Quaternion, Shape, Vector3, type BufferGeometry } from 'three';
 import type { Vec3 } from './layout';
 
 /** From one corner to the opposite one. */
@@ -10,4 +10,13 @@ export function tube(from: Vec3, to: Vec3, radius: number): BufferGeometry {
   const length = axis.length();
   const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), axis.normalize());
   return new CylinderGeometry(radius, radius, length, 10).translate(0, length / 2, 0).applyQuaternion(turn).translate(...from);
+}
+
+/** A rectangle with round corners: `far` is the radius of those at +X, `near` that of the others. */
+export function rounded(long: number, wide: number, far: number, near = far): Shape {
+  const shape = new Shape();
+  for (const [x, y, r, from] of [[1, 1, far, 0], [-1, 1, near, 0.5], [-1, -1, near, 1], [1, -1, far, 1.5]] as const) {
+    shape.absarc(x * (long / 2 - r), y * (wide / 2 - r), r, from * Math.PI, (from + 0.5) * Math.PI);
+  }
+  return shape;
 }
