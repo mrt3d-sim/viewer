@@ -1,4 +1,5 @@
 import { AdditiveBlending, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { hazeUniforms, THROUGH_HAZE } from './haze';
 import type { P3 } from './solid';
 
 /** Soft light at night: a pool on the ground, or a haze round a lamp that always faces the camera. No real light, which would cost every shader. */
@@ -22,7 +23,8 @@ export function glows(list: readonly Glow[]): Mesh<InstancedBufferGeometry, Shad
   geometry.setAttribute('tint', new InstancedBufferAttribute(Float32Array.from(list.flatMap((g) => new Color(g.color).multiplyScalar(g.power).toArray())), 3));
   geometry.instanceCount = list.length;
   const material = new ShaderMaterial({
-    uniforms: { night: { value: 0 }, opacity: { value: 0 } },
+    uniforms: { ...hazeUniforms(), night: { value: 0 }, opacity: { value: 0 } },
+    fog: true,
     transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
@@ -32,21 +34,24 @@ export function glows(list: readonly Glow[]): Mesh<InstancedBufferGeometry, Shad
       attribute vec3 tint;
       varying vec2 vAt;
       varying vec3 vTint;
+      #include <fog_pars_vertex>
       void main() {
         vAt = position.xy;
         vTint = tint;
         vec4 p = modelViewMatrix * vec4(spot.xyz + (spot.w < 0.0 ? vec3(position.x, 0.0, position.y) * -spot.w : vec3(0.0)), 1.0);
         if (spot.w > 0.0) p.xyz += vec3(position.xy * spot.w, 0.4);
         gl_Position = projectionMatrix * p;
+        vFogDepth = -p.z;
       }`,
     fragmentShader: /* glsl */ `
       uniform float night;
       uniform float opacity;
       varying vec2 vAt;
       varying vec3 vTint;
+      #include <fog_pars_fragment>
       void main() {
         float d = max(0.0, 1.0 - length(vAt));
-        gl_FragColor = vec4(vTint * d * d * night * opacity, 1.0);
+        gl_FragColor = vec4(vTint * d * d * night * opacity * ${THROUGH_HAZE}, 1.0);
         #include <colorspace_fragment>
       }`,
   });
