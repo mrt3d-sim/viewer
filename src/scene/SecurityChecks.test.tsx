@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react';
-import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three';
+import type { ReactNode } from 'react';
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, type BufferAttribute, type BufferGeometry } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Snapshot } from '../contracts/types';
 import { createStationStore } from '../state/store';
@@ -130,17 +131,20 @@ describe('the bag', () => {
     root?.unmount();
     delete document.documentElement.dataset['motion'];
   });
-  /** Where the bags are on their belts, and which of the two one sees, that many seconds later. */
-  async function after(seconds: number, over: Partial<Snapshot> = {}): Promise<[along: number, seen: string][]> {
+  function checks(over: Partial<Snapshot>, covered = false): ReactNode {
     const store = createStationStore();
     store.receive(makeSnapshot(1, over));
-    root = await mountScene(
+    return (
       <StoreProvider store={store}>
-        <SecurityChecks cabinet={cabinet} />
-      </StoreProvider>,
-      [0, 10, 0],
-      [-40, 9, -4],
+        <SecurityChecks cabinet={cabinet} covered={covered} />
+      </StoreProvider>
     );
+  }
+  /** The first of the two meshes of a bag. */
+  const cloth = (kind: string): Mesh<BufferGeometry, MeshStandardMaterial> => root!.state.scene.getObjectByName(kind)!.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
+  /** Where the bags are on their belts, and which of the two one sees, that many seconds later. */
+  async function after(seconds: number, over: Partial<Snapshot> = {}): Promise<[along: number, seen: string][]> {
+    root = await mountScene(checks(over), [0, 10, 0], [-40, 9, -4]);
     act(() => root!.state.advance(seconds));
     return root.state.scene.getObjectsByProperty('name', 'bag').map((bag) => [+bag.position.x.toFixed(3), bag.children.filter(({ visible }) => visible && bag.visible).map(({ name }) => name).join()]);
   }
@@ -162,6 +166,26 @@ describe('the bag', () => {
       root!.unmount();
     }
     expect(seen).toEqual([['suitcase', 'backpack'], ['backpack', 'suitcase'], ['suitcase', 'backpack']]);
+  });
+
+  it('is there at once, and goes softly', async () => {
+    await after(ROUND_S / 2, { clock });
+    expect(cloth('suitcase').material.opacity).toBe(1);
+    act(() => root!.state.advance(ROUND_S - 1.5 * (COME_MS / 1000)));
+    expect(cloth('suitcase').material.opacity).toBeCloseTo(0.5, 5);
+  });
+
+  it('is made when the loading screen goes; before that a speck in its materials stands for it', async () => {
+    const long = (kind: string): number => new Box3().setFromBufferAttribute(cloth(kind).geometry.attributes['position'] as BufferAttribute).getSize(new Vector3()).x;
+    root = await mountScene(checks({ clock }, true), [0, 10, 0], [-40, 9, -4]);
+    const before = ['suitcase', 'backpack'].map((kind) => cloth(kind).material);
+    for (const kind of ['suitcase', 'backpack']) {
+      expect(long(kind)).toBeCloseTo(0.01, 5);
+      expect(cloth(kind).geometry.attributes['normal']).toBeDefined();
+    }
+    root.render(checks({ clock }));
+    for (const kind of ['suitcase', 'backpack']) expect(long(kind)).toBeGreaterThan(0.4);
+    expect(['suitcase', 'backpack'].map((kind) => cloth(kind).material)).toEqual(before);
   });
 
   it.each(['suitcase', 'backpack'])('a %s lies on the belt and goes through the tunnel with room to spare', async (kind) => {
