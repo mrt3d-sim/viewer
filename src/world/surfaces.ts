@@ -20,6 +20,8 @@ const PATTERNS = /* glsl */ `
     vec2 joint = clamp((min(off + 0.5 * wide, JOINT) - max(off - 0.5 * wide, -JOINT)) / wide, 0.0, 1.0);
     float shade = fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     float seen = clamp(1.4 - 2.8 * max(wide.x, wide.y), 0.0, 1.0);
+    // Within a pixel of its edge a slab has the shade of the next one too.
+    seen *= clamp(off.x / wide.x, 0.0, 1.0) * clamp(off.y / wide.y, 0.0, 1.0);
     return (1.0 + 0.32 * shade * seen) * (1.0 - 0.45 * max(joint.x, joint.y));
   }
 
