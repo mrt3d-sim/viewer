@@ -112,19 +112,31 @@ test(`loading screen is gone (NFR-03 smoke, ${CI ? 'log only (CI), must finish w
 
 test('the station is drawn from every view under the loading screen, so that the first flight does not stop', async ({ page }) => {
   test.skip(!existsSync(ASSETS_MANIFEST), 'no assets manifest: placeholder scene');
+  // By the place of the camera, in whole metres: the most draws in one frame. With the station hidden there are next to none.
   await page.addInitScript(() => {
-    const eyes = new Set<string>();
-    Object.assign(window, { __eyes: eyes });
-    const look = () => {
-      if (window.__viewer && document.querySelector('.splash')) eyes.add(window.__viewer.camera().eye.join());
-      requestAnimationFrame(look);
+    const most: Record<string, number> = {};
+    Object.assign(window, { __most: most });
+    let draws = 0;
+    const { drawElements } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.drawElements = function (...args) {
+      if (window.__viewer && document.querySelector('.splash')) {
+        const eye = window.__viewer.camera().eye.map(Math.round).join();
+        most[eye] = Math.max(most[eye] ?? 0, ++draws);
+      }
+      drawElements.apply(this, args);
     };
-    requestAnimationFrame(look);
+    const next = () => {
+      draws = 0;
+      requestAnimationFrame(next);
+    };
+    requestAnimationFrame(next);
   });
   await gotoViewer(page);
   await waitOpen(page);
-  const eyes = await page.evaluate(() => [...(window as unknown as { __eyes: Set<string> }).__eyes]);
-  expect(eyes).toEqual(expect.arrayContaining((['concourse', 'platform', 'floor-concourse', 'floor-platform', 'overview'] as const).map((view) => PRESETS[view].eye.join())));
+  const most = await page.evaluate(() => (window as unknown as { __most: Record<string, number> }).__most);
+  const views = ['concourse', 'platform', 'floor-concourse', 'floor-platform', 'overview'] as const;
+  const at = (view: (typeof views)[number]) => most[PRESETS[view].eye.map(Math.round).join()] ?? 0;
+  expect(views.filter((view) => at(view) < 50)).toEqual([]);
 });
 
 test('the drawing shows with the first paint, goes on when the app takes over, and its dot runs while the scene loads', async ({ page }) => {

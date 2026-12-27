@@ -1,5 +1,5 @@
 import { PerformanceMonitor } from '@react-three/drei';
-import { addAfterEffect, Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ACESFilmicToneMapping, Color, SRGBColorSpace, type Group } from 'three';
 import type { StationFiles } from '../assets/stationFiles';
@@ -16,7 +16,7 @@ import { StationModel } from './StationModel';
 import { TOKENS } from '../styles/tokens';
 import { SUMMARY_ID } from '../text/StationText';
 import { useTheme } from '../theme/theme';
-import { furnitureLike, programsReady, startPrograms } from './warmUp';
+import { furnitureLike, nextFrame, programsReady, startPrograms } from './warmUp';
 
 /** fps band of the dpr monitor: drei's default upper bound (60) is never exceeded on a 60 Hz screen, so dpr could only fall. */
 const DPR_BOUNDS = (): [number, number] => [50, 58];
@@ -56,15 +56,6 @@ interface StationCanvasProps extends StationProps {
 /** Views that between them use every program and texture of the first part, solid and cut away. */
 const TOUR: readonly PresetId[] = ['concourse', 'platform', 'floor-concourse', 'floor-platform', 'overview'];
 
-/** The scene as it is now has been drawn once. */
-const drawn = (): Promise<void> =>
-  new Promise((resolve) => {
-    const stop = addAfterEffect(() => {
-      stop();
-      resolve();
-    });
-  });
-
 function Station({ files, start, look, onFail, onReady, covered, ...loading }: StationProps) {
   const { until, onStep, retry } = loading;
   const [opening] = useState(() => {
@@ -89,10 +80,10 @@ function Station({ files, start, look, onFail, onReady, covered, ...loading }: S
     const casters = furnitureLike();
     group.current?.add(casters);
     try {
-      // Programs first, with the station hidden: a frame that needs one would hold the page until it is compiled.
+      // Programs first, with the station hidden: a frame that needs one would hold the page until it is compiled. Until the next frame of the page the scene is drawn once, and once is enough, here and below.
       for (const pose of [start, PRESETS.overview]) {
         look(pose);
-        await drawn();
+        await nextFrame();
         if (!live()) return false;
         startPrograms(gl, scene, camera, scene);
       }
@@ -103,7 +94,7 @@ function Station({ files, start, look, onFail, onReady, covered, ...loading }: S
       for (const id of [...TOUR, null]) {
         if (id) look(PRESETS[id], id);
         else look(start);
-        await drawn();
+        await nextFrame();
         if (!live()) return false;
       }
       return true;
