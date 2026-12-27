@@ -184,9 +184,9 @@ function cameraBeside(panel: number, view: CameraPose, width: number, height: nu
 
 describe('security preset', () => {
   const [{ machine: { position: [machine, , belt] }, detector: { position: [x, , z] }, people }] = SECURITY_CHECKS as [(typeof SECURITY_CHECKS)[number]];
-  /** The sides of the detector at the floor and at its top, and the bag that waits at the end of the belt. */
+  /** The sides of the detector at the floor and at its top, and the middle of the suitcase or the backpack that waits at the end of the belt. */
   const sides = [-0.45, 0.45].flatMap((side) => [0, 2.24].map((high) => new Vector3(x, CONCOURSE_Y + high, z + side)));
-  const bag = new Vector3(machine + 1.43, CONCOURSE_Y + 0.85, belt);
+  const bag = new Vector3(machine + 1.43, CONCOURSE_Y + 0.82, belt);
   const heads = people.map(({ position: [px, , pz] }) => new Vector3(px, CONCOURSE_Y + 1.6, pz));
 
   it.each([['a wide window', 1440, 900], ['an upright phone', 390, 844]])('has the whole detector, the bag that waits and everyone there in the picture, and nothing before them, in %s', (_, width, height) => {
