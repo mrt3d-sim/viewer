@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { PRESETS } from '../src/camera/presets';
 import type { Schemas, Snapshot } from '../src/contracts/types';
-import { cameraEye, catalog, expect, expectOneLineDisclaimer, gotoViewer, setLang, snapshotAt, test, toSeconds, waitScene, waitSimTime } from './helpers';
+import { cameraEye, catalog, expect, expectOneLineDisclaimer, facilityOutage, gotoViewer, setLang, snapshotAt, test, toSeconds, waitScene, waitSimTime, withOutages } from './helpers';
 
 // Live build: real time without a click at any hour, and the way to the recordings, of the peak hour and of a car-free Sunday, and back.
 
@@ -38,6 +38,17 @@ function askedFor(page: Page): string[] {
   const urls: string[] = [];
   page.on('request', (r) => void (r.url().endsWith('.ndjson') && urls.push(r.url())));
   return urls;
+}
+
+/** Recordings stay on their way until the returned function is called, and then do not come. */
+async function loseRecordings(page: Page): Promise<() => void> {
+  let fail: () => void = () => undefined;
+  const answer = new Promise<void>((resolve) => (fail = resolve));
+  await page.route('**/mock/*.ndjson', async (r) => {
+    await answer;
+    await r.fulfill({ status: 503 });
+  });
+  return () => fail();
 }
 
 const search = (page: Page, name = 'replay') => page.evaluate((n) => new URLSearchParams(location.search).get(n), name);
@@ -183,6 +194,51 @@ for (const width of [360, 390]) {
   }
 }
 
+for (const lang of ['id', 'en'] as const) {
+  test(`a phone with the bars of its browser, ${lang}: under the bar and without it the floors and the tools of the camera are free above the sheet at rest`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 });
+    await setLang(page, lang);
+    /** The buttons that something else lies on, or that are too low to press. */
+    const covered = () =>
+      page.locator('.floor-switch > button, .cam-tool:visible').evaluateAll((buttons) =>
+        buttons.filter((button) => {
+          const r = button.getBoundingClientRect();
+          return r.height < 24 || [r.top + 2, r.bottom - 2].some((y) => !button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }).map((button) => button.textContent || button.getAttribute('aria-label')),
+      );
+    for (const [state, query] of [[NOON, { replay: 1 }], [NOON, {}], [withOutages(PEAK, []), {}]] as [Snapshot, Record<string, number>][]) {
+      await open(page, state, query);
+      const under = state === NOON;
+      await expect(bar(page)).toBeVisible({ visible: under });
+      for (const [text, read] of [['', ''], ['larger', ''], ['larger', 'easy']])
+        for (const [width, height] of [[375, 553], [320, 568], [360, 640], [390, 664]] as const) {
+          await page.evaluate(([text, read]) => {
+            const { sharePref } = window as unknown as { sharePref(name: string, value: string): void };
+            sharePref('text', text!);
+            sharePref('read', read!);
+          }, [text, read]);
+          await page.setViewportSize({ width, height });
+          await expect.poll(covered, `${width}x${height} ${text} ${read}`).toEqual([]);
+          // In the usual look the chart waits only where the bar needs its place.
+          if (!text && !read) await expect(page.locator('.sheet-peek .occupancy-strip')).toBeVisible({ visible: !under || height >= 660 });
+        }
+    }
+  });
+}
+
+for (const lang of ['id', 'en'] as const) {
+  test(`a phone with the bars of its browser, ${lang}: a toast of two lines is whole under the bar`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await setLang(page, lang);
+    await open(page, withOutages(NOON, [facilityOutage('LFT-1', 'critical', 1)]));
+    await expect(bar(page)).toBeVisible();
+    for (const [width, height] of [[390, 664], [375, 667], [360, 600]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('.toast'), `${width} x ${height}`).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
 test.describe('1280x800', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -240,32 +296,34 @@ test.describe('1280x800', () => {
     await expect(page.locator('canvas')).toHaveCount(0);
   });
 
-  test('640 px, a laptop at 200 %: the header keeps one row and every button, with the label of each recording', async ({ page, context, baseURL }) => {
-    await page.setViewportSize({ width: 640, height: 400 });
+  test('640 px, a laptop at 200 %, and the widths up to 900 px: the header keeps one row and every button, with the label of each recording', async ({ page, context, baseURL }) => {
     await serve(page, NOON);
     for (const [lang, recording, label] of [['id', 'replay', 'mode.peak'], ['en', 'replay', 'mode.peak'], ['id', 'carfree', 'mode.sunday'], ['en', 'carfree', 'mode.sunday']] as const) {
       await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
       await gotoViewer(page, { [recording]: 1 });
       await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)[label]!);
-      for (const size of ['', 'large', 'larger']) {
-        await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
-        const header = await page.evaluate(() => ({
-          height: document.querySelector('.header')!.getBoundingClientRect().height,
-          right: Math.max(...Array.from(document.querySelectorAll('.header :is(a, button)'), (el) => el.getBoundingClientRect().right)),
-        }));
-        expect.soft(header.height, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThan(60);
-        expect.soft(header.right, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(640);
+      for (const size of ['', 'large', 'larger', ', easy', 'larger, easy']) {
+        const [text, read = ''] = size.split(', ');
+        await page.evaluate(([text, read]) => {
+          const { sharePref } = window as unknown as { sharePref(name: string, value: string): void };
+          sharePref('text', text!);
+          sharePref('read', read!);
+        }, [text, read]);
+        for (const width of [640, 760, 780, 840, 900]) {
+          await page.setViewportSize({ width, height: 400 });
+          const header = await page.evaluate(() => ({
+            height: document.querySelector('.header')!.getBoundingClientRect().height,
+            right: Math.max(...Array.from(document.querySelectorAll('.header :is(a, button)'), (el) => el.getBoundingClientRect().right)),
+          }));
+          expect.soft(header.height, `${width} px, ${recording}, ${lang}, ${size || 'normal'}`).toBeLessThan(60);
+          expect.soft(header.right, `${width} px, ${recording}, ${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(width);
+        }
       }
     }
   });
 
   test('a recording on its way says so, and one that does not load too; real time stays on screen', async ({ page }) => {
-    let fail: () => void = () => undefined;
-    const answer = new Promise<void>((resolve) => (fail = resolve));
-    await page.route('**/mock/*.ndjson', async (r) => {
-      await answer;
-      await r.fulfill({ status: 503 });
-    });
+    const fail = await loseRecordings(page);
     const recordings = askedFor(page);
     await open(page, PEAK);
     await expect(bar(page)).toHaveCount(0);
@@ -279,6 +337,24 @@ test.describe('1280x800', () => {
     expect(recordings).toHaveLength(1);
     await expect(page.locator('.clock-sim')).toHaveText('07.30.00 WIB');
     await expect(bar(page)).toHaveCount(0, { timeout: 12_000 });
+  });
+
+  test('beside the tour a low window keeps the bar only while a recording is on its way or did not come', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 400 });
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+    const fail = await loseRecordings(page);
+    await open(page, CLOSED);
+    const card = page.locator('.tour');
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await expect(bar(page)).toBeHidden();
+    await card.locator('.tour-next').click();
+    await card.getByRole('button', { name: 'Lihat jam sibuk' }).click();
+    await expect(bar(page).getByText('Rekaman sedang dimuat')).toBeVisible();
+    await expect.poll(() => touching(page)).toEqual([]);
+    fail();
+    await expect(bar(page).getByText('Rekaman tidak bisa dimuat')).toBeVisible();
+    await expect.poll(() => touching(page)).toEqual([]);
+    await expect(bar(page)).toBeHidden({ timeout: 12_000 });
   });
 
   test('a link with t0 shows the same second in two tabs, never asks the api, and finds its train', async ({ page, context }) => {
@@ -336,7 +412,18 @@ test.describe('1280x800', () => {
     api.sockets[0]!.send(JSON.stringify(real({ sim_time: '12:05:00', seq: BASE.seq + 1, trains, platforms })));
     await expect(page.locator('.clock-sim')).toHaveText('12.05.00 WIB');
     expect(await card.boundingBox()).toEqual(before);
-    await expect(card.getByRole('button', { name: 'Lihat jam sibuk' })).toBeVisible();
+    const offer = card.getByRole('button', { name: 'Lihat jam sibuk' });
+    await expect(offer).toBeVisible();
+
+    // In a low window the bar waits until the tour ends, and larger words scroll under the buttons of the card: the keyboard brings this one above them.
+    await expect(bar(page)).toBeVisible();
+    await page.evaluate(() => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', 'larger'));
+    await page.setViewportSize({ width: 640, height: 360 });
+    await expect(bar(page)).toBeHidden();
+    await card.locator('.tour-next').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(offer).toBeFocused();
+    await expect.poll(async () => { const [a, b] = await Promise.all([offer, card.locator('.tour-buttons')].map((l) => l.boundingBox())); return b!.y - a!.y - a!.height; }).toBeGreaterThanOrEqual(0);
   });
 
   test('title in both languages; the icons are there', async ({ page }) => {

@@ -49,9 +49,9 @@ interface Layout {
   labels: Rect | null;
   /** The floor switch: never covered. */
   floors: Rect | null;
-  /** Toasts, the crowd labels' column and the camera toolbar. */
+  /** Toasts, the camera toolbar and, during the guided tour, the station panel. */
   prefer: Rect[];
-  /** The station panel: never covered. */
+  /** The station panel: never covered but during the guided tour. */
   panel: Rect | null;
   /** The recording / real time bar: never covered. */
   bar: Rect | null;
@@ -68,14 +68,16 @@ function toastRects(stack: HTMLElement | null, origin: DOMRect): Rect[] {
   return Array.from(stack.querySelectorAll<HTMLElement>('.toast'), (el) => {
     const left = box.left - origin.left + el.offsetLeft;
     const top = box.top - origin.top + el.offsetTop;
-    return { left, top, right: left + el.offsetWidth, bottom: Math.min(top + el.offsetHeight, box.bottom - origin.top) };
-  }).filter((r) => r.bottom > r.top);
+    return { left, top, right: Math.min(left + el.offsetWidth, box.right - origin.left), bottom: Math.min(top + el.offsetHeight, box.bottom - origin.top) };
+  }).filter((r) => r.bottom > r.top && r.right > r.left);
 }
 
 /** Layer, canvas and HUD rects, with the toasts and camera presets popups keep off. */
 export function readLayout(canvas: HTMLElement): Layout {
   const origin = (document.querySelector('.popup-layer') ?? canvas).getBoundingClientRect();
   const toolbar = relRect(document.querySelector('.camera-toolbar'), origin);
+  const panel = relRect(document.querySelector('.station-panel'), origin);
+  const tour = relRect(document.querySelector('.tour'), origin);
   return {
     origin,
     canvas: canvas.getBoundingClientRect(),
@@ -83,10 +85,11 @@ export function readLayout(canvas: HTMLElement): Layout {
     chip: relRect(document.querySelector('.disclaimer-bar'), origin),
     labels: relRect(document.querySelector('.occupancy-strip'), origin),
     floors: relRect(document.querySelector('.floor-switch'), origin),
-    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[toolbar].filter((r) => r !== null)],
-    panel: relRect(document.querySelector('.station-panel'), origin),
+    prefer: [...toastRects(document.querySelector<HTMLElement>('.toast-stack'), origin), ...[toolbar, tour && panel].filter((r) => r !== null)],
+    // Where a narrow window has no room beside the card of the guided tour, a popup lies on the tab and not on the words.
+    panel: tour ? null : panel,
     bar: relRect(document.querySelector('.replay-bar'), origin),
-    tour: relRect(document.querySelector('.tour'), origin),
+    tour,
     credit: relRect(document.querySelector('.world-credit'), origin),
   };
 }

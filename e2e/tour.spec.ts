@@ -27,18 +27,18 @@ async function visit(page: Page, state: Snapshot, query = {}): Promise<void> {
   await waitScene(page);
 }
 
-/** What stands on the scene and touches the card. */
-function touching(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const card = document.querySelector('.tour')!.getBoundingClientRect();
+/** What stands on the scene and touches the card, or the popup of step 4. */
+function touching(page: Page, what = '.tour'): Promise<string[]> {
+  return page.evaluate((what) => {
+    const card = document.querySelector(what)!.getBoundingClientRect();
     return ['.header', '.toast', '.popup-box', '.occupancy-strip', '.station-panel', '.camera-toolbar', '.floor-switch', '.disclaimer-bar'].filter((selector) =>
       Array.from(document.querySelectorAll(selector)).some((el) => {
         const r = el.getBoundingClientRect();
-        const shown = r.width > 0 && getComputedStyle(el).visibility === 'visible';
+        const shown = r.width > 0 && getComputedStyle(el).visibility === 'visible' && selector !== what;
         return shown && r.left < card.right && r.right > card.left && r.top < card.bottom - 0.5 && r.bottom > card.top + 0.5;
       }),
     );
-  });
+  }, what);
 }
 
 for (const [viewport, lang, touch] of [
@@ -48,6 +48,8 @@ for (const [viewport, lang, touch] of [
   [{ width: 360, height: 740 }, 'id', true],
   [{ width: 844, height: 390 }, 'id', true],
   [{ width: 780, height: 360 }, 'id', true],
+  [{ width: 640, height: 400 }, 'id', false],
+  [{ width: 640, height: 560 }, 'en', false],
 ] as const) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport, hasTouch: touch, isMobile: touch });
@@ -70,7 +72,10 @@ for (const [viewport, lang, touch] of [
         if (step === 2) await expect.poll(() => cameraEye(page)).toEqual(presetPose('arrival-1', isPortrait(viewport.width, viewport.height), viewport.width, viewport.height).eye);
         if (step === 3) await waitLanded(page, 'concourse');
         await expect(train).toHaveCount(step === 4 ? 1 : 0);
-        if (step === 4) await expect(train).toHaveAttribute('data-placed', 'true');
+        if (step === 4) {
+          await expect(train).toHaveAttribute('data-placed', 'true');
+          if (viewport.width >= 600) await expect.poll(() => touching(page, '.popup-box'), { message: 'nothing under or over the popup' }).toEqual([]);
+        }
         const about = { 5: '.clock', 6: '.cam-views' }[step];
         if (about) {
           const target = page.locator(about);
@@ -94,6 +99,55 @@ for (const [viewport, lang, touch] of [
     });
   });
 }
+
+for (const [width, height] of [[640, 360], [375, 553]] as const) {
+  test(`${width}x${height} with the largest text: nothing lies on the card, and its words scroll under its buttons, which stay in sight`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: 'mrt3d_prefs', value: 'text=larger&read=easy', url: baseURL! }]);
+    await page.setViewportSize({ width, height });
+    await visit(page, DAY);
+    for (let step = 1; step <= 6; step++) {
+      await expect(page.locator('.tour-step')).toContainText(`${step}`);
+      if (step === 4) await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
+      await expect.poll(() => touching(page), `step ${step}`).toEqual([]);
+      for (const button of await page.locator('.tour-buttons > button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+      await page.locator('.tour > [aria-live] > p').last().scrollIntoViewIfNeeded();
+      await page.locator('.tour-next').click();
+    }
+    await expect(page.locator('.tour')).toHaveCount(0);
+  });
+}
+
+test('with the station panel open, to which step 4 points, the buttons of its card are free in a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await visit(page, DAY);
+  for (let step = 1; step < 4; step++) await page.locator('.tour-next').click();
+  await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
+  await page.locator('.panel-tab').click();
+  await expect(page.locator('.station-panel')).toHaveAttribute('data-expanded', 'true');
+  for (const width of [640, 740]) {
+    await page.setViewportSize({ width, height: 360 });
+    const covered = () =>
+      page.locator('.tour-buttons > button').evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const r = button.getBoundingClientRect();
+            return [r.left + 2, r.right - 2].some((x) => !button.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+          })
+          .map((button) => button.textContent),
+      );
+    await expect.poll(covered, `${width} px`).toEqual([]);
+  }
+});
+
+test('a small phone held sideways with the largest text: "Lanjut" of step 4 is free', async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: 'mrt3d_prefs', value: 'text=larger&read=easy', url: baseURL! }]);
+  await page.setViewportSize({ width: 640, height: 360 });
+  await visit(page, DAY);
+  for (let step = 1; step < 4; step++) await page.locator('.tour-next').click();
+  await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
+  await page.setViewportSize({ width: 599, height: 360 });
+  await expect.poll(() => touching(page, '.tour-next')).toEqual([]);
+});
 
 test('a tablet turned upright while the train is shown gets the place for that window', async ({ page }) => {
   await page.setViewportSize({ width: 962, height: 601 });

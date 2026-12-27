@@ -94,4 +94,14 @@ describe('Toasts', () => {
     expect(toastOf()).toBeNull();
     expect(store.getState().station?.alertLog).toHaveLength(1);
   });
+
+  it('when one that waited is closed with the focus in it, the newest is in sight again', () => {
+    mount([outage, { ...outage, id: 'alr-0005', params: { facility_id: 'LFT-1' }, subject: { kind: 'facility', id: 'LFT-1' } }]);
+    const stack = document.querySelector<HTMLElement>('.toast-stack')!;
+    const close = screen.getAllByRole('button', { name: 'Tutup, simpan di pusat peringatan' })[1]!;
+    close.focus();
+    stack.scrollLeft = 300;
+    fireEvent.click(close);
+    expect(stack.scrollLeft).toBe(0);
+  });
 });

@@ -914,7 +914,7 @@ input {
 }
 
 /* Nor for the switch beside the guided tour, which sets the floor itself, for the strip under its card and for a message, which the bell keeps. */
-@media (width >= 600px) and (height < 510px) {
+@media (height < 510px) {
   html[data-tour] {
     --rail-w: var(--toolbar-w, 44px);
   }
@@ -926,6 +926,11 @@ input {
   /* It keeps its place: a popup there would lie on the card. */
   html[data-tour] :is(.occupancy-strip, .toast-stack) {
     visibility: hidden;
+  }
+
+  /* Not in step 4, where the card makes room for one. */
+  html[data-tour='4'] .occupancy-strip {
+    display: none;
   }
 }
 
@@ -1464,6 +1469,7 @@ kbd {
   /* Over the strip in a low window. */
   z-index: 1;
   max-height: calc(100dvh - var(--scene-top) - var(--disclaimer-h, 32px) - var(--space-3));
+  container-type: inline-size;
   padding: var(--space-4);
   overflow-y: auto;
   border: var(--hairline) solid var(--border-control);
@@ -1494,12 +1500,19 @@ kbd {
 .tour-peak {
   min-height: var(--target-min);
   margin-top: var(--space-3);
+  /* The keyboard brings it up to the row of buttons, not under it. */
+  scroll-margin-bottom: calc(var(--target-min) + var(--space-6));
 }
 
 .tour-buttons {
+  /* In sight also where a low window makes the words scroll. A browser counts from inside the padding of the card. */
+  position: sticky;
+  bottom: calc(-1 * var(--space-4));
   display: flex;
   gap: var(--space-2);
-  margin-top: var(--space-4);
+  margin: var(--space-2) 0 calc(-1 * var(--space-4));
+  padding: var(--space-2) 0 var(--space-4);
+  background: var(--surface);
 }
 
 .tour-buttons > button {
@@ -1531,6 +1544,114 @@ kbd {
 
 .tour-skip:hover {
   color: var(--text);
+}
+
+/* In a low window the bar of a recording or of a quiet station waits too: the words of the card need its height. Not that a recording is on its way or did not come. */
+@media (width >= 600px) and (height < 510px) {
+  :root[data-tour]:has(.replay-bar[data-passing='false']) {
+    --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  }
+
+  html[data-tour] .replay-bar[data-passing='false'] {
+    display: none;
+  }
+}
+
+/*
+ * Step 4 opens a popup, which would lie on the words and the buttons of the card. A window too low for one under the other has them side by side:
+ * the floor switch and the bar above give way, and both are narrower where the width asks for it. The tab of the panel stays beside them; below
+ * 640 px and with larger text the popup covers it until it is closed.
+ */
+@media (600px <= width < 946px) and (height < 700px) {
+  :root[data-tour='4'] {
+    --rail-w: var(--toolbar-w, 44px);
+  }
+
+  :root[data-tour='4']:has(.replay-bar[data-passing='false']) {
+    --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
+  }
+
+  html[data-tour='4'] :is(.floor-switch, .replay-bar[data-passing='false']) {
+    display: none;
+  }
+}
+
+@media (600px <= width < 844px) and (height < 700px) {
+  html[data-tour='4'] {
+    --popup-w: 240px;
+    /* Not the width of the open panel, over which the two stand. */
+    --tab-w: min(var(--dock-w, 52px), 52px);
+  }
+
+  html[data-tour='4'] .popup-box {
+    width: var(--popup-w);
+    min-width: 0;
+  }
+
+  html[data-tour='4'] .tour {
+    width: min(400px, calc(100% - var(--rail-w) - var(--popup-w) - var(--tab-w) - 2 * var(--space-3) - 2 * var(--space-2)));
+    /* The popup measures it at once, and with less motion every change is a transition. */
+    transition: none;
+  }
+
+  html[data-tour='4'] .tour-buttons > .btn-small {
+    padding-inline: var(--space-3);
+  }
+
+  :root:is([data-text], [data-read])[data-tour='4'] {
+    --popup-w: 264px;
+    --tab-w: 0px;
+  }
+
+  :root:is([data-text], [data-read])[data-tour='4'] .popup-card {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+}
+
+@media (600px <= width < 640px) {
+  html[data-tour='4'] {
+    --tab-w: 0px;
+  }
+}
+
+/* In larger text a narrow card keeps its buttons in one row, which leaves the words a line more. */
+@container (width < 350px) {
+  :root:is([data-text], [data-read]) .tour-buttons {
+    gap: var(--space-1);
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+
+  :root:is([data-text], [data-read]) .tour-buttons > button {
+    padding-inline: 6px;
+  }
+}
+
+/*
+ * In larger text a phone has no room for the card, the whole popup of step 4 and the floor switch. The popup keeps its name and first figure, and the
+ * switch waits: the tour sets the floor itself.
+ */
+@media (width < 600px) and (height < 600px) {
+  :root:is([data-text], [data-read])[data-tour] .floor-switch,
+  :root:is([data-text], [data-read])[data-tour='4'] .popup-row:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 860px) {
+  :root[data-text][data-read][data-tour] .floor-switch,
+  :root[data-text][data-read][data-tour='4'] .popup-row:nth-child(n + 2) {
+    display: none;
+  }
+}
+
+/* 192 px for the popup, and the words of the card scroll. */
+@media (width < 600px) and (450px <= height < 860px) {
+  :root[data-text][data-read][data-tour='4'] .tour {
+    max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 192px - 2 * var(--space-2));
+    transition: none;
+  }
 }
 
 /* What the step talks about. The camera shows the first four. */
@@ -2090,7 +2211,8 @@ html[data-tour='6'] .cam-views {
   }
 
   .floor-switch {
-    top: var(--scene-top);
+    --top: var(--scene-top);
+    top: var(--top);
     right: var(--space-3);
     left: auto;
   }
@@ -2099,8 +2221,14 @@ html[data-tour='6'] .cam-views {
     height: 44px;
   }
 
+  /* The four floors, and the four tools, share what the resting sheet leaves, or the card of the guided tour in its place. */
+  .app:has(.bottom-sheet[data-snap='peek']) :is(.floor-switch > button, .cam-tool) {
+    max-height: max(24px, (100dvh - var(--top) - var(--disclaimer-h, 32px) - var(--tour-h, var(--sheet-h, 0px)) - 3px) / 4);
+  }
+
   .camera-toolbar-wrap {
-    top: calc(var(--hud-top-h, 52px) + var(--space-3));
+    --top: calc(var(--hud-top-h, 52px) + var(--space-3));
+    top: var(--top);
     /* No layer of its own: its menus open over the sheet. */
     z-index: auto;
     transform: none;
@@ -2153,6 +2281,13 @@ html[data-tour='6'] .cam-views {
     width: auto;
     border-width: var(--hairline) 0 0;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+}
+
+/* The card leaves the four tools of the camera 99 px, their smallest; in a lower window its words need them. */
+@media (width < 600px) and (height >= 450px) {
+  .tour {
+    max-height: calc(100dvh - max(var(--scene-top), var(--hud-top-h, 52px) + var(--space-3) + 99px) - var(--disclaimer-h, 32px) - var(--space-3));
   }
 }
 
@@ -3285,8 +3420,8 @@ html[data-tour='6'] .cam-views {
 
 /*
  * Toast stack (DESIGN "Alerts center"): top centre of the scene, between the camera toolbar and the panel (both
- * measured: --rail-w, --dock-w), bounded above the strip and the disclaimer; toasts that do not fit are clipped.
- * Below 600 px it sits above the bottom sheet instead.
+ * measured: --rail-w, --dock-w), bounded above the strip and the disclaimer. Below 600 px it sits above the bottom
+ * sheet instead. A toast is whole or waits in the bell: one that does not fit goes into a second column, out of sight.
  */
 .toast-stack {
   position: absolute;
@@ -3301,13 +3436,35 @@ html[data-tour='6'] .cam-views {
   flex-direction: column;
   /* Top right, beside the bell and the panel: the left of the scene stays free for popups. */
   align-items: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-2);
   overflow: hidden;
   pointer-events: none;
+  container-type: size;
+}
+
+/* The keyboard brings one that waits into the first column, whole. */
+.toast-stack:focus-within {
+  scroll-snap-type: x mandatory;
+}
+
+/* The first column is as wide as the stack, and even the newest toast may leave it. */
+.toast-stack::before {
+  content: '';
+  width: 100%;
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+/* In larger text the newest can be taller than its room: it keeps its first words, and the rest scrolls. */
+:root:is([data-text], [data-read]) .toast:first-child {
+  align-items: safe center;
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 .toast {
   flex: none;
+  scroll-snap-align: start;
   box-sizing: border-box;
   width: min(440px, 100%);
   display: flex;
@@ -3407,12 +3564,41 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* Beside the open panel a narrow window leaves no column for the words of a message: it waits in the bell. */
-@media (width >= 600px) {
-  .toast-stack {
-    container-type: inline-size;
+@container (height < 62px) {
+  .toast {
+    padding-block: 0;
+  }
+}
+
+/* Not a slip of it without a word. */
+@container (height < 36px) {
+  .toast {
+    display: none;
+  }
+}
+
+/* In a low room its level and time wait in the bell: without them the words are whole, and the buttons. */
+@container (height < 7.5rem) {
+  .toast[data-cleared='false'] .toast-meta {
+    display: none;
+  }
+}
+
+/* In a narrow column (280 px, more in larger text) its buttons stand under the words, which beside them would break in the middle. */
+@container (width < 17.5rem) {
+  .toast {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
   }
 
+  .toast-body {
+    flex-basis: calc(100% - 20px - var(--space-3));
+  }
+}
+
+/* Beside the open panel a narrow window leaves no column for the words of a message: it waits in the bell. */
+@media (width >= 600px) {
   @container (width < 220px) {
     .toast {
       display: none;
@@ -3436,11 +3622,6 @@ html[data-tour='6'] .cam-views {
     right: var(--space-3);
     bottom: calc(var(--disclaimer-h, 32px) + var(--tour-h, var(--sheet-h, 0px)) + var(--credit-h, 0px) + var(--space-2));
     justify-content: flex-end;
-  }
-
-  /* A notice in larger text can be taller than its room: it keeps its first words. */
-  :root:is([data-text], [data-read]) .toast-stack {
-    justify-content: safe flex-end;
   }
 
   /* Between the toolbar and the floor switch: over the sheet it took the place of a toast, and a low window put it under them. */
@@ -3719,6 +3900,18 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+/* The longest mode in one row with the rest, also where letters are drawn a little wider, as on Linux, and beside the large clock from 900 px. */
+@media (760px <= width < 960px) and (height < 510px) {
+  :root:is([data-text], [data-read]) .header-tools {
+    gap: var(--space-1);
+  }
+
+  :root:is([data-text], [data-read]) .header .mode-label {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+}
+
 @media (600px <= width < 720px) and (height < 510px) {
   :root:is([data-text='larger'], [data-text][data-read]) .header {
     padding: 0 var(--space-1) 0 var(--space-2);
@@ -3788,16 +3981,65 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* The sheet must leave the camera's tools free: on a low phone its chart waits until the sheet is pulled up, and with both the day and the number of those who wait. */
-@media (width < 600px) and (height < 700px) {
-  :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .occupancy-strip,
-  :root[data-text][data-read] .bottom-sheet[data-snap='peek'] :is(.kpi-note, .panel-daytype) {
+/*
+ * The sheet at rest must leave the camera's tools and the floors free, and a message its place. On a low phone its chart waits until the sheet
+ * is pulled up, sooner under the bar of a recording or of a quiet station and while a message shows; with both choices the day and the number
+ * of those who wait too, and last all its figures.
+ */
+@media (width < 600px) and (height < 800px) {
+  :root[data-text='larger'][data-read]:has(:is(.replay-bar, .toast)) .bottom-sheet[data-snap='peek'] .occupancy-strip {
     display: none;
   }
 }
 
 @media (width < 600px) and (height < 760px) {
   :root[data-text='larger'][data-read] .bottom-sheet[data-snap='peek'] .occupancy-strip {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 700px) {
+  :root:has(.replay-bar):has(.toast) .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root[data-text][data-read] .bottom-sheet[data-snap='peek'] :is(.kpi-note, .panel-daytype),
+  :root[data-text][data-read]:has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 660px) {
+  :root:has(:is(.replay-bar, .toast)) .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root:is([data-text], [data-read]):has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+
+  /* The station, its state and the mode in one row. */
+  .sheet-title-row :is(.status-badge, .mode-chip) {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+
+  .sheet-title-row .mode-chip > svg {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 553px) {
+  .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 520px) {
+  :root:has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+}
+
+/* On a small phone held sideways also without a bar. */
+@media (width < 600px) and (height < 400px) {
+  .bottom-sheet[data-snap='peek'] .sheet-kpis {
     display: none;
   }
 }
