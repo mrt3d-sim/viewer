@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
+import { PRESETS } from '../src/camera/presets';
 import { ASSETS_MANIFEST, expect, gotoViewer, holdRequests, MOBILE_VIEWPORT, pixels, pixelsOf, test, waitHooks, waitOpen, waitScene, type Point } from './helpers';
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -107,6 +108,23 @@ test(`loading screen is gone (NFR-03 smoke, ${CI ? 'log only (CI), must finish w
   const ms = Date.now() - start;
   console.log(`NFR-03 loading screen gone after ${ms} ms (limit ${NFR03_LIMIT_MS} ms, ${CI ? 'log only (CI)' : 'hard limit'})`);
   if (!CI) expect(ms).toBeLessThanOrEqual(NFR03_LIMIT_MS);
+});
+
+test('the station is drawn from every view under the loading screen, so that the first flight does not stop', async ({ page }) => {
+  test.skip(!existsSync(ASSETS_MANIFEST), 'no assets manifest: placeholder scene');
+  await page.addInitScript(() => {
+    const eyes = new Set<string>();
+    Object.assign(window, { __eyes: eyes });
+    const look = () => {
+      if (window.__viewer && document.querySelector('.splash')) eyes.add(window.__viewer.camera().eye.join());
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await gotoViewer(page);
+  await waitOpen(page);
+  const eyes = await page.evaluate(() => [...(window as unknown as { __eyes: Set<string> }).__eyes]);
+  expect(eyes).toEqual(expect.arrayContaining((['concourse', 'platform', 'floor-concourse', 'floor-platform', 'overview'] as const).map((view) => PRESETS[view].eye.join())));
 });
 
 test('the drawing shows with the first paint, goes on when the app takes over, and its dot runs while the scene loads', async ({ page }) => {
