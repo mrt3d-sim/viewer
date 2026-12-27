@@ -171,7 +171,7 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
         <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
         <Blocker>
           <PlainGates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
-          <SecurityChecks cabinet={props['ticket-gate']} />
+          <SecurityChecks cabinet={props['ticket-gate']} covered={covered} />
         </Blocker>
       </OnFloor>
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
