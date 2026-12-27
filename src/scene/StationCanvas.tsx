@@ -56,12 +56,6 @@ interface StationCanvasProps extends StationProps {
 /** Views that between them use every program and texture of the first part, solid and cut away. */
 const TOUR: readonly PresetId[] = ['concourse', 'platform', 'floor-concourse', 'floor-platform', 'overview'];
 
-/** Two, so that at least one frame of the scene has been drawn between them. */
-const drawn = async (): Promise<void> => {
-  await nextFrame();
-  await nextFrame();
-};
-
 function Station({ files, start, look, onFail, onReady, covered, ...loading }: StationProps) {
   const { until, onStep, retry } = loading;
   const [opening] = useState(() => {
@@ -86,10 +80,10 @@ function Station({ files, start, look, onFail, onReady, covered, ...loading }: S
     const casters = furnitureLike();
     group.current?.add(casters);
     try {
-      // Programs first, with the station hidden: a frame that needs one would hold the page until it is compiled.
+      // Programs first, with the station hidden: a frame that needs one would hold the page until it is compiled. Until the next frame of the page the scene is drawn once, and once is enough, here and below.
       for (const pose of [start, PRESETS.overview]) {
         look(pose);
-        await drawn();
+        await nextFrame();
         if (!live()) return false;
         startPrograms(gl, scene, camera, scene);
       }
@@ -100,7 +94,7 @@ function Station({ files, start, look, onFail, onReady, covered, ...loading }: S
       for (const id of [...TOUR, null]) {
         if (id) look(PRESETS[id], id);
         else look(start);
-        await drawn();
+        await nextFrame();
         if (!live()) return false;
       }
       return true;
