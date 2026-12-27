@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { InstancedMesh, Matrix4, Vector3, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { InstancedMesh, Matrix4, Path, Vector2, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { outOfService } from '../alerts/outages';
 import type { Anchors } from '../assets/anchors';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
@@ -22,39 +22,26 @@ export interface StepState {
 export const escalatorSteps = new Map<FacilityId, StepState>();
 
 export interface StepPath {
-  start: Vector3;
-  dir: Vector3;
+  /** The way of a step, level at both ends, in the frame of the steps node. */
+  path: Path;
+  /** Metres from one step to the next along it. */
   pitch: number;
   count: number;
-  length: number;
 }
 
-type Vec = [number, number, number];
-
-/** The step path of a `<prop>-steps` node, in the prop frame (assets README "Moving escalator steps"). */
+/** The step path of a `<prop>-steps` node (assets docs/specification.md "Moving escalator steps"). */
 export function stepPath(steps: Object3D): StepPath {
-  const { pathStart, pathEnd, stepPitch, stepCount } = steps.userData as {
-    pathStart: Vec;
-    pathEnd: Vec;
-    stepPitch: number;
-    stepCount: number;
-  };
-  const start = new Vector3(...pathStart);
-  const run = new Vector3(...pathEnd).sub(start);
-  const length = run.length();
-  return { start, dir: run.normalize(), pitch: stepPitch, count: stepCount, length };
+  const { path: xy, stepPitch: pitch } = steps.userData as { path: number[]; stepPitch: number };
+  const path = new Path(Array.from({ length: xy.length / 2 }, (_, i) => new Vector2().fromArray(xy, 2 * i)));
+  return { path, pitch, count: Math.round(path.getLength() / pitch) };
 }
 
-interface Run {
+interface Run extends StepPath {
   id: FacilityId;
-  /** This escalator's steps, a child of its prop clone so glow and outline reach them. */
+  /** This escalator's steps, in its prop clone so glow and outline reach them. */
   mesh: InstancedMesh;
-  /** Template step matrix in the clone's frame (its geometry sits at pathStart). */
-  base: Matrix4;
-  /** Path direction in the clone's frame. */
-  dir: Vector3;
-  pitch: number;
-  count: number;
+  /** Matrix of the template step, which stands at the end of the path. */
+  last: Matrix4;
   state: StepState;
   drawn: number;
   /** This escalator's own clones of the handrail base-colour maps: their U offset scrolls with the steps. */
@@ -70,14 +57,14 @@ export interface PlacedSteps {
   runs: Run[];
 }
 
-const shift = new Matrix4();
 const m = new Matrix4();
+const at = new Vector2();
 
 function writeRun(r: Run): void {
+  const end = r.path.getPoint(1);
   for (let k = 0; k < r.count; k++) {
-    const s = k * r.pitch + r.state.phase;
-    shift.makeTranslation(r.dir.x * s, r.dir.y * s, r.dir.z * s);
-    r.mesh.setMatrixAt(k, m.multiplyMatrices(shift, r.base));
+    r.path.getPoint((k + r.state.phase / r.pitch) / r.count, at).sub(end);
+    r.mesh.setMatrixAt(k, m.makeTranslation(at.x, at.y, 0).multiply(r.last));
   }
   r.drawn = r.state.phase;
   r.mesh.instanceMatrix.needsUpdate = true;
@@ -114,12 +101,7 @@ function ownRails(object: Object3D, name: string): { rails: Texture[]; railMater
   return { rails, railMaterials, uPerMetre: Number(node?.userData['uPerMetre'] ?? 0) };
 }
 
-const toLocal = new Matrix4();
-
-/**
- * One clone of `prop` per anchored escalator with its template `-step` hidden and an InstancedMesh of that step
- * (stepCount instances) added to the clone. Anchors are rigid, so metres along the path are the same in its frame.
- */
+/** One clone of `prop` per anchored escalator with its template `-step` hidden and an InstancedMesh of that step beside it. */
 export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityId[], anchors: Anchors): PlacedSteps {
   const objects: PlacedSteps['objects'] = [];
   const runs: Run[] = [];
@@ -134,9 +116,7 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
     const step = object.getObjectByName(`${name}-step`) as Mesh | undefined;
     if (!steps || !step?.isMesh) continue;
     step.visible = false;
-    toLocal.copy(object.matrixWorld).invert();
     const path = stepPath(steps);
-    const dir = path.dir.clone().transformDirection(steps.matrixWorld).transformDirection(toLocal);
     const mesh = new InstancedMesh(step.geometry, step.material, path.count);
     mesh.name = `${name}-steps-instanced`;
     // They throw no shadow: they never rest, so the shadows of everything would be drawn again in each frame.
@@ -144,14 +124,12 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
     mesh.receiveShadow = step.receiveShadow;
     // The steps move within one pitch of their initial place; culling as a whole would need a refit each frame.
     mesh.frustumCulled = false;
-    object.add(mesh);
+    steps.add(mesh);
     const run: Run = {
+      ...path,
       id,
       mesh,
-      base: toLocal.clone().multiply(step.matrixWorld),
-      dir,
-      pitch: path.pitch,
-      count: path.count,
+      last: step.matrix,
       state: { phase: 0, rail: 0 },
       drawn: NaN,
       ...ownRails(object, name),
