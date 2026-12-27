@@ -199,6 +199,8 @@ test.describe('tone mapping follows the theme (decision 161)', () => {
     await serveFixture(page, [{ ...snapshotAt('07:01:30'), sim_time: '12:00:00' }]);
     await openViewer(page);
     await goPreset(page, 'overview');
+    // The street, from where the page came, melts away over it.
+    await expect(page.locator('.camera-crossfade')).toHaveAttribute('width', '0');
     const start = await sky();
     await pick(/^Tema/, 'Gelap');
     expect(await sky()).not.toEqual(start);
