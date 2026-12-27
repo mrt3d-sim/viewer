@@ -1,6 +1,7 @@
 import { CircleGeometry, Color, InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShaderMaterial, type IUniform } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { kerb, PALE, STONE } from './furniture';
+import { hazeUniforms } from './haze';
 import { Solid, type P3 } from './solid';
 
 /** The round pond of the map: middle and radius. */
@@ -140,7 +141,8 @@ export function water(light: boolean): Water {
   ribbon.instanceCount = jets.length;
   const colour = { value: new Color(1, 1, 1) };
   const spray = new ShaderMaterial({
-    uniforms: { time, light: colour, opacity: { value: 0 } },
+    uniforms: { ...hazeUniforms(), time, light: colour, opacity: { value: 0 } },
+    fog: true,
     transparent: true,
     depthWrite: false,
     side: 2,
@@ -148,6 +150,7 @@ export function water(light: boolean): Water {
       attribute vec4 jet;
       attribute vec2 kind;
       varying vec3 vAt;
+      #include <fog_pars_vertex>
       vec3 path(float s) {
         float r = mix(jet.y, jet.z, s);
         return vec3(cos(jet.x) * r, jet.w * 4.0 * s * (1.0 - s), sin(jet.x) * r);
@@ -159,6 +162,7 @@ export function water(light: boolean): Water {
         vec2 along = normalize(q.xy - p.xy + vec2(1e-5, 0.0));
         p.xy += vec2(-along.y, along.x) * position.x * kind.x * mix(0.07, 0.42, s);
         gl_Position = projectionMatrix * p;
+        vFogDepth = -p.z;
         vAt = vec3(position.x, s, kind.y);
       }`,
     fragmentShader: /* glsl */ `
@@ -166,11 +170,13 @@ export function water(light: boolean): Water {
       uniform float opacity;
       uniform vec3 light;
       varying vec3 vAt;
+      #include <fog_pars_fragment>
       void main() {
         float edge = 1.0 - vAt.x * vAt.x;
         float drops = 0.7 + 0.3 * sin(vAt.y * 42.0 - time * 13.0 + vAt.z * 6.3 + vAt.x * 3.0) * sin(vAt.y * 19.0 - time * 9.0 + vAt.z * 17.0);
         gl_FragColor = vec4(light, opacity * edge * drops * mix(0.85, 0.22, vAt.y));
         #include <colorspace_fragment>
+        #include <fog_fragment>
       }`,
   });
   const falling = new Mesh(ribbon, spray);

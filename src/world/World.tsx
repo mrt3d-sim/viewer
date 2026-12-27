@@ -6,6 +6,7 @@ import type { Snapshot } from '../contracts/types';
 import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
+import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { shown as isDrawn } from '../scene/pickPoint';
 import { minuteOf } from '../scene/timeOfDay';
@@ -19,6 +20,7 @@ import { landmarks as makeLandmarks } from './landmarks';
 import type { People } from './people';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
+import { groundMaterial } from './surfaces';
 import { blockGeometry, flatGeometry, ROAD_ORDER } from './worldGeometry';
 
 /** Windows in each direction of the night picture, and pixels of one. */
@@ -71,7 +73,7 @@ function windowMap(): DataTexture {
 }
 
 /** So many are made, one a frame, so that the page stays free. */
-export const PIECES = 16;
+export const PIECES = 17;
 /** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
 const SLICE_MS = 30;
 
@@ -85,6 +87,9 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const storey = storeyMap();
   const windows = windowMap();
   await next();
+  // For the shaders, which ask for it when they are built.
+  grainMap();
+  await next();
   const flat = flatGeometry(street);
   await next();
   const blocks = blockGeometry(street, groundFade);
@@ -92,8 +97,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const landmarks = makeLandmarks(windows, groundFade);
   await next();
   const objects = await createStreetObjects(street, light, next);
-  // At one height the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in.
-  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+  const paint = groundMaterial(fade);
   const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
   return {
     flat,

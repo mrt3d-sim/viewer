@@ -91,7 +91,7 @@ function rail(s: Solid, from: P3, to: P3, posts: number): void {
 
 /** Over the low end of a stair and its railing, which our station leaves open in front of the houses: stone up to `base`, a clipped hedge on it. */
 function trough(s: Solid, { x: [x0, x1], z: [z0, z1] }: Rect, base: number): void {
-  s.box([x0, WELL_TOP, z0], [x1, base, z1], STONE).box([x0 + 0.05, base, z0 + 0.05], [x1 - 0.05, OVER_RAILING, z1 - 0.05], HEDGE);
+  s.box([x0, WELL_TOP, z0], [x1, base, z1], STONE).box([x0 + 0.05, base, z0 + 0.05], [x1 - 0.05, OVER_RAILING, z1 - 0.05], HEDGE, SHINE.leaf);
 }
 
 interface House {

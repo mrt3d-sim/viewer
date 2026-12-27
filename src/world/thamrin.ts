@@ -1,7 +1,8 @@
 import { MathUtils, Vector2 } from 'three';
 import { facilityRect, WELLS, type Rect } from '../scene/layout';
 import { hedge, kerb, KERB_M, STONE } from './furniture';
-import type { P3, Solid } from './solid';
+import { SHINE, type P3, type Solid } from './solid';
+import { SURFACE, type Surface } from './surfaces';
 
 /** The street over the station. It is not in the data, because it has heights: road, pavement and median over the ground of the streets round it. */
 export const ROAD = { x: [-296, 100], y: 0.2 } as const;
@@ -74,6 +75,8 @@ export function groundAt(x: number, z: number): number {
 /** A flat piece of the street: its outline and holes as x and −z, and its height along it. */
 export interface Flat {
   color: string;
+  /** Without one it is plain. */
+  surface?: Surface;
   rings: Vector2[][];
   y(x: number): number;
 }
@@ -87,8 +90,8 @@ function pieces(from: number, to: number): [number, number][] {
 export const box = ({ x: [x0, x1], z: [z0, z1] }: Rect): Vector2[] => [new Vector2(x0, -z0), new Vector2(x1, -z0), new Vector2(x1, -z1), new Vector2(x0, -z1)];
 
 /** Along the road between two lines. */
-function strip(from: number, to: number, near: (x: number) => number, far: (x: number) => number, color: string, y: (x: number) => number): Flat[] {
-  return pieces(from, to).map(([a, b]) => ({ color, y, rings: [[new Vector2(a, -near(a)), new Vector2(b, -near(b)), new Vector2(b, -far(b)), new Vector2(a, -far(a))]] }));
+function strip(from: number, to: number, near: (x: number) => number, far: (x: number) => number, color: string, y: (x: number) => number, surface?: Surface): Flat[] {
+  return pieces(from, to).map(([a, b]) => ({ color, surface, y, rings: [[new Vector2(a, -near(a)), new Vector2(b, -near(b)), new Vector2(b, -far(b)), new Vector2(a, -far(a))]] }));
 }
 
 /** What comes up through the street: stairs, escalators, lifts. */
@@ -111,21 +114,22 @@ const GAP = [CROSSING.x - CROSSING.half, CROSSING.x + CROSSING.half] as const;
 export function thamrinFlats(): Flat[] {
   const [south, north] = ROAD.x;
   const out: Flat[] = [];
-  const bar = (x: readonly [number, number], z: readonly [number, number], color: string): number => out.push({ color, y: roadY, rings: [box({ x: [...x], z: [...z] })] });
+  const bar = (x: readonly [number, number], z: readonly [number, number], color: string, surface?: Surface): number => out.push({ color, surface, y: roadY, rings: [box({ x: [...x], z: [...z] })] });
   for (const side of SIDES) {
     const median = (add: number) => (x: number): number => medianAt(side, x) + side * add;
     const kerbs = (add: number) => (x: number): number => kerbAt(side, x) + side * add;
     const busLane = (add: number) => (x: number): number => busLaneAt(side, x) + side * add;
-    out.push(...strip(south, north, median(0), kerbs(0), ASPHALT, roadY));
-    out.push(...strip(south, north, median(0), busLane(0), CONCRETE, roadY));
-    out.push(...strip(south, north, kerbs(-CYCLE_LANE_M), kerbs(0), CYCLE, roadY));
+    // Edge to edge with the lanes beside it, not under them: each layer costs its light.
+    out.push(...strip(south, north, busLane(0), kerbs(-CYCLE_LANE_M), ASPHALT, roadY, SURFACE.asphalt));
+    out.push(...strip(south, north, median(0), busLane(0), CONCRETE, roadY, SURFACE.concrete));
+    out.push(...strip(south, north, kerbs(-CYCLE_LANE_M), kerbs(0), CYCLE, roadY, SURFACE.worn));
 
     const edge = side < 0 ? WALKS[0] : WALKS[1];
     for (const [a, b] of [[south, south + RAMP_M], [south + RAMP_M, north - RAMP_M], [north - RAMP_M, north]] as const) {
       const line = [...pieces(a, b).map(([x]) => x), b].map((x) => new Vector2(x, -kerbs(0.3)(x)));
       // Cut off at the edge of the pavement: a hole that crosses its outline spoils the triangles of the whole piece.
       const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] * side > 0 && z[1] * side > 0 && z[1] > WALKS[0] && z[0] < WALKS[1]).map(({ x, z }) => box({ x, z: [Math.max(z[0], WALKS[0]), Math.min(z[1], WALKS[1])] }));
-      out.push({ color: PAVING, y: pavementY, rings: [[...line, new Vector2(b, -edge), new Vector2(a, -edge)], ...holes] });
+      out.push({ color: PAVING, surface: SURFACE.slabs, y: pavementY, rings: [[...line, new Vector2(b, -edge), new Vector2(a, -edge)], ...holes] });
     }
     out.push(...strip(south, north, kerbs(0), kerbs(0.3), STONE, pavementY));
 
@@ -145,7 +149,7 @@ export function thamrinFlats(): Flat[] {
     bar([stop - 0.18, stop + 0.18], [Math.min(a, b), Math.max(a, b)], PAINT);
   }
   // The crossing goes through the median, on the level of the road.
-  bar(GAP, [medianAt(-1, CROSSING.x), medianAt(1, CROSSING.x)], MEDIAN);
+  bar(GAP, [medianAt(-1, CROSSING.x), medianAt(1, CROSSING.x)], MEDIAN, SURFACE.concrete);
   const [west, east] = [kerbAt(-1, CROSSING.x), kerbAt(1, CROSSING.x)];
   for (let z = west + 0.75; z < east - 0.5; z++) {
     if (z + 0.5 > medianAt(-1, CROSSING.x) && z < medianAt(1, CROSSING.x)) continue;
@@ -156,7 +160,7 @@ export function thamrinFlats(): Flat[] {
     const xs = outline.map(([x]) => x);
     const [a, b] = [Math.min(...xs), Math.max(...xs)];
     const holes = OPENINGS.filter(({ x, z }) => x[0] > a && x[1] < b && z[0] < 3 && z[1] > -3).map(box);
-    out.push({ color: soil ? SOIL : MEDIAN, y: (x) => medianY(x) - 0.01, rings: [outline.map(([x, z]) => new Vector2(x, -z)), ...holes] });
+    out.push({ color: soil ? SOIL : MEDIAN, surface: soil ? SURFACE.plain : SURFACE.concrete, y: (x) => medianY(x) - 0.01, rings: [outline.map(([x, z]) => new Vector2(x, -z)), ...holes] });
   }
   return out;
 }
@@ -223,7 +227,7 @@ function planters(s: Solid, side: Side): void {
       const [a, b] = [x, x + PLANTERS.piece - 0.6];
       const y = roadY(x);
       s.block([[a, y + 0.42, z + 0.24], [b, y + 0.42, z + 0.24], [b, y + 0.42, z - 0.24], [a, y + 0.42, z - 0.24]], y, '#C9C7BF');
-      s.block([[a + 0.15, y + 0.68, z + 0.17], [b - 0.15, y + 0.68, z + 0.17], [b - 0.15, y + 0.68, z - 0.17], [a + 0.15, y + 0.68, z - 0.17]], y + 0.42, x % 2 ? '#4F6E35' : '#5B7A3E');
+      s.block([[a + 0.15, y + 0.68, z + 0.17], [b - 0.15, y + 0.68, z + 0.17], [b - 0.15, y + 0.68, z - 0.17], [a + 0.15, y + 0.68, z - 0.17]], y + 0.42, x % 2 ? '#4F6E35' : '#5B7A3E', SHINE.leaf);
     }
   }
 }
