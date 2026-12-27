@@ -3,7 +3,7 @@ import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
-import { inRect, SECURITY_CHECKS, SECURITY_RECTS } from '../scene/layout';
+import { inRect, PLATFORM_Y, SECURITY_CHECKS, SECURITY_RECTS, WHEELCHAIRS } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { COME_MS } from '../scene/warmUp';
 import { createSelectionStore } from '../selection/selection';
@@ -12,7 +12,7 @@ import { createStationStore, type StationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { Crowd } from './Crowd';
-import { CHANGE_MS } from './crowdMath';
+import { CHANGE_MS, CROWD_MAX } from './crowdMath';
 
 const programs = vi.hoisted(() => ({ ready: () => {} }));
 vi.mock('../scene/warmUp', async (original) => ({
@@ -95,6 +95,8 @@ describe('a platform whose count changes', () => {
   let seq = 0;
   const count = (waiting: number, sim_time = '07:00:00'): ReturnType<typeof makeSnapshot> =>
     makeSnapshot(++seq, { sim_time, platforms: [{ track: 1, occupancy: 0, crowd_level: 'normal', waiting, next_departure: '07:30:00' }] });
+  const both = (...waiting: number[]): ReturnType<typeof makeSnapshot> =>
+    makeSnapshot(++seq, { platforms: ([1, 2] as const).map((track, i) => ({ track, occupancy: 0, crowd_level: 'normal', waiting: waiting[i]!, next_departure: '07:30:00' })) });
   const drawnWith = (which: (material: MeshStandardMaterial) => boolean): InstancedMesh[] =>
     (root!.state.scene.getObjectByName('crowd-1')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).filter((mesh) => which(mesh.material as MeshStandardMaterial));
   /** How many stand there at `ms`, how many come or go, how strongly one sees these, and whether they have a shadow. */
@@ -141,8 +143,6 @@ describe('a platform whose count changes', () => {
   });
 
   it('gives each platform its own strength, a ring only to those who stand there, also when a fine model comes, and the copies back at the end', async () => {
-    const both = (...waiting: number[]): ReturnType<typeof makeSnapshot> =>
-      makeSnapshot(++seq, { platforms: ([1, 2] as const).map((track, i) => ({ track, occupancy: 0, crowd_level: 'normal', waiting: waiting[i]!, next_departure: '07:30:00' })) });
     const meshes = (track: number): InstancedMesh[] => root!.state.scene.getObjectByName(`crowd-${track}`)!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[];
     const copyOf = (track: number): MeshStandardMaterial => meshes(track).map((mesh) => mesh.material as MeshStandardMaterial).find((material) => material.forceSinglePass)!;
     /** A ring in the colour of the crowd level and its dark rim. */
@@ -166,6 +166,40 @@ describe('a platform whose count changes', () => {
     const free = vi.spyOn(MeshStandardMaterial.prototype, 'dispose');
     root!.unmount();
     for (const copy of copies) expect(free.mock.contexts).toContain(copy);
+  });
+
+  it('nobody stands in anybody: on two platforms as full as can be, beside a wheelchair, and while some come and others go', async () => {
+    const matrix = new Matrix4();
+    const at3 = new Vector3();
+    /** The middle of everybody drawn on the platform, whatever list he comes from. */
+    const people = (): Vector3[] => [
+      ...WHEELCHAIRS.map(({ position }) => new Vector3(...position)),
+      ...(root!.state.scene.getObjectByName('crowd')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
+        .filter((mesh) => mesh.visible && mesh.geometry.type !== 'RingGeometry')
+        .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), at3.setFromMatrixPosition(matrix).clone()))),
+    ].filter(({ y }) => y === PLATFORM_Y);
+    const least = (all: Vector3[]): number => Math.sqrt(all.reduce((nearest, a, i) => all.slice(0, i).reduce((d, b) => Math.min(d, a.distanceToSquared(b)), nearest), Infinity));
+    const store = createStationStore();
+    store.receive(both(CROWD_MAX, CROWD_MAX));
+    await mountCrowd(true, store);
+    await act(async () => programs.ready());
+    await at(5000);
+    expect(people()).toHaveLength(2 + 2 * CROWD_MAX);
+    expect(least(people())).toBeGreaterThan(0.45);
+    // Forty leave track 1 and then as many come back, while others leave track 2; in the middle of it all of them are drawn.
+    for (const [ms, counts, during, after] of [
+      [6000, [CROWD_MAX - 40, CROWD_MAX], 2 * CROWD_MAX, 2 * CROWD_MAX - 40],
+      [7000, [CROWD_MAX, CROWD_MAX - 60], 2 * CROWD_MAX, 2 * CROWD_MAX - 60],
+    ] as const) {
+      store.receive(both(...counts));
+      await at(ms);
+      await at(ms + CHANGE_MS / 2);
+      expect(people()).toHaveLength(2 + during);
+      expect(least(people()), 'those who come or go').toBeGreaterThan(0.45);
+      await at(ms + CHANGE_MS);
+      expect(people()).toHaveLength(2 + after);
+      expect(least(people())).toBeGreaterThan(0.45);
+    }
   });
 
   it('has other people at once after a jump in time, and with less motion', async () => {

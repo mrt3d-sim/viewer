@@ -29,11 +29,13 @@ export const CROWD_COLOR: Record<CrowdLevel, string> = {
 /** Ink rim round each crowd marker: no crowd colour reaches 3:1 on the light platform floor, the rim does (9.09). */
 export const CROWD_RIM = TOKENS.light.text;
 
-/** Platform slot band per side (assumption): x −60..60, |z| 0.95..4.5 (0.7 m beside the benches on the centreline, PSD rail at 4.75). */
+/** Platform slot band per side (assumption): x −60..60, |z| 0.95..4 (0.7 m beside the benches on the centreline, FIGURE_RADIUS behind the yellow line at 4.35). */
 const SLOT_X_HALF = 60;
-const SLOT_Z: readonly [number, number] = [0.95, 4.5];
+const SLOT_Z: readonly [number, number] = [0.95, 4];
 /** Clearance of a figure from any obstacle (assumption). */
 export const FIGURE_RADIUS = 0.35;
+/** Least distance between two slots of a platform: 0.45 m between the middles of two people (owner, batch A7.10), and the coarse models are up to 1 cm off theirs. */
+const APART_M = 0.47;
 /** Static concourse figures (assumption): no crowd level in the contract. */
 export const CONCOURSE_CROWD = 120;
 /** Concourse figures keep this far from every public / passage rect edge, i.e. the walls (assumption). */
@@ -129,31 +131,32 @@ const wheelchairsOn = (floorY: number): Rect[] => WHEELCHAIR_RECTS.filter((_, i)
 const PLATFORM_BLOCKED = [...PLATFORM_OBSTACLES, ...STAIR_FRONTS, ...wheelchairsOn(PLATFORM_Y)];
 
 /**
- * CROWD_MAX (x, z) pairs on the track's platform half, clear of PLATFORM_OBSTACLES and the wheelchairs there; stratified
- * by x then shuffled so any prefix covers the platform evenly.
+ * CROWD_MAX (x, z) pairs on the track's platform half, clear of PLATFORM_OBSTACLES, the wheelchairs there and each other: as many as fill it
+ * (CROWD_FULL) two figure radii apart, so that no arm goes into anybody, the rest APART_M. Everybody wants a random place along the platform, so any
+ * prefix covers it evenly; who finds no room there looks farther and farther along it, after 50 tries anywhere.
+ * With this seed nobody stands or comes right before the eye in the named views and the films (scripts/capture.ts, and `film.ts` in platform).
  */
-export function crowdSlots(track: Track, seed = 42 + track): Float32Array {
+export function crowdSlots(track: Track, seed = 428248 + track): Float32Array {
   const rand = mulberry32(seed);
   const side = track === 1 ? -1 : 1;
-  const cells = Array.from({ length: CROWD_MAX }, (_, i) =>
-    sample(
-      (tries) => {
-        // A column and the view of a camera beside it can take the whole width: the cell then grows along the platform.
-        const cell = Math.min(CROWD_MAX, Math.max(0, i + rand() + (rand() - 0.5) * tries * 0.05));
-        return [-SLOT_X_HALF + (cell / CROWD_MAX) * 2 * SLOT_X_HALF, side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))];
-      },
-      (x, z) => clearOf(PLATFORM_BLOCKED, x, z) && clearOfPlatformEyes(x, z),
-    ),
-  );
-  for (let i = cells.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [cells[i], cells[j]] = [cells[j]!, cells[i]!];
-  }
+  const along = () => (rand() * 2 - 1) * SLOT_X_HALF;
+  // Who stands on which metre of the platform: only those on the same one and on the two beside it can be too near.
+  const metres = Array.from({ length: 2 * SLOT_X_HALF + 3 }, (): [number, number][] => []);
+  const around = (x: number) => metres.slice(Math.floor(x) + SLOT_X_HALF, Math.floor(x) + SLOT_X_HALF + 3);
   const out = new Float32Array(CROWD_MAX * 2);
-  cells.forEach(([x, z], i) => {
-    out[i * 2] = x;
-    out[i * 2 + 1] = z;
-  });
+  for (let i = 0; i < CROWD_MAX; i++) {
+    const wanted = along();
+    const apart = i < CROWD_FULL ? 2 * FIGURE_RADIUS : APART_M;
+    const slot = sample(
+      (tries) => [wanted + (along() - wanted) * Math.min(1, tries / 50), side * (SLOT_Z[0] + rand() * (SLOT_Z[1] - SLOT_Z[0]))],
+      (x, z) =>
+        around(x).every((metre) => metre.every((other) => (other[0] - x) ** 2 + (other[1] - z) ** 2 >= apart ** 2)) &&
+        clearOf(PLATFORM_BLOCKED, x, z) &&
+        clearOfPlatformEyes(x, z),
+    );
+    around(slot[0])[1]!.push(slot);
+    out.set(slot, i * 2);
+  }
   return out;
 }
 
