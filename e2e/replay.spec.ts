@@ -269,21 +269,28 @@ test.describe('1280x800', () => {
     await expect(page.locator('canvas')).toHaveCount(0);
   });
 
-  test('640 px, a laptop at 200 %: the header keeps one row and every button, with the label of each recording', async ({ page, context, baseURL }) => {
-    await page.setViewportSize({ width: 640, height: 400 });
+  test('640 px, a laptop at 200 %, and the widths up to 840 px: the header keeps one row and every button, with the label of each recording', async ({ page, context, baseURL }) => {
     await serve(page, NOON);
     for (const [lang, recording, label] of [['id', 'replay', 'mode.peak'], ['en', 'replay', 'mode.peak'], ['id', 'carfree', 'mode.sunday'], ['en', 'carfree', 'mode.sunday']] as const) {
       await context.addCookies([{ name: 'mrt3d_prefs', value: `lang=${lang}&view=text`, url: baseURL! }]);
       await gotoViewer(page, { [recording]: 1 });
       await expect(page.locator('.mode-label:visible')).toHaveText(catalog(lang)[label]!);
-      for (const size of ['', 'large', 'larger']) {
-        await page.evaluate((v) => (window as unknown as { sharePref(name: string, value: string): void }).sharePref('text', v), size);
-        const header = await page.evaluate(() => ({
-          height: document.querySelector('.header')!.getBoundingClientRect().height,
-          right: Math.max(...Array.from(document.querySelectorAll('.header :is(a, button)'), (el) => el.getBoundingClientRect().right)),
-        }));
-        expect.soft(header.height, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThan(60);
-        expect.soft(header.right, `${recording}, ${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(640);
+      for (const size of ['', 'large', 'larger', 'larger, easy']) {
+        const [text, read = ''] = size.split(', ');
+        await page.evaluate(([text, read]) => {
+          const { sharePref } = window as unknown as { sharePref(name: string, value: string): void };
+          sharePref('text', text!);
+          sharePref('read', read!);
+        }, [text, read]);
+        for (const width of [640, 700, 760, 780, 840]) {
+          await page.setViewportSize({ width, height: 400 });
+          const header = await page.evaluate(() => ({
+            height: document.querySelector('.header')!.getBoundingClientRect().height,
+            right: Math.max(...Array.from(document.querySelectorAll('.header :is(a, button)'), (el) => el.getBoundingClientRect().right)),
+          }));
+          expect.soft(header.height, `${width} px, ${recording}, ${lang}, ${size || 'normal'}`).toBeLessThan(60);
+          expect.soft(header.right, `${width} px, ${recording}, ${lang}, ${size || 'normal'}`).toBeLessThanOrEqual(width);
+        }
       }
     }
   });

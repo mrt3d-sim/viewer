@@ -3765,6 +3765,18 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+/* The longest mode in one row with the rest, also where letters are drawn a little wider. */
+@media (760px <= width < 840px) and (height < 510px) {
+  :root:is([data-text='larger'], [data-text][data-read]) .header-tools {
+    gap: var(--space-1);
+  }
+
+  :root:is([data-text='larger'], [data-text][data-read]) .header .mode-label {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+}
+
 @media (600px <= width < 720px) and (height < 510px) {
   :root:is([data-text='larger'], [data-text][data-read]) .header {
     padding: 0 var(--space-1) 0 var(--space-2);
