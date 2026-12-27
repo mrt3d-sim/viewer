@@ -6,6 +6,7 @@ import type { Snapshot } from '../contracts/types';
 import { mulberry32 } from '../crowd/crowdMath';
 import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
+import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { shown as isDrawn } from '../scene/pickPoint';
 import { minuteOf } from '../scene/timeOfDay';
@@ -72,7 +73,7 @@ function windowMap(): DataTexture {
 }
 
 /** So many are made, one a frame, so that the page stays free. */
-export const PIECES = 16;
+export const PIECES = 17;
 /** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
 const SLICE_MS = 30;
 
@@ -85,6 +86,9 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const fade = fadeMap();
   const storey = storeyMap();
   const windows = windowMap();
+  await next();
+  // For the shaders, which ask for it when they are built.
+  grainMap();
   await next();
   const flat = flatGeometry(street);
   await next();

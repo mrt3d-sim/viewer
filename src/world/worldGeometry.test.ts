@@ -173,7 +173,7 @@ describe('the shapes of the streets', () => {
     expect([2, 10].map((out) => at(ROUNDABOUT.x, ROUNDABOUT.z + ROUNDABOUT.r + out))).toEqual([SURFACE.concrete, SURFACE.asphalt]);
   });
 
-  it('are blocks that face outwards, closed on top, fainter with the haze', () => {
+  it('are blocks that face outwards, closed on top, fainter towards the edge', () => {
     // 10 × 20 m, 30 m high, its corners in either order.
     for (const ring of [
       [0, 0, 100, 0, 0, 200, -100, 0],

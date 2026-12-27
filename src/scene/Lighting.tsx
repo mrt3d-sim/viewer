@@ -7,6 +7,7 @@ import {
   ShaderMaterial,
   SphereGeometry,
   type DirectionalLight,
+  type FogExp2,
   type HemisphereLight,
   type Material,
   type Mesh,
@@ -40,6 +41,8 @@ export const SUN_DISTANCE = 200;
 /** 12 cm of the depth of the map. */
 const SUN_BIAS = -0.12 / (2 * SUN_DISTANCE);
 const SKY_RADIUS = 1500;
+/** Over the street, in the colour of the horizon: it takes 12 % of what is 250 m away and half of what is 600 m away (by eye, `assumption`). */
+export const HAZE = 0.00145;
 export const ENV_INTENSITY = 1.2;
 /**
  * In the cutaway the sky is the backdrop of the UI (decision 138), so in the dark theme it leans toward the page
@@ -97,6 +100,7 @@ export function Lighting() {
   const sun = useRef<DirectionalLight>(null);
   const hemi = useRef<HemisphereLight>(null);
   const dome = useRef<Mesh>(null);
+  const haze = useRef<FogExp2>(null);
   const applied = useRef({ key: '', dim: 1 });
   /** The heights in the shadow map; the sun's has all. */
   const casting = useRef<readonly [low: number, high: number] | null>(null);
@@ -160,10 +164,12 @@ export function Lighting() {
     const light = sun.current;
     const h = hemi.current;
     const d = dome.current;
-    if (!light || !h || !d) return;
+    const fog = haze.current;
+    if (!light || !h || !d || !fog) return;
     const outdoors = outdoorsActive();
     const cutaway = cutawayActive();
     const minute = minuteOf(store.getState().station?.snapshot.sim_time);
+    fog.density = outdoors && minute !== null ? HAZE : 0;
     const metres = ([x, , z]: Vec3): number => Math.hypot(camera.position.x - x, camera.position.z - z);
     const centre = SUN_CENTRES.reduce((best, c) => (metres(c) < metres(best) ? c : best));
     // Decision 138: the overview shows the sky and time of day too; the station inside keeps its own light.
@@ -210,6 +216,7 @@ export function Lighting() {
     if (s) {
       sky.material.uniforms['zenith']!.value.copy(s.zenith);
       sky.material.uniforms['horizon']!.value.copy(s.horizon);
+      fog.color.copy(s.horizon);
     }
     light.target.updateMatrixWorld();
     light.shadow.camera.updateProjectionMatrix();
@@ -220,6 +227,8 @@ export function Lighting() {
 
   return (
     <>
+      {/* There from the first picture on, also where it is 0: coming later it would have every material compiled again. */}
+      <fogExp2 ref={haze} attach="fog" args={[0x000000, 0]} />
       <hemisphereLight ref={hemi} args={[TOKENS.light.bg, MATERIAL_TOKENS.floorConcourse.color, INDOOR.hemi]} />
       <directionalLight
         ref={sun}

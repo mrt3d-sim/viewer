@@ -140,7 +140,7 @@ export function flatGeometry(street: Street): BufferGeometry {
   return b.build(4);
 }
 
-/** `clear`: how much of a block at a place is to be seen, 0 … 1 (haze). */
+/** `clear`: how much of a block at a place is to be seen, 0 … 1: they turn clear towards the edge. */
 export function blockGeometry(street: Street, clear: (x: number, z: number) => number): BufferGeometry {
   const b = new Builder();
   street.blocks.forEach(([height, ...ring], n) => {
