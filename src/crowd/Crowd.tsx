@@ -1,14 +1,16 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { lessMotion } from '../a11y/motion';
 import { Matrix4, MeshStandardMaterial, Quaternion, RingGeometry, Vector3, type Group, type InstancedMesh, type Material, type Object3D } from 'three';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
+import type { Snapshot } from '../contracts/types';
 import { meshPart, type MeshPart } from '../scene/meshPart';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { cutawayActive, drawnOn, outdoorsActive } from '../scene/cutaway';
-import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, SECURITY_CHECKS, STREET_Y, type Track } from '../scene/layout';
+import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, PSD_Z, SECURITY_CHECKS, STREET_Y, type Track } from '../scene/layout';
+import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, programsReady, startPrograms } from '../scene/warmUp';
-import { isClosed } from '../state/simTime';
+import { isClosed, rebuilt } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import {
   CONCOURSE_CROWD,
@@ -19,6 +21,9 @@ import {
   crowdLook,
   crowdMarkerCount,
   crowdSlots,
+  duringChange,
+  nextChange,
+  type Change,
   type CrowdLook,
 } from './crowdMath';
 
@@ -96,10 +101,26 @@ function inDark(material: Material): Material {
   return own;
 }
 
+/** The same part, see-through. In one pass: for what is two-sided three would make two, and look for the shader anew in each picture. */
+const seeThrough = (part: MeshPart): MeshPart => ({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0, forceSinglePass: true }) });
+
+/** So many meshes have the six figures: on a platform those for people who come or go stand after them, in the same order. */
+const OWN = CROWD_IDS.length * CROWD_LODS.length;
+
 /** Ring opacity: feedback for the selected platform, not a marker that competes with the figures. */
 const RIM_OPACITY = 0.55;
 
-function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPart[][]; rim: RingGeometry; ink: RingGeometry }) {
+interface FiguresProps {
+  group: CrowdGroup;
+  /** After the six figures come the guard in the hall, and on a platform the same six see-through, for those who come or go. */
+  parts: MeshPart[][];
+  rim: RingGeometry;
+  ink: RingGeometry;
+  /** When the first people began to come in (ms). Until all of them are there, others come at once. */
+  since: RefObject<number>;
+}
+
+function Figures({ group, parts, rim, ink, since }: FiguresProps) {
   const { y, slots, look, track, street } = group;
   const max = slots.length / 2;
   const store = useStationStore();
@@ -109,7 +130,9 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
   const rims = useRef<InstancedMesh>(null);
   const inks = useRef<InstancedMesh>(null);
   const version = useRef(-1);
-  const shown = useRef(-1);
+  const change = useRef<Change>({ from: 0, to: 0, since: 0 });
+  const last = useRef<Snapshot>(undefined);
+  const reduced = useReducedMotion();
   const lastEye = useRef(new Vector3(Infinity, 0, 0));
   const count = useRef(0);
   const rimMaterial = useMemo(
@@ -150,8 +173,7 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
       r.instanceMatrix.needsUpdate = true;
       r.count = 0;
     }
-    version.current = -1;
-    shown.current = -1;
+    lastEye.current.x = Infinity;
   }, [slots, y, max, parts]);
 
   const scratch = useMemo(() => new Matrix4(), []);
@@ -161,6 +183,8 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
     const ringsOn = selection.getState().open.some((t) => t.kind === 'platform' && t.track === track);
     if (rims.current) rims.current.visible = ringsOn;
     if (inks.current) inks.current.visible = ringsOn;
+    const now = performance.now();
+    let softly = track !== undefined && !reduced.current && now >= since.current + COME_MS;
     const v = store.getVersion();
     if (v !== version.current) {
       version.current = v;
@@ -169,20 +193,34 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
       if (track === undefined) count.current = snapshot && isClosed(snapshot) ? 0 : max;
       else count.current = platform ? crowdMarkerCount(platform) : 0;
       if (platform) rimMaterial.color.set(CROWD_COLOR[platform.crowd_level]);
-      if (rims.current) rims.current.count = count.current;
-      if (inks.current) inks.current.count = count.current;
+      // After a jump in time it is another crowd, not one that comes.
+      softly &&= last.current !== undefined && snapshot !== undefined && !rebuilt(last.current, snapshot);
+      last.current = snapshot;
     }
-    const n = count.current;
-    if (n === shown.current && camera.position.distanceTo(lastEye.current) < REBUCKET_M) return;
-    shown.current = n;
+    const next = nextChange(change.current, count.current, now, softly);
+    const { stay, drawn, there } = duringChange(next, now);
+    if (drawn > stay) {
+      for (const mesh of meshes.current.slice(OWN)) {
+        if (!mesh) continue;
+        (mesh.material as Material).opacity = there;
+        // A shadow is there or it is not: that step hides in the middle.
+        mesh.castShadow = there >= 0.5;
+        // After the glass of the screen doors, which is behind them; from the track it is in front of them.
+        mesh.renderOrder = Math.abs(camera.position.z) < PSD_Z[2] ? 1 : -1;
+      }
+    }
+    if (next === change.current && camera.position.distanceTo(lastEye.current) < REBUCKET_M) return;
+    change.current = next;
     lastEye.current.copy(camera.position);
+    if (rims.current) rims.current.count = stay;
+    if (inks.current) inks.current.count = stay;
     const filled = new Array<number>(meshes.current.length).fill(0);
     const eye = camera.position;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < drawn; i++) {
       const x = slots[i * 2]!;
       const z = slots[i * 2 + 1]!;
       const lod = crowdLod(Math.hypot(x - eye.x, y + FIGURE_MID_Y - eye.y, z - eye.z));
-      const k = look.variant[i]! * CROWD_LODS.length + lod;
+      const k = look.variant[i]! * CROWD_LODS.length + lod + (i < stay ? 0 : OWN);
       const mesh = meshes.current[k];
       if (!mesh) continue;
       mesh.setMatrixAt(filled[k]!++, scratch.multiplyMatrices(placed[i]!, parts[look.variant[i]!]![lod]!.matrix));
@@ -201,8 +239,8 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
         lods.map((part, lod) => (
           <instancedMesh
             key={`${variant}-${lod}`}
-            // LOD 0 has the figures nearest to the camera: closeUp.ts finds them by this name. After the six comes the guard.
-            name={lod === 0 ? (CROWD_IDS[variant] ?? 'crowd-office') : ''}
+            // LOD 0 has the figures nearest to the camera: closeUp.ts finds them by this name. The guard is the office man too.
+            name={lod === 0 ? CROWD_IDS[variant % CROWD_IDS.length]! : ''}
             ref={(m) => {
               meshes.current[variant * CROWD_LODS.length + lod] = m;
             }}
@@ -232,13 +270,13 @@ function Figures({ group, parts, rim, ink }: { group: CrowdGroup; parts: MeshPar
  * is selected its figures stand on a faint ring in the crowd-level colour with an ink rim. The always-visible crowd labels carry the
  * level in text (NFR-22). Plus
  * CONCOURSE_CROWD static figures on the concourse and ENTRANCE_PEOPLE at Entrance A, without a ring (they carry no crowd level).
- * They come after the first picture, so they come in softly, unless the loading screen still lies over it (`covered`).
+ * They come after the first picture, so they come in softly, unless the loading screen still lies over it (`covered`). So do those who come to a platform later or leave it.
  */
 export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[]>; covered: boolean }) {
   const own = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
   /** See-through copies of the materials for as long as they come in: as own ones they would cost every later frame. */
   const [faint, setFaint] = useState(() =>
-    covered || lessMotion() ? null : own.map((lods) => lods.map((part) => ({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0 }) }))),
+    covered || lessMotion() ? null : own.map((lods) => lods.map(seeThrough)),
   );
   const parts = faint ?? own;
   const office = figures['crowd-office'];
@@ -249,11 +287,25 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
   const guard = useMemo(() => office.map(meshPart).map((part) => ({ ...part, material: inDark(part.material) })), [office]);
   useEffect(() => () => guard.forEach(({ material }) => material.dispose()), [guard]);
   const inHall = useMemo(() => [...parts, guard], [parts, guard]);
+  /** The copies for those who come to a platform or leave it later stay for the same reason, each made once. Two sets: people may come to one platform while they leave the other. */
+  const copies = useMemo(() => TRACKS.map(() => new Map<Material, MeshPart>()), []);
+  useEffect(() => () => copies.forEach((made) => made.forEach(({ material }) => material.dispose())), [copies]);
+  const onPlatforms = useMemo(
+    () =>
+      copies.map((made) => {
+        const copyOf = (part: MeshPart): MeshPart => {
+          const copy = made.get(part.material) ?? seeThrough(part);
+          made.set(part.material, copy);
+          return copy;
+        };
+        return [...parts, ...own.map((lods) => lods.map(copyOf))];
+      }),
+    [copies, own, parts],
+  );
   const root = useRef<Group>(null);
   const since = useRef(Infinity);
   const get = useThree((s) => s.get);
   useEffect(() => {
-    if (!faint) return;
     let live = true;
     const { gl, scene, camera } = get();
     startPrograms(gl, root.current!, camera, scene);
@@ -262,9 +314,9 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
     });
     return () => {
       live = false;
-      for (const { material } of faint.flat()) material.dispose();
     };
-  }, [faint, get]);
+  }, [get]);
+  useEffect(() => () => faint?.flat().forEach(({ material }) => material.dispose()), [faint]);
   useFrame(() => {
     if (!faint) return;
     const come = Math.min(1, Math.max(0, performance.now() - since.current) / COME_MS);
@@ -288,7 +340,7 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
   return (
     <group name="crowd" ref={root}>
       {groups.map((g) => (
-        <Figures key={g.name} group={g} parts={g.name === 'crowd-concourse' ? inHall : parts} rim={rim} ink={ink} />
+        <Figures key={g.name} group={g} parts={g.track ? onPlatforms[g.track - 1]! : g.name === 'crowd-concourse' ? inHall : parts} rim={rim} ink={ink} since={since} />
       ))}
     </group>
   );
