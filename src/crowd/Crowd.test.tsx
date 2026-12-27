@@ -140,6 +140,34 @@ describe('a platform whose count changes', () => {
     expect(drawnWith((material) => material.forceSinglePass).every((mesh) => mesh.renderOrder === order)).toBe(true);
   });
 
+  it('gives each platform its own strength, a ring only to those who stand there, also when a fine model comes, and the copies back at the end', async () => {
+    const both = (...waiting: number[]): ReturnType<typeof makeSnapshot> =>
+      makeSnapshot(++seq, { platforms: ([1, 2] as const).map((track, i) => ({ track, occupancy: 0, crowd_level: 'normal', waiting: waiting[i]!, next_departure: '07:30:00' })) });
+    const meshes = (track: number): InstancedMesh[] => root!.state.scene.getObjectByName(`crowd-${track}`)!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[];
+    const copyOf = (track: number): MeshStandardMaterial => meshes(track).map((mesh) => mesh.material as MeshStandardMaterial).find((material) => material.forceSinglePass)!;
+    /** A ring in the colour of the crowd level and its dark rim. */
+    const rings = (): number[] => meshes(1).filter((mesh) => mesh.geometry.type === 'RingGeometry').map((mesh) => mesh.count);
+    const store = createStationStore();
+    store.receive(both(10, 20));
+    await mountCrowd(true, store);
+    await act(async () => programs.ready());
+    await standing(5000);
+    store.receive(both(15, 16));
+    await standing(5000);
+    await standing(5000 + CHANGE_MS / 4);
+    expect([1, 2].map((track) => copyOf(track).opacity), 'they come to one and leave the other').toEqual([0.25, 0.75]);
+    expect(rings()).toEqual([10, 10]);
+    root!.render(crowd(true, store, { ...figures, 'crowd-elder': [...figures['crowd-elder']] }));
+    await standing(5000 + CHANGE_MS / 2);
+    expect(rings(), 'a figure got its fine model').toEqual([10, 10]);
+    await standing(5000 + CHANGE_MS);
+    expect(rings()).toEqual([15, 15]);
+    const copies = [copyOf(1), copyOf(2)];
+    const free = vi.spyOn(MeshStandardMaterial.prototype, 'dispose');
+    root!.unmount();
+    for (const copy of copies) expect(free.mock.contexts).toContain(copy);
+  });
+
   it('has other people at once after a jump in time, and with less motion', async () => {
     const store = createStationStore();
     store.receive(count(10));
