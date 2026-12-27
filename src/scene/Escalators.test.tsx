@@ -169,13 +169,14 @@ describe('Escalators steps', () => {
     const steps = assets.props.escalator.getObjectByName('escalator-steps');
     const template = assets.props.escalator.getObjectByName('escalator-step');
     if (!steps || !template) throw new Error('no steps');
-    // Two pitches level, then three up a slope of 3 : 4.
+    // Two pitches level, then three up a slope of 3 : 4. The step has a scale, as in the packed model.
     steps.userData = { path: [0, 0, 0.8, 0, 1.76, 0.72], stepPitch: 0.4 };
     template.position.set(1.76, 0.72, 0);
+    template.scale.setScalar(0.65);
     const { step } = mount('in_service', 'ESC-P2', assets);
     const expectAt = (...places: [number, number][]) =>
       places.forEach(([x, y], k) => {
-        const { elements } = new Matrix4().makeTranslation(x, y, 0);
+        const { elements } = new Matrix4().makeScale(0.65, 0.65, 0.65).setPosition(x, y, 0);
         step(k).elements.forEach((v, i) => expect(v).toBeCloseTo(elements[i] ?? NaN));
       });
     expectAt([0, 0], [0.4, 0], [0.8, 0], [1.12, 0.24], [1.44, 0.48]);
