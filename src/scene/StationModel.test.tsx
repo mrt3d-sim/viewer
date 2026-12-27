@@ -44,14 +44,14 @@ it('has the plates round the heads of the columns with the light of the rooms, a
   const shell = new Group().add(Object.assign(new Mesh(geometry, new MeshStandardMaterial()), { name: 'SHELL-platform-ceiling' }));
   root = await mountScene(model({ shell, lit: false }), [0, 10, 0], [0, 8, 5]);
   expect(shown('SHELL-column-heads'), 'before the first picture they would only hold it up').toBe(0);
+  // The page may open on a floor seen from above, and the light comes then.
+  setShellView('platform');
+  expect(shown('SHELL-column-heads')).toBe(0);
   root.render(model({ shell, lit: true }));
-  expect(shown('SHELL-column-heads')).toBe(1);
-  for (const view of ['all', 'concourse', 'platform'] as const) {
+  for (const [view, plates] of [['platform', 0], ['solid', 1], ['all', 0], ['concourse', 0], ['solid', 1]] as const) {
     setShellView(view);
-    expect(shown('SHELL-column-heads'), view).toBe(0);
+    expect(shown('SHELL-column-heads'), view).toBe(plates);
   }
-  setShellView('solid');
-  expect(shown('SHELL-column-heads')).toBe(1);
 });
 
 it('has the sorted bins with the furniture, not before', async () => {
