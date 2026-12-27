@@ -1,0 +1,22 @@
+import { expect, it } from 'vitest';
+import { grainPixels } from './grain';
+
+it('goes round one half in each layer, also from one side to the other: a surface keeps its colour from afar', () => {
+  const data = grainPixels();
+  const at = (x: number, y: number, channel: number): number => data[((y % 256) * 256 + (x % 256)) * 4 + channel]!;
+  for (const channel of [0, 1, 2]) {
+    let sum = 0;
+    let least = 255;
+    let most = 0;
+    for (let i = channel; i < data.length; i += 4) {
+      sum += data[i]!;
+      least = Math.min(least, data[i]!);
+      most = Math.max(most, data[i]!);
+    }
+    expect(sum / 65536, `middle of ${channel}`).toBeCloseTo(127.5, 0);
+    expect(most - least, `reach of ${channel}`).toBeGreaterThan(150);
+  }
+  // It repeats without a seam: over the edge the clouds go on as softly as everywhere.
+  const steps = (x: number): number => Math.max(...Array.from({ length: 256 }, (_, y) => Math.abs(at(x + 1, y, 1) - at(x, y, 1))));
+  expect(steps(255)).toBeLessThanOrEqual(1.5 * Math.max(...Array.from({ length: 255 }, (_, x) => steps(x))));
+});

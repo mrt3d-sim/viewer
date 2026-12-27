@@ -137,6 +137,6 @@ export function hedge(s: Solid, from: number, to: number, west: (x: number) => n
   for (let i = 0; i < count; i++) {
     const [a, b] = [from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count];
     const top = y + high * (0.98 + ((i * 0.618) % 1) * 0.04);
-    s.block([[a, top, east(a)], [b, top, east(b)], [b, top, west(b)], [a, top, west(a)]], y, LEAVES[i % 3]!);
+    s.block([[a, top, east(a)], [b, top, east(b)], [b, top, west(b)], [a, top, west(a)]], y, LEAVES[i % 3]!, SHINE.leaf);
   }
 }

@@ -1,6 +1,6 @@
 import { Color, IcosahedronGeometry, Matrix4, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
-import { Solid, type P3 } from './solid';
+import { SHINE, Solid, type P3 } from './solid';
 
 const BARK = '#6B5A48';
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -30,7 +30,7 @@ function leaves(s: Solid, lumps: readonly (readonly [P3, number])[], count: numb
       const corner = (cx: number, cy: number): P3 => new Vector3(cx, cy, 0).applyMatrix4(place).toArray();
       // Darker below and inside, where less sky is to be seen.
       const light = 0.62 + 0.15 * (out.y + 1) + rand() * 0.28;
-      s.quad(corner(-0.5, 0), corner(0, -0.32), corner(0.5, 0), corner(0, 0.32), new Color(color).multiplyScalar(light), out.toArray());
+      s.quad(corner(-0.5, 0), corner(0, -0.32), corner(0.5, 0), corner(0, 0.32), new Color(color).multiplyScalar(light), out.toArray(), SHINE.tree);
     }
   }
 }
@@ -80,8 +80,8 @@ export function palm(): BufferGeometry {
         const [from, to] = half > 0 ? [k / 5, (k + 1) / 5] : [(k + 1) / 5, k / 5];
         const [a, b, c, d] = [spine(from).toArray(), edge(from), edge(to), spine(to).toArray()] as const;
         const up = new Vector3(0, 0.9, 0).addScaledVector(side, half * 0.4).normalize();
-        tree.quad(a, b, c, d, color, up.toArray());
-        tree.quad(d, c, b, a, color.clone().multiplyScalar(0.7), up.setY(0.25).normalize().toArray());
+        tree.quad(a, b, c, d, color, up.toArray(), SHINE.tree);
+        tree.quad(d, c, b, a, color.clone().multiplyScalar(0.7), up.setY(0.25).normalize().toArray(), SHINE.tree);
       }
     }
   }

@@ -163,6 +163,12 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   off under a pavement, which has a side at its outer edge for that. Its light took 1.5 ms of a frame on the crossing (M1, resolution 2). It keeps
   its depth, which the road does not write.
   `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
+- The flat shapes have a pattern (`surfaces.ts`): slabs of 0.8 × 0.4 m on the pavements, each row half a slab further and each slab a little lighter or darker, grain and large soft
+  patches on the asphalt, grain and stains on the concrete of the bus lanes and the median, a worn cycle lane. Paint, kerbs, the yellow strip, soil and grass are plain. Which one a
+  shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. Hedges and planters show leaves in the same way (`SHINE.leaf` in
+  `solid.ts`), trees only a little (`SHINE.tree`). Sizes and strengths are chosen by eye (`assumption`).
+- All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`): grain, clouds and leaves, one a channel. Each goes round one half, and its smaller
+  pictures come to just that, so from afar a surface has its plain colour again. The joints of the slabs get weaker instead of finer than a pixel. So nothing flickers.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
   colour says what makes a face shine: the night, or a signal that is on. A phone gets fewer leaves, bush leaves and jets.
