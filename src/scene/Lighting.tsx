@@ -40,7 +40,7 @@ export const SUN_DISTANCE = 200;
 /** 12 cm of the depth of the map. */
 const SUN_BIAS = -0.12 / (2 * SUN_DISTANCE);
 const SKY_RADIUS = 1500;
-const ENV_INTENSITY = 1.2;
+export const ENV_INTENSITY = 1.2;
 /**
  * In the cutaway the sky is the backdrop of the UI (decision 138), so in the dark theme it leans toward the page
  * colour (decision 144 "sky tint"); on the street it stays the real sky. Amount `assumption`, by eye.
