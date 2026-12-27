@@ -1038,7 +1038,6 @@ input {
   bottom: 0;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(260px, calc(100vw - 80px));
   margin: 0;
   padding: 6px 9px;
   border-radius: var(--radius-info);
@@ -1048,6 +1047,12 @@ input {
   line-height: 16px;
   font-weight: 500;
   z-index: var(--z-menu);
+}
+
+/* "Mudah dibaca" keeps a line inside its box, and the box of this note is the narrow toolbar. */
+.cam-note,
+:root[data-read] .cam-note {
+  max-width: min(260px, calc(100vw - 80px));
 }
 
 kbd {
