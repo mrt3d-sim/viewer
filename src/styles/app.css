@@ -1546,13 +1546,13 @@ kbd {
   color: var(--text);
 }
 
-/* In a low window the bar of a recording or of a quiet station waits too: the words of the card need its height. */
+/* In a low window the bar of a recording or of a quiet station waits too: the words of the card need its height. Not that a recording is on its way or did not come. */
 @media (width >= 600px) and (height < 510px) {
-  :root[data-tour] {
+  :root[data-tour]:has(.replay-bar[data-passing='false']) {
     --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
   }
 
-  html[data-tour] .replay-bar {
+  html[data-tour] .replay-bar[data-passing='false'] {
     display: none;
   }
 }
@@ -1565,10 +1565,13 @@ kbd {
 @media (600px <= width < 946px) and (height < 700px) {
   :root[data-tour='4'] {
     --rail-w: var(--toolbar-w, 44px);
+  }
+
+  :root[data-tour='4']:has(.replay-bar[data-passing='false']) {
     --scene-top: calc(var(--hud-top-h, 52px) + var(--space-3));
   }
 
-  html[data-tour='4'] :is(.floor-switch, .replay-bar) {
+  html[data-tour='4'] :is(.floor-switch, .replay-bar[data-passing='false']) {
     display: none;
   }
 }

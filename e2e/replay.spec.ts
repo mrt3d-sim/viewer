@@ -40,6 +40,17 @@ function askedFor(page: Page): string[] {
   return urls;
 }
 
+/** Recordings stay on their way until the returned function is called, and then do not come. */
+async function loseRecordings(page: Page): Promise<() => void> {
+  let fail: () => void = () => undefined;
+  const answer = new Promise<void>((resolve) => (fail = resolve));
+  await page.route('**/mock/*.ndjson', async (r) => {
+    await answer;
+    await r.fulfill({ status: 503 });
+  });
+  return () => fail();
+}
+
 const search = (page: Page, name = 'replay') => page.evaluate((n) => new URLSearchParams(location.search).get(n), name);
 const bar = (page: Page) => page.locator('.replay-bar');
 const people = async (page: Page) => Number(await page.locator('.kpi:visible', { hasText: /Orang di peron|People on the platform/ }).locator('.kpi-value').innerText());
@@ -296,12 +307,7 @@ test.describe('1280x800', () => {
   });
 
   test('a recording on its way says so, and one that does not load too; real time stays on screen', async ({ page }) => {
-    let fail: () => void = () => undefined;
-    const answer = new Promise<void>((resolve) => (fail = resolve));
-    await page.route('**/mock/*.ndjson', async (r) => {
-      await answer;
-      await r.fulfill({ status: 503 });
-    });
+    const fail = await loseRecordings(page);
     const recordings = askedFor(page);
     await open(page, PEAK);
     await expect(bar(page)).toHaveCount(0);
@@ -315,6 +321,24 @@ test.describe('1280x800', () => {
     expect(recordings).toHaveLength(1);
     await expect(page.locator('.clock-sim')).toHaveText('07.30.00 WIB');
     await expect(bar(page)).toHaveCount(0, { timeout: 12_000 });
+  });
+
+  test('beside the tour a low window keeps the bar only while a recording is on its way or did not come', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 400 });
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+    const fail = await loseRecordings(page);
+    await open(page, CLOSED);
+    const card = page.locator('.tour');
+    await expect(card).toBeVisible({ timeout: 15_000 });
+    await expect(bar(page)).toBeHidden();
+    await card.locator('.tour-next').click();
+    await card.getByRole('button', { name: 'Lihat jam sibuk' }).click();
+    await expect(bar(page).getByText('Rekaman sedang dimuat')).toBeVisible();
+    await expect.poll(() => touching(page)).toEqual([]);
+    fail();
+    await expect(bar(page).getByText('Rekaman tidak bisa dimuat')).toBeVisible();
+    await expect.poll(() => touching(page)).toEqual([]);
+    await expect(bar(page)).toBeHidden({ timeout: 12_000 });
   });
 
   test('a link with t0 shows the same second in two tabs, never asks the api, and finds its train', async ({ page, context }) => {
