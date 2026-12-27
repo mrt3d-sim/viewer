@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode, type OutlineEffect } from 'postprocessing';
 import { useCallback, useRef } from 'react';
-import { Vector3, type Mesh, type Object3D, type ShaderMaterial } from 'three';
+import { Vector3, type InstancedMesh, type Mesh, type Object3D, type ShaderMaterial } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { insideBox } from '../trains/trackMath';
@@ -42,13 +42,14 @@ interface OutlineRoot {
   clip: boolean;
 }
 
-function rootsFor(keys: string): OutlineRoot[] {
+export function rootsFor(keys: string): OutlineRoot[] {
   if (keys === '') return [];
   return keys.split('|').flatMap((k) =>
     (outlineRegistry.get(k) ?? []).map((root) => {
       const meshes: Mesh[] = [];
       root.traverse((o) => {
-        if ((o as Mesh).isMesh) meshes.push(o as Mesh);
+        // The only instanced ones are the steps of an escalator: a band stands in for them (Escalators.tsx).
+        if ((o as Mesh).isMesh && !(o as InstancedMesh).isInstancedMesh) meshes.push(o as Mesh);
       });
       return { root, meshes, clip: k.startsWith('train:') };
     }),
