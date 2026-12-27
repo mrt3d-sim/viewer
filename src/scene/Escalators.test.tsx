@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { Group, Matrix4, Texture, Vector3, type InstancedMesh, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
+import { Group, Matrix4, Raycaster, Texture, Vector3, type InstancedMesh, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FacilityState } from '../contracts/types';
 import { StoreProvider } from '../state/StoreProvider';
@@ -9,7 +9,9 @@ import { makeSnapshot } from '../state/testMessages';
 import { glowOn } from '../alerts/OutageMarkers';
 import { Escalators, escalatorSteps, placeSteps, stepPath } from './Escalators';
 import { ESCALATOR_CONCOURSE_IDS, ESCALATOR_PROP_IDS } from './layout';
+import { OUTLINE_PROXY_LAYER } from './picking';
 import { createPlaceholderAssets } from './Placeholders';
+import { rootsFor } from './SelectionOutline';
 
 const loop = vi.hoisted((): { frame: (state: unknown, delta: number) => void } => ({ frame: () => {} }));
 
@@ -48,25 +50,38 @@ function setReduced(value: boolean): void {
   });
 }
 
+/** A platform escalator with two pitches level, then three up a slope of 3 : 4. Its step has a scale, as in the packed model. */
+function bentEscalator(): ReturnType<typeof createPlaceholderAssets> {
+  const assets = createPlaceholderAssets();
+  const steps = assets.props.escalator.getObjectByName('escalator-steps');
+  const template = assets.props.escalator.getObjectByName('escalator-step');
+  if (!steps || !template) throw new Error('no steps');
+  steps.userData = { path: [0, 0, 0.8, 0, 1.76, 0.72], stepPitch: 0.4 };
+  template.position.set(1.76, 0.72, 0);
+  template.scale.setScalar(0.65);
+  return assets;
+}
+
 /** Runs the component's hooks without a WebGL root; returns a reader of the escalator's step phase. */
 function mount(
   status: FacilityState['status'],
   id: 'ESC-P2' | 'ESC-C3' = 'ESC-P2',
   { props, anchors } = createPlaceholderAssets(),
-): (() => number) & { rail(): number; step(k: number): Matrix4 } {
+): (() => number) & { rail(): number; step(k: number): Matrix4; unmount(): void } {
   const store = createStationStore();
   store.receive(makeSnapshot(1, { facilities: [{ id, status }] }));
   // Like GLTFLoader's gltf.scene: an unnamed group above the node named after the prop.
   const asLoaded = (o: Object3D) => new Group().add(o);
   const platform = asLoaded(props.escalator);
   const concourse = asLoaded(props['escalator-concourse']);
-  const { result } = renderHook(() => Escalators({ platform, concourse, anchors }), {
+  const { result, unmount } = renderHook(() => Escalators({ platform, concourse, anchors }), {
     wrapper: ({ children }) => <StoreProvider store={store}>{children}</StoreProvider>,
   });
   const placed = (result.current.props as { children: ReactElement<{ object: Object3D }>[] }).children.find((c) => c.key === id);
   return Object.assign(() => escalatorSteps.get(id)?.phase ?? NaN, {
     rail: () => escalatorSteps.get(id)?.rail ?? NaN,
     step: (k: number) => (placed?.props.object.getObjectByName('escalator-steps-instanced') as InstancedMesh).getMatrixAt(k, new Matrix4()),
+    unmount,
   });
 }
 
@@ -90,7 +105,7 @@ describe('placeSteps', () => {
     expect(runs.map((r) => r.mesh.count)).toEqual([0, 1].map(() => stepPath(steps).count));
     objects.forEach(({ object }, i) => {
       expect(object.getObjectByName('escalator-step')).toBeUndefined();
-      // In the clone: the outline and the outage glow traverse it with the prop.
+      // In the clone: the outage glow traverses it with the prop.
       expect(object.getObjectByName('escalator-steps')).toBe(runs[i]?.mesh.parent);
     });
   });
@@ -165,15 +180,7 @@ describe('Escalators steps', () => {
   });
 
   it('ride round the bends unturned, one pitch apart, to where the template step is', () => {
-    const assets = createPlaceholderAssets();
-    const steps = assets.props.escalator.getObjectByName('escalator-steps');
-    const template = assets.props.escalator.getObjectByName('escalator-step');
-    if (!steps || !template) throw new Error('no steps');
-    // Two pitches level, then three up a slope of 3 : 4. The step has a scale, as in the packed model.
-    steps.userData = { path: [0, 0, 0.8, 0, 1.76, 0.72], stepPitch: 0.4 };
-    template.position.set(1.76, 0.72, 0);
-    template.scale.setScalar(0.65);
-    const { step } = mount('in_service', 'ESC-P2', assets);
+    const { step } = mount('in_service', 'ESC-P2', bentEscalator());
     const expectAt = (...places: [number, number][]) =>
       places.forEach(([x, y], k) => {
         const { elements } = new Matrix4().makeScale(0.65, 0.65, 0.65).setPosition(x, y, 0);
@@ -182,6 +189,35 @@ describe('Escalators steps', () => {
     expectAt([0, 0], [0.4, 0], [0.8, 0], [1.12, 0.24], [1.44, 0.48]);
     loop.frame({}, 0.4);
     expectAt([0.2, 0], [0.6, 0], [0.96, 0.12], [1.28, 0.36], [1.6, 0.6]);
+  });
+
+  it('leave the outline to a band along their path, as wide as they are: the risers of the level ones reach under the floor', () => {
+    const { unmount } = mount('in_service', 'ESC-P2', bentEscalator());
+    const outlined = rootsFor('facility:ESC-P2').flatMap(({ meshes }) => meshes);
+    expect(outlined.filter((mesh) => mesh.name === 'escalator-steps-instanced')).toEqual([]);
+    const band = outlined.find((mesh) => mesh.parent?.name === 'escalator-steps');
+    if (!band) throw new Error('no band');
+    expect(band.layers.isEnabled(0), 'drawn by the camera').toBe(false);
+    band.removeFromParent();
+    const ray = new Raycaster();
+    ray.layers.set(OUTLINE_PROXY_LAYER);
+    const heightAt = (x: number, z: number): number | undefined => {
+      ray.set(new Vector3(x, 9, z), new Vector3(0, -1, 0));
+      return ray.intersectObject(band)[0]?.point.y;
+    };
+    band.updateMatrixWorld();
+    for (const z of [-0.32, 0.32]) {
+      expect(heightAt(0.01, z)).toBeCloseTo(0);
+      expect(heightAt(0.79, z)).toBeCloseTo(0);
+      expect(heightAt(1.28, z)).toBeCloseTo(0.36);
+      expect(heightAt(1.75, z)).toBeCloseTo(0.7125);
+    }
+    expect([heightAt(-0.01, 0), heightAt(1.77, 0), heightAt(1.28, -0.33), heightAt(1.28, 0.33)]).toEqual(Array(4).fill(undefined));
+    const freed = vi.fn();
+    band.geometry.addEventListener('dispose', freed);
+    (band.material as Material).addEventListener('dispose', freed);
+    unmount();
+    expect(freed).toHaveBeenCalledTimes(2);
   });
 
   it('stand still while in service under reduced motion', () => {

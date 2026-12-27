@@ -1,12 +1,12 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { InstancedMesh, Matrix4, Path, Vector2, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { Box3, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Path, PlaneGeometry, Vector2, type Material, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { outOfService } from '../alerts/outages';
 import type { Anchors } from '../assets/anchors';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
 import { useStationStore } from '../state/StoreProvider';
 import { ESCALATOR_CONCOURSE_IDS, ESCALATOR_PROP_IDS } from './layout';
-import { registerOutline } from './picking';
+import { OUTLINE_PROXY_LAYER, registerOutline } from './picking';
 import { useReducedMotion } from './useReducedMotion';
 
 /** Escalator step travel speed in service (VIEW-09, DESIGN "Alert pulse"); steps stop when out of service. */
@@ -38,8 +38,10 @@ export function stepPath(steps: Object3D): StepPath {
 
 interface Run extends StepPath {
   id: FacilityId;
-  /** This escalator's steps, in its prop clone so glow and outline reach them. */
+  /** This escalator's steps, in its prop clone so the glow reaches them. */
   mesh: InstancedMesh;
+  /** What the outline goes round instead of the steps. */
+  band: Mesh<PlaneGeometry, MeshBasicMaterial>;
   /** Matrix of the template step, which stands at the end of the path. */
   last: Matrix4;
   state: StepState;
@@ -77,6 +79,18 @@ function advanceRun(r: Run, deltaS: number, running: boolean): void {
   // U grows along the rail in the +X riding direction; a smaller offset moves the pattern that way (all run up).
   r.state.rail = (r.state.rail - STEP_SPEED_MPS * r.uPerMetre * deltaS) % 1;
   for (const map of r.rails) map.offset.x = r.state.rail;
+}
+
+/** The outline shows hidden edges, and the risers of the level steps reach under the floor. So it goes round this flat band along the path, as wide as a step. */
+function outlineBand(path: Path, step: Mesh): Run['band'] {
+  const line = path.getPoints();
+  const { min, max } = new Box3().setFromObject(step);
+  const geometry = new PlaneGeometry(1, max.z - min.z, line.length - 1).rotateX(-Math.PI / 2);
+  const corners = geometry.getAttribute('position');
+  line.forEach(({ x, y }, i) => corners.setXY(i, x, y).setXY(i + line.length, x, y));
+  const band = new Mesh(geometry, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  band.layers.set(OUTLINE_PROXY_LAYER);
+  return band;
 }
 
 /** Gives the clone's `-handrails` meshes their own material and map, so each escalator scrolls or stops alone. */
@@ -125,11 +139,13 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
     mesh.receiveShadow = step.receiveShadow;
     // The steps move within one pitch of their initial place; culling as a whole would need a refit each frame.
     mesh.frustumCulled = false;
-    steps.add(mesh);
+    const band = outlineBand(path.path, step);
+    steps.add(mesh, band);
     const run: Run = {
       ...path,
       id,
       mesh,
+      band,
       last: step.matrix,
       state: { phase: 0, rail: 0 },
       drawn: NaN,
@@ -163,6 +179,8 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
       kinds.forEach((k) => {
         for (const r of k.runs) {
           r.mesh.dispose();
+          r.band.geometry.dispose();
+          r.band.material.dispose();
           for (const map of r.rails) map.dispose();
           for (const mat of r.railMaterials) mat.dispose();
         }
