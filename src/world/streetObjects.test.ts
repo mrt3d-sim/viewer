@@ -159,9 +159,9 @@ describe('what stands in the streets', () => {
   });
 
   it('stays light enough for a phone', async () => {
-    let pieces = 5;
+    let pieces = 4;
     const phone = await createStreetObjects(street, true, async () => void pieces++);
-    expect(pieces, 'with the five of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
+    expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
     expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(14);
