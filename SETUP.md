@@ -82,9 +82,10 @@ addresses in `.env.example` are fixed when an image is built, so this one is bui
 - Without `BASE_DOMAIN`, or with anything but a domain in lower case, the container stops and says so. An image built with
   other addresses, such as the one of the compose stack, has no stand-in and needs no `BASE_DOMAIN`.
 - The container speaks plain HTTP; HTTPS comes from a proxy in front of it.
-- A Content-Security-Policy for the viewer needs `'unsafe-eval'` in `script-src` and `blob:` in `worker-src`: the texture
-  decoder (Basis Universal, from three.js) builds functions from strings inside its workers. Without them the loading screen
-  never ends.
+- A Content-Security-Policy for the viewer needs `'unsafe-eval'` in `script-src` and `'self' blob:` in `worker-src`: the
+  texture decoder (Basis Universal, from three.js) builds functions from strings inside its workers. Without them the loading
+  screen never ends. `'self'` is for the worker that makes the noise of the surfaces; without it the page makes that itself,
+  and the first picture comes later.
 - The files in `/app/` and `/assets/h/` (the 3D station) have a content hash in their names and may be cached for good.
   Each model lies there a second time as `.glb.gz`; the container sends that one to every client that takes gzip, without a
   `Vary` header, so a shared cache in front of it has to add one.
