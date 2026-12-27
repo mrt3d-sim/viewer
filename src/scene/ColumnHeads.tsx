@@ -27,11 +27,18 @@ export function columnHeads(ceiling: Mesh): Mesh {
     }
     return plate.setAttribute('uv1', new Float32BufferAttribute(light, 2));
   });
-  return Object.assign(new Mesh(mergeGeometries(plates), ceiling.material), { name: 'SHELL-column-heads', receiveShadow: ceiling.receiveShadow });
+  return Object.assign(new Mesh(mergeGeometries(plates), ceiling.material), { receiveShadow: ceiling.receiveShadow });
 }
 
-export function ColumnHeads({ shell }: { shell: Object3D }) {
-  const heads = useMemo(() => columnHeads(shell.getObjectByName('SHELL-platform-ceiling') as Mesh), [shell]);
-  useEffect(() => () => heads.geometry.dispose(), [heads]);
-  return <primitive object={heads} />;
+/**
+ * The plates come with the light that they borrow: made with the shell, they would hold up the first picture. Their group is there from the start,
+ * because the views that open the ceiling collect their parts only once, with the shell.
+ */
+export function ColumnHeads({ shell, lit }: { shell: Object3D; lit: boolean }) {
+  const heads = useMemo(() => {
+    const ceiling = shell.getObjectByName('SHELL-platform-ceiling');
+    return lit && ceiling ? columnHeads(ceiling as Mesh) : null;
+  }, [shell, lit]);
+  useEffect(() => () => heads?.geometry.dispose(), [heads]);
+  return <group name="SHELL-column-heads">{heads ? <primitive object={heads} /> : null}</group>;
 }

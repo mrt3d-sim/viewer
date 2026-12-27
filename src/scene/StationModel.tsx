@@ -92,7 +92,7 @@ function Shell({ shell, lit }: { shell: Object3D | null; lit: boolean }) {
   return (
     <group ref={ref} name="shell">
       {shell ? <primitive object={shell} /> : <PlaceholderShell />}
-      {shell ? <ColumnHeads shell={shell} /> : null}
+      {shell ? <ColumnHeads shell={shell} lit={lit} /> : null}
       <Ground />
     </group>
   );
