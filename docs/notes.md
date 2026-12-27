@@ -173,8 +173,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   `solid.ts`), trees only a little (`SHINE.tree`). Sizes and strengths are chosen by eye (`assumption`).
 - All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`): grain, clouds and leaves, one a channel. Each goes round one half, and its smaller
   pictures come to just that, so from afar a surface has its plain colour again. The joints of the slabs get weaker instead of finer than a pixel. So nothing flickers.
-- The ground and everything of `Solid` are matt (`MeshLambertMaterial`). The look-up in the picture of the sky took 2 ms of a frame (M1, resolution 2), and on things this rough it gave
-  nearly the same pale sheen everywhere. `SHEEN` in `solid.ts` gives that as a constant, as strong as keeps the brightness of the pictures (`assumption`). Glass, water, windows and people still mirror the sky.
+- Roads, pavements and everything of `Solid` are matt (`MeshLambertMaterial`). The light panels that they mirrored took 2 to 3 ms of a frame (M1, resolution 2), and on things this rough they gave
+  only a pale sheen, stronger the flatter one looks along them. `SHEEN` in `solid.ts` works that out without a look-up. The plain ground round the streets (`Ground.tsx`), glass, windows and people still mirror the light panels, the water the sky.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
   colour says what makes a face shine: the night, or a signal that is on. A phone gets fewer leaves, bush leaves and jets.

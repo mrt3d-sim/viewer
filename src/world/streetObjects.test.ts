@@ -387,6 +387,7 @@ describe('the clock', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as WebGLProgramParametersWithUniforms;
     (mesh('lamps').material as Material).onBeforeCompile(shader, {} as WebGLRenderer);
     for (const line of ['uniform float night;', 'int lamp = ', SHEEN, 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
+    expect(shader.fragmentShader.indexOf(SHEEN), 'the dark patch under a car has the sheen too').toBeGreaterThan(shader.fragmentShader.indexOf('diffuseColor = vec4(vec3(0.0)'));
     const night = (time: string): number => {
       objects.update(time, 0);
       return shader.uniforms['night']!.value as number;
