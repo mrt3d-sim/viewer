@@ -1,4 +1,4 @@
-import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Vector3, type MeshStandardMaterial } from 'three';
+import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Vector3, type Material } from 'three';
 import { mulberry32 } from '../crowd/crowdMath';
 import { ARCHES } from './busStation';
 import { ISLAND } from './fountain';
@@ -248,7 +248,7 @@ interface Flow {
  * Cars and buses in the streets: decoration, not data (`assumption`). Two draws. Everybody's place is a formula of the time, so nothing is kept from
  * frame to frame. A bus stops behind the arch of the bus station that lies farthest ahead.
  */
-export function traffic(material: MeshStandardMaterial): Traffic {
+export function traffic(material: Material): Traffic {
   const rand = mulberry32(74);
   const made = (name: string, shape: Solid, count: number, tint: () => string): InstancedMesh => {
     const mesh = new InstancedMesh(shape.geometry(), material, count);

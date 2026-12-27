@@ -1,5 +1,6 @@
-import { MeshStandardMaterial, type Texture } from 'three';
+import { MeshLambertMaterial, type Texture } from 'three';
 import { grainMap, SLABS } from '../scene/grain';
+import { SHEEN } from './solid';
 
 /** What lies flat in the street, kept in the alpha of its colour as in `solid.ts`: a colour may change, its pattern stays. `plain`: paint, kerbs, soil and grass. */
 export const SURFACE = { plain: 0, slabs: 1, asphalt: 2, concrete: 3, worn: 4 } as const;
@@ -29,14 +30,14 @@ const PATTERNS = /* glsl */ `
   }`;
 
 /** For the roads, the pavements and the paint on them, one over the other at one height: the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in. */
-export function groundMaterial(fade: Texture): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+export function groundMaterial(fade: Texture): MeshLambertMaterial {
+  const material = new MeshLambertMaterial({ vertexColors: true, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['grain'] = { value: grainMap() };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec2 vAt;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = uv;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${PATTERNS}`)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb = surface(int(vColor.a + 0.5) - 1, vColor.rgb);');
+      .replace('#include <color_fragment>', `diffuseColor.rgb = surface(int(vColor.a + 0.5) - 1, vColor.rgb);\n${SHEEN}`);
   };
   return material;
 }

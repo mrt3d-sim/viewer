@@ -1,4 +1,4 @@
-import { Box3, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Raycaster, Triangle, Vector2, Vector3, type Group, type Intersection } from 'three';
+import { Box3, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, Raycaster, Triangle, Vector2, Vector3, type Group, type Intersection } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { ENTRANCES, grow, inRect, PASSAGES, WELLS, type EntranceLetter, type Rect } from '../scene/layout';
@@ -47,6 +47,9 @@ function walk(house: Rect, from: Vector2, standing: Rect[]): { way: Vector2[]; m
 const pairs = (flat: readonly number[], size: number): Rect[] =>
   Array.from({ length: flat.length / size }, (_, i) => grow({ x: [flat[i * size]! / 10, flat[i * size]! / 10], z: [flat[i * size + 1]! / 10, flat[i * size + 1]! / 10] }, 0.2));
 
+/** Not the glow of the lamps, the jets and the shadow of the ground. */
+const isLit = ({ material }: Mesh): boolean => material instanceof MeshLambertMaterial || material instanceof MeshStandardMaterial;
+
 /** What a figure would run into on the straight way between two places. */
 function inTheWay(group: Group, from: Vector2, to: Vector2): string[] {
   const along = to.clone().sub(from).normalize();
@@ -54,7 +57,7 @@ function inTheWay(group: Group, from: Vector2, to: Vector2): string[] {
     const ray = new Raycaster(new Vector3(from.x, groundAt(from.x, from.y) + up, from.y), new Vector3(along.x, 0, along.y), 0, from.distanceTo(to));
     const hits: Intersection[] = [];
     for (const mesh of group.children as Mesh[]) {
-      if (!(mesh.material instanceof MeshStandardMaterial)) continue;
+      if (!isLit(mesh)) continue;
       (mesh instanceof InstancedMesh ? InstancedMesh : Mesh).prototype.raycast.call(mesh as InstancedMesh, ray, hits);
     }
     return hits.map((h) => `${h.object.name} ${h.point.toArray().map((v) => v.toFixed(1)).join(' ')}`);
@@ -106,7 +109,7 @@ function standingIn(group: Group, box: Box3): string[] {
     return false;
   };
   return (group.children as Mesh[]).flatMap((mesh) => {
-    if (!(mesh.material instanceof MeshStandardMaterial)) return [];
+    if (!isLit(mesh)) return [];
     if (!(mesh instanceof InstancedMesh)) return reaches((place.identity(), mesh)) ? ['the one mesh'] : [];
     return Array.from({ length: mesh.count }, (_, i) => {
       mesh.getMatrixAt(i, place);
