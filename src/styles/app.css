@@ -2090,7 +2090,8 @@ html[data-tour='6'] .cam-views {
   }
 
   .floor-switch {
-    top: var(--scene-top);
+    --top: var(--scene-top);
+    top: var(--top);
     right: var(--space-3);
     left: auto;
   }
@@ -2099,8 +2100,14 @@ html[data-tour='6'] .cam-views {
     height: 44px;
   }
 
+  /* The four floors, and the four tools, share what the resting sheet leaves, or the card of the guided tour in its place. */
+  .app:has(.bottom-sheet[data-snap='peek']) :is(.floor-switch > button, .cam-tool) {
+    max-height: max(24px, (100dvh - var(--top) - var(--disclaimer-h, 32px) - var(--tour-h, var(--sheet-h, 0px)) - 3px) / 4);
+  }
+
   .camera-toolbar-wrap {
-    top: calc(var(--hud-top-h, 52px) + var(--space-3));
+    --top: calc(var(--hud-top-h, 52px) + var(--space-3));
+    top: var(--top);
     /* No layer of its own: its menus open over the sheet. */
     z-index: auto;
     transform: none;
@@ -3827,16 +3834,48 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* The sheet must leave the camera's tools free: on a low phone its chart waits until the sheet is pulled up, and with both the day and the number of those who wait. */
-@media (width < 600px) and (height < 700px) {
-  :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .occupancy-strip,
-  :root[data-text][data-read] .bottom-sheet[data-snap='peek'] :is(.kpi-note, .panel-daytype) {
+/*
+ * The sheet at rest must leave the camera's tools and the floors free. On a low phone its chart waits until the sheet is pulled up, with both
+ * choices the day and the number of those who wait too, and under the bar of a recording or of a quiet station all its figures.
+ */
+@media (width < 600px) and (height < 800px) {
+  :root[data-text='larger'][data-read] .bottom-sheet[data-snap='peek'] .occupancy-strip {
     display: none;
   }
 }
 
-@media (width < 600px) and (height < 760px) {
-  :root[data-text='larger'][data-read] .bottom-sheet[data-snap='peek'] .occupancy-strip {
+@media (width < 600px) and (height < 700px) {
+  :root:is([data-text], [data-read]) .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root[data-text][data-read] .bottom-sheet[data-snap='peek'] :is(.kpi-note, .panel-daytype),
+  :root[data-text][data-read]:has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+
+  /* Its level and time stand in the bell; without them a message of two lines is whole over the sheet. */
+  .toast[data-cleared='false'] .toast-meta {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 660px) {
+  .bottom-sheet[data-snap='peek'] .occupancy-strip,
+  :root:is([data-text], [data-read]):has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
+    display: none;
+  }
+
+  /* The station, its state and the mode in one row. */
+  .sheet-title-row :is(.status-badge, .mode-chip) {
+    font-stretch: 75%;
+    font-variation-settings: 'wdth' 75;
+  }
+
+  .sheet-title-row .mode-chip > svg {
+    display: none;
+  }
+}
+
+@media (width < 600px) and (height < 520px) {
+  :root:has(.replay-bar) .bottom-sheet[data-snap='peek'] .sheet-kpis {
     display: none;
   }
 }

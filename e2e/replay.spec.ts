@@ -183,6 +183,35 @@ for (const width of [360, 390]) {
   }
 }
 
+for (const lang of ['id', 'en'] as const) {
+  test(`a phone with the bars of its browser, ${lang}: under the bar the floors and the tools of the camera are free above the sheet at rest`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 });
+    await setLang(page, lang);
+    /** The buttons that something else lies on, or that are too low to press. */
+    const covered = () =>
+      page.locator('.floor-switch > button, .cam-tool').evaluateAll((buttons) =>
+        buttons.filter((button) => {
+          const r = button.getBoundingClientRect();
+          return r.height < 24 || [r.top + 1, r.bottom - 1].some((y) => !button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        }).map((button) => button.textContent || button.getAttribute('aria-label')),
+      );
+    for (const query of [{ replay: 1 }, {}] as Record<string, number>[]) {
+      await open(page, NOON, query);
+      await expect(bar(page)).toBeVisible();
+      for (const [text, read] of [['', ''], ['larger', ''], ['larger', 'easy']])
+        for (const [width, height] of [[375, 553], [320, 568], [360, 640], [390, 664]] as const) {
+          await page.evaluate(([text, read]) => {
+            const { sharePref } = window as unknown as { sharePref(name: string, value: string): void };
+            sharePref('text', text!);
+            sharePref('read', read!);
+          }, [text, read]);
+          await page.setViewportSize({ width, height });
+          await expect.poll(covered, `${width}x${height} ${text} ${read}`).toEqual([]);
+        }
+    }
+  });
+}
+
 test.describe('1280x800', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
