@@ -84,12 +84,13 @@ function Toast({ item, onFly, onClose }: { item: ToastItem; onFly?: OnFly | unde
  * Alert toasts (VIEW-10, DESIGN "Alerts center"): top centre of the scene, clear of the toolbar and the panel (above
  * the sheet on phones), newest first, max 3; info goes to the bell after 6 s, warnings and criticals stay until
  * cleared or closed. Every alert stays in the bell's history. No live region: Announcer says the same in its turn.
+ * One without room is out of sight until the keyboard gets to it; the newest comes back when the focus leaves.
  */
 export function Toasts({ now = Date.now, onFly }: { now?: () => number; onFly?: OnFly }) {
   const log = useStation((s) => s.station?.alertLog) ?? NO_LOG;
   const [toasts, dismiss] = useToastQueue(log, now);
   return (
-    <section className="toast-stack">
+    <section className="toast-stack" onBlur={(e) => (e.currentTarget.scrollLeft = 0)}>
       {visibleToasts(toasts).map((item) => (
         <Toast key={item.key} item={item} onFly={onFly} onClose={() => dismiss(item.key)} />
       ))}

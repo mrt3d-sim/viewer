@@ -33,13 +33,18 @@ describe('readLayout', () => {
       offsetHeight: { value: 64 },
     });
     stack.appendChild(toast);
+    // One without room is in the second column, out of sight.
+    const waits = document.createElement('div');
+    waits.className = 'toast';
+    Object.defineProperties(waits, { offsetLeft: { value: 368 }, offsetTop: { value: 0 }, offsetWidth: { value: 360 }, offsetHeight: { value: 64 } });
+    stack.appendChild(waits);
     const canvas = box('scene', { left: 0, top: 0, width: 720, height: 780 });
 
     const layout = readLayout(canvas);
     expect(layout.hudTop?.bottom).toBe(105);
     expect(layout.chip).toEqual({ left: 0, top: 716, right: 720, bottom: 764 });
     expect(layout.labels).toEqual({ left: 68, top: 600, right: 568, bottom: 704 });
-    expect(layout.prefer).toEqual(expect.arrayContaining([{ left: 344, top: 193, right: 704, bottom: 257 }]));
+    expect(layout.prefer).toEqual([{ left: 344, top: 193, right: 704, bottom: 257 }]);
   });
 
   it('reads the bar, the guided tour card and the map credit while they are there', () => {

@@ -3285,8 +3285,8 @@ html[data-tour='6'] .cam-views {
 
 /*
  * Toast stack (DESIGN "Alerts center"): top centre of the scene, between the camera toolbar and the panel (both
- * measured: --rail-w, --dock-w), bounded above the strip and the disclaimer; toasts that do not fit are clipped.
- * Below 600 px it sits above the bottom sheet instead.
+ * measured: --rail-w, --dock-w), bounded above the strip and the disclaimer. Below 600 px it sits above the bottom
+ * sheet instead. A toast is whole or waits in the bell: one that does not fit goes into a second column, out of sight.
  */
 .toast-stack {
   position: absolute;
@@ -3301,9 +3301,25 @@ html[data-tour='6'] .cam-views {
   flex-direction: column;
   /* Top right, beside the bell and the panel: the left of the scene stays free for popups. */
   align-items: flex-end;
+  flex-wrap: wrap;
   gap: var(--space-2);
   overflow: hidden;
   pointer-events: none;
+  container-type: size;
+}
+
+/* The first column is as wide as the stack, and even the newest toast may leave it. */
+.toast-stack::before {
+  content: '';
+  width: 100%;
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+/* In larger text the newest can be taller than its room: it keeps its first words. */
+:root:is([data-text], [data-read]) .toast:first-child {
+  align-items: safe center;
+  max-height: 100%;
+  overflow: hidden;
 }
 
 .toast {
@@ -3407,12 +3423,40 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* Beside the open panel a narrow window leaves no column for the words of a message: it waits in the bell. */
-@media (width >= 600px) {
-  .toast-stack {
-    container-type: inline-size;
+/* Not a slip of it without a word. */
+@container (height < 36px) {
+  .toast {
+    display: none;
+  }
+}
+
+/* In a narrow column its buttons stand under the words, which beside them would break in the middle. */
+@container (width < 280px) {
+  .toast {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
   }
 
+  .toast-body {
+    flex-basis: calc(100% - 20px - var(--space-3));
+  }
+}
+
+@container (width < 340px) {
+  :root:is([data-text], [data-read]) .toast {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0;
+  }
+
+  :root:is([data-text], [data-read]) .toast-body {
+    flex-basis: calc(100% - 20px - var(--space-3));
+  }
+}
+
+/* Beside the open panel a narrow window leaves no column for the words of a message: it waits in the bell. */
+@media (width >= 600px) {
   @container (width < 220px) {
     .toast {
       display: none;
@@ -3436,11 +3480,6 @@ html[data-tour='6'] .cam-views {
     right: var(--space-3);
     bottom: calc(var(--disclaimer-h, 32px) + var(--tour-h, var(--sheet-h, 0px)) + var(--credit-h, 0px) + var(--space-2));
     justify-content: flex-end;
-  }
-
-  /* A notice in larger text can be taller than its room: it keeps its first words. */
-  :root:is([data-text], [data-read]) .toast-stack {
-    justify-content: safe flex-end;
   }
 
   /* Between the toolbar and the floor switch: over the sheet it took the place of a toast, and a low window put it under them. */

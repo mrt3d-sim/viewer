@@ -68,8 +68,8 @@ function toastRects(stack: HTMLElement | null, origin: DOMRect): Rect[] {
   return Array.from(stack.querySelectorAll<HTMLElement>('.toast'), (el) => {
     const left = box.left - origin.left + el.offsetLeft;
     const top = box.top - origin.top + el.offsetTop;
-    return { left, top, right: left + el.offsetWidth, bottom: Math.min(top + el.offsetHeight, box.bottom - origin.top) };
-  }).filter((r) => r.bottom > r.top);
+    return { left, top, right: Math.min(left + el.offsetWidth, box.right - origin.left), bottom: Math.min(top + el.offsetHeight, box.bottom - origin.top) };
+  }).filter((r) => r.bottom > r.top && r.right > r.left);
 }
 
 /** Layer, canvas and HUD rects, with the toasts and camera presets popups keep off. */
