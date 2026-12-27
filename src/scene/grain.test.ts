@@ -1,5 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { grainMap, grainPixels } from './grain';
+import type { DataTexture } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { grainPixels } from './grain';
+
+/** The matcher would work out the difference of 262,144 numbers and not come to an end. */
+const isNoise = (pixels: unknown): boolean => Buffer.compare(pixels as Uint8Array, grainPixels()) === 0;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,22 +33,39 @@ it('is what the worker sends before it ends itself', async () => {
   vi.stubGlobal('postMessage', sent);
   vi.stubGlobal('close', ended);
   await import('./grain.worker');
-  expect(sent.mock.calls).toEqual([[grainPixels()]]);
+  expect(sent).toHaveBeenCalledOnce();
+  expect(isNoise(sent.mock.calls[0]![0])).toBe(true);
   expect(ended).toHaveBeenCalledOnce();
 });
 
-it('is no pattern until its worker answers', () => {
-  const workers: { onmessage?: (e: { data: Uint8Array }) => void }[] = [];
-  vi.stubGlobal('Worker', function (this: (typeof workers)[number]) {
-    workers.push(this);
+describe('on the page', () => {
+  interface FakeWorker {
+    onmessage?: (e: { data: Uint8Array }) => void;
+    onerror?: () => void;
+  }
+
+  async function start(): Promise<{ map: DataTexture; worker: FakeWorker }> {
+    const workers: FakeWorker[] = [];
+    vi.stubGlobal('Worker', function (this: FakeWorker) {
+      workers.push(this);
+    });
+    vi.resetModules();
+    const { grainMap } = await import('./grain');
+    const map = grainMap();
+    expect(grainMap() === map, 'one for all').toBe(true);
+    expect(workers).toHaveLength(1);
+    return { map, worker: workers[0]! };
+  }
+
+  it.each<[string, (worker: FakeWorker) => void]>([
+    ['its worker answers', (worker) => worker.onmessage!({ data: grainPixels() })],
+    ['its worker cannot start: then the page makes it', (worker) => worker.onerror!()],
+  ])('is no pattern until %s', async (_, happens) => {
+    const { map, worker } = await start();
+    expect(map.image.data!.every((v) => v === 128)).toBe(true);
+    const before = map.version;
+    happens(worker);
+    expect(isNoise(map.image.data)).toBe(true);
+    expect(map.version, 'sent to the graphics chip again').toBeGreaterThan(before);
   });
-  const map = grainMap();
-  expect(grainMap(), 'one for all').toBe(map);
-  expect(workers).toHaveLength(1);
-  expect(map.image.data!.every((v) => v === 128)).toBe(true);
-  const before = map.version;
-  const pixels = grainPixels();
-  workers[0]!.onmessage!({ data: pixels });
-  expect(map.image.data).toBe(pixels);
-  expect(map.version, 'sent to the graphics chip again').toBeGreaterThan(before);
 });

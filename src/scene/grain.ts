@@ -96,7 +96,7 @@ export const SLABS = /* glsl */ `
 
 /**
  * Made once and kept: the street and the platform read the same one. A worker makes its pixels, or the first picture would wait for them;
- * until they come it is one half everywhere, which is no pattern.
+ * until they come it is one half everywhere, which is no pattern. If the worker cannot start, the page makes them itself.
  */
 export function grainMap(): DataTexture {
   if (map) return map;
@@ -112,6 +112,10 @@ export function grainMap(): DataTexture {
   fill(new Uint8Array(SIZE * SIZE * 4).fill(128));
   // The unit tests have no workers.
   if (typeof Worker === 'undefined') fill(grainPixels());
-  else new Worker(new URL('./grain.worker.ts', import.meta.url), { type: 'module' }).onmessage = (e: MessageEvent<Uint8Array>) => fill(e.data);
+  else {
+    const worker = new Worker(new URL('./grain.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<Uint8Array>) => fill(e.data);
+    worker.onerror = () => fill(grainPixels());
+  }
   return (map = texture);
 }
