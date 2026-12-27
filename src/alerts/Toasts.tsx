@@ -1,5 +1,5 @@
 import { Info, OctagonAlert, TriangleAlert, X, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Severity } from '../contracts/types';
 import { useI18n } from '../i18n/I18nProvider';
 import { formatHm } from '../selection/format';
@@ -89,8 +89,13 @@ function Toast({ item, onFly, onClose }: { item: ToastItem; onFly?: OnFly | unde
 export function Toasts({ now = Date.now, onFly }: { now?: () => number; onFly?: OnFly }) {
   const log = useStation((s) => s.station?.alertLog) ?? NO_LOG;
   const [toasts, dismiss] = useToastQueue(log, now);
+  const stack = useRef<HTMLElement>(null);
+  // A toast that goes with the focus in it sends no blur.
+  useEffect(() => {
+    if (!stack.current!.contains(document.activeElement)) stack.current!.scrollLeft = 0;
+  }, [toasts]);
   return (
-    <section className="toast-stack" onBlur={(e) => (e.currentTarget.scrollLeft = 0)}>
+    <section ref={stack} className="toast-stack" onBlur={(e) => (e.currentTarget.scrollLeft = 0)}>
       {visibleToasts(toasts).map((item) => (
         <Toast key={item.key} item={item} onFly={onFly} onClose={() => dismiss(item.key)} />
       ))}

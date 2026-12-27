@@ -79,6 +79,17 @@ for (const lang of ['id', 'en'] as const) {
   });
 }
 
+test('in larger text a toast higher than its room scrolls to its buttons', async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: 'mrt3d_prefs', value: 'text=larger', url: baseURL! }]);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openWithOutages(page, 'collapsed');
+  const newest = page.locator('.toast').first();
+  await expect(newest.locator('.btn-small')).not.toBeInViewport({ ratio: 1 });
+  await newest.locator('.toast-text').hover();
+  await page.mouse.wheel(0, 200);
+  await expect(newest.locator('.btn-small')).toBeInViewport({ ratio: 1 });
+});
+
 test('beside the open panel of a narrow window the words of a toast stay whole', async ({ page }) => {
   await page.setViewportSize({ width: 860, height: 400 });
   await openWithOutages(page, 'collapsed');

@@ -226,6 +226,19 @@ for (const lang of ['id', 'en'] as const) {
   });
 }
 
+for (const lang of ['id', 'en'] as const) {
+  test(`a phone with the bars of its browser, ${lang}: a toast of two lines is whole under the bar`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await setLang(page, lang);
+    await open(page, withOutages(NOON, [facilityOutage('LFT-1', 'critical', 1)]));
+    await expect(bar(page)).toBeVisible();
+    for (const [width, height] of [[390, 664], [375, 667], [360, 600]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('.toast'), `${width} x ${height}`).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
 test.describe('1280x800', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 

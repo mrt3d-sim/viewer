@@ -3455,11 +3455,11 @@ html[data-tour='6'] .cam-views {
   margin-bottom: calc(-1 * var(--space-2));
 }
 
-/* In larger text the newest can be taller than its room: it keeps its first words. */
+/* In larger text the newest can be taller than its room: it keeps its first words, and the rest scrolls. */
 :root:is([data-text], [data-read]) .toast:first-child {
   align-items: safe center;
   max-height: 100%;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .toast {
@@ -3564,6 +3564,12 @@ html[data-tour='6'] .cam-views {
   }
 }
 
+@container (height < 62px) {
+  .toast {
+    padding-block: 0;
+  }
+}
+
 /* Not a slip of it without a word. */
 @container (height < 36px) {
   .toast {
@@ -3578,8 +3584,8 @@ html[data-tour='6'] .cam-views {
   }
 }
 
-/* In a narrow column its buttons stand under the words, which beside them would break in the middle. */
-@container (width < 280px) {
+/* In a narrow column (280 px, more in larger text) its buttons stand under the words, which beside them would break in the middle. */
+@container (width < 17.5rem) {
   .toast {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -3587,18 +3593,6 @@ html[data-tour='6'] .cam-views {
   }
 
   .toast-body {
-    flex-basis: calc(100% - 20px - var(--space-3));
-  }
-}
-
-@container (width < 340px) {
-  :root:is([data-text], [data-read]) .toast {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    row-gap: 0;
-  }
-
-  :root:is([data-text], [data-read]) .toast-body {
     flex-basis: calc(100% - 20px - var(--space-3));
   }
 }

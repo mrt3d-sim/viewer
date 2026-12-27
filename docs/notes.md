@@ -111,8 +111,8 @@ with faint floors, as before.
 - In a window too small for a popup, a toast and the switch (phones under 800 px high, windows under 510 px) the switch waits until one of them
   closes; in such a low window also while the tour is open. Where the open panel leaves a message less than 220 px, the message waits in the bell.
 - A message is whole or waits in the bell, and the newest comes first: the stack wraps, and what has no room stands in a second column, which is
-  not drawn until the keyboard goes there. In larger text the newest keeps its first words. In a room lower than 120 px (165 px in the largest
-  text) a message goes without its level and time.
+  not drawn until the keyboard goes there. In larger text the newest keeps its first words, and the rest of it scrolls. In a room lower than 120 px
+  (165 px in the largest text) a message goes without its level and time.
 
 ## The streets round the station
 
