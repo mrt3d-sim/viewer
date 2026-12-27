@@ -355,6 +355,20 @@ describe('the clock', () => {
     }
   });
 
+  it('clipped hedges and planters show leaves, trees and palms only a little of them', () => {
+    const kindsOfGreen = (m: Mesh): number[] => {
+      const { color } = m.geometry.attributes;
+      const green = Array.from({ length: color!.count }, (_, i) => i).filter((i) => color!.getY(i) > 1.15 * Math.max(color!.getX(i), color!.getZ(i)));
+      return [...new Set(green.map((i) => color!.getW(i) - 1))].sort();
+    };
+    const built = objects.group.children.find((m) => !(m as InstancedMesh).isInstancedMesh && (m as Mesh).geometry.attributes['color']?.itemSize === 4) as Mesh;
+    // The signals of the crossing are green too, and punched metal keeps a place on the wall where others have their colour.
+    expect(kindsOfGreen(built)).toEqual([SHINE.out, SHINE.on, SHINE.metal, SHINE.leaf]);
+    // The dark middle of a crown closes the gaps between its leaves.
+    expect(kindsOfGreen(mesh('trees'))).toEqual([SHINE.no, SHINE.tree]);
+    expect(kindsOfGreen(mesh('palms'))).toEqual([SHINE.tree]);
+  });
+
   it('the pond mirrors the sky of the hour, not the room that lights the station', () => {
     const pond = objects.group.children.find((m) => ((m as Mesh).material as MeshStandardMaterial).roughness === 0.28) as Mesh<BufferGeometry, MeshStandardMaterial>;
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
