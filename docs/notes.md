@@ -155,6 +155,10 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The sun gets into the station only through the stairwells and lifts: a copy of the ground, half a metre lower, throws its shadow and is never drawn itself
   (`cover` in `streetObjects.ts`). The ground cannot, or it would get stripes; the shell throws none at all. The cover comes with the streets: with `?world=0`, and
   until they have loaded, the sun still shines in. Its map has to hold the passages and the ground over them also when the sun is low (`SUN_DISTANCE` in `Lighting.tsx`).
+- A light haze lies over them in the colour of the horizon at that hour (`HAZE` in `Lighting.tsx`): it takes 12 % of what is 250 m away and half of what is 600 m away
+  (`assumption`, by eye). It is the fog of three.js, there from the first picture and 0 in the hall, on the platform and on "Semua", so no shader is built twice. The
+  sky dome has none. Shaders of our own take it from `haze.ts`: a lamp's glow and a name get weaker with it, the jets take its colour. Towards the edge the ground
+  and the blocks also turn clear, and both read as one haze, because the sky behind them has the same colour.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
 - Two draws, and one for the named buildings, whose windows the shader paints. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
   paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can
@@ -162,7 +166,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   Between the kerbs of that street the ground goes without light while the streets show whole (`roadOver`): nobody sees it there, also not from far
   off under a pavement, which has a side at its outer edge for that. Its light took 1.5 ms of a frame on the crossing (M1, resolution 2). It keeps
   its depth, which the road does not write.
-  `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both fade into the haze like the ground.
+  `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both turn clear towards the edge like the ground.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
   colour says what makes a face shine: the night, or a signal that is on. A phone gets fewer leaves, bush leaves and jets.
