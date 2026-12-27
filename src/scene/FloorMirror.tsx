@@ -19,7 +19,7 @@ interface Room {
   high: Vec3;
   /** Its wall at the low end of x is open below this z: there the room goes on, lamps and all, as far as `x`. */
   opening?: { z: number; x: number };
-  /** Along x the room looks the same again after so many metres, and the same both ways: its picture goes along with the place that mirrors it, and only its half towards +x is used. */
+  /** Along x the walls of the room look the same again after so many metres, its ceiling everywhere, and both the same both ways: only the half of the picture towards +x is used, for the whole length. */
   repeat?: number;
   roughness: number;
   /** What the picture shows: what is built there. No people, trains, columns or loose things. The screen doors stay as they stand at that moment. */
@@ -89,6 +89,11 @@ const mirror = ({ eye, low, high, opening, repeat, roughness }: Room): string =>
     return laid(cell, fwidth(cell), vec2(0.0015, 0.0025) / ${TILE_M}, 0.07, 0.35) * (1.0 + 0.06 * fine);
   }
 
+  vec3 look(vec3 to, float far) {
+    // The roughness of a level of the picture as in PMREMGenerator, for something as far off as here: what is farther from the place of the picture is smaller in it.
+    return textureLod(roomPicture, to, clamp(${(5 * roughness * (2 - roughness)).toFixed(2)} + 0.45 * log2(far / length(to)), 0.0, 5.0)).rgb * ${REST};
+  }
+
   vec3 mirrored() {
     vec2 cell = vRoom.xz / ${TILE_M};
     // Each tile leans by up to 0.3 degrees, so that the light breaks at the joints.
@@ -101,12 +106,17 @@ const mirror = ({ eye, low, high, opening, repeat, roughness }: Room): string =>
     ${opening ? `if (way.x < 0.0 && at.z + (low.x - at.x) / way.x * way.z < ${opening.z.toFixed(1)}) low.x = ${opening.x.toFixed(1)};` : ''}
     vec3 walls = (mix(low, high, step(0.0, way)) - at) / way;
     float far = min(min(walls.x, walls.y), walls.z);
-    vec3 eye = ${vec3(eye)};
-    ${repeat ? `eye.x += ${repeat.toFixed(1)} * floor((at.x - eye.x) / ${repeat.toFixed(1)} + 0.5);` : ''}
-    vec3 to = at + far * way - eye;
-    ${repeat ? 'to.x = abs(to.x);' : ''}
-    // The roughness of a level of the picture as in PMREMGenerator, for something as far off as here: what is farther from the place of the picture is smaller in it.
-    return textureLod(roomPicture, to, clamp(${(5 * roughness * (2 - roughness)).toFixed(2)} + 0.45 * log2(far / length(to)), 0.0, 5.0)).rgb * ${REST};
+    vec3 to = at + far * way - ${vec3(eye)};
+    ${
+      repeat
+        ? `
+    // The picture of the ceiling goes along with the place that mirrors it. That of the walls stays where they are: halfway to the next one it passes into that, or a seam would show.
+    if (far == walls.y) return look(vec3(abs(far * way.x), to.yz), far);
+    float nth = (at.x - ${eye[0].toFixed(3)}) / ${repeat.toFixed(1)};
+    vec2 x = abs(to.x - ${repeat.toFixed(1)} * (floor(nth) + vec2(0.0, 1.0)));
+    return mix(look(vec3(x.x, to.yz), far), look(vec3(x.y, to.yz), far), smoothstep(0.3, 0.7, fract(nth)));`
+        : 'return look(to, far);'
+    }
   }`;
 
 /** Gives the floors among the materials with a light map their gloss, and that of the platform its tiles. To be called before their shaders are built. */
@@ -131,10 +141,10 @@ export function polishFloors(lit: readonly MeshStandardMaterial[]): void {
           .replace('#include <color_fragment>', room.tiles ? '#include <color_fragment>\ndiffuseColor.rgb *= mix(1.0, tiles(), vRoom.w);' : '#include <color_fragment>')
           .replace(
             '#include <roughnessmap_fragment>',
-            // The floor goes on into the passages: there it slowly gets as matt as it was.
+            // The floor goes on into the passages, and slowly gets as matt there as it was: over 3 m, and over 12 m along the corridor, where the lamps go on too.
             `#include <roughnessmap_fragment>
-            vec2 beside = max(${vec2(room.low)} - vRoom.xz, vRoom.xz - ${vec2(room.high)});
-            float gloss = shine * vRoom.w * (1.0 - smoothstep(0.0, 3.0, max(beside.x, beside.y)));
+            vec2 beside = max(${vec2(room.low)} - vRoom.xz, vRoom.xz - ${vec2(room.high)}) / vec2(12.0, 3.0);
+            float gloss = shine * vRoom.w * (1.0 - smoothstep(0.0, 1.0, max(beside.x, beside.y)));
             roughnessFactor = mix(roughnessFactor, ${room.roughness.toFixed(2)}, gloss);`,
           )
           .replace(
