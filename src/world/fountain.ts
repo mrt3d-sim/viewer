@@ -1,5 +1,5 @@
 import { CircleGeometry, Color, InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShaderMaterial, type IUniform } from 'three';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 import { kerb, PALE, STONE } from './furniture';
 import { hazeUniforms } from './haze';
 import { Solid, type P3 } from './solid';

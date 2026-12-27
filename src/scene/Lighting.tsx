@@ -43,7 +43,7 @@ const SUN_BIAS = -0.12 / (2 * SUN_DISTANCE);
 const SKY_RADIUS = 1500;
 /** Over the street, in the colour of the horizon: it takes 12 % of what is 250 m away and half of what is 600 m away (by eye, `assumption`). */
 export const HAZE = 0.00145;
-const ENV_INTENSITY = 1.2;
+export const ENV_INTENSITY = 1.2;
 /**
  * In the cutaway the sky is the backdrop of the UI (decision 138), so in the dark theme it leans toward the page
  * colour (decision 144 "sky tint"); on the street it stays the real sky. Amount `assumption`, by eye.

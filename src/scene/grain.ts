@@ -1,5 +1,5 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 
 const SIZE = 256;
 /** Leaves from one side to the other. */
@@ -57,7 +57,6 @@ function leaves(rand: () => number): Float32Array {
 /**
  * The one noise of all surfaces, which repeats: fine grain in red, soft clouds in green, leaves in blue. Each goes round one half, and that
  * is what its smaller pictures come to: from afar a surface has its own colour again, before its pattern is finer than a pixel and flickers.
- * In plain loops: it is made before the first picture, and small arrays for every pixel took four times as long.
  */
 export function grainPixels(): Uint8Array {
   const rand = mulberry32(11);
@@ -75,14 +74,44 @@ export function grainPixels(): Uint8Array {
 
 let map: DataTexture | null = null;
 
-/** Made once and kept: the street and the platform read the same one. */
+/**
+ * Slabs and tiles, the same in the street and in the station. A `cell` is one of them: each is up to half of `shade` lighter or darker, with dark
+ * joints. A joint that is finer than a pixel gets weaker instead, and so does the shade of slabs that get too small.
+ */
+export const SLABS = /* glsl */ `
+  float anyOf(vec2 cell) {
+    return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  }
+  /** 0 … 1: from where one is too small to be told from the next. */
+  float slabSeen(vec2 wide) {
+    return clamp(1.4 - 2.8 * max(wide.x, wide.y), 0.0, 1.0);
+  }
+  float laid(vec2 cell, vec2 wide, vec2 halfJoint, float shade, float dark) {
+    vec2 off = 0.5 - abs(fract(cell) - 0.5);
+    vec2 joint = clamp((min(off + 0.5 * wide, halfJoint) - max(off - 0.5 * wide, -halfJoint)) / wide, 0.0, 1.0);
+    // Within a pixel of its edge a slab has the shade of the next one too.
+    float seen = slabSeen(wide) * clamp(off.x / wide.x, 0.0, 1.0) * clamp(off.y / wide.y, 0.0, 1.0);
+    return (1.0 + shade * anyOf(floor(cell)) * seen) * (1.0 - dark * max(joint.x, joint.y));
+  }`;
+
+/**
+ * Made once and kept: the street and the platform read the same one. A worker makes its pixels, or the first picture would wait for them;
+ * until they come it is one half everywhere, which is no pattern.
+ */
 export function grainMap(): DataTexture {
   if (map) return map;
-  map = new DataTexture(grainPixels(), SIZE, SIZE);
-  map.wrapS = map.wrapT = RepeatWrapping;
-  map.magFilter = LinearFilter;
-  map.minFilter = LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.needsUpdate = true;
-  return map;
+  const texture = new DataTexture(null, SIZE, SIZE);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  const fill = (pixels: Uint8Array): void => {
+    texture.image.data = pixels;
+    texture.needsUpdate = true;
+  };
+  fill(new Uint8Array(SIZE * SIZE * 4).fill(128));
+  // The unit tests have no workers.
+  if (typeof Worker === 'undefined') fill(grainPixels());
+  else new Worker(new URL('./grain.worker.ts', import.meta.url), { type: 'module' }).onmessage = (e: MessageEvent<Uint8Array>) => fill(e.data);
+  return (map = texture);
 }

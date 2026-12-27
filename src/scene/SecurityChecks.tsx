@@ -7,7 +7,7 @@ import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import { SECURITY_CHECKS, type Pose } from './layout';
 import { mergeParts } from './mergeParts';
-import { box, tube } from './shapes';
+import { box, rounded, tube } from './shapes';
 import { useReducedMotion } from './useReducedMotion';
 import { COME_MS } from './warmUp';
 
@@ -118,15 +118,6 @@ export const ROUND_S = 2 * COME_S + (WAITS - LAID) / BELT_MPS + WAIT_S;
 export function bagAt(seconds: number): { round: number; along: number; there: number } {
   const t = seconds % ROUND_S;
   return { round: Math.floor(seconds / ROUND_S), along: MathUtils.clamp(LAID + (t - COME_S) * BELT_MPS, LAID, WAITS), there: Math.min(1, t / COME_S, (ROUND_S - t) / COME_S) };
-}
-
-/** A rectangle with round corners: `far` is the radius of those at +X, `near` that of the others. */
-function rounded(long: number, wide: number, far: number, near = far): Shape {
-  const shape = new Shape();
-  for (const [x, y, r, from] of [[1, 1, far, 0], [-1, 1, near, 0.5], [-1, -1, near, 1], [1, -1, far, 1.5]] as const) {
-    shape.absarc(x * (long / 2 - r), y * (wide / 2 - r), r, from * Math.PI, (from + 0.5) * Math.PI);
-  }
-  return shape;
 }
 
 /** An outline from the side, `deep` across the belt, every edge round: an edge of a few millimetres in one step. */

@@ -5,7 +5,9 @@ import { FACILITY_IDS, type Anchors, type StationFacilityId } from '../assets/an
 import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
 import { PlainGates } from './BusGates';
+import { ColumnHeads } from './ColumnHeads';
 import { Escalators } from './Escalators';
+import { FloorMirror } from './FloorMirror';
 import { Gates } from './Gates';
 import { Ground } from './Ground';
 import {
@@ -29,6 +31,7 @@ import type { Level } from './floors';
 import { PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
 import { SecurityChecks } from './SecurityChecks';
+import { SortedBins } from './SortedBins';
 import { OutageMarkers } from '../alerts/OutageMarkers';
 import { Crowd } from '../crowd/Crowd';
 import { Trains } from '../trains/Trains';
@@ -90,6 +93,7 @@ function Shell({ shell, lit }: { shell: Object3D | null; lit: boolean }) {
   return (
     <group ref={ref} name="shell">
       {shell ? <primitive object={shell} /> : <PlaceholderShell />}
+      {shell ? <ColumnHeads shell={shell} lit={lit} /> : null}
       <Ground />
     </group>
   );
@@ -163,6 +167,7 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
       <Blocker>
         <Shell shell={assets.shell} lit={assets.lit} />
       </Blocker>
+      {assets.shell && assets.lit && !covered ? <FloorMirror shell={assets.shell} /> : null}
       {assets.signage ? <Signage signage={assets.signage} /> : null}
       <OnFloor floors={PLATFORM}>
         <Psd panel={props['psd-panel']} />
@@ -172,6 +177,8 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
         <Blocker>
           <PlainGates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
           <SecurityChecks cabinet={props['ticket-gate']} covered={covered} />
+          {/* With the furniture, after the first picture. */}
+          {props['waste-bin'] ? <SortedBins cabinet={props['ticket-gate']} /> : null}
         </Blocker>
       </OnFloor>
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />

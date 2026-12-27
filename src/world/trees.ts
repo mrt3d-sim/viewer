@@ -1,5 +1,5 @@
 import { Color, IcosahedronGeometry, Matrix4, Quaternion, SphereGeometry, Vector3, type BufferGeometry } from 'three';
-import { mulberry32 } from '../crowd/crowdMath';
+import { mulberry32 } from '../crowd/mulberry32';
 import { SHINE, Solid, type P3 } from './solid';
 
 const BARK = '#6B5A48';

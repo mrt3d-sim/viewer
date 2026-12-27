@@ -359,10 +359,10 @@ function rack(near: boolean): Solid {
   const wave = new CatmullRomCurve3(points.map(([x, y]) => new Vector3(-x, y, 0)));
   const [pieces, sides, round] = near ? [100, 6, 28] : [46, 3, 11];
   // From joint to joint it turns by the same angle: there are many in the bends, and a straight leg is one piece.
-  const ways = Array.from({ length: 2001 }, (_, i) => wave.getTangent(i / 2000));
+  const ways = Array.from({ length: 801 }, (_, i) => wave.getTangent(i / 800));
   const turned = [0];
   for (let i = 1; i < ways.length; i++) turned.push(turned[i - 1]! + ways[i]!.angleTo(ways[i - 1]!));
-  wave.getUtoTmapping = (u) => turned.findIndex((angle) => angle >= u * turned.at(-1)!) / 2000;
+  wave.getUtoTmapping = (u) => turned.findIndex((angle) => angle >= u * turned.at(-1)!) / 800;
   solid.add(new TubeGeometry(wave, pieces, 0.04, sides), BLUE);
   for (const x of [HUB, end]) solid.add(new TorusGeometry(0.3, 0.05, sides, round).translate(-x, HUB, 0), WHITE);
   return solid;

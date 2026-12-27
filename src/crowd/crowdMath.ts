@@ -15,6 +15,7 @@ import {
 } from '../scene/layout';
 import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import { TOKENS } from '../styles/tokens';
+import { mulberry32 } from './mulberry32';
 
 export const CROWD_MAX = 600;
 /** Markers shown at occupancy 1.0 (`assumption`). */
@@ -68,17 +69,6 @@ export function nextChange(last: Change, count: number, now: number, softly: boo
 export function duringChange({ from, to, since }: Change, now: number): { stay: number; drawn: number; there: number } {
   const done = Math.min(1, (now - since) / CHANGE_MS);
   return { stay: Math.min(from, to), drawn: Math.max(from, to), there: to > from ? done : 1 - done };
-}
-
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** True when a figure at (x, z) keeps FIGURE_RADIUS clear of every rect. */
