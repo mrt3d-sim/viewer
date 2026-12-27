@@ -101,7 +101,7 @@ function ownRails(object: Object3D, name: string): { rails: Texture[]; railMater
   return { rails, railMaterials, uPerMetre: Number(node?.userData['uPerMetre'] ?? 0) };
 }
 
-/** One clone of `prop` per anchored escalator with its template `-step` hidden and an InstancedMesh of that step beside it. */
+/** One clone of `prop` per anchored escalator, its template `-step` replaced by an InstancedMesh of that step. */
 export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityId[], anchors: Anchors): PlacedSteps {
   const objects: PlacedSteps['objects'] = [];
   const runs: Run[] = [];
@@ -115,7 +115,8 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
     const steps = object.getObjectByName(`${name}-steps`);
     const step = object.getObjectByName(`${name}-step`) as Mesh | undefined;
     if (!steps || !step?.isMesh) continue;
-    step.visible = false;
+    // Not hidden: a hidden mesh has its shader compiled for the first frame all the same.
+    step.removeFromParent();
     const path = stepPath(steps);
     const mesh = new InstancedMesh(step.geometry, step.material, path.count);
     mesh.name = `${name}-steps-instanced`;

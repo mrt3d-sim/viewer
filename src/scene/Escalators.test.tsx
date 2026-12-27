@@ -81,7 +81,7 @@ describe('stepPath', () => {
 });
 
 describe('placeSteps', () => {
-  it('gives every ESC-P clone its own instanced steps and hides the template', () => {
+  it('gives every ESC-P clone its own instanced steps in place of the template', () => {
     const { props, anchors } = createPlaceholderAssets();
     const steps = props.escalator.getObjectByName('escalator-steps');
     if (!steps) throw new Error('no steps node');
@@ -89,7 +89,7 @@ describe('placeSteps', () => {
     expect(objects).toHaveLength(2);
     expect(runs.map((r) => r.mesh.count)).toEqual([0, 1].map(() => stepPath(steps).count));
     objects.forEach(({ object }, i) => {
-      expect(object.getObjectByName('escalator-step')?.visible).toBe(false);
+      expect(object.getObjectByName('escalator-step')).toBeUndefined();
       // In the clone: the outline and the outage glow traverse it with the prop.
       expect(object.getObjectByName('escalator-steps')).toBe(runs[i]?.mesh.parent);
     });
