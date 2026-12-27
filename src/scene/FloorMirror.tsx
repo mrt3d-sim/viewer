@@ -1,9 +1,9 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
-import { PMREMGenerator, Vector3, type FogExp2, type IUniform, type Light, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { PMREMGenerator, Vector3, type FogExp2, type IUniform, type Light, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { cutawayActive } from './cutaway';
-import { grainMap } from './grain';
-import type { Vec3 } from './layout';
+import { grainMap, SLABS } from './grain';
+import { PSD_Z, type Vec3 } from './layout';
 import { ENV_INTENSITY } from './Lighting';
 import { useReducedMotion } from './useReducedMotion';
 import { COME_MS } from './warmUp';
@@ -17,10 +17,12 @@ interface Room {
   /** The box the reflection is bent to: its walls, and the height of its lamps. */
   low: Vec3;
   high: Vec3;
+  /** Its wall at the low end of x is open below this z: there the room goes on, lamps and all, as far as `x`. */
+  opening?: { z: number; x: number };
   /** Along x the room looks the same again after so many metres, and the same both ways: its picture goes along with the place that mirrors it, and only its half towards +x is used. */
   repeat?: number;
   roughness: number;
-  /** What the picture shows: what is built there. No people, trains, columns or loose things. */
+  /** What the picture shows: what is built there. No people, trains, columns or loose things. The screen doors stay as they stand at that moment. */
   parts: ReadonlySet<string>;
   /** Tiles that the texture of the floor does not have. */
   tiles: boolean;
@@ -41,7 +43,10 @@ export const ROOMS: readonly Room[] = [
     floor: 'mat.floor-concourse@concourse',
     eye: [-3.8, 9.7, -5],
     low: [-49.7, 8, -9.7],
-    high: [52, 11.9, 9.7],
+    // As high as the straight lamps; only the arches of the vaults are higher.
+    high: [52, 11.07, 9.7],
+    // The corridor.
+    opening: { z: -3, x: -140.3 },
     roughness: 0.13,
     parts: new Set(['SHELL-concourse-ceiling', 'SHELL-concourse-walls', 'SHELL-passage-ceiling', 'SHELL-passage-walls', 'SHELL-led-strips', 'SHELL-kiosks', 'SHELL-wells']),
     tiles: false,
@@ -52,8 +57,9 @@ export const ROOMS: readonly Room[] = [
     floor: 'mat.floor-platform@platform',
     // The middle of a pair of doors, and no stairs for the 30 m to the end.
     eye: [32.5, 1.7, 0],
-    low: [-80, 0, -5.4],
-    high: [80, 3.4, 5.4],
+    // From screen door to screen door: farther off, their posts would jump where the picture starts again.
+    low: [-80, 0, PSD_Z[1]],
+    high: [80, 3.4, PSD_Z[2]],
     repeat: 5,
     roughness: 0.15,
     parts: new Set(['SHELL-platform-ceiling', 'SHELL-platform-walls', 'SHELL-baffles', 'SHELL-led-strips', 'psd']),
@@ -69,40 +75,31 @@ const shine = { value: 0 };
 const vec3 = (v: Vec3): string => `vec3(${v.map((n) => n.toFixed(3)).join(', ')})`;
 const vec2 = ([x, , z]: Vec3): string => `vec2(${x.toFixed(3)}, ${z.toFixed(3)})`;
 
-const mirror = ({ eye, low, high, repeat, roughness }: Room): string => /* glsl */ `
+const mirror = ({ eye, low, high, opening, repeat, roughness }: Room): string => /* glsl */ `
   uniform samplerCube roomPicture;
   uniform float roomLight;
   uniform float shine;
   uniform sampler2D grain;
   varying vec4 vRoom;
-
-  float anyOf(vec2 cell) {
-    return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  }
-  /** 0 … 1: from where a tile gets too small to be told from the next. */
-  float tilesSeen(vec2 wide) {
-    return clamp(1.4 - 2.8 * max(wide.x, wide.y), 0.0, 1.0);
-  }
-
+  ${SLABS}
   float tiles() {
     vec2 cell = vRoom.xz / ${TILE_M};
-    vec2 wide = fwidth(cell);
-    // The joints along the platform are the wider ones.
-    const vec2 JOINT = vec2(0.0015, 0.0025) / ${TILE_M};
-    vec2 off = 0.5 - abs(fract(cell) - 0.5);
-    vec2 joint = clamp((min(off + 0.5 * wide, JOINT) - max(off - 0.5 * wide, -JOINT)) / wide, 0.0, 1.0);
     float fine = texture2D(grain, vRoom.xz / 2.9).r - 0.5;
-    return (1.0 + 0.07 * anyOf(floor(cell)) * tilesSeen(wide) + 0.06 * fine) * (1.0 - 0.35 * max(joint.x, joint.y));
+    // The joints along the platform are the wider ones.
+    return laid(cell, fwidth(cell), vec2(0.0015, 0.0025) / ${TILE_M}, 0.07, 0.35) * (1.0 + 0.06 * fine);
   }
 
   vec3 mirrored() {
     vec2 cell = vRoom.xz / ${TILE_M};
     // Each tile leans by up to 0.3 degrees, so that the light breaks at the joints.
-    vec2 lean = 0.0105 * tilesSeen(fwidth(cell)) * vec2(anyOf(floor(cell)), anyOf(floor(cell) + 17.0));
+    vec2 lean = 0.0105 * slabSeen(fwidth(cell)) * vec2(anyOf(floor(cell)), anyOf(floor(cell) + 17.0));
     vec3 way = reflect(normalize(vRoom.xyz - cameraPosition), normalize(vec3(lean.x, 1.0, lean.y)));
     way.y = max(way.y, 0.002);
-    vec3 at = clamp(vRoom.xyz, ${vec3(low)} + 0.01, ${vec3(high)} - 0.01);
-    vec3 walls = (mix(${vec3(low)}, ${vec3(high)}, step(0.0, way)) - at) / way;
+    vec3 low = ${vec3(low)};
+    vec3 high = ${vec3(high)};
+    vec3 at = clamp(vRoom.xyz, low + 0.01, high - 0.01);
+    ${opening ? `if (way.x < 0.0 && at.z + (low.x - at.x) / way.x * way.z < ${opening.z.toFixed(1)}) low.x = ${opening.x.toFixed(1)};` : ''}
+    vec3 walls = (mix(low, high, step(0.0, way)) - at) / way;
     float far = min(min(walls.x, walls.y), walls.z);
     vec3 eye = ${vec3(eye)};
     ${repeat ? `eye.x += ${repeat.toFixed(1)} * floor((at.x - eye.x) / ${repeat.toFixed(1)} + 0.5);` : ''}
@@ -199,22 +196,23 @@ export function FloorMirror({ shell }: { shell: Object3D }) {
   useEffect(() => {
     const { gl, scene } = get();
     const pmrem = new PMREMGenerator(gl);
-    const done: (() => void)[] = [() => pmrem.dispose()];
-    steps.current = ROOMS.flatMap((room) =>
-      materialsOf(shell, room.floor).map((floor) => () => {
-        alone(gl, scene, room, () => {
-          const picture = pmrem.fromScene(scene, 0, 0.05, 200, { position: new Vector3(...room.eye) });
-          room.picture.value = picture.texture;
-          done.push(() => picture.dispose());
-        });
-        room.light.value = floor.lightMapIntensity;
-      }),
-    );
+    const pictures: WebGLRenderTarget[] = [];
+    steps.current = [
+      ...ROOMS.flatMap((room) =>
+        materialsOf(shell, room.floor).map((floor) => () => {
+          alone(gl, scene, room, () => pictures.push(pmrem.fromScene(scene, 0, 0.05, 200, { position: new Vector3(...room.eye) })));
+          room.picture.value = pictures.at(-1)!.texture;
+          room.light.value = floor.lightMapIntensity;
+        }),
+      ),
+      () => pmrem.dispose(),
+    ];
     return () => {
       steps.current = [];
       shine.value = 0;
       for (const room of ROOMS) room.picture.value = null;
-      for (const free of done) free();
+      for (const picture of pictures) picture.dispose();
+      pmrem.dispose();
     };
   }, [shell, get]);
 
