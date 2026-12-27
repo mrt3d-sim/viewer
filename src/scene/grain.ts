@@ -75,6 +75,26 @@ export function grainPixels(): Uint8Array {
 
 let map: DataTexture | null = null;
 
+/**
+ * Slabs and tiles, the same in the street and in the station. A `cell` is one of them: each is up to half of `shade` lighter or darker, with dark
+ * joints. A joint that is finer than a pixel gets weaker instead, and so does the shade of slabs that get too small.
+ */
+export const SLABS = /* glsl */ `
+  float anyOf(vec2 cell) {
+    return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  }
+  /** 0 … 1: from where one is too small to be told from the next. */
+  float slabSeen(vec2 wide) {
+    return clamp(1.4 - 2.8 * max(wide.x, wide.y), 0.0, 1.0);
+  }
+  float laid(vec2 cell, vec2 wide, vec2 halfJoint, float shade, float dark) {
+    vec2 off = 0.5 - abs(fract(cell) - 0.5);
+    vec2 joint = clamp((min(off + 0.5 * wide, halfJoint) - max(off - 0.5 * wide, -halfJoint)) / wide, 0.0, 1.0);
+    // Within a pixel of its edge a slab has the shade of the next one too.
+    float seen = slabSeen(wide) * clamp(off.x / wide.x, 0.0, 1.0) * clamp(off.y / wide.y, 0.0, 1.0);
+    return (1.0 + shade * anyOf(floor(cell)) * seen) * (1.0 - dark * max(joint.x, joint.y));
+  }`;
+
 /** Made once and kept: the street and the platform read the same one. */
 export function grainMap(): DataTexture {
   if (map) return map;

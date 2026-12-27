@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { Group } from 'three';
+import { BufferGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ASSET_IDS, CROWD_IDS, LATE_IDS, parseManifest } from './manifest';
 import { createStationFiles } from './stationFiles';
@@ -7,7 +7,9 @@ import { lateUrls, useStationAssets } from './useStationAssets';
 
 const { three } = vi.hoisted(() => ({ three: { gl: { initTexture: () => undefined }, get: () => ({ camera: { position: { x: 0, y: 0, z: 0 } }, scene: { environment: null } }) } }));
 vi.mock('@react-three/fiber', () => ({ useThree: (select: (s: unknown) => unknown) => select(three) }));
-vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: new Group() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
+/** Every file holds a floor with a light map. */
+const scene = () => new Group().add(new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.floor-platform@platform' }), { userData: { lightMap: 'l' } })));
+vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: scene() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
 vi.mock('../scene/warmUp', () => ({ prepare: async () => undefined }));
 vi.mock('./anchors', () => ({ readAnchors: () => ({}) }));
 
@@ -58,6 +60,8 @@ describe('useStationAssets', () => {
     await answerAll();
     await answerAll();
     expect(result.current.status, 'the first view stands').toBe('ready');
+    const floor = result.current.assets!.shell!.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
+    expect(floor.material.customProgramCacheKey(), 'and its floors are polished').toBe(floor.material.name);
     const before = asked.length;
     expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
     unmount();

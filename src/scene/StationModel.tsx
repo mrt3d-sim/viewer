@@ -6,6 +6,7 @@ import type { StationAssets } from '../assets/useStationAssets';
 import { AmbientProps } from './AmbientProps';
 import { PlainGates } from './BusGates';
 import { Escalators } from './Escalators';
+import { FloorMirror } from './FloorMirror';
 import { Gates } from './Gates';
 import { Ground } from './Ground';
 import {
@@ -163,6 +164,7 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
       <Blocker>
         <Shell shell={assets.shell} lit={assets.lit} />
       </Blocker>
+      {assets.shell && assets.lit && !covered ? <FloorMirror shell={assets.shell} /> : null}
       {assets.signage ? <Signage signage={assets.signage} /> : null}
       <OnFloor floors={PLATFORM}>
         <Psd panel={props['psd-panel']} />
