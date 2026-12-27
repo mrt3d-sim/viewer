@@ -189,7 +189,7 @@ for (const lang of ['id', 'en'] as const) {
     await setLang(page, lang);
     /** The buttons that something else lies on, or that are too low to press. */
     const covered = () =>
-      page.locator('.floor-switch > button, .cam-tool').evaluateAll((buttons) =>
+      page.locator('.floor-switch > button, .cam-tool:visible').evaluateAll((buttons) =>
         buttons.filter((button) => {
           const r = button.getBoundingClientRect();
           return r.height < 24 || [r.top + 1, r.bottom - 1].some((y) => !button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
