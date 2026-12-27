@@ -1576,7 +1576,8 @@ kbd {
 @media (600px <= width < 844px) and (height < 700px) {
   html[data-tour='4'] {
     --popup-w: 240px;
-    --tab-w: var(--dock-w, 52px);
+    /* Not the width of the open panel, over which the two stand. */
+    --tab-w: min(var(--dock-w, 52px), 52px);
   }
 
   html[data-tour='4'] .popup-box {
@@ -1640,8 +1641,10 @@ kbd {
   :root[data-text][data-read][data-tour='4'] .popup-row:nth-child(n + 2) {
     display: none;
   }
+}
 
-  /* 192 px for the popup, and the words of the card scroll. */
+/* 192 px for the popup, and the words of the card scroll. */
+@media (width < 600px) and (450px <= height < 860px) {
   :root[data-text][data-read][data-tour='4'] .tour {
     max-height: calc(100dvh - var(--hud-top-h, 52px) - var(--disclaimer-h, 32px) - 192px - 2 * var(--space-2));
     transition: none;
@@ -2273,10 +2276,15 @@ html[data-tour='6'] .cam-views {
     bottom: var(--disclaimer-h, 32px);
     left: 0;
     width: auto;
-    /* The four tools of the camera keep 99 px, their smallest. */
-    max-height: calc(100dvh - max(var(--scene-top), var(--hud-top-h, 52px) + var(--space-3) + 99px) - var(--disclaimer-h, 32px) - var(--space-3));
     border-width: var(--hairline) 0 0;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+}
+
+/* The card leaves the four tools of the camera 99 px, their smallest; in a lower window its words need them. */
+@media (width < 600px) and (height >= 450px) {
+  .tour {
+    max-height: calc(100dvh - max(var(--scene-top), var(--hud-top-h, 52px) + var(--space-3) + 99px) - var(--disclaimer-h, 32px) - var(--space-3));
   }
 }
 

@@ -117,6 +117,38 @@ for (const [width, height] of [[640, 360], [375, 553]] as const) {
   });
 }
 
+test('with the station panel open, to which step 4 points, the buttons of its card are free in a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await visit(page, DAY);
+  for (let step = 1; step < 4; step++) await page.locator('.tour-next').click();
+  await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
+  await page.locator('.panel-tab').click();
+  await expect(page.locator('.station-panel')).toHaveAttribute('data-expanded', 'true');
+  for (const width of [640, 740]) {
+    await page.setViewportSize({ width, height: 360 });
+    const covered = () =>
+      page.locator('.tour-buttons > button').evaluateAll((buttons) =>
+        buttons
+          .filter((button) => {
+            const r = button.getBoundingClientRect();
+            return [r.left + 2, r.right - 2].some((x) => !button.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+          })
+          .map((button) => button.textContent),
+      );
+    await expect.poll(covered, `${width} px`).toEqual([]);
+  }
+});
+
+test('a small phone held sideways with the largest text: "Lanjut" of step 4 is free', async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: 'mrt3d_prefs', value: 'text=larger&read=easy', url: baseURL! }]);
+  await page.setViewportSize({ width: 640, height: 360 });
+  await visit(page, DAY);
+  for (let step = 1; step < 4; step++) await page.locator('.tour-next').click();
+  await expect(page.locator('.popup-anchor[data-placed]')).toHaveCount(1);
+  await page.setViewportSize({ width: 599, height: 360 });
+  await expect.poll(() => touching(page, '.tour-next')).toEqual([]);
+});
+
 test('a tablet turned upright while the train is shown gets the place for that window', async ({ page }) => {
   await page.setViewportSize({ width: 962, height: 601 });
   await visit(page, DAY);

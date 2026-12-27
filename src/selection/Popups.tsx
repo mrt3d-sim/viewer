@@ -49,9 +49,9 @@ interface Layout {
   labels: Rect | null;
   /** The floor switch: never covered. */
   floors: Rect | null;
-  /** Toasts, the crowd labels' column and the camera toolbar. */
+  /** Toasts, the camera toolbar and, during the guided tour, the station panel. */
   prefer: Rect[];
-  /** The station panel: never covered. */
+  /** The station panel: never covered but during the guided tour. */
   panel: Rect | null;
   /** The recording / real time bar: never covered. */
   bar: Rect | null;
