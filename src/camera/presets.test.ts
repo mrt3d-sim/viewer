@@ -229,7 +229,7 @@ describe('benches preset', () => {
     const right = panel ? 1 - (2 * panel) / width : 0.95;
     const [length, depth] = AMBIENT_FOOTPRINT['platform-bench'];
     const widths = AMBIENT_PROPS['platform-bench'].flatMap(({ position: [x, , z] }) => {
-      const corners = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [0, 0.49].map((y) => new Vector3(x + a * length, y, z + b * depth))));
+      const corners = [-0.5, 0.5].flatMap((a) => [-0.5, 0.5].flatMap((b) => [0, 0.5].map((y) => new Vector3(x + a * length, y, z + b * depth))));
       const hidden = corners.some((at) => Array.from({ length: 100 }, (_, i) => new Vector3(...view.eye).lerp(at, i / 100)).some((p) => [...PLATFORM_COLUMNS, ...PLATFORM_FACILITIES].some((r) => inRect(r, p.x, p.z))));
       const seen = corners.map((at) => at.project(camera));
       const free = seen.every((at) => at.z < 1 && at.y > (phone ? PHONE_FREE.bottom : -0.6) && at.x > (phone ? PHONE_FREE.left : -0.8) && at.x < (phone && at.y > PHONE_FREE.switchBottom ? PHONE_FREE.right : right));

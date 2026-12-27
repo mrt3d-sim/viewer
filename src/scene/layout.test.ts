@@ -199,8 +199,8 @@ describe('layout', () => {
   });
 
   it('places the v2 ambient props from placements.json', () => {
-    // One row of four benches on the centreline, every 5.0 m.
-    expect(AMBIENT_PROPS['platform-bench'].map((p) => p.position)).toEqual([-56.5, -51.5, -46.5, -41.5].map((x) => [x, 0, 0]));
+    // One row of four benches on the centreline, every 5.0 m, and one bench in the north.
+    expect(AMBIENT_PROPS['platform-bench'].map((p) => p.position)).toEqual([-56.5, -51.5, -46.5, -41.5, 51.1].map((x) => [x, 0, 0]));
     expect(AMBIENT_PROPS.tvm).toHaveLength(6);
     expect(AMBIENT_PROPS.planter).toHaveLength(8);
     expect(AMBIENT_PROPS['waste-bin']).toHaveLength(7);
