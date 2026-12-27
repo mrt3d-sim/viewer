@@ -112,16 +112,32 @@ describe('crowdSlots', () => {
         expect(x).toBeGreaterThanOrEqual(-60);
         expect(x).toBeLessThanOrEqual(60);
         expect(Math.abs(z)).toBeGreaterThanOrEqual(0.95);
-        expect(Math.abs(z)).toBeLessThanOrEqual(4.5);
+        expect(Math.abs(z), 'behind the yellow line at 4.35, as far as from an obstacle').toBeLessThanOrEqual(4);
         expect(Math.sign(z)).toBe(track === 1 ? -1 : 1);
       }
     }
+  });
+
+  it.each([1, 2] as const)('track %i: everybody has a place of his own, and room for his arms while no more are there than fill the platform', (track) => {
+    const a = crowdSlots(track);
+    const least = (count: number): number => {
+      let nearest = Infinity;
+      for (let i = 0; i < count; i++) for (let j = 0; j < i; j++) nearest = Math.min(nearest, Math.hypot(a[i * 2]! - a[j * 2]!, a[i * 2 + 1]! - a[j * 2 + 1]!));
+      return nearest;
+    };
+    expect(least(CROWD_MAX), 'owner, batch A7.10').toBeGreaterThanOrEqual(0.45);
+    expect(least(CROWD_FULL)).toBeGreaterThan(2 * FIGURE_RADIUS - 1e-5);
   });
 
   it('spreads the first 50 slots along the platform', () => {
     const a = crowdSlots(1);
     const xs = Array.from({ length: 50 }, (_, i) => a[i * 2]!);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(80);
+  });
+
+  it.each([1, 2] as const)('track %i: as many people beside the stairs and lifts, where the free floor is narrow, as on the open ends', (track) => {
+    const xs = Array.from({ length: CROWD_FULL }, (_, i) => crowdSlots(track)[i * 2]!);
+    expect(xs.filter((x) => Math.abs(x) < 30).length / CROWD_FULL).toBeGreaterThan(0.45);
   });
 });
 
