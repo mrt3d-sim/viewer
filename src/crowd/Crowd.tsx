@@ -50,34 +50,33 @@ interface CrowdGroup {
 }
 
 function platformGroup(track: Track, variants: number): CrowdGroup {
-  return { name: `crowd-${track}`, y: PLATFORM_Y, slots: crowdSlots(track), look: crowdLook(track, variants), track };
+  const slots = crowdSlots(track);
+  return { name: `crowd-${track}`, y: PLATFORM_Y, slots, look: crowdLook(track, variants, slots), track };
 }
 
 function concourseGroup(variants: number): CrowdGroup {
-  const look = crowdLook(1, variants, 99);
+  const slots = concourseSlots();
+  const atChecks = SECURITY_CHECKS.flatMap((check) => check.people).map(({ position: [x, , z], yaw, figure }) => ({ x, z, yaw, variant: figure === 'guard' ? variants : CROWD_IDS.indexOf(figure) }));
+  const look = crowdLook(1, variants, slots, 99, atChecks);
   look.yaw.forEach((yaw, i) => (look.yaw[i] = yaw + i * GOLDEN));
   // After those whom chance has put there.
-  const atChecks = SECURITY_CHECKS.flatMap((check) => check.people);
-  atChecks.forEach(({ yaw, figure }, i) => {
+  atChecks.forEach(({ yaw, variant }, i) => {
     look.yaw[CONCOURSE_CROWD + i] = yaw;
-    look.variant[CONCOURSE_CROWD + i] = figure === 'guard' ? variants : CROWD_IDS.indexOf(figure);
+    look.variant[CONCOURSE_CROWD + i] = variant;
     // As tall as they were made: `inDark` goes by the height.
     look.scale[CONCOURSE_CROWD + i] = 1;
   });
-  return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: Float32Array.from([...concourseSlots(), ...atChecks.flatMap(({ position: [x, , z] }) => [x, z])]), look };
+  return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: Float32Array.from([...slots, ...atChecks.flatMap(({ x, z }) => [x, z])]), look };
 }
 
 function entranceGroup(variants: number): CrowdGroup {
-  const look = crowdLook(1, variants, 98);
-  ENTRANCE_PEOPLE.forEach((p, i) => {
-    look.yaw[i] = p.yaw;
-    // So few of them, so close: chance would put the same figure side by side.
-    look.variant[i] = i % variants;
-  });
+  const slots = Float32Array.from(ENTRANCE_PEOPLE.flatMap(({ position: [x, , z] }) => [x, z]));
+  const look = crowdLook(1, variants, slots, 98);
+  ENTRANCE_PEOPLE.forEach((p, i) => (look.yaw[i] = p.yaw));
   return {
     name: 'crowd-entrance',
     y: STREET_Y,
-    slots: Float32Array.from(ENTRANCE_PEOPLE.flatMap(({ position: [x, , z] }) => [x, z])),
+    slots,
     look,
     street: ENTRANCE_PEOPLE.map((p) => p.position[1] - STREET_Y),
   };

@@ -200,8 +200,11 @@ export interface CrowdLook {
   scale: Float32Array;
 }
 
-/** Per slot: figure variant, yaw (facing the slot's track, ± jitter) and uniform scale; deterministic. */
-export function crowdLook(track: Track, variants: number, seed = 7 + track): CrowdLook {
+/**
+ * Per slot: figure variant, yaw (facing the slot's track, ± jitter) and uniform scale; deterministic. Nobody stands beside his double: slot after slot gets the figure
+ * whose nearest one among the slots before it, and among those who are there anyway (`given`), is farthest away, and chance decides a tie.
+ */
+export function crowdLook(track: Track, variants: number, slots: Float32Array, seed = 7 + track, given: readonly { x: number; z: number; variant: number }[] = []): CrowdLook {
   const rand = mulberry32(seed);
   const facing = track === 1 ? Math.PI : 0;
   const look: CrowdLook = {
@@ -209,8 +212,19 @@ export function crowdLook(track: Track, variants: number, seed = 7 + track): Cro
     yaw: new Float32Array(CROWD_MAX),
     scale: new Float32Array(CROWD_MAX),
   };
-  for (let i = 0; i < CROWD_MAX; i++) {
-    look.variant[i] = Math.floor(rand() * variants);
+  /** Where each figure stands already (x, z, x, z, …). The guard, one figure more, is the first one in other clothes. */
+  const places = Array.from({ length: variants }, (_, figure) => given.filter(({ variant }) => variant % variants === figure).flatMap(({ x, z }) => [x, z]));
+  for (let i = 0; i < slots.length / 2; i++) {
+    const [x, z] = [slots[i * 2]!, slots[i * 2 + 1]!];
+    const nearest = places.map((taken) => {
+      let least = Infinity;
+      for (let k = 0; k < taken.length; k += 2) least = Math.min(least, (taken[k]! - x) ** 2 + (taken[k + 1]! - z) ** 2);
+      return least;
+    });
+    const farthest = Math.max(...nearest);
+    const best = nearest.flatMap((d, variant) => (d === farthest ? [variant] : []));
+    look.variant[i] = best[Math.floor(rand() * best.length)]!;
+    places[look.variant[i]!]!.push(x, z);
     look.yaw[i] = facing + (rand() * 2 - 1) * YAW_JITTER;
     look.scale[i] = 1 + (rand() * 2 - 1) * SCALE_JITTER;
   }
