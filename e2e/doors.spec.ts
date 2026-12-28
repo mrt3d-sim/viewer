@@ -88,8 +88,8 @@ for (const viewport of [...VIEWPORTS, NARROW_VIEWPORTS[0]!]) {
 /** A train rolls in, boards and leaves, a message a second, over and over. */
 const RIDE = (
   [
-    [172.5, 'arriving'], [165, 'arriving'], [157.5, 'arriving'], [150, 'doors_open'], [150, 'boarding'], [150, 'boarding'],
-    [150, 'doors_closed'], [150, 'departing'], [160, 'departing'], [170, 'departing'],
+    [172.5, 'arriving'], [165, 'arriving'], [157.5, 'arriving'], [150, 'doors_open'], [150, 'boarding'], [150, 'boarding'], [150, 'boarding'],
+    [150, 'doors_closed'], [150, 'doors_closed'], [150, 'doors_closed'], [150, 'departing'], [160, 'departing'], [170, 'departing'],
   ] as const
 ).map(([position_m, state], i) => ({
   ...BASE,
@@ -118,7 +118,7 @@ test('no door is open while a train rolls in or leaves, and every screen door op
         };
         requestAnimationFrame(step);
       }),
-    { id: A!.id, ms: 12_000 },
+    { id: A!.id, ms: 15_000 },
   );
   const moves = frames.flatMap((now, i) => (i > 0 && now.x !== frames[i - 1]!.x ? [[frames[i - 1]!, now]] : []));
   expect(moves.length).toBeGreaterThan(5);

@@ -5,12 +5,12 @@ import { CAR_OFFSETS } from './trackMath';
 import { DOOR_SLIDE_MS, platformLeaves, platformSide, stepDoor } from './doors';
 
 describe('stepDoor', () => {
-  it('slides open over 800 ms and back', () => {
-    expect(DOOR_SLIDE_MS).toBe(800);
-    expect(stepDoor(0, true, 400, false)).toBeCloseTo(0.5, 6);
-    expect(stepDoor(0.5, true, 800, false)).toBe(1);
-    expect(stepDoor(1, false, 200, false)).toBeCloseTo(0.75, 6);
-    expect(stepDoor(0.1, false, 800, false)).toBe(0);
+  it('slides open over 2.2 s and back', () => {
+    expect(DOOR_SLIDE_MS).toBe(2200);
+    expect(stepDoor(0, true, 1100, false)).toBeCloseTo(0.5, 6);
+    expect(stepDoor(0.5, true, 2200, false)).toBe(1);
+    expect(stepDoor(1, false, 550, false)).toBeCloseTo(0.75, 6);
+    expect(stepDoor(0.1, false, 2200, false)).toBe(0);
   });
 
   it('snaps under reduced motion', () => {

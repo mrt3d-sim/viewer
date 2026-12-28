@@ -7,7 +7,7 @@ import type { StoreState } from '../state/store';
 import { useI18n } from '../i18n/I18nProvider';
 import { Consist, setInterior, type Interior } from './Consist';
 import { displayText } from './doorDisplay';
-import { placeLeaves, stepDoor, trainDoorsOpen, type DoorLeaf } from './doors';
+import { DOOR_SLIDE_MS, placeLeaves, stepDoor, trainDoorsOpen, type DoorLeaf } from './doors';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator } from './interpolator';
 import { asTrack, CLIP_X, drawnX, isConsistVisible } from './trackMath';
@@ -136,8 +136,8 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
       interpolator.update(trains, now, snapshot?.clock.paused ?? false);
       open.current = new Set(trains.filter((t) => trainDoorsOpen(t.state)).map((t) => t.id));
       leaving.current = new Set(trains.filter((t) => t.state === 'departing' || t.state === 'departed').map((t) => t.id));
-      // The simulator shuts the doors 30 simulated seconds before a train leaves: above 30× they slide faster, to be shut by then.
-      pace.current = Math.max(1, (snapshot?.clock.multiplier ?? 1) / 30);
+      // The simulator shuts the doors 30 simulated seconds before a train leaves: from 11× on they slide faster, to be shut after 24 of them.
+      pace.current = Math.max(1, ((snapshot?.clock.multiplier ?? 1) * DOOR_SLIDE_MS) / 24_000);
     }
     const samples = interpolator.sample(now);
     const screens: Record<Track, number> = { 1: 0, 2: 0 };

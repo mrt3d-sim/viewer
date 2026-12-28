@@ -14,6 +14,7 @@ import { createSiteSource } from '../source/siteSource';
 import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore, type StationStore } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
+import { DOOR_SLIDE_MS } from './doors';
 import { Trains } from './Trains';
 
 let reduced = false;
@@ -161,7 +162,7 @@ it.each<[Train['state'], metres: number]>([
 describe('train doors', () => {
   it.each([1, 2] as const)('track %s opens all 24 platform-side doors (48 leaves), none on the track side', async (track) => {
     const m = await mount([train('TS-01', track, 'doors_open')]);
-    m.frame(1000);
+    m.frame(DOOR_SLIDE_MS);
     const opened = m.opened('TS-01');
     expect(opened).toHaveLength(48);
     // Platform is the island between the tracks: platform-side panels are nearer z = 0 than the track centre.
@@ -171,18 +172,18 @@ describe('train doors', () => {
     }
   });
 
-  it('slides over 800 ms in step with the PSD, and closes when the train leaves boarding', async () => {
+  it('slides in step with the PSD, and closes when the train leaves boarding', async () => {
     const m = await mount([train('TS-01', 1, 'boarding'), train('TS-02', 2, 'approaching')]);
-    m.frame(400);
+    m.frame(DOOR_SLIDE_MS / 2);
     for (const leaf of m.opened('TS-01')) expect(leaf.moved).toBeCloseTo(0.315, 6);
     expect(m.opened('TS-02')).toHaveLength(0);
-    m.frame(400);
+    m.frame(DOOR_SLIDE_MS / 2);
     for (const leaf of m.opened('TS-01')) expect(leaf.moved).toBeCloseTo(0.63, 6);
 
     m.store.receive(makeDelta(2, { trains: [train('TS-01', 1, 'doors_closed')] }));
-    m.frame(200);
+    m.frame(DOOR_SLIDE_MS / 4);
     expect(m.opened('TS-01')).toHaveLength(48);
-    m.frame(600);
+    m.frame((DOOR_SLIDE_MS * 3) / 4);
     expect(m.opened('TS-01')).toHaveLength(0);
   });
 
@@ -322,7 +323,8 @@ describe('doors open when the train stands still and are shut before it moves', 
     const ride = watch(m);
     steps.forEach((trains, i) => {
       act(() => m.store.receive(makeSnapshot(i, { trains })));
-      ride.frames(1000);
+      // The first one has its doors open before the next message.
+      ride.frames(i === 0 ? DOOR_SLIDE_MS + 100 : 1000);
     });
     expect(ride.seen).toMatchObject({ rollsIn: [], rollsOut: [], waits: [], opened: 1 });
   });
@@ -335,7 +337,7 @@ describe('doors open when the train stands still and are shut before it moves', 
     act(() => m.store.receive(makeSnapshot(2, { trains: [] })));
     act(() => m.store.receive(makeSnapshot(3, { trains: [train('TS-01', 1, 'boarding')] })));
     act(() => vi.advanceTimersByTime(20_000));
-    ride.frames(3000);
+    ride.frames(4000);
     expect(ride.seen).toMatchObject({ rollsIn: [], rollsOut: [], waits: [], opened: 1 });
   });
 
