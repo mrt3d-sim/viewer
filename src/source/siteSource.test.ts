@@ -252,15 +252,17 @@ describe('the jump of the tour to the next arrival', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(time()).toBe('07:22:50');
     source.toArrival();
-    expect(time()).toBe('07:27:05');
+    expect(time()).toBe('07:27:00');
     expect(trainsAt(store)).toContain('TS-01 arriving');
-    const t0 = NOW_S - START_S - 20 - 255;
+    const t0 = NOW_S - START_S - 20 - 250;
     expect(store.getState().replay).toEqual({ show: 'peak', t0 });
     expect(location.search).toBe(`?replay=${t0}`);
     // It rolls in now: nothing to jump to.
     source.toArrival();
-    expect(time()).toBe('07:27:05');
-    await vi.advanceTimersByTimeAsync(5_000);
+    expect(time()).toBe('07:27:00');
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(trainsAt(store)).toContain('TS-01 arriving');
+    await vi.advanceTimersByTimeAsync(1_000);
     expect(trainsAt(store)).toContain('TS-01 doors_open');
   });
 
@@ -269,7 +271,7 @@ describe('the jump of the tour to the next arrival', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(trainsAt(store)).toContain('TS-01 arriving');
     source.toArrival();
-    expect(time()).toBe('07:27:05');
+    expect(time()).toBe('07:27:00');
   });
 
   it('never more than five minutes, never round the end, never in real time', async () => {

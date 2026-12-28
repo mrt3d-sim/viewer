@@ -7,10 +7,10 @@ import type { StoreState } from '../state/store';
 import { useI18n } from '../i18n/I18nProvider';
 import { Consist, setInterior, type Interior } from './Consist';
 import { displayText } from './doorDisplay';
-import { placeLeaves, stepDoor, trainDoorsOpen, type DoorLeaf } from './doors';
+import { DOOR_SLIDE_MS, placeLeaves, stepDoor, trainDoorsOpen, type DoorLeaf } from './doors';
 import { useReducedMotion } from '../scene/useReducedMotion';
-import { TrainInterpolator, type TrainSample } from './interpolator';
-import { asTrack, CLIP_X, isConsistVisible } from './trackMath';
+import { TrainInterpolator } from './interpolator';
+import { asTrack, CLIP_X, drawnX, isConsistVisible } from './trackMath';
 import { TRACK_Z } from '../scene/layout';
 import { psdLeaves } from '../scene/Psd';
 import type { Train } from '../contracts/types';
@@ -74,12 +74,12 @@ interface Placed {
   track: Track;
 }
 
-function place(group: Group, s: TrainSample | undefined): void {
-  if (s) group.position.x = s.x;
-  group.visible = s !== undefined && isConsistVisible(s.x);
+function place(group: Group, x: number | undefined): void {
+  if (x !== undefined) group.position.x = x;
+  group.visible = x !== undefined && isConsistVisible(x);
 }
 
-/** One consist per train at its interpolated x (VIEW-03); positions written per frame, no React state. */
+/** One consist per train at its interpolated x (VIEW-03), braking and pulling away (`drawnX`); positions written per frame, no React state. */
 export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
   const store = useStationStore();
   const key = useStation(trainKey);
@@ -88,6 +88,7 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
   const [interpolator] = useState(() => new TrainInterpolator());
   const groups = useRef(new Map<string, Placed>());
   const open = useRef(new Set<string>());
+  const leaving = useRef(new Set<string>());
   /** Door open fraction 0..1 per train. */
   const fractions = useRef(new Map<string, number>());
   const version = useRef(-1);
@@ -134,19 +135,21 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
       const trains = snapshot?.trains ?? [];
       interpolator.update(trains, now, snapshot?.clock.paused ?? false);
       open.current = new Set(trains.filter((t) => trainDoorsOpen(t.state)).map((t) => t.id));
-      // The simulator shuts the doors 30 simulated seconds before a train leaves: above 30× they slide faster, to be shut by then.
-      pace.current = Math.max(1, (snapshot?.clock.multiplier ?? 1) / 30);
+      leaving.current = new Set(trains.filter((t) => t.state === 'departing' || t.state === 'departed').map((t) => t.id));
+      // The simulator shuts the doors 30 simulated seconds before a train leaves: from 11× on they slide faster, to be shut after 24 of them.
+      pace.current = Math.max(1, ((snapshot?.clock.multiplier ?? 1) * DOOR_SLIDE_MS) / 24_000);
     }
     const samples = interpolator.sample(now);
     const screens: Record<Track, number> = { 1: 0, 2: 0 };
     for (const [id, p] of groups.current) {
       const sample = samples.get(id);
+      const drawn = sample && drawnX(sample.x, leaving.current.has(id));
       const prev = fractions.current.get(id) ?? 0;
       // The picture is a message behind: a train stands only when this frame and the one before have it where the last message has it. Until then it rolls, with its doors shut.
-      const rolling = !sample || sample.x !== sample.toX || p.group.position.x !== sample.toX;
+      const rolling = !sample || sample.x !== sample.toX || p.group.position.x !== drawn;
       const next = rolling ? 0 : stepDoor(prev, open.current.has(id), delta * 1000 * pace.current, reduced.current);
       screens[p.track] = Math.max(screens[p.track], next);
-      place(p.group, sample);
+      place(p.group, drawn);
       if (p.interior) {
         const { x, y, z } = camera.position;
         const near =

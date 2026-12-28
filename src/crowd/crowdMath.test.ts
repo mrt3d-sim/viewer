@@ -230,19 +230,25 @@ describe('crowdLod', () => {
 
 describe('crowdLook', () => {
   it('is deterministic, uses every variant and keeps yaw and scale within the jitter', () => {
-    const a = crowdLook(1, 4);
-    expect(crowdLook(1, 4)).toEqual(a);
+    const a = crowdLook(1, 4, crowdSlots(1));
+    expect(crowdLook(1, 4, crowdSlots(1))).toEqual(a);
     expect(new Set(a.variant)).toEqual(new Set([0, 1, 2, 3]));
     for (let i = 0; i < CROWD_MAX; i++) {
       expect(Math.abs(a.yaw[i]! - Math.PI)).toBeLessThanOrEqual(0.4 + 1e-6);
       expect(Math.abs(a.scale[i]! - 1)).toBeLessThanOrEqual(0.06 + 1e-6);
     }
-    expect(Math.abs(crowdLook(2, 4).yaw[0]!)).toBeLessThanOrEqual(0.4 + 1e-6);
+    expect(Math.abs(crowdLook(2, 4, crowdSlots(2)).yaw[0]!)).toBeLessThanOrEqual(0.4 + 1e-6);
   });
 
-  it('picks one of the six figure variants', () => {
-    expect(CROWD_IDS).toHaveLength(6);
-    expect(Math.max(...crowdLook(1, CROWD_IDS.length).variant)).toBeLessThan(6);
+  it.each([[1, 11, 15], [2, 12, 16]] as const)('puts nobody within 2 m of his double when 80 people wait at track %i, and each figure is there %i to %i times', (track, least, most) => {
+    const slots = crowdSlots(track);
+    const { variant } = crowdLook(track, CROWD_IDS.length, slots);
+    CROWD_IDS.forEach((id, figure) => {
+      const same = Array.from({ length: 80 }, (_, i) => i).filter((i) => variant[i] === figure);
+      expect(same.length, id).toBeGreaterThanOrEqual(least);
+      expect(same.length, id).toBeLessThanOrEqual(most);
+      for (const i of same) for (const j of same) if (j < i) expect(Math.hypot(slots[i * 2]! - slots[j * 2]!, slots[i * 2 + 1]! - slots[j * 2 + 1]!), `${id} at ${i} and ${j}`).toBeGreaterThan(2);
+    });
   });
 });
 

@@ -66,9 +66,9 @@ interface Slice {
 }
 
 const SLICES: Slice[] = [
-  { name: 'arrival and stop, seen from concourse', preset: 'concourse', train: 'TS-13', from: '07:07:00', to: '07:07:15', recordedTo: '07:07:30', startX: -75, endX: [0, 0] },
-  { name: 'arrival and stop, seen from Peron', preset: 'platform', train: 'TS-13', from: '07:07:00', to: '07:07:15', recordedTo: '07:07:30', startX: -75, endX: [0, 0] },
-  { name: 'departure, the fastest movement', preset: 'platform', train: 'TS-11', from: '07:01:05', to: '07:01:20', recordedTo: '07:01:40', startX: 0, endX: [-100, -80] },
+  { name: 'arrival and stop, seen from concourse', preset: 'concourse', train: 'TS-13', from: '07:07:00', to: '07:07:15', recordedTo: '07:07:30', startX: -40, endX: [0, 0] },
+  { name: 'arrival and stop, seen from Peron', preset: 'platform', train: 'TS-13', from: '07:07:00', to: '07:07:15', recordedTo: '07:07:30', startX: -40, endX: [0, 0] },
+  { name: 'departure, the fastest movement', preset: 'platform', train: 'TS-11', from: '07:01:05', to: '07:01:30', recordedTo: '07:01:40', startX: 0, endX: [-159, -143] },
 ];
 
 /**

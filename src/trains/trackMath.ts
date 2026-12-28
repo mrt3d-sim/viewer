@@ -19,6 +19,23 @@ export function trainCentreX(positionM: number): number {
   return STOP_POSITION_M - positionM;
 }
 
+/** A train brakes and pulls away with this (m/s², `assumption`). */
+const PULL = 0.8;
+/** The simulator publishes the last 300 m to the stop (`arriving_start_m`) in 40 s (`arriving_s`), and the first 300 m from it (`departed_m`) in 30 s (`departed_after_s`), each at one speed. */
+const RUN_M = 300;
+const COMES_S = 40;
+const LEAVES_S = 30;
+
+/** Where one sees a train that is published at `x`: it brakes before its stop and pulls away from it, and is where the simulator has it at both ends of those 300 m. */
+export function drawnX(x: number, leaving: boolean): number {
+  if (x >= 0 || x <= -RUN_M) return x;
+  const all = leaving ? LEAVES_S : COMES_S;
+  const seconds = (-x / RUN_M) * all;
+  /** Its speed on the open part, so that all of it takes as long as published. */
+  const speed = PULL * all - Math.sqrt((PULL * all) ** 2 - 2 * PULL * RUN_M);
+  return seconds < speed / PULL ? -(PULL / 2) * seconds ** 2 : speed ** 2 / (2 * PULL) - speed * seconds;
+}
+
 export function isConsistVisible(x: number): boolean {
   return insideBox(x, CONSIST_HALF_M);
 }

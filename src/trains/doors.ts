@@ -2,7 +2,7 @@ import type { Object3D } from 'three';
 import type { Train } from '../contracts/types';
 import { TRACK_Z, type Track } from '../scene/layout';
 
-export const DOOR_SLIDE_MS = 800;
+export const DOOR_SLIDE_MS = 2200;
 
 /** The states in which a train at the platform has its doors open (constraints "Doors"). */
 export function trainDoorsOpen(state: Train['state']): boolean {

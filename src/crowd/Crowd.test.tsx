@@ -242,6 +242,22 @@ it('at each security check stand a guard in clothes of his own and three others,
   expect(atChecks()).toEqual([]);
 });
 
+it.each([['crowd-concourse', 5], ['crowd-entrance', 4]])('nobody in %s stands within %i m of his double, nor of a guard, who is the office man', async (group, apart) => {
+  const store = createStationStore();
+  store.receive(makeSnapshot(1));
+  await mountCrowd(true, store);
+  await at(1000);
+  const matrix = new Matrix4();
+  for (const id of CROWD_IDS) {
+    const models = figures[id].map((lod) => (lod.children[0] as Mesh).geometry);
+    const same = (root!.state.scene.getObjectByName(group)!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
+      .filter((mesh) => models.includes(mesh.geometry))
+      .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), new Vector3().setFromMatrixPosition(matrix))));
+    expect(same.length, id).toBeGreaterThan(1);
+    same.forEach((a, i) => same.slice(0, i).forEach((b) => expect(a.distanceTo(b), `${id} at ${a.x}, ${a.z}`).toBeGreaterThan(apart)));
+  }
+});
+
 it('the guard gets his dark clothes in the shader, where three has the places for them', async () => {
   await mountCrowd(true);
   const guard = (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).find((mesh) => mesh.material !== own)!;
