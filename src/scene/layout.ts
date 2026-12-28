@@ -309,7 +309,7 @@ export const ENTRANCE_PEOPLE: readonly Pose[] = [
   at(-169.33, PAVEMENT_Y + 0.15, -21.5, 90),
   at(-168.98, PAVEMENT_Y + 0.3, -23.5, -90),
   at(-167.4, STREET_Y, -21.3, 90),
-  at(-171.6, PAVEMENT_Y, -26.1, -85),
+  at(-172.1, PAVEMENT_Y, -25.2, -85),
   at(-174.9, PAVEMENT_Y, -20.6, -90),
 ];
 
