@@ -289,7 +289,10 @@ export const WHEELCHAIRS: readonly Pose[] = [
 /** shell.yaml entrance_style: pavement 0.45 m under the street datum, two treads of 0.35 m up to the threshold at x −168.8. */
 const PAVEMENT_Y = STREET_Y - 0.45;
 
-/** People at Entrance A in the first view (assumption): coming, leaving and two talking, on the pavement, the steps and under the canopy. */
+/**
+ * People at Entrance A in the first view (assumption): coming, leaving and two talking, on the pavement, the steps and under the canopy. Nobody stands where one
+ * steps on or off: 1.5 m before the escalator and the stair stay free (owner, platform batch A8).
+ */
 export const ENTRANCE_PEOPLE: readonly Pose[] = [
   at(-172.4, PAVEMENT_Y, -21.2, 85),
   at(-172.8, PAVEMENT_Y, -22.1, 95),
@@ -306,8 +309,8 @@ export const ENTRANCE_PEOPLE: readonly Pose[] = [
   at(-169.33, PAVEMENT_Y + 0.15, -21.5, 90),
   at(-168.98, PAVEMENT_Y + 0.3, -23.5, -90),
   at(-167.4, STREET_Y, -21.3, 90),
-  at(-167.0, STREET_Y, -23.9, -85),
-  at(-165.7, STREET_Y, -22.9, -90),
+  at(-172.1, PAVEMENT_Y, -25.2, -85),
+  at(-174.9, PAVEMENT_Y, -20.6, -90),
 ];
 
 /**

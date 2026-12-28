@@ -1,22 +1,29 @@
 import { Line3, MathUtils, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Platform } from '../contracts/types';
+import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
 import { CROWD_IDS } from '../assets/manifest';
 import { fovFor } from '../camera/fov';
 import { approach, presetPose, PRESETS, START_VIEW, type PresetId } from '../camera/presets';
 import {
   AMBIENT_FOOTPRINT,
+  BUS_GATES,
   CONCOURSE_OBSTACLES,
   CONCOURSE_Y,
   ENTRANCE_PEOPLE,
   FACILITY_BOXES,
+  FACILITY_LAYOUT,
   PLATFORM_OBSTACLES,
   PLATFORM_Y,
+  SECURITY_CHECKS,
   SIDE_EXIT_RECT,
   STAIR_GROUPS,
+  STREET_Y,
   WHEELCHAIRS,
   WHEELCHAIR_RECTS,
   containsRect,
+  facilityRect,
+  flightFoot,
   footprint,
   inRect,
   overlaps,
@@ -262,6 +269,44 @@ describe('escalator and stair exits', () => {
       }
     },
   );
+});
+
+describe('the floor people need to step on and off, and to walk through', () => {
+  /** 1.5 m of floor before the head and the foot of every escalator and stair, and the lanes of all gates (owner, platform batch A8). */
+  const free: { name: string; y: number; rect: Rect }[] = [
+    ...(Object.keys(FACILITY_LAYOUT) as FacilityId[]).flatMap((id) => {
+      const foot = flightFoot(id);
+      if (!foot) return FACILITY_LAYOUT[id].kind === 'gate' ? [{ name: id, y: CONCOURSE_Y, rect: facilityRect(id) }] : [];
+      const { centre, size } = FACILITY_BOXES[id];
+      return [1, -1].map((end) => {
+        const [x, y, z] = foot.map((f, i) => centre[i]! + end * f) as [number, number, number];
+        const [dx, dz] = [Math.sign(Math.round(end * foot[0])), Math.sign(Math.round(end * foot[2]))];
+        return { name: `${id} ${end > 0 ? 'foot' : 'head'}`, y, rect: footprint(x + dx * 0.75, z + dz * 0.75, [dx ? 1.5 : size[0], dz ? 1.5 : size[2]]) };
+      });
+    }),
+    // The stair of Entrance C has no ID.
+    { name: 'stair C foot', y: CONCOURSE_Y, rect: { x: [-131.2, -129.7], z: [-0.65, 1.75] } },
+    { name: 'stair C head', y: STREET_Y, rect: { x: [-154.3, -152.8], z: [-0.65, 1.75] } },
+    { name: 'bus gates', y: CONCOURSE_Y, rect: BUS_GATES },
+    { name: 'side exit', y: CONCOURSE_Y, rect: SIDE_EXIT_RECT },
+  ];
+  const slots = (name: string, y: number, a: Float32Array) => Array.from({ length: a.length / 2 }, (_, i) => ({ name: `${name} ${i}`, at: [a[i * 2]!, y, a[i * 2 + 1]!] as const }));
+  const everybody = [
+    ...slots('platform 1', PLATFORM_Y, crowdSlots(1)),
+    ...slots('platform 2', PLATFORM_Y, crowdSlots(2)),
+    ...slots('concourse', CONCOURSE_Y, concourseSlots()),
+    ...WHEELCHAIRS.map(({ position }, i) => ({ name: `wheelchair ${i}`, at: position })),
+    ...SECURITY_CHECKS.flatMap(({ people }) => people.map(({ figure, position }) => ({ name: `${figure} at the check`, at: position }))),
+    ...ENTRANCE_PEOPLE.map(({ position }, i) => ({ name: `Entrance A ${i}`, at: position })),
+  ];
+
+  it('nobody stands there, on any floor or on the street', () => {
+    expect(free).toHaveLength(2 * 13 + 2 + 2 + 2);
+    expect(everybody).toHaveLength(2 * CROWD_MAX + CONCOURSE_CROWD + 6 + 8 + 17);
+    const inTheWay = everybody.flatMap(({ name, at: [x, y, z] }) =>
+      free.filter((f) => Math.abs(f.y - y) < 1 && inRect(f.rect, x, z, -FIGURE_RADIUS)).map((f) => `${name} at ${x}, ${z}: ${f.name}`));
+    expect(inTheWay).toEqual([]);
+  });
 });
 
 describe('people at Entrance A', () => {
