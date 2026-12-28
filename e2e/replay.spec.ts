@@ -384,7 +384,7 @@ test.describe('1280x800', () => {
     await page.screenshot({ path: testInfo.outputPath('step-2-closed.png') });
     await card.getByRole('button', { name: 'Lihat jam sibuk' }).click();
     await expect(card.locator('.tour-next')).toBeFocused();
-    await waitSimTime(page, '07:27:05');
+    await waitSimTime(page, '07:27:00');
     await expect(card).toContainText('Kereta tiba dan berangkat di dua jalur');
     await expect(card.getByRole('heading')).toHaveText('Kereta di peron');
     await expect.poll(() => cameraEye(page)).toEqual(PRESETS['arrival-2'].eye);
@@ -393,8 +393,8 @@ test.describe('1280x800', () => {
     expect(before, 'in sight').toBeGreaterThan(-60);
     expect(before, 'still rolling in').toBeLessThan(0);
     await page.screenshot({ path: testInfo.outputPath('step-2-rolls-in.png') });
-    await expect.poll(x).toBeCloseTo(0, 1);
     await waitSimTime(page, '07:27:20');
+    expect(await x()).toBe(0);
     expect(await figures(page, '2')).toBeGreaterThan(0);
     await page.screenshot({ path: testInfo.outputPath('step-2-doors.png') });
   });

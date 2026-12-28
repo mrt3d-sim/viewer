@@ -13,8 +13,8 @@ export interface Recording {
 
 /** 07:22:30. At the peak hour 20 s after the doors of TS-16 opened: about 26 people on the platform and more every second. On Sunday a train stands there too, and the road is full. */
 export const START_S = 27.5 * 60;
-/** An arriving train this close to its stop (`STOP_POSITION_M` 150) stands 5 s later: the flight, then it rolls in. */
-const ROLL_IN_M = 190;
+/** An arriving train this close to its stop (`STOP_POSITION_M` 150) stands 10 s later: after the flight it has 38 m left, on which it brakes (`drawnX`). */
+const ROLL_IN_M = 225;
 /** The longest jump to an arrival. */
 const MAX_JUMP_S = 5 * 60;
 

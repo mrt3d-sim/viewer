@@ -149,6 +149,15 @@ it('the inside of a car gives way where it lies in one plane with the body: the 
   expect(offsets('mat.train-body')).toEqual(Array(6).fill(0));
 });
 
+it.each<[Train['state'], metres: number]>([
+  ['arriving', 6.4],
+  ['departing', 3.6],
+])('a train that is %s 30 m from its stop is drawn where it brakes or pulls away', async (state, metres) => {
+  const m = await mount([train('TS-01', 1, state, 180)]);
+  m.frame(16);
+  expect(m.root.state.scene.getObjectByName('consist-TS-01')!.position.x).toBeCloseTo(-metres, 6);
+});
+
 describe('train doors', () => {
   it.each([1, 2] as const)('track %s opens all 24 platform-side doors (48 leaves), none on the track side', async (track) => {
     const m = await mount([train('TS-01', track, 'doors_open')]);

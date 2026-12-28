@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import type { components } from '../src/contracts/auth-schema';
 import type { Schemas, Snapshot } from '../src/contracts/types';
-import { trainCentreX } from '../src/trains/trackMath';
+import { drawnX, trainCentreX } from '../src/trains/trackMath';
 import {
   clickTrain,
   DISCLAIMER_EN,
@@ -385,7 +385,8 @@ async function resyncProblem(page: Page, request: APIRequestContext, beforeResta
     if (expected.length === 0 || shown.join() !== expected.join()) return `trains ${shown}, api ${expected}`;
     for (const t of s.trains) {
       const x = view.trains[t.id]!;
-      if (Math.abs(x - trainCentreX(t.position_m)) >= 0.01) return `${t.id} at ${x}, api ${trainCentreX(t.position_m)}`;
+      const drawn = drawnX(trainCentreX(t.position_m), t.state === 'departing' || t.state === 'departed');
+      if (Math.abs(x - drawn) >= 0.01) return `${t.id} at ${x}, api ${drawn}`;
     }
     return '';
   } catch (e) {
