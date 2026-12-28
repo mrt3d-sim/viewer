@@ -18,7 +18,7 @@ import {
 /** DESIGN "3D look" material tokens (base colour, metalness, roughness). */
 export const MATERIAL_TOKENS = {
   stainless: { color: '#B8BCC2', metalness: 1, roughness: 0.25 },
-  glass: { color: '#DDE6EC', metalness: 0, roughness: 0.05, opacity: 0.25 },
+  glass: { color: '#2A3237', metalness: 0, roughness: 0.05, opacity: 0.12 },
   signPanel: { color: '#111721', metalness: 0, roughness: 0.4 },
   baffle: { color: '#D7DADF', metalness: 0.8, roughness: 0.3 },
   floorPlatform: { color: '#B9BCC4', metalness: 0, roughness: 0.5 },

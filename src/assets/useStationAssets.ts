@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { polishFloors } from '../scene/FloorMirror';
+import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { prepare } from '../scene/warmUp';
 import { readAnchors, type Anchors } from './anchors';
 import { closest } from './closeUp';
@@ -64,6 +65,20 @@ function setShadows(root: Object3D, cast: boolean, receive: boolean): void {
     if ((o as Mesh).isMesh) {
       o.castShadow = cast;
       o.receiveShadow = receive;
+    }
+  });
+}
+
+/**
+ * The glass of the station files is pale and hides the train behind a shut screen door: here it takes the clear look of the tokens.
+ * Gates (also the fences beside the bus gates) and lifts keep the pale glass: a clear flap looks like a shadow on the floor, a clear shaft turns dark from above.
+ */
+function clearGlass(root: Object3D): void {
+  root.traverse((o) => {
+    for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) {
+      if (m.name !== 'mat.psd-glass') continue;
+      m.color.set(MATERIAL_TOKENS.glass.color);
+      m.opacity = MATERIAL_TOKENS.glass.opacity;
     }
   });
 }
@@ -149,6 +164,7 @@ export function useStationAssets(
         const { shell, signage, ...props } = Object.fromEntries(await Promise.all(scenes)) as unknown as Record<FirstId, Object3D>;
         const lit = applyLightmaps(shell, get().scene.environment);
         polishFloors(lit);
+        for (const root of [shell, props['psd-panel'], props.escalator, props['escalator-concourse']]) clearGlass(root);
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');
