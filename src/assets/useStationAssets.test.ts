@@ -67,6 +67,7 @@ describe('useStationAssets', () => {
     expect(result.current.status, 'the first view stands').toBe('ready');
     const floor = result.current.assets!.shell!.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
     expect(floor.material.customProgramCacheKey(), 'and its floors are polished').toBe(floor.material.name);
+    expect(floor.material.color.getHexString(), 'the glass alone changes').toBe('ffffff');
     const { shell, props } = result.current.assets!;
     const glass = (root: Object3D) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
     const looks = { ...props, shell: shell! };

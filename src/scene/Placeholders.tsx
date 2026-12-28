@@ -19,6 +19,8 @@ import {
 export const MATERIAL_TOKENS = {
   stainless: { color: '#B8BCC2', metalness: 1, roughness: 0.25 },
   glass: { color: '#2A3237', metalness: 0, roughness: 0.05, opacity: 0.12 },
+  /** Clear, a shaft turns dark from above. */
+  liftGlass: { color: '#DDE6EC', metalness: 0, roughness: 0.05, opacity: 0.25 },
   signPanel: { color: '#111721', metalness: 0, roughness: 0.4 },
   baffle: { color: '#D7DADF', metalness: 0.8, roughness: 0.3 },
   floorPlatform: { color: '#B9BCC4', metalness: 0, roughness: 0.5 },
@@ -130,7 +132,7 @@ function lift(name: string, height: number): Group {
   const root = new Group();
   root.name = name;
   root.add(
-    box(`${name}-glass`, [2, height, 2], [0, height / 2, 0], tokenMaterial('glass')),
+    box(`${name}-glass`, [2, height, 2], [0, height / 2, 0], tokenMaterial('liftGlass')),
     box(`${name}-car`, [1.7, 2.4, 1.7], [0, 1.2, 0], tokenMaterial('stainless')),
   );
   return root;
