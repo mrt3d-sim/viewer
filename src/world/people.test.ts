@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshStandardMaterial, OrthographicCamera, Uint8BufferAttribute, Vector3, type InterleavedBufferAttribute, type Object3D } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshStandardMaterial, OrthographicCamera, Uint8BufferAttribute, Vector3, type InterleavedBufferAttribute, type Object3D, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { closest } from '../assets/closeUp';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
@@ -11,7 +11,9 @@ import { people, Presence, roster, markOf, type Mover, type Placed, type Roster,
 import { CYCLIST, RIDER } from './rides';
 import { solidMaterial } from './solid';
 import street from './street.json';
+import type { Exhaust } from './exhaust';
 import { onRoad } from './testRoad';
+import { trail } from './testSmoke';
 import { BUS, CAR, lane, traffic } from './traffic';
 
 const JOINTS: Joints[] = [[0.88, 0.44, 1.33, 1.07], [0.8, 0.45, 1.19, 0.97], [0.78, 0.42, 1.22, 1], [0.78, 0.44, 1.17, 0.93], [0.8, 0.45, 1.28, 1.03], [0.83, 0.38, 1.23, 0.98]].map(([hip, knee, shoulder, elbow]) => ({ hip: hip!, knee: knee!, shoulder: shoulder!, elbow: elbow! }));
@@ -326,11 +328,36 @@ describe('the drawing', () => {
       }).sort();
     expect(legs(/^people-shades$/)).toEqual(legs(/^walk-/));
     expect(drawn(made.group, /^ride-shades$/)).toBe(['bicycle', 'board', 'cone', 'barrier'].reduce((sum, kind) => sum + having(kind), 0));
+    expect(drawn(made.group, /smoke/)).toBe(0);
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
-    // A rider, what they ride, and the shadow of each.
-    expect(drawn(made.group, /./)).toBe(4 * motorcycles.length);
-    for (const { visible, count: used, instanceMatrix } of made.group.children as InstancedMesh[]) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
+    // A rider, what they ride, and the shadow of each; and one draw for the smoke behind all of them.
+    expect(drawn(made.group, /./)).toBe(4 * motorcycles.length + 1);
+    for (const { visible, count: used, instanceMatrix } of made.group.children.filter((m) => m instanceof InstancedMesh)) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
+    made.dispose();
+  });
+
+  it('behind the motorcycles hangs their smoke, not behind people who ask for less motion, nor on the road of a Sunday', async () => {
+    const made = (await people(figures(true), { value: 0 }, false, now))!;
+    const smoke = made.group.getObjectByName('motorcycles-smoke') as Exhaust['mesh'];
+    const seen = (seconds: number | null, minute: number, jump = false): boolean => {
+      made.move(seconds, road(minute, { jump }), false, above());
+      return smoke.visible;
+    };
+    expect(seen(501, 720, true)).toBe(true);
+    const whole = DESKTOP.motorcycles.flatMap((mover, i) => {
+      const [{ spot: at, size }, puffs] = [markOf(mover, 501, 18, spot()), trail(smoke, i, 501, 1.7)];
+      return size === 1 && puffs.length ? { newest: Math.hypot(puffs[0]!.x - at.x, puffs[0]!.z - at.z), oldest: Math.hypot(puffs.at(-1)!.x - at.x, puffs.at(-1)!.z - at.z) } : [];
+    });
+    expect(whole.length).toBeGreaterThan(20);
+    for (const { newest, oldest } of whole) {
+      expect(newest).toBeGreaterThan(0.9);
+      expect(newest).toBeLessThan(2.6);
+      expect(oldest).toBeGreaterThan(14);
+    }
+    made.setOpacity(0.4);
+    expect(smoke.material.uniforms['opacity']!.value).toBe(0.4);
+    expect([seen(null, 720), seen(501.1, 720), seen(501.2, 450, true)]).toEqual([false, true, false]);
     made.dispose();
   });
 
@@ -392,7 +419,7 @@ describe('the drawing', () => {
     const made = (await people(figures(true), { value: 0 }, true, now))!;
     made.setOpacity(0.25);
     const meshes = made.group.children as InstancedMesh[];
-    expect(new Set(meshes.filter(({ name }) => !name.startsWith('walk-')).map(({ material }) => (material as MeshStandardMaterial).opacity))).toEqual(new Set([0.25]));
+    expect(new Set(meshes.filter(({ name }) => !name.startsWith('walk-')).map(({ material }) => (material as ShaderMaterial).uniforms?.['opacity']?.value ?? (material as MeshStandardMaterial).opacity))).toEqual(new Set([0.25]));
     for (const mesh of meshes) expect(mesh.raycast.length).toBe(0);
     made.move(500, road(450, { jump: true }), false, above());
     const { at } = PHONE.standing.find((p) => p.person)!;

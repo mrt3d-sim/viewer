@@ -223,7 +223,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const foot = new Matrix4();
   const group = new Group();
   group.name = 'street-objects';
-  group.add(...solids, ...plants, ...vehicles.meshes, loose, bag, bagShade.mesh, falling.mesh, pond.mesh, panes, pond.jets, glow, cover);
+  group.add(...solids, ...plants, ...vehicles.meshes, ...vehicles.smoke, loose, bag, bagShade.mesh, falling.mesh, pond.mesh, panes, pond.jets, glow, cover);
   for (const mesh of solids) mesh.renderOrder = -0.4;
   // After what hides them: a graphics chip cannot leave out what lies behind leaves that are cut out.
   for (const mesh of plants) mesh.renderOrder = -0.39;
@@ -244,7 +244,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       for (const shadow of [vehicles.shade, bagShade.mesh.material as Material]) shadow.opacity = opacity;
       pane.opacity = opacity * PANE;
       film.opacity = opacity * FILM;
-      for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
+      for (const mesh of [pond.jets, glow, ...vehicles.smoke]) mesh.material.uniforms['opacity']!.value = opacity;
     },
     update(simTime, seconds, open, atOnce, eye) {
       // For the shader, whose numbers get coarse when they are large.
