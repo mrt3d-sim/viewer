@@ -1,3 +1,4 @@
+import { MathUtils } from 'three';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
 import type { Spot } from '../obstacles/obstacles';
 import { escalatorHeight } from '../obstacles/stationObstacles';
@@ -10,6 +11,8 @@ import { groundAt, PAVEMENT_Y } from '../world/thamrin';
 /** Metres a second over the ground: on the level, and on a landing between two flights. Like all that follows an `assumption`, by eye. */
 export const PACE = 1.25;
 const LANDING = 0.95;
+/** How long the steps on a landing are: between two of 0.6 m, and three of 0.4 m in a long dress. */
+const LANDS = 0.93;
 /** The steps of an escalator (`STEP_SPEED_MPS`), and metres from one to the next. */
 const [RIDE, PITCH] = [0.5, 0.4];
 /** One gets faster or slower by so many metres a second in a second, and is pushed no harder than this to the side in a bend. */
@@ -113,8 +116,8 @@ interface Sample {
   /** No faster than this. */
   most: number;
   steep: number;
-  /** On a stair and on an escalator: the phase that the steps have here. */
-  beat?: number;
+  /** On a stair and on an escalator: the phase that the steps have here, for each of `STRIDES`. */
+  beat?: readonly [number, number];
   /** On an escalator: metres that the front edge of the step under one has gone. */
   edge?: number;
 }
@@ -183,10 +186,12 @@ function climb(out: Sample[], on: OnFlight, start: number): void {
   const way = up ? 1 : -1;
   const middles = stair ? treadsOf(stair, long) : [];
   const treads = up ? middles : middles.map((at) => long - at).reverse();
+  // On each tread one step; and over a landing two, in a long dress three.
+  const short = treads.reduce<number[]>((sum, at, k) => [...sum, k ? sum[k - 1]! + (at - treads[k - 1]! > 1.5 * stair!.tread ? 1.5 : 1) : 0], []);
   const n = Math.ceil((long + 2 * EDGE) / SAMPLE_M);
   let [edge, before, need] = [0, floor, 0];
   // Standing still, each of its steps is where another one was: whole pitches from where they come out.
-  const ride = (gone: number, y: number): Partial<Sample> => ({ edge: gone, beat: gone / (2 * PITCH) + UNDER, steep: Math.min(share(y, floor, floor + 0.3), share(y, floor + rise, floor + rise - 0.3)) });
+  const ride = (gone: number, y: number): Partial<Sample> => ({ edge: gone, beat: [gone / (2 * PITCH) + UNDER, gone / (2 * PITCH) + UNDER], steep: Math.min(share(y, floor, floor + 0.3), share(y, floor + rise, floor + rise - 0.3)) });
   for (let i = 0; i <= n; i++) {
     const gone = -EDGE + ((long + 2 * EDGE) * i) / n;
     const from = up ? gone : long - gone;
@@ -219,12 +224,13 @@ function climb(out: Sample[], on: OnFlight, start: number): void {
     const k = treads.findIndex((tread) => tread >= gone);
     const [a, b] = [treads[k - 1], treads[k]];
     const between = a !== undefined && b !== undefined;
+    const part = between ? (gone - a) / (b - a) : 0;
     put(out, {
       ...at,
       y: floor + y,
       most: (between ? LANDING : PACE) + steep * ((up ? stair.up : stair.down) - (between ? LANDING : PACE)),
       steep: steep * way,
-      ...(between ? { beat: (k - 1 + (gone - a) / (b - a)) / 2 + UNDER } : {}),
+      ...(between ? { beat: [(k - 1 + part) / 2 + UNDER, MathUtils.lerp(short[k - 1]!, short[k]!, part) / 2 + UNDER] } : {}),
     });
   }
 }
@@ -272,7 +278,7 @@ export function walkOf({ y, legs, start = 0, from, to, free = () => true }: Way)
   });
   go();
   const after = timed(out, start, from !== undefined, to !== undefined);
-  return rowsOf(out, after, STRIDES.map((stride) => phased(out, after, stride)), from, to);
+  return rowsOf(out, after, STRIDES.map((stride, i) => phased(out, after, stride, i as 0 | 1)), from, to);
 }
 
 /** Over so many metres one gets into step with an escalator or a stair. */
@@ -302,11 +308,12 @@ function timed(way: readonly Sample[], start: number, stood: boolean, stands: bo
 const strideShare = (speed: number): number => Math.min(1.05, Math.max(0.3, Math.sqrt(speed / PACE)));
 
 /** The phase of the steps at each sample: on the level by the way one goes, on a stair by its treads; before one the steps get a little longer or shorter, so that a foot comes on the first tread. */
-function phased(way: readonly Sample[], after: Float64Array, stride: number): Float64Array {
+function phased(way: readonly Sample[], after: Float64Array, stride: number, which: 0 | 1): Float64Array {
   const phase = new Float64Array(way.length);
   let off = NaN;
   for (let i = 1; i < way.length; i++) {
-    const { far, beat } = way[i]!;
+    const { far } = way[i]!;
+    const beat = way[i]!.beat?.[which];
     const seconds = after[i]! - after[i - 1]!;
     phase[i] = phase[i - 1]! + (far && far / (stride * strideShare(far / seconds)));
     if (beat === undefined) off = NaN;
@@ -352,7 +359,7 @@ function rowsOf(way: readonly Sample[], after: Float64Array, phases: readonly Fl
     const [dx, dz] = [mix(a.dx, b.dx), mix(a.dz, b.dz)];
     const far = Math.hypot(dx, dz) || 1;
     const goes = b.far > 0 && b.edge === undefined;
-    rows.set([mix(a.x, b.x), mix(a.y, b.y), mix(a.z, b.z), dx / far, dz / far, ...phases.map((phase) => mix(phase[i - 1]!, phase[i]!)), goes ? (b.steep || a.steep ? 1 : strideShare(b.far / long)) : 0, mix(a.steep, b.steep)], n * ROW);
+    rows.set([mix(a.x, b.x), mix(a.y, b.y), mix(a.z, b.z), dx / far, dz / far, ...phases.map((phase) => mix(phase[i - 1]!, phase[i]!)), goes ? (b.steep || a.steep ? 1 : b.beat ? LANDS : strideShare(b.far / long)) : 0, mix(a.steep, b.steep)], n * ROW);
   }
   return { rows, takes };
 }
@@ -364,5 +371,8 @@ export function rowAt({ rows }: Walk, seconds: number, out: Float32Array): Float
   const n = Math.min(last - 1, Math.floor(at));
   const s = at - n;
   for (let k = 0; k < ROW; k++) out[k] = rows[n * ROW + k]! * (1 - s) + rows[(n + 1) * ROW + k]! * s;
+  // Between two directions one is too short: in a turn he would get as thin as that.
+  const far = Math.hypot(out[3]!, out[4]!) || 1;
+  for (const k of [3, 4]) out[k]! /= far;
   return out;
 }

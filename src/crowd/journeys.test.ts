@@ -63,7 +63,19 @@ describe('the ways', () => {
     expect(faults).toEqual([]);
   });
 
-  it('begin and end where nobody sees it', () => {
+  it('nobody spins round on his heel, or gets thin in a turn', () => {
+    const faults = WALKS.flatMap((walk) =>
+      moments(walk).flatMap(([x, y, z, dx, dz], n, all) => {
+        const next = all[n + 1] ?? all[n]!;
+        // In a tenth of a second.
+        const turn = Math.acos(Math.min(1, dx! * next[3]! + dz! * next[4]!));
+        return turn > 0.6 || Math.abs(Math.hypot(dx!, dz!) - 1) > 1e-3 ? [`${walk.name}: ${((turn * 180) / Math.PI).toFixed(0)} degrees at ${place([x!, y!, z!])}`] : [];
+      }),
+    );
+    expect(faults).toEqual([]);
+  });
+
+  it('begin and end behind houses, at the far end of the pavement or on the stairs', () => {
     const seen = WALKS.flatMap(({ name, rows }) => [0, rows.length / ROW - 1].map((n) => ({ name, n, at: rows.subarray(n * ROW, n * ROW + 3) }))).filter(({ at: [x, y, z] }) => {
       const onStairs = Math.abs(y! - CUT_M) < 0.4;
       const behindHouses = x! < -275 && Math.abs(z!) > 90;

@@ -20,7 +20,7 @@ type Over = { over: FacilityId | Door; up: boolean; left: number };
 type Stop = Spot | { stay: number } | { pace: number; gate?: GateId } | Over;
 const up = (over: FacilityId | Door, left: number): Over => ({ over, up: true, left });
 const down = (over: FacilityId | Door, left: number): Over => ({ over, up: false, left });
-/** Between hall and platform a way ends or begins at this height on the flight: the hall sees no deeper down, the platform not so far up. */
+/** Between hall and platform a way ends or begins at this height on the flight; from the hall one sees them come and go there softly (`walking.ts`), and from the platform nobody of them. */
 export const CUT_M = 5.6;
 
 /** Slower through a detector and through a gate. */
@@ -109,14 +109,14 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
   ]),
   'platform 2 to B': journey(24, 15.2, [
     ...FROM_PLATFORM_2, [5.25, 0.72], [5.25, 3.22], [5.5, 3.47], [6, 4], [6, 4.47], [6.25, 4.72], [6.75, 5.22], [12.5, 4.72], [13, 4.22], [18, 4.4], ...gate('GATE-2', 4.46, 1), [30.75, 3.22], [36, 1], [39, -0.52], [39.25, -1.27], [40.5, -8], [36, -14], [34.25, -15.76], [33.2, -19], [30.5, -21.5],
-    up('ESC-C2', 0.22), [25.4, -48.6], [25.4, -28], down('B out', 0), [25.5, -22.25], [28, -21.6], ...TO_NORTH_WEST,
+    up('ESC-C2', 0.22), [25.4, -48.6], [25.4, -28], down('B out', 0), [28, -21.6], ...TO_NORTH_WEST,
   ]),
   // D has an escalator only, and that runs up.
   'platform 1 to D': journey(24, 4.8, [
     ...FROM_PLATFORM_1, ...gate('GATE-1', 6.3, -1), [-43, 8.5], [-43.5, 15], [-46.5, 19.71], [-47.25, 20.21], [-48, 20.21], [-49, 21.45], [-50, 21.8], [-59.2, 22.9], [-59.75, 23.45], [-60.5, 23.45], up('ESC-C3', 0.22), down('D', 0), [-94, 23.4], [-98, 25.4], ...TO_SOUTH_EAST,
   ]),
   'E to platform 2': journey(24, 0, [
-    ...FROM_NORTH_EAST, [40, 25.4], [8, 24.8], up('E', 0.1), down('STR-C3', 0.5), [-27.6, 20.9], [-29.4, 20.35], [-31.4, 20.2], [-32.6, 19.2], [-36, 17.8], [-37.5, 16.96], [-41, 14], [-44.5, 6], [-43.75, 2.47], [-43.75, 1.72], [-46.25, -1.52], [-46.25, -1.77], [-46.5, -2.77], [-46.75, -3.02], [-49.75, -3.27], [-50, -3],
+    ...FROM_NORTH_EAST, [40, 25.4], [8, 24.8], up('E', 0.1), down('STR-C3', 0.5), [-27.6, 20.9], [-29.4, 20.35], [-31.4, 20.2], [-32.6, 19.2], [-36, 17.8], [-37.5, 16.96], [-41, 14], [-44.5, 6], [-43.75, 2.47], [-43.75, 1.72], [-46.25, -1.52], [-46.25, -1.77], [-46.5, -2.77], [-46.75, -3.02], [-49.75, -3.27], [-50.6, -3.8],
     ...check(0), [-39.4, -4.2], [-38, -3.95], ...gate('GATE-1', -3.56, 1), ...TO_PLATFORM_2,
   ]),
   'platform 2 to E': journey(24, 19.2, [
