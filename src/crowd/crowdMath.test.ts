@@ -308,7 +308,7 @@ describe('the floor people need to step on and off, and to walk through', () => 
 
   it('nobody stands there, on any floor or on the street', () => {
     expect(free).toHaveLength(2 * 13 + 2 + 2 + 2);
-    expect(everybody).toHaveLength(2 * CROWD_MAX + CONCOURSE_CROWD + 6 + 8 + 17);
+    expect(everybody).toHaveLength(2 * CROWD_MAX + CONCOURSE_CROWD + 6 + 4 + 11);
     const inTheWay = everybody.flatMap(({ name, at: [x, y, z] }) =>
       free.filter((f) => Math.abs(f.y - y) < 1 && inRect(f.rect, x, z, -FIGURE_RADIUS)).map((f) => `${name} at ${x}, ${z}: ${f.name}`));
     expect(inTheWay).toEqual([]);
@@ -319,8 +319,7 @@ describe('people at Entrance A', () => {
   const at = ENTRANCE_PEOPLE.map((p) => p.position);
 
   it('stand on the pavement, the two treads or the threshold, at its height', () => {
-    expect(at.length).toBeGreaterThanOrEqual(12);
-    expect(at.length).toBeLessThanOrEqual(18);
+    expect(at).toHaveLength(11);
     for (const [x, y, z] of at) {
       // The threshold ends at x −168.8 (z −24.86 to −19.86); a tread is 0.35 m deep and 0.15 m high.
       const over = z > -24.86 && z < -19.86;

@@ -8,6 +8,7 @@ import type { CameraCommand } from './camera/nudge';
 import { isPortrait } from './camera/fov';
 import { approach, FLY_IN_START, presetPose, START_VIEW, type CameraPose, type PresetId } from './camera/presets';
 import { FLOOR_VIEW, floorAt } from './camera/floorView';
+import { Walkers } from './crowd/Walkers';
 import { viewOf } from './panel/flyTo';
 import { AppBoundary } from './errors/AppBoundary';
 import { logError } from './errors/logError';
@@ -283,6 +284,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
                 />
               </Suspense>
             ) : null}
+            {scene?.crowd && drawn ? <Walkers figures={scene.crowd} light={phone} /> : null}
             <SelectionOutline />
             {config.testHooks ? (
               <TestHooks

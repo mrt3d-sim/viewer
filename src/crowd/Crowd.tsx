@@ -13,6 +13,8 @@ import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, programsReady, startPrograms } from '../scene/warmUp';
 import { isClosed, rebuilt } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
+import { LOOKS } from '../world/figures';
+import { alive, living } from './living';
 import {
   CONCOURSE_CROWD,
   CROWD_COLOR,
@@ -111,7 +113,7 @@ function inDark(material: Material): Material {
 }
 
 /** The same part, see-through. In one pass: for what is two-sided three would make two, and look for the shader anew in each picture. */
-const seeThrough = (part: MeshPart): MeshPart => ({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0, forceSinglePass: true }) });
+const seeThrough = (part: MeshPart): MeshPart => living({ ...part, material: Object.assign(part.material.clone(), { transparent: true, opacity: 0, forceSinglePass: true }) });
 
 /** So many meshes have the six figures: on a platform those for people who come or go stand after them, in the same order. */
 const OWN = CROWD_IDS.length * CROWD_LODS.length;
@@ -291,7 +293,7 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
  * They come after the first picture, so they come in softly, unless the loading screen still lies over it (`covered`). So do those who come to a platform later or leave it.
  */
 export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[]>; covered: boolean }) {
-  const own = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart)), [figures]);
+  const own = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart).map((part) => alive(part, LOOKS[id]))), [figures]);
   /** See-through copies of the materials for as long as they come in: as own ones they would cost every later frame. */
   const [faint, setFaint] = useState(() =>
     covered || lessMotion() ? null : own.map((lods) => lods.map(seeThrough)),
@@ -302,7 +304,7 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
    * three throws his shaders away with the last of his materials, and builds them again while the visitor looks on. So he is always see-through and comes in without copies,
    * and his materials are made anew only when his own figure is.
    */
-  const guard = useMemo(() => office.map(meshPart).map((part) => ({ ...part, material: inDark(part.material) })), [office]);
+  const guard = useMemo(() => office.map(meshPart).map((part) => alive(part, LOOKS['crowd-office'])).map((part) => living({ ...part, material: inDark(part.material) }, false)), [office]);
   useEffect(() => () => guard.forEach(({ material }) => material.dispose()), [guard]);
   const inHall = useMemo(() => [...parts, guard], [parts, guard]);
   /** The copies for those who come to a platform or leave it later stay for the same reason, each made once. Two sets: people may come to one platform while they leave the other. */

@@ -172,6 +172,16 @@ export class Obstacles {
     return this.touches(x, z, r, y + CLIMB_M, y + tall, self)?.one ?? null;
   }
 
+  /** How far away the nearest thing is that stands in the way of somebody, up to `most`; below `r` there is no room. A stair is in nobody's way, only its sides are. */
+  room(x: number, y: number, z: number, most: number, { r, tall }: { r: number; tall: number } = PERSON): number {
+    let least = most;
+    this.each(x, z, most, (one) => {
+      const [far, outX, outZ] = gap(one, x, z);
+      if (far < least && fills(one, x, z, r, y + CLIMB_M, y + tall, far, outX, outZ)) least = far;
+    });
+    return least;
+  }
+
   /** The floor under a place for somebody who comes from a height: the highest one that needs no larger step up. −Infinity over a hole. */
   ground(x: number, z: number, y: number): number {
     let highest = -Infinity;

@@ -57,10 +57,15 @@ export interface Gait {
   /** How far the arms swing, and how much their elbows are bent. */
   arms: number;
   elbow: number;
+  /** On a stair: metres up for each one ahead, below 0 on the way down. */
+  slope?: number;
 }
 export const WALK: Gait = { stride: 1.2, stands: 0.54, ahead: 0.325, lift: 0.1, early: 0.75, low: 0.014, bounce: 0.018, lean: 0.03, arms: 0.42, elbow: 0.3 };
 /** In a long dress. */
 export const SHORT_STEPS: Gait = { ...WALK, stride: 0.95, ahead: 0.26, lift: 0.07, arms: 0.28 };
+/** On the stairs of the station: a foot on every other tread of 30 cm, each a sixth of a metre higher (`stairHeight`). */
+export const CLIMB: Gait = { stride: 0.6, stands: 0.58, ahead: 0.1625, lift: 0.15, early: 0.7, low: 0.115, bounce: 0.012, lean: 0.12, arms: 0.22, elbow: 0.45, slope: 5 / 9 };
+export const DESCEND: Gait = { ...CLIMB, lift: 0.12, early: 0.85, lean: 0, slope: -5 / 9 };
 export const RUN: Gait = { stride: 2.05, stands: 0.34, ahead: 0.28, lift: 0.42, early: 0.72, low: 0.05, bounce: 0.045, lean: 0.14, arms: 0.75, elbow: 1.55 };
 
 /** Where a foot is, `phase` 0 to 1 from one step to the next: while it stands it stays where it is on the road. */
@@ -86,7 +91,7 @@ export function stepping(j: Joints, g: Gait, phase: number): Pose {
   return {
     ...legs(j, (off) => {
       const foot = footAt(g, phase + off);
-      return { ahead: foot.ahead, below: j.hip + up - foot.up };
+      return { ahead: foot.ahead, below: j.hip + up - foot.up - (g.slope ?? 0) * foot.ahead };
     }),
     shoulder: [0.05 - g.arms * swing, 0.05 + g.arms * swing],
     elbow: [g.elbow * (1 - 0.35 * swing), g.elbow * (1 + 0.35 * swing)],

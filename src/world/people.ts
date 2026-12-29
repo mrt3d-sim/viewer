@@ -1,8 +1,8 @@
-import { Color, DynamicDrawUsage, Frustum, Group, InstancedMesh, MathUtils, Matrix4, Sphere, Vector3, type Camera, type CatmullRomCurve3, type IUniform, type Material, type Object3D } from 'three';
+import { Color, DynamicDrawUsage, Group, InstancedMesh, MathUtils, type Camera, type CatmullRomCurve3, type IUniform, type Material, type Object3D } from 'three';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import { mulberry32 } from '../crowd/mulberry32';
 import { meshPart } from '../scene/meshPart';
-import { LONGEST, PeopleShades, sendUsed, ThingShades, thrownBy, type Caster } from '../scene/thrown';
+import { PeopleShades, sendUsed, Sight, ThingShades, type Caster } from '../scene/thrown';
 import { comeIn, nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
 import { Exhaust } from './exhaust';
@@ -123,7 +123,7 @@ const TOGETHER: readonly (readonly (readonly [right: number, before: number, chi
 
 const colors = (...hex: string[]): Color[] => hex.map((c) => new Color(c));
 const SHIRTS = colors('#D9483B', '#ECEBE6', '#2F5FA8', '#E9B23A', '#343A46', '#3C9D97', '#D97F9C', '#7DB3DE', '#7F5DA6', '#B9BDC2', '#5C7F4F', '#A9D3B8', '#7A3B4A', '#B9CC4B', '#B9A8DC');
-const TROUSERS = colors('#272C3A', '#38475C', '#4A3D38', '#1F2023', '#6B6F76', '#8C8375');
+const TROUSERS = colors('#272C3A', '#38475C', '#4A3D38', '#1F2023', '#6B6F76', '#7F8076');
 /** No green, orange or yellow: those would be an operator's. */
 const JACKETS = colors('#343A46', '#565E69', '#713033', '#2F4A73', '#85827A', '#574A44');
 const PAINTS = colors('#C9352B', '#2C62A5', '#E8E6E0', '#24282D', '#3C9D97', '#D9A32B', '#8A9097');
@@ -355,7 +355,6 @@ export function markOf({ line: on, start, right }: Mover, seconds: number | null
 
 /** Nearer than this one sees the finer figures; on a phone. */
 const NEAR_M = [45, 20] as const;
-const HIGH_M = 0.9;
 
 export interface People {
   group: Group;
@@ -414,15 +413,10 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   group.add(...meshes, smoke.mesh);
 
   const presence = new Presence(who);
-  const [frustum, ball, matrix, eye] = [new Frustum(), new Sphere(new Vector3(), 1.6), new Matrix4(), new Vector3()];
+  const sight = new Sight();
+  const inView = ({ x, y, z }: Spot): boolean => sight.has(x, y, z);
+  const farOff = ({ x, y, z }: Spot): number => sight.far(x, y, z);
   const [spot, behind, row] = [{ x: 0, y: 0, z: 0, dx: 1, dz: 0 }, { x: 0, y: 0, z: 0, dx: 1, dz: 0 }, new Float32Array(POSE_SIZE)];
-  /** From somebody to the middle of the shadow, which is long while the sun is low: whoever is just out of the picture still throws it into it. */
-  const lean = { x: 0, z: 0 };
-  const inView = ({ x, y, z }: Spot): boolean => {
-    ball.center.set(x + lean.x, y + HIGH_M, z + lean.z);
-    return frustum.intersectsSphere(ball);
-  };
-  const farOff = ({ x, y, z }: Spot): number => Math.hypot(x - eye.x, y + HIGH_M - eye.y, z - eye.z);
   /** `ahead` and `up`: metres from the spot. The front of a thing is +x, that of a figure +z. */
   const put = (kind: Thing, { x, y, z, dx, dz }: Spot, size: number, tint: Color, ahead = 0, up = 0, left = 0): void => {
     const mesh = things[kind];
@@ -476,15 +470,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       for (const own of [material, painted, ...bodies.flat().map(({ mesh }) => mesh.material as Material)]) comeIn(own, opacity);
     },
     move(seconds, now, cars, view) {
-      view.updateMatrixWorld();
-      group.updateWorldMatrix(true, false);
-      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse).multiply(group.matrixWorld));
-      group.worldToLocal(eye.setFromMatrixPosition(view.matrixWorld));
-      const { x: east, y: up, z: south } = thrownBy.from.value;
-      const flat = Math.hypot(east, south);
-      const half = Math.min(HIGH_M / Math.max(up, 0.02), (LONGEST * HIGH_M) / (flat || 1));
-      Object.assign(lean, { x: -east * half, z: -south * half });
-      ball.radius = 1.6 + flat * half;
+      sight.look(view, group);
       presence.update(seconds, now, cars, (at) => inView(at) && farOff(at) < UNSEEN_M);
       for (const mesh of meshes) mesh.count = 0;
       if (seconds !== null) who.motorcycles.forEach((mover, i) => presence.motorcycles[i] && smoke.follow(i, seconds, (then) => markOf(mover, then, FADE_M.motorcycles, behind)));

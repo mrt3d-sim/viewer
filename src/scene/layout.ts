@@ -296,16 +296,12 @@ export const WHEELCHAIRS: readonly Pose[] = [
 const PAVEMENT_Y = STREET_Y - 0.45;
 
 /**
- * People at Entrance A in the first view (assumption): coming, leaving and two talking, on the pavement, the steps and under the canopy. Nobody stands where one
- * steps on or off: 1.5 m before the escalator and the stair stay free (owner, platform batch A8).
+ * People at Entrance A in the first view (assumption): waiting, looking and two talking, on the pavement, a step and under the canopy. Nobody stands where one
+ * steps on or off, 1.5 m before the escalator and the stair (owner, platform batch A8), nor where others walk by (`crowd/journeys.ts`).
  */
 export const ENTRANCE_PEOPLE: readonly Pose[] = [
   at(-172.4, PAVEMENT_Y, -21.2, 85),
-  at(-172.8, PAVEMENT_Y, -22.1, 95),
   at(-177.4, PAVEMENT_Y, -19.8, 100),
-  at(-170.8, PAVEMENT_Y, -24.2, -80),
-  at(-173.6, PAVEMENT_Y, -25.6, -120),
-  at(-175.8, PAVEMENT_Y, -23.4, -90),
   at(-170.4, PAVEMENT_Y, -18.9, 0),
   at(-165.8, PAVEMENT_Y, -19.1, 90),
   at(-161.3, PAVEMENT_Y, -19.0, -90),
@@ -313,9 +309,7 @@ export const ENTRANCE_PEOPLE: readonly Pose[] = [
   at(-176.4, PAVEMENT_Y, -26.2, 53),
   at(-175.6, PAVEMENT_Y, -25.6, -127),
   at(-169.33, PAVEMENT_Y + 0.15, -21.5, 90),
-  at(-168.98, PAVEMENT_Y + 0.3, -23.5, -90),
   at(-167.4, STREET_Y, -21.3, 90),
-  at(-172.1, PAVEMENT_Y, -25.2, -85),
   at(-174.9, PAVEMENT_Y, -20.6, -90),
 ];
 
@@ -333,10 +327,8 @@ function securityCheck(x: number, way: 1 | -1) {
     screen: put(0.35, -2.95, way * 160),
     /** First posts of the two lines before it, the one along the guide strip and the short one beside the belt. */
     lines: [put(-3.6, -5.2), put(-3.6, -4.1)],
-    /** One waits between the posts, one comes through the detector, one waits for a bag at the end of the belt, and the guard looks at who comes. */
+    /** One waits for a bag at the end of the belt, and the guard looks at who comes: between the posts and through the detector others walk (`crowd/journeys.ts`). */
     people: [
-      stand(way === 1 ? 'crowd-casual' : 'crowd-elder', -2.6, -4.68, 86),
-      stand(way === 1 ? 'crowd-woman-casual' : 'crowd-hijab', 0.5, -4.86, 90),
       stand(way === 1 ? 'crowd-hijab' : 'crowd-woman-casual', 2.15, -3.5, -107),
       stand('guard', 1.25, -5.45, -52),
     ],

@@ -91,13 +91,12 @@ it('leaves a way 1.5 m wide to the ticket machines, the counters, the wide gates
   }
 });
 
-it('has a guard who looks at who comes, and people who stand clear of everything and of each other', () => {
-  for (const [i, { people }] of SECURITY_CHECKS.entries()) {
+it('has a guard who looks at who comes through the detector, and somebody who waits for a bag, both clear of everything', () => {
+  for (const [i, { detector, people }] of SECURITY_CHECKS.entries()) {
     const way = ENDS[i]![2];
-    const [, comer, collector, guard] = people;
-    expect(people.map((p) => p.figure).filter((f) => f === 'guard')).toHaveLength(1);
-    expect(new Set(people.map((p) => p.figure)).size).toBe(4);
-    const looks = Math.atan2(comer!.position[0] - guard!.position[0], comer!.position[2] - guard!.position[2]);
+    const [collector, guard] = people;
+    expect(people.map((p) => p.figure).filter((f) => f === 'guard')).toEqual([guard!.figure]);
+    const looks = Math.atan2(detector.position[0] + way * 0.2 - guard!.position[0], detector.position[2] - guard!.position[2]);
     expect(Math.cos(guard!.yaw - looks)).toBeGreaterThan(0.99);
     // The one who waits for a bag stands at the end of the belt and looks along it.
     expect(meets(collector!.position[0], way, [0, 0.7, collector!.position[2]], [-way, 0, 0], 0.7)).toBeGreaterThan(0);

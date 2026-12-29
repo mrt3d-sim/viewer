@@ -66,12 +66,11 @@ function post(s: Solid, [x0, y0, z0]: P3, [x1, y1, z1]: P3, color: string): Soli
     .quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], color);
 }
 
-/** Two steps up to a floor whose edge lies at 0; they come out to +x, between z0 and z1, with the strips for blind people. */
+/** Two steps up to a floor whose edge lies at 0; they come out to +x, between z0 and z1. The strip for blind people before them is one of the `PLATES`. */
 function steps(z0: number, z1: number): Solid {
   return new Solid()
     .box([0, WELL_TOP, z0], [0.7, PAVEMENT_Y + 0.15, z1], STEP)
     .box([0, PAVEMENT_Y + 0.15, z0], [0.35, PAVEMENT_Y + 0.3, z1], STEP)
-    .box([1, PAVEMENT_Y, z0], [1.6, PAVEMENT_Y + 0.05, z1], TACTILE)
     .box([-0.9, FLOOR, z0 + 0.1], [-0.3, FLOOR + 0.012, z1 - 0.1], TACTILE)
     .quad([0, PAVEMENT_Y + 0.3, z1], [0, PAVEMENT_Y + 0.3, z0], [0, FLOOR, z0], [0, FLOOR, z1], STEP);
 }
@@ -272,7 +271,6 @@ function buildingB(): Furnishing & { lamps: P3[] } {
   floor(solid, { x: [x0, x1], z: [back, front] }, [ESCALATOR_B, STAIR_B, LIFT_B, ramp]);
   solid.block([[ramp.x[0], PAVEMENT_Y + 0.01, front], [ramp.x[1], PAVEMENT_Y + 0.01, front], [ramp.x[1], FLOOR, ramp.z[0]], [ramp.x[0], FLOOR, ramp.z[0]]], WELL_TOP, PAVING);
   for (const x of [ramp.x[0] + 0.12, ramp.x[1] - 0.12]) rail(solid, [x, FLOOR, ramp.z[0]], [x, PAVEMENT_Y, front], 4);
-  solid.box([ramp.x[0], PAVEMENT_Y, front + 1], [ramp.x[1], PAVEMENT_Y + 0.05, front + 1.6], TACTILE);
   const lamps: P3[] = [[middle(LIFT_B.x), FLOOR, LIFT_B.z[1] + 1.5]];
   for (const [[a, b], { x, z }] of [[toEscalator, ESCALATOR_B], [toStair, STAIR_B]] as const) {
     solid.put(steps(-b, -a), [0, 0, front], 90);
@@ -387,6 +385,15 @@ const HOUSES = ([
   const house: House = { well: turned(well), plinth: turned(plinth), line: ROOF, eave: 0, pillars: 2.6, panels: 0, sheet: SHEET, longer: 3.6, brim: 0.16, ...form };
   return { house, at: [top, side, north ? 180 : 0] as const };
 });
+
+/** The strips for blind people across the way in: before the lower step of A, D, E and F, before the steps and the ramp of B. They lie in the pavement (`flatGeometry`). */
+export const PLATES: readonly Rect[] = [
+  ...HOUSES.filter(({ house }) => !house.panels).map(({ house: { plinth }, at: [x, z, turn] }): Rect => {
+    const [a, b] = [1, 1.6].map((out) => x + (turn ? -1 : 1) * (plinth.x[1] + out)) as [number, number];
+    return { x: [Math.min(a, b), Math.max(a, b)], z: [z - plinth.z[1] + 0.3, z + plinth.z[1] - 0.3] };
+  }),
+  ...DOORS_B.map(([a, b]): Rect => ({ x: [a, b], z: [BLOCK_B.z[1] + 1, BLOCK_B.z[1] + 1.6] })),
+];
 
 /** Panels, a foot of stone and the back wall reach so far out of the block of B at most. */
 const REACH = 0.35;
