@@ -31,9 +31,9 @@ const on = (centre: { x: number; z: number }, r: number, degrees: number, y: num
 function ring(s: Solid, centre: { x: number; z: number }, r0: number, r1: number, low: number, high: number, steps: number, color: string, from = 0, to = 360): void {
   for (let i = 0; i < steps; i++) {
     const [a, b] = [from + ((to - from) * i) / steps, from + ((to - from) * (i + 1)) / steps];
-    s.quad(on(centre, r0, b, high), on(centre, r1, b, high), on(centre, r1, a, high), on(centre, r0, a, high), color);
-    s.quad(on(centre, r1, b, low), on(centre, r1, a, low), on(centre, r1, a, high), on(centre, r1, b, high), STONE);
-    if (r0 > 0) s.quad(on(centre, r0, a, low), on(centre, r0, b, low), on(centre, r0, b, high), on(centre, r0, a, high), STONE);
+    s.piece(on(centre, r1, b, high), on(centre, r1, a, high), on(centre, r0, a, high), on(centre, r0, b, high), color);
+    s.piece(on(centre, r1, b, low), on(centre, r1, a, low), on(centre, r1, a, high), on(centre, r1, b, high), STONE);
+    if (r0 > 0) s.piece(on(centre, r0, a, low), on(centre, r0, b, low), on(centre, r0, b, high), on(centre, r0, a, high), STONE);
   }
   if (to - from < 360) {
     s.quad(on(centre, r0, from, low), on(centre, r0, from, high), on(centre, r1, from, high), on(centre, r1, from, low), STONE);
@@ -41,13 +41,13 @@ function ring(s: Solid, centre: { x: number; z: number }, r0: number, r1: number
   }
 }
 
-/** The island, the basin and the flower beds. In the middle a plain round column that copies nothing: the monument there is a work of art (decision 603). */
-export function island(s: Solid): void {
+/** The island, the basin and the flower beds. In the middle a plain round column that copies nothing: the monument there is a work of art (decision 603). `light` as in `thamrinSolids`. */
+export function island(s: Solid, light = false): void {
   const edge = Array.from({ length: 96 }, (_, i): [number, number] => {
     const [x, , z] = on(ISLAND, ISLAND.r, -i * 3.75, 0);
     return [x, z];
   });
-  kerb(s, edge, 0, () => ISLAND_Y + 0.06);
+  kerb(s, edge, 0, () => ISLAND_Y + 0.06, { piece: light ? 3 : 1 });
   ring(s, ISLAND, 0, ISLAND.r - 0.2, 0, ISLAND_Y, 96, '#85827A');
   // Bands in the paving, round the water.
   ring(s, POND, POND.r + 1, POND.r + 2.6, 0, ISLAND_Y + 0.01, 96, '#9E9B91');

@@ -8,11 +8,12 @@ import { lateUrls, useStationAssets } from './useStationAssets';
 
 const { three } = vi.hoisted(() => ({ three: { gl: { initTexture: () => undefined }, get: () => ({ camera: { position: { x: 0, y: 0, z: 0 } }, scene: { environment: null } }) } }));
 vi.mock('@react-three/fiber', () => ({ useThree: (select: (s: unknown) => unknown) => select(three) }));
-/** Every file holds a floor with a light map and a pane of glass. */
+/** Every file holds a floor with a light map, a pane of glass and a wall with a light map. */
 const scene = () =>
   new Group().add(
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.floor-platform@platform' }), { userData: { lightMap: 'l' } })),
     new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name: 'mat.psd-glass', color: '#DDE6EC', opacity: 0.25, transparent: true })),
+    new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.wall-white@concourse' }), { userData: { lightMap: 'l' } })),
   );
 vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: scene() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
 vi.mock('../scene/warmUp', () => ({ prepare: async () => undefined }));
@@ -67,6 +68,8 @@ describe('useStationAssets', () => {
     expect(result.current.status, 'the first view stands').toBe('ready');
     const floor = result.current.assets!.shell!.children[0] as Mesh<BufferGeometry, MeshStandardMaterial>;
     expect(floor.material.customProgramCacheKey(), 'and its floors are polished').toBe(floor.material.name);
+    const wall = result.current.assets!.shell!.children[2] as Mesh<BufferGeometry, MeshStandardMaterial>;
+    expect(wall.material.customProgramCacheKey(), 'and its walls are used').toBe('used concourse');
     expect(floor.material.color.getHexString(), 'the glass alone changes').toBe('ffffff');
     const { shell, props } = result.current.assets!;
     const glass = (root: Object3D) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;

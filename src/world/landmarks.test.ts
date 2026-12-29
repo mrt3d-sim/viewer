@@ -66,6 +66,11 @@ describe('the named buildings', () => {
     expect(landmarkGeometry(() => 1, plainParts(street)).index!.count / 3).toBeLessThan(7000);
   });
 
+  it('are drawn together with the plain houses between them', () => {
+    const triangles = (parts: Parameters<typeof landmarkGeometry>[1]): number => landmarkGeometry(() => 1, parts).index!.count;
+    expect(landmarks(new Texture(), () => 1, street).geometry.index!.count).toBe(triangles(LANDMARK_PARTS) + triangles(plainParts(street)));
+  });
+
   it('get their windows in the shader, where three has the places for them', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
     landmarks(new Texture(), () => 1, street).material.onBeforeCompile(shader, {} as WebGLRenderer);

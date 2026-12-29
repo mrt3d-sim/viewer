@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three';
 import { WELLS } from '../scene/layout';
-import type { Box, Furnishing } from './furniture';
+import { TACTILE, type Box, type Furnishing } from './furniture';
 import { SHINE, Solid, type P3 } from './solid';
 import { CROSSING, ROAD } from './thamrin';
 
@@ -64,7 +64,6 @@ const PANE = '#5F7274';
 const MILKY = '#B4C6C1';
 const CLEAR = '#A9C3C6';
 const WARM = '#FFD9A6';
-const TACTILE = '#C99A3F';
 
 /** A place on the edge, `along` metres from its northern tip: below zero in the west, above in the east. `inset`: that much farther in. */
 function edge(along: number, inset = 0): [x: number, z: number] {
@@ -111,6 +110,8 @@ export const STATION_BOXES: readonly Box[] = [
   ...SHOP_BOXES,
   ...CANOPIES.map(([from, to]) => boxOf(edge(to, CANOPY.inset)[0], edge(from, CANOPY.inset)[0], HALF - CANOPY.inset + CANOPY.brim, CANOPY.ridge + 0.02)),
 ];
+
+const UP: P3 = [0, 1, 0];
 
 /** Lit as one round face. Seen from its front the points of a row go to the right, the rows upwards. */
 function sheet(...rows: (readonly P3[])[]): BufferGeometry {
@@ -264,10 +265,10 @@ function shop(solid: Solid, [x0, x1, west, east]: (typeof SHOPS)[number]): void 
   const [out, inner] = [oval(x0, x1, half + BRIM.half, end + BRIM.end), oval(x0, x1, half, end)];
   out.forEach(([x, z], i) => {
     const [[xb, zb], [xc, zc], [xd, zd]] = [out[(i + 1) % out.length]!, inner[(i + 1) % out.length]!, inner[i]!];
-    solid.quad([x, DECK + wall, z], [xb, DECK + wall, zb], [xb, DECK + roof, zb], [x, DECK + roof, z], WHITE);
-    solid.quad([xb, DECK + wall, zb], [x, DECK + wall, z], [xd, DECK + wall, zd], [xc, DECK + wall, zc], WHITE);
-    if (i < out.length / 2 - 1) solid.quad([x, DECK + roof, z], [xb, DECK + roof, zb], [xb, DECK + roof, -zb], [x, DECK + roof, -z], ROOF);
-    if (Math.abs(xc - xd) < end) solid.quad([xd, DECK, zd], [xc, DECK, zc], [xc, DECK + wall, zc], [xd, DECK + wall, zd], MILKY);
+    solid.piece([x, DECK + wall, z], [xb, DECK + wall, zb], [xb, DECK + roof, zb], [x, DECK + roof, z], WHITE);
+    solid.piece([xb, DECK + wall, zb], [x, DECK + wall, z], [xd, DECK + wall, zd], [xc, DECK + wall, zc], WHITE);
+    if (i < out.length / 2 - 1) solid.piece([x, DECK + roof, z], [xb, DECK + roof, zb], [xb, DECK + roof, -zb], [x, DECK + roof, -z], ROOF);
+    if (Math.abs(xc - xd) < end) solid.piece([xd, DECK, zd], [xc, DECK, zc], [xc, DECK + wall, zc], [xd, DECK + wall, zd], MILKY);
   });
   for (const [bays, side] of [[west, -1], [east, 1]] as const) {
     const bay = (x1 - x0) / bays.length;
@@ -381,11 +382,11 @@ export function busStation(ground: number): Furnishing {
     const [a, b] = [(-BEND * (i + 1)) / 40, (-BEND * i) / 40];
     const [[x, z], [x1, z1]] = [edge(a), edge(b)];
     const [m, m1] = [Math.max(z, -2.4), Math.max(z1, -2.4)];
-    solid.quad([x, DECK, m], [x1, DECK, m1], [x1, DECK, z1], [x, DECK, z], BOARDS);
-    solid.quad([x, DECK, -m], [x1, DECK, -m1], [x1, DECK, m1], [x, DECK, m], TILES);
-    solid.quad([x, DECK, -z], [x1, DECK, -z1], [x1, DECK, -m1], [x, DECK, -m], BOARDS);
+    solid.quad([x, DECK, m], [x1, DECK, m1], [x1, DECK, z1], [x, DECK, z], BOARDS, UP);
+    solid.quad([x, DECK, -m], [x1, DECK, -m1], [x1, DECK, m1], [x, DECK, m], TILES, UP);
+    solid.quad([x, DECK, -z], [x1, DECK, -z1], [x1, DECK, -m1], [x, DECK, -m], BOARDS, UP);
     const [[xc, , zc], [xd, , zd]] = [hull(a, inside), hull(b, inside)];
-    solid.quad([xc, CEILING, zc], [xd, CEILING, zd], [xd, CEILING, -zd], [xc, CEILING, -zc], WHITE);
+    solid.quad([xc, CEILING, zc], [xd, CEILING, zd], [xd, CEILING, -zd], [xc, CEILING, -zc], WHITE, [0, -1, 0]);
   }
   const end = Array.from({ length: 9 }, (_, i) => [hull(-BEND, i / 8), hull(BEND, i / 8)]);
   solid.add(sheet(...end), BELLY).add(sheet(...end.map((row) => [...row].reverse())), BELLY);

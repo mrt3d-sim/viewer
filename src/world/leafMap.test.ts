@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LEAF_PARTS, leafPixels } from './leafMap';
+import { SRGBColorSpace } from 'three';
+import { LEAF_PARTS, leafMap, leafPixels } from './leafMap';
 
 const levels = leafPixels();
 const sizeOf = (level: Uint8Array): number => Math.sqrt(level.length / 4);
@@ -35,6 +36,13 @@ describe('the picture of the leaves', () => {
       }
       expect(worst, `${size} pixels, of 255`).toBeLessThan(75);
     }
+  });
+
+  it('is there with all its smaller pictures before a street is drawn', async () => {
+    const { texture, drawn } = leafMap();
+    await drawn;
+    expect(texture.mipmaps!.map(({ width }) => width)).toEqual(levels.map(sizeOf));
+    expect(texture.colorSpace).toBe(SRGBColorSpace);
   });
 
   it('no part reaches into its neighbour, and what is wood lies on a leaf, or a trunk would throw no shadow', () => {

@@ -1,9 +1,9 @@
-import { MathUtils, Matrix4, SphereGeometry, Vector3 } from 'three';
+import { Euler, MathUtils, Matrix4, SphereGeometry, TorusGeometry, Vector3 } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
 import { grow, inRect, type Rect } from '../scene/layout';
 import type { Caster } from '../scene/thrown';
 import { AT_LIFT, HOUSE_HULLS } from './entranceHouses';
-import { guideStrip } from './guideStrip';
+import { around, guideStrip } from './guideStrip';
 import { SHINE, Solid, type P3, type Shine } from './solid';
 import { HOLES } from './surfaces';
 import { busLaneAt, CROSSING, groundAt, HEDGES, kerbAt, ROAD, STOPS, WALKS } from './thamrin';
@@ -19,7 +19,7 @@ export const BINS: readonly { x: number; z: number; turn: number }[] = [
   { x: -218.4, z: -20.2, turn: 180 },
   { x: -182.2, z: -26.62, turn: 90 },
   { x: -58, z: -26.62, turn: 90 },
-  { x: -194.3, z: 19.4, turn: 0 },
+  { x: -193.3, z: 19.4, turn: 0 },
   { x: -120, z: 26.12, turn: 270 },
 ];
 /** Half of the room that a bin takes, to its front and to its sides, and how high it is. */
@@ -32,13 +32,8 @@ export interface Piece {
   turn: number;
 }
 
-const boundsOf = (points: readonly P3[]): Rect => {
-  const [xs, zs] = [points.map(([x]) => x), points.map(([, , z]) => z)];
-  return { x: [Math.min(...xs), Math.max(...xs)], z: [Math.min(...zs), Math.max(...zs)] };
-};
-
 /** Houses at the entrances and their lift: leaves lie before them, not in them. */
-export const HOUSES: readonly Rect[] = [...HOUSE_HULLS.map(boundsOf), AT_LIFT];
+export const HOUSES: readonly Rect[] = [...HOUSE_HULLS.map(around), AT_LIFT];
 
 /** Where each piece lies; every place is an `assumption`. `trees`: x and z of each. */
 export function litterPlaces(trees: readonly (readonly [number, number])[] = []): Piece[] {
@@ -155,8 +150,8 @@ function piece(kind: Kind, rand: () => number): Solid {
 function bin(full: boolean): Solid {
   const s = new Solid();
   const [steel, wide] = ['#8C9196', BIN.half[1]];
-  for (const z of [-wide + 0.02, 0, wide - 0.02]) s.tube([0, 0, z], [0, BIN.high - 0.02, z], 0.02, 0.02, 7, steel);
-  s.tube([0, BIN.high - 0.02, -wide], [0, BIN.high - 0.02, wide], 0.02, 0.02, 7, steel);
+  for (const z of [-wide + 0.02, 0, wide - 0.02]) s.tube([0, 0, z], [0, BIN.high - 0.02, z], 0.02, 0.02, 7, steel, SHINE.steel);
+  s.tube([0, BIN.high - 0.02, -wide], [0, BIN.high - 0.02, wide], 0.02, 0.02, 7, steel, SHINE.steel);
   [['#48644E', -0.28], ['#A8853B', 0.28]].forEach(([color, z]) => {
     const at = (y: number): P3 => [0, y, z as number];
     s.tube(at(0.2), at(0.8), 0.165, 0.2, 14, color as string).tube(at(0.78), at(0.82), 0.215, 0.215, 14, color as string).tube(at(0.82), at(0.823), 0.185, 0.185, 14, INSIDE);
@@ -168,18 +163,25 @@ function bin(full: boolean): Solid {
   return s.put(crumpled(0.19, 0.9, '#2F3336', rand, SHINE.no, [10, 7]), [0.08, 0, 0.82]);
 }
 
-/** `light`: a phone gets every second piece. `trees` as in `litterPlaces`. */
-export function litter(s: Solid, light: boolean, trees: readonly (readonly [number, number])[]): void {
-  const rand = mulberry32(58);
+export function bins(s: Solid): void {
   BINS.forEach(({ x, z, turn }, n) => s.put(bin(n === 0), [x, groundAt(x, z), z], turn, 7 * n + 3));
+}
+
+/** All that lies about. `light`: a phone gets every second piece. `trees` as in `litterPlaces`. */
+export function litter(light: boolean, trees?: readonly (readonly [number, number])[]): Solid {
+  const s = new Solid();
+  const rand = mulberry32(58);
   litterPlaces(trees).forEach(({ kind, at, turn }, i) => {
     if (!light || i % 2 === 0) s.put(piece(kind, rand), at, turn);
   });
+  return s;
 }
 
 /** Between the rack at Entrance A and the hedge the wind turns, and takes the bag round and round. */
 const ROUND = { x: -186.3, z: -25.35, long: 2.5, wide: 0.7 } as const;
-const [BAG_R, STEP_S] = [0.13, 0.25];
+const [BAG_R, BAG_FLAT, STEP_S] = [0.14, 0.35, 0.25];
+/** Its middle as it lies. */
+const BAG_Y = 0.8 * BAG_FLAT * BAG_R;
 /** Weaker wind does not move it. */
 const HOLDS = 0.4;
 /** How much of its way it has gone after so many steps, from 0 to 1. */
@@ -187,7 +189,13 @@ const WAY = ((sums) => sums.map((sum) => sum / sums.at(-1)!))(
   Array.from({ length: GUSTS_S / STEP_S }, (_, i) => Math.max(0, gustAt(ROUND.x, ROUND.z, i * STEP_S) - HOLDS)).reduce<number[]>((sums, much) => [...sums, sums.at(-1)! + much], [0]),
 );
 
-export const plasticBag = (): Solid => crumpled(BAG_R, 0.85, '#D5DBDA', mulberry32(5), SHINE.no, [9, 7]);
+/** A thin bag with the two loops one carries it by, crumpled and flat. */
+export function plasticBag(): Solid {
+  const [color, rand] = ['#B4BEC0', mulberry32(5)];
+  const s = crumpled(BAG_R, BAG_FLAT, color, rand, SHINE.no, [12, 6]);
+  for (const [z, turn] of [[-0.04, 0.3], [0.04, -0.25]] as const) s.add(new TorusGeometry(0.04, 0.016, 4, 10).rotateX(Math.PI / 2).scale(1.5, 0.25, 0.8).rotateY(turn).translate(0.15, 0.012, z), color);
+  return s;
+}
 
 /** Where the bag is: `place` as it lies, `foot` on the ground under it, for its shadow. The metres it is up in the air. */
 export function bagAt(seconds: number, place: Matrix4, foot: Matrix4): number {
@@ -195,12 +203,14 @@ export function bagAt(seconds: number, place: Matrix4, foot: Matrix4): number {
   const i = Math.floor(now);
   const way = 2 * Math.PI * MathUtils.lerp(WAY[i]!, WAY[i + 1]!, now - i);
   const blows = MathUtils.smoothstep(gustAt(ROUND.x, ROUND.z, seconds), HOLDS, 1);
-  const up = blows * (0.1 + 0.16 * (1 + Math.sin(way * 11)));
+  const up = blows * (0.2 + 0.13 * (1 + Math.sin(way * 11)));
+  // It leans later than it rises, so that no corner goes into the ground.
+  const lean = 1.2 * blows ** 2;
   const [x, z] = [ROUND.x + ROUND.long * Math.cos(way), ROUND.z + ROUND.wide * Math.sin(way)];
   const y = groundAt(x, z);
   foot.makeTranslation(x, y, z);
-  // It tumbles about its middle.
-  place.makeTranslation(x, y + up + 0.68 * BAG_R, z).multiply(new Matrix4().makeRotationZ(-way * 13)).multiply(new Matrix4().makeRotationX(way * 5)).multiply(new Matrix4().makeTranslation(0, -0.68 * BAG_R, 0));
+  // It turns and tumbles about its middle, and comes down flat.
+  place.makeRotationFromEuler(new Euler(lean * Math.sin(way * 9), way * 4, lean * Math.sin(way * 13), 'YXZ')).setPosition(x, y + up + BAG_Y, z).multiply(new Matrix4().makeTranslation(0, -BAG_Y, 0));
   return up;
 }
 export const bagCaster = (up: number): Caster => ({ low: [0, 0.12, 0.12, up + 0.2], under: up, dense: 0.55 });

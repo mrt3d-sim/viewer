@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils, SRGBColorSpace } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
 
 /**
@@ -81,9 +81,10 @@ function halved(from: Pixels, size: number): Pixels {
   const next = size / 2;
   const out = new Float32Array(next * next * 4);
   for (let i = 0; i < next * next; i++) {
-    const [x, y] = [(i % next) * 2, Math.floor(i / next) * 2];
+    const first = Math.floor(i / next) * 2 * size + (i % next) * 2;
     let alpha = 0;
-    for (const at of [y * size + x, y * size + x + 1, (y + 1) * size + x, (y + 1) * size + x + 1]) {
+    for (let n = 0; n < 4; n++) {
+      const at = first + (n & 1) + (n >> 1) * size;
       const a = from[at * 4 + 3]!;
       for (let k = 0; k < 3; k++) out[i * 4 + k]! += from[at * 4 + k]! * a;
       alpha += a;
@@ -97,10 +98,10 @@ function halved(from: Pixels, size: number): Pixels {
 /** How much of each part is leaf, or the number its alphas have to be multiplied by for so much of it to be leaf. */
 function shares(level: Pixels, size: number, wanted?: readonly number[]): number[] {
   return Object.values(LEAF_PARTS).map(([u, v], part) => {
-    const alphas: number[] = [];
-    for (let y = 0; y < size / 2; y++) for (let x = 0; x < size / 2; x++) alphas.push(level[((v * size + y) * size + u * size + x) * 4 + 3]!);
+    const alphas = new Float32Array((size / 2) ** 2);
+    for (let i = 0; i < alphas.length; i++) alphas[i] = level[((v * size + Math.floor((2 * i) / size)) * size + u * size + (i % (size / 2))) * 4 + 3]!;
     if (!wanted) return alphas.filter((a) => a > 0.5).length / alphas.length;
-    const last = alphas.sort((a, b) => b - a)[Math.min(alphas.length - 1, Math.floor(wanted[part]! * alphas.length))]!;
+    const last = alphas.sort()[Math.max(0, alphas.length - 1 - Math.floor(wanted[part]! * alphas.length))]!;
     return last > 0 ? 0.5 / last : 1;
   });
 }
@@ -119,24 +120,39 @@ export function leafPixels(): Uint8Array<ArrayBuffer>[] {
       if (level[i * 4 + 3] !== 0) continue;
       // Beside a leaf its own colour, farther off that of the smaller picture.
       const [x, y] = [i % size, Math.floor(i / size)];
-      const beside = [i - 1, i + 1, i - size, i + size].filter((j, side) => (side === 0 ? x > 0 : side === 1 ? x < size - 1 : side === 2 ? y > 0 : y < size - 1) && level[j * 4 + 3]! > 0);
-      for (let k = 0; k < 3; k++) level[i * 4 + k] = beside.length ? beside.reduce((sum, j) => sum + level[j * 4 + k]!, 0) / beside.length : coarser[((y >> 1) * (size >> 1) + (x >> 1)) * 4 + k]!;
+      const far = ((y >> 1) * (size >> 1) + (x >> 1)) * 4;
+      let [r, g, b, beside] = [0, 0, 0, 0];
+      for (let side = 0; side < 4; side++) {
+        if (side === 0 ? x === 0 : side === 1 ? x === size - 1 : side === 2 ? y === 0 : y === size - 1) continue;
+        const at = (i + (side === 0 ? -1 : side === 1 ? 1 : side === 2 ? -size : size)) * 4;
+        if (!(level[at + 3]! > 0)) continue;
+        r += level[at]!;
+        g += level[at + 1]!;
+        b += level[at + 2]!;
+        beside++;
+      }
+      level[i * 4] = beside ? r / beside : coarser[far]!;
+      level[i * 4 + 1] = beside ? g / beside : coarser[far + 1]!;
+      level[i * 4 + 2] = beside ? b / beside : coarser[far + 2]!;
     }
   }
   return levels.map((level, n) => {
     const size = SIZE >> n;
     const more = n === 0 ? [1, 1, 1, 1] : shares(level, size, wanted);
-    return Uint8Array.from(level, (v, i) => {
-      const [x, y] = [(i >> 2) % size, Math.floor((i >> 2) / size)];
-      return Math.round(255 * MathUtils.clamp(i % 4 === 3 ? v * more[(x >= size / 2 ? 1 : 0) + (y >= size / 2 ? 2 : 0)]! : v, 0, 1));
-    });
+    const out = new Uint8Array(level.length);
+    for (let i = 0; i < out.length; i++) {
+      const part = i % 4 === 3 ? ((i >> 2) % size >= size / 2 ? 1 : 0) + (i >= out.length / 2 ? 2 : 0) : -1;
+      // Written out: the helper of three.js would bring all of it into the worker.
+      out[i] = Math.round(255 * Math.min(1, Math.max(0, part < 0 ? level[i]! : level[i]! * more[part]!)));
+    }
+    return out;
   });
 }
 
-let map: DataTexture | null = null;
+let map: { texture: DataTexture; drawn: Promise<void> } | null = null;
 
-/** Made once and kept. A worker draws it, as it does the noise (`grain.ts`); until it is there nothing is leaf. */
-export function leafMap(): DataTexture {
+/** Made once and kept. A worker draws it, as it does the noise (`grain.ts`). `drawn`: it is there; before that every tree is bare. */
+export function leafMap(): { texture: DataTexture; drawn: Promise<void> } {
   if (map) return map;
   const texture = new DataTexture(null, SIZE, SIZE);
   Object.assign(texture, { generateMipmaps: false, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, colorSpace: SRGBColorSpace, anisotropy: 4 });
@@ -145,13 +161,12 @@ export function leafMap(): DataTexture {
     texture.mipmaps = levels.map((data, n) => ({ data, width: SIZE >> n, height: SIZE >> n }));
     texture.needsUpdate = true;
   };
-  fill(Array.from({ length: Math.log2(SIZE) }, (_, n) => new Uint8Array((SIZE >> n) ** 2 * 4)));
-  // The unit tests have no workers.
-  if (typeof Worker === 'undefined') fill(leafPixels());
-  else {
+  const drawn = new Promise<Uint8Array<ArrayBuffer>[]>((done) => {
+    // The unit tests have no workers.
+    if (typeof Worker === 'undefined') return done(leafPixels());
     const worker = new Worker(new URL('./leaf.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<Uint8Array<ArrayBuffer>[]>) => fill(e.data);
-    worker.onerror = () => fill(leafPixels());
-  }
-  return (map = texture);
+    worker.onmessage = (e: MessageEvent<Uint8Array<ArrayBuffer>[]>) => done(e.data);
+    worker.onerror = () => done(leafPixels());
+  }).then(fill);
+  return (map = { texture, drawn });
 }

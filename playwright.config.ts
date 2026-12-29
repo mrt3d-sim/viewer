@@ -59,7 +59,8 @@ export default defineConfig({
   outputDir: OUTPUT_DIR,
   // One WebGL page at a time: the specs time frames, loading and incidents.
   workers: 1,
-  timeout: 90_000,
+  // Without a graphics card a picture of the street takes a second and more.
+  timeout: process.env['CI'] ? 180_000 : 90_000,
   expect: { timeout: 10_000 },
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,

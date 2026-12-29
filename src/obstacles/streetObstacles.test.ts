@@ -29,8 +29,8 @@ function floorOf(i: number, k: number): number {
 }
 
 const SOLID = /^(street|panes|lamps|lanterns|trees-(far-)?[01]|palms)$/;
-/** It gives way, moves or is only light: leaves and flowers (the hedge itself is in the street's own mesh), water, shadows, smoke, what the wind takes. Vehicles tell where they stand themselves. */
-const SOFT = /^(hedges|planters|bushes|flowers|leaves|bag|pond|jets|glow|cover|cars|buses|.*-shades?|.*-smoke)$/;
+/** It gives way, moves or is only light: leaves and flowers (the hedge itself is in the street's own mesh), litter, water, shadows, smoke, what the wind takes. Vehicles tell where they stand themselves. */
+const SOFT = /^(hedges|planters|bushes|flowers|leaves|litter|bag|pond|jets|glow|cover|cars|buses|.*-shades?|.*-smoke)$/;
 
 function* triangles(mesh: Mesh): Generator<P3[]> {
   const { index, attributes: { position } } = mesh.geometry;
