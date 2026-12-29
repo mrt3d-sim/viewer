@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing';
-import { BlendFunction, ToneMappingMode, type OutlineEffect } from 'postprocessing';
+import { BlendFunction, ToneMappingMode, type EffectComposer as Composer, type OutlineEffect } from 'postprocessing';
 import { useCallback, useRef } from 'react';
-import { Vector3, type InstancedMesh, type Mesh, type Object3D, type ShaderMaterial } from 'three';
+import { RGBFormat, ShaderChunk, UnsignedInt101111Type, Vector3, type InstancedMesh, type Mesh, type Object3D, type ShaderMaterial } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { insideBox } from '../trains/trackMath';
@@ -72,6 +72,26 @@ export function cutWithFloor(fx: OutlineEffect): void {
   (fx as unknown as { maskPass: { overrideMaterial: ShaderMaterial } }).maskPass.overrideMaterial.clipping = true;
 }
 
+const SAMPLES = 4;
+
+/**
+ * The scene is drawn into a picture of many samples, which goes to the memory and back in every frame: with half floats and its depth that was half of what a frame costs
+ * (M1, resolution 2). Nobody reads the depth, and of the colour 4 bytes are enough, if the graphics chip can draw into them.
+ */
+export function slimBuffer(composer: Composer | null): void {
+  if (!composer) return;
+  const { inputBuffer } = composer;
+  inputBuffer.resolveDepthBuffer = false;
+  const gl = composer.getRenderer().getContext() as WebGL2RenderingContext;
+  const samples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) as Int32Array | null;
+  if (!samples || !(samples[0]! >= SAMPLES)) return;
+  inputBuffer.texture.format = RGBFormat;
+  inputBuffer.texture.type = UnsignedInt101111Type;
+}
+/** Those 4 bytes make steps that one sees on a smooth wall, 1/64 to 1/128 of the light and twice that in blue: a grain as fine as one step hides them. It only adds, as what lies between two steps is cut off. Every material of the scene has this piece near its end, and the passes of the composer have not. */
+ShaderChunk.premultiplied_alpha_fragment += /* glsl */ `
+  gl_FragColor.rgb *= 1.0 + vec3(1.0, 1.0, 2.0) / 90.0 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));`;
+
 /**
  * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
  * get the dim OUTLINE_HIDDEN_COLOR. The selection is synced per frame (moving cars enter/leave the box). The composer
@@ -125,7 +145,7 @@ export function SelectionOutline() {
   });
 
   return (
-    <EffectComposer autoClear={false} multisampling={4}>
+    <EffectComposer ref={slimBuffer} autoClear={false} multisampling={SAMPLES}>
       {/* ALPHA, not the default SCREEN (a screened dark teal vanishes on the light interior); strength 1 keeps the edge alpha in 0–1, higher overshoots into colour fringes. */}
       <Outline
         ref={attach}
