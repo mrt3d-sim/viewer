@@ -1,5 +1,6 @@
 import { CircleGeometry, CylinderGeometry, LineCurve3, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { BICYCLE, MOTORCYCLE } from './gait';
+import type { Caster } from '../scene/thrown';
 import { SHINE, Solid, type P3 } from './solid';
 
 /** Takes the tint of its instance. */
@@ -16,10 +17,19 @@ const YELLOW = '#E9B824';
 export const CYCLIST = { long: 0.95, wide: 0.3 } as const;
 export const RIDER = { long: 1, wide: 0.38 } as const;
 
+/** What of them throws a shadow. */
+export const CASTERS = {
+  bicycle: { low: [0.09, 0.85, 0.03, 0.68], high: [0.1, 0.36, 0.03, 0.95], under: 0.02, dense: 0.5 },
+  motorcycle: { low: [-0.06, 0.94, 0.11, 0.74], high: [0.1, 0.5, 0.16, 1], under: 0.08 },
+  board: { low: [0, 0.4, 0.1, 0.1], under: 0.05 },
+  cone: { low: [0, 0.13, 0.13, 0.4], high: [0, 0.06, 0.06, 0.72], under: 0 },
+  barrier: { low: [0, 0.03, 1, 0.62], high: [0, 0.03, 1, 1], under: 0.48 },
+} as const satisfies Record<string, Caster>;
+
 /** All of these stand on the ground, of no brand, and their front looks to +x. */
 export function bicycle(): Solid {
   const { crank: [, low], bars: [far, high], seat: [back, top] } = BICYCLE;
-  const s = new Solid().shade(1.15, 0.45);
+  const s = new Solid();
   for (const x of [-0.42, 0.6]) s.add(new TorusGeometry(0.32, 0.02, 3, 12).translate(x, 0.34, 0), TYRE);
   for (const [from, to] of [[[0, low], [-0.17, top - 0.09]], [[-0.14, top - 0.17], [0.36, 0.8]], [[0, low], [0.38, 0.72]], [[0.34, 0.88], [0.6, 0.34]], [[0, low], [-0.42, 0.34]], [[-0.14, top - 0.17], [-0.42, 0.34]]] as const) {
     s.tube([...from, 0], [...to, 0], 0.022, 0.022, 3, PAINT);
@@ -87,7 +97,7 @@ export function bmx(): Solid {
 /** A small one with a step through, as most are here. */
 export function motorcycle(): Solid {
   const { seat, bars: [far, high] } = MOTORCYCLE;
-  const s = new Solid().shade(1.25, 0.6);
+  const s = new Solid();
   for (const x of [-0.56, 0.72]) {
     s.tube([x, 0.29, -0.05], [x, 0.29, 0.05], 0.29, 0.29, 10, TYRE);
     for (const side of [-1, 1]) s.add(new CircleGeometry(0.17, 6).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.29, side * 0.052), STEEL);

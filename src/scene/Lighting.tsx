@@ -7,6 +7,7 @@ import {
   PMREMGenerator,
   ShaderMaterial,
   SphereGeometry,
+  Vector3,
   type DirectionalLight,
   type FogExp2,
   type HemisphereLight,
@@ -22,34 +23,34 @@ import { TOKENS } from '../styles/tokens';
 import { castBetween } from './castBetween';
 import { cutawayActive, outdoorsActive } from './cutaway';
 import { getFloor } from './floors';
-import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y, type Vec3 } from './layout';
+import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y } from './layout';
 import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
 import { shadowWatch } from './shadowWatch';
 import { CLOUDS_REPEAT_S, SKY, skyUniforms, withSky } from './skyLook';
+import { biasOf, placeSun, setAside, SUN_DISTANCE, SUN_MAPS } from './sunMaps';
+import { thrownBy } from './thrown';
 import { hazeAt, lightFrom, minuteOf, skyAt, sunAt, type Sky } from './timeOfDay';
 import { useReducedMotion } from './useReducedMotion';
 
-/** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
-export const SHADOW_EXTENT = 80;
-const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3 };
+/** The one map of the station covers the platform (x ±75, z ±12), in the place of the widest of the sun (DESIGN "Lighting"). */
+const SHADOW_EXTENT = 80;
+const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3, shadow: { bias: -0.0003, normalBias: 0.02 } };
 /** The heights that cast shadows on a floor: one shadow map, so it serves the floor in view, and the other has none. */
 const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: number]> = {
   platform: [RAIL_Y - 1, CONCOURSE_Y - 0.1],
   concourse: [PLATFORM_HEIGHT, STREET_Y],
 };
-/** Outdoors the same shadow light is the sun, its 2048 map centred on the nearest of these: Entrance A, Entrance B, between D and E (research 08 D, decision 78). What the map does not reach is lit through the ground. */
-export const SUN_CENTRES: readonly Vec3[] = [[-155, 18, -22], [31, 18, -37], [-44, 18, 22]];
-/** So far that the ground over a passage lies before it at sunrise too, when the way there is long. */
-export const SUN_DISTANCE = 200;
-/** 12 cm of the depth of the map. */
-const SUN_BIAS = -0.12 / (2 * SUN_DISTANCE);
+/** What moves deeper than that does not have the maps of the sun drawn again, which does not get there. */
+const OUTDOORS = [CONCOURSE_Y, Infinity] as const;
 /** On the way down to a passage the light from all sides turns from that of the hour into that of the station, between these heights of the eye: the lamps win down there, and nothing jumps at the door of the hall. */
 const DOWN = [STREET_Y - 6, STREET_Y + 0.4] as const;
 const SKY_RADIUS = 1500;
 /** Over the street at noon, in the colour of the horizon: it takes 12 % of what is 250 m away and half of what is 600 m away (by eye, `assumption`). */
 export const HAZE = 0.00145;
 export const ENV_INTENSITY = 1.2;
+/** So much light its room throws on level ground, for an intensity of 1; read off pictures (`assumption`). */
+const ROOM_LIGHT = 6.2;
 /** DESIGN `mat.wall-white`: inside the shell the clear colour reads as wall, not as a dark crack along seams. */
 export const INTERIOR_BG = '#EEF0F2';
 /**
@@ -102,23 +103,26 @@ function dimInterior(root: Object3D, factor: number): void {
 }
 
 /**
- * DESIGN "3D look" Lighting: hemisphere, one shadow-casting directional, procedural PMREM env. Indoors and in the
- * cutaway it is the station light as before. On the street (D1) the directional is the sun and the hemisphere and a
- * gradient sky dome follow the one simulation clock (decision 111), updated once per simulated minute, not per frame.
+ * DESIGN "3D look" Lighting: hemisphere, one directional that shines and throws shadows, procedural PMREM env. Indoors and in the
+ * cutaway it is the station light as before. On the street (D1) the directional is the sun, with two finer maps that go with the camera
+ * (`sunMaps.ts`), and the hemisphere and a gradient sky dome follow the one simulation clock (decision 111), updated once per simulated minute, not per frame.
  * The cutaway shows the same sky dome around the station (decision 138), tinted toward the dark theme's page colour.
  */
-export function Lighting() {
+export function Lighting({ phone }: { phone: boolean }) {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
   const store = useStationStore();
-  const sun = useRef<DirectionalLight>(null);
+  /** One for each map: only the first one shines. */
+  const suns = useRef<(DirectionalLight | null)[]>([]);
   const hemi = useRef<HemisphereLight>(null);
   const dome = useRef<Mesh>(null);
   const haze = useRef<FogExp2>(null);
   const applied = useRef({ key: '', dim: 1, sky: null as Sky | null });
+  /** Towards the sun. */
+  const from = useMemo(() => new Vector3(), []);
   const reduced = useReducedMotion();
-  /** The heights in the shadow map; the sun's has all. */
-  const casting = useRef<readonly [low: number, high: number] | null>(null);
+  /** The heights whose things throw shadows. */
+  const casting = useRef<readonly [low: number, high: number]>(OUTDOORS);
   const sky = useMemo(() => {
     const uniforms = { tint: { value: new Color(TOKENS.dark.bg) }, tintAmount: { value: 0 }, lift: { value: 0 } };
     withSky(uniforms);
@@ -163,7 +167,7 @@ export function Lighting() {
     const { scene } = get();
     const changed = shadowWatch();
     scene.onBeforeRender = ({ shadowMap }) => {
-      if (shadowMap.autoUpdate && changed(scene, casting.current)) sun.current!.shadow.needsUpdate = true;
+      if (shadowMap.autoUpdate && changed(scene, casting.current)) for (const light of suns.current.slice(0, applied.current.sky ? undefined : 1)) light!.shadow.needsUpdate = true;
     };
     return () => {
       scene.onBeforeRender = () => {};
@@ -171,7 +175,7 @@ export function Lighting() {
   }, [get]);
 
   useFrame(({ camera, scene }) => {
-    const light = sun.current;
+    const [light, ...finer] = suns.current;
     const h = hemi.current;
     const d = dome.current;
     const fog = haze.current;
@@ -183,8 +187,6 @@ export function Lighting() {
     const day = snapshot ? dayOfYear(snapshot) : 0;
     fog.density = outdoors && minute !== null ? HAZE * hazeAt(minute, snapshot!.clock.day_type === 'weekend_holiday') : 0;
     if (!reduced.current) skyUniforms.skyTime.value = (performance.now() / 1000) % CLOUDS_REPEAT_S;
-    const metres = ([x, , z]: Vec3): number => Math.hypot(camera.position.x - x, camera.position.z - z);
-    const centre = SUN_CENTRES.reduce((best, c) => (metres(c) < metres(best) ? c : best));
     // Decision 138: the overview shows the sky and time of day too; the station inside keeps its own light.
     d.visible = (outdoors || cutaway) && minute !== null;
     if (d.visible) d.position.copy(camera.position);
@@ -194,26 +196,36 @@ export function Lighting() {
     uniforms['lift']!.value = cutaway ? 1 : 0;
     const level = getFloor() === 'concourse' ? 'concourse' : 'platform';
     // With its first frame the renderer makes the shadow map and resets the camera of it.
-    const key = `${outdoors ? centre : level}:${minute ?? ''}:${day}:${light.shadow.map ? '' : 'new'}`;
+    const key = `${outdoors ? 'street' : level}:${minute ?? ''}:${day}:${light.shadow.map ? '' : 'new'}`;
     if (key !== applied.current.key) {
       const s: Sky | null = minute === null ? null : skyAt(minute);
       const dim = s?.interior ?? 1;
       // Again each simulated minute while dimmed, so meshes loaded since are dimmed too.
       if (dim !== applied.current.dim || dim !== 1) dimInterior(scene, dim);
-      applied.current = { key, dim, sky: outdoors ? s : null };
-      light.shadow.bias = SUN_BIAS;
-      if (outdoors && s) {
-        light.target.position.set(...centre);
-        light.position.set(...lightFrom(minute!, day)).multiplyScalar(SUN_DISTANCE).add(light.target.position);
-        light.color.copy(s.sunColor);
-        light.intensity = s.sunIntensity;
-        light.shadow.camera.far = SUN_DISTANCE * 2;
+      const sunny = outdoors ? s : null;
+      applied.current = { key, dim, sky: sunny };
+      const { shadow } = light;
+      const half = sunny ? SUN_MAPS[0].half : SHADOW_EXTENT;
+      Object.assign(shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: sunny ? 2 * SUN_DISTANCE : 60 });
+      Object.assign(shadow, sunny ? biasOf(half, shadow.mapSize.x) : INDOOR.shadow);
+      if (sunny) {
+        from.set(...lightFrom(minute!, day));
+        light.color.copy(sunny.sunColor);
+        light.intensity = sunny.sunIntensity;
+        thrownBy.from.value.copy(from);
+        const [r, g, b] = (['r', 'g', 'b'] as const).map((c) => {
+          const around = sunny.hemiSky[c] * sunny.hemiIntensity + ROOM_LIGHT * ENV_INTENSITY * sunny.env;
+          return around / (around + sunny.sunColor[c] * sunny.sunIntensity * from.y);
+        }) as [number, number, number];
+        thrownBy.shade.value.setRGB(r, g, b);
       } else {
         light.target.position.set(0, 0, 0);
         light.position.set(...INDOOR.position);
         light.color.set(0xffffff);
         light.intensity = INDOOR.intensity;
-        light.shadow.camera.far = 60;
+        finer.forEach((l) => setAside(l!));
+        thrownBy.from.value.set(0, 1, 0);
+        thrownBy.shade.value.setScalar(1);
       }
       if (s) {
         const { zenith, horizon } = outdoors ? s : s.backdrop;
@@ -231,11 +243,12 @@ export function Lighting() {
         skyUniforms.skyDay.value = 0;
       }
       light.target.updateMatrixWorld();
-      light.shadow.camera.updateProjectionMatrix();
-      casting.current = outdoors ? null : CASTING[level];
-      if (casting.current) castBetween(light, ...casting.current);
-      light.shadow.needsUpdate = true;
+      shadow.camera.updateProjectionMatrix();
+      casting.current = outdoors ? OUTDOORS : CASTING[level];
+      if (!outdoors) castBetween(light, ...casting.current);
+      for (const l of sunny ? suns.current : [light]) l!.shadow.needsUpdate = true;
     }
+    if (applied.current.sky) for (const [i, map] of SUN_MAPS.entries()) if (placeSun(suns.current[i]!, map, from, camera)) suns.current[i]!.shadow.needsUpdate = true;
     const { sky: open } = applied.current;
     const above = open ? MathUtils.smoothstep(camera.position.y, ...DOWN) : 0;
     h.color.set(TOKENS.light.bg).lerp(open?.hemiSky ?? h.color, above);
@@ -249,22 +262,25 @@ export function Lighting() {
       {/* There from the first picture on, also where it is 0: coming later it would have every material compiled again. */}
       <fogExp2 ref={haze} attach="fog" args={[0x000000, 0]} />
       <hemisphereLight ref={hemi} args={[TOKENS.light.bg, MATERIAL_TOKENS.floorConcourse.color, INDOOR.hemi]} />
-      <directionalLight
-        ref={sun}
-        position={INDOOR.position}
-        intensity={INDOOR.intensity}
-        castShadow
-        shadow-autoUpdate={false}
-        shadow-mapSize={[2048, 2048]}
-        shadow-bias={SUN_BIAS}
-        shadow-normalBias={0.02}
-        shadow-camera-left={-SHADOW_EXTENT}
-        shadow-camera-right={SHADOW_EXTENT}
-        shadow-camera-top={SHADOW_EXTENT}
-        shadow-camera-bottom={-SHADOW_EXTENT}
-        shadow-camera-near={1}
-        shadow-camera-far={60}
-      />
+      {SUN_MAPS.map(({ half, size: { [phone ? 1 : 0]: texels }, radius }, i) => (
+        <directionalLight
+          key={half}
+          ref={(light) => void (suns.current[i] = light)}
+          position={INDOOR.position}
+          intensity={i === 0 ? INDOOR.intensity : 0}
+          castShadow
+          shadow-autoUpdate={false}
+          shadow-mapSize={[texels!, texels!]}
+          shadow-radius={radius}
+          {...(i === 0 ? {} : { 'shadow-bias': biasOf(half, texels!).bias, 'shadow-normalBias': biasOf(half, texels!).normalBias })}
+          shadow-camera-left={-half}
+          shadow-camera-right={half}
+          shadow-camera-top={half}
+          shadow-camera-bottom={-half}
+          shadow-camera-near={1}
+          shadow-camera-far={2 * SUN_DISTANCE}
+        />
+      ))}
       <mesh ref={dome} geometry={sky.geometry} material={sky.material} visible={false} frustumCulled={false} renderOrder={-1} raycast={() => {}} />
     </>
   );

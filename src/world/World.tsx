@@ -314,7 +314,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
       {parts ? (
         <>
           <mesh geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
-          <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} />
+          <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} castShadow receiveShadow />
           <primitive object={parts.landmarks} />
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />

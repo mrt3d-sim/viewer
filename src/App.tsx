@@ -244,6 +244,7 @@ function SceneShell({ files, source }: { files: StationFiles; source: SourceCont
             start={FIRST_POSE}
             look={look}
             open={!loading}
+            phone={phone}
             covered={!drawn}
             onStep={onStep}
             onFail={() => setLoadFailed(true)}

@@ -9,6 +9,7 @@ import type { Floor } from './scene/floors';
 import type { Track, Vec3 } from './scene/layout';
 import { pickRegistry } from './scene/picking';
 import { psdLeaves } from './scene/Psd';
+import { isAside } from './scene/sunMaps';
 import { themeMix } from './scene/themeFade';
 import { projectPickPoint } from './scene/pickPoint';
 import { targetKey, type SelectionTarget } from './selection/selection';
@@ -48,8 +49,10 @@ export interface ViewerTestHooks {
   streetShown(): boolean;
   /** Which streets are drawn: those round the station, and the plain ones of the station file that they take the place of. `people`: how many are in the picture there, on foot. */
   streets(): { finished: boolean; plain: boolean; people: number };
-  /** The light that throws the shadows. */
+  /** The light that shines and throws the widest of the shadow maps. */
   sun(): DirectionalLight;
+  /** All that have a shadow map in use: three on the street, one in the station. */
+  suns(): DirectionalLight[];
   /** Something at this place threw a shadow on the last rendered frame. */
   casts(at: Vec3): boolean;
   /** How many of a group's figures are drawn; the platform sides are '1' and '2'. */
@@ -157,9 +160,10 @@ export function TestHooks(props: Props) {
       streets: () => ({
         finished: scene.getObjectByName('world')?.visible ?? false,
         plain: ['SHELL-street', 'SHELL-road'].every((name) => scene.getObjectByName(name)?.visible),
-        people: (scene.getObjectByName('patch') as InstancedMesh | undefined)?.count ?? 0,
+        people: (scene.getObjectByName('people-shades') as InstancedMesh | undefined)?.count ?? 0,
       }),
       sun: () => scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight,
+      suns: () => (scene.getObjectsByProperty('isDirectionalLight', true) as DirectionalLight[]).filter((light) => !isAside(light)),
       casts: (at: Vec3) => hooks.sun().shadow.getFrustum().containsPoint(new Vector3(...at)),
       figures(group: string) {
         const root = scene.getObjectByName(`crowd-${group}`);

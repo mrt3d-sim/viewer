@@ -186,6 +186,7 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number)
   endInSky(material);
   const mesh = new Mesh(landmarkGeometry(clear), material);
   mesh.name = 'landmarks';
+  mesh.castShadow = mesh.receiveShadow = true;
   mesh.renderOrder = -0.5;
   mesh.raycast = () => {};
   return mesh;

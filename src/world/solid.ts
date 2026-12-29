@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
 import { grainMap } from '../scene/grain';
 import { MIRRORED, SKY, withSky } from '../scene/skyLook';
 
@@ -7,12 +7,11 @@ export type P3 = readonly [number, number, number];
 /**
  * What makes a face shine: nothing, the night, or a signal that is out or on. Kept in the alpha of its colour.
  * `metal` is punched metal: its colour holds a place on the wall instead, in diamonds along and up, and how light the wall is there.
- * `shade` is the dark patch on the road under a vehicle: its colour holds a place in it instead, from 0 to 1 along and across.
  * `pane` and `gloss` are the windows and the paint of a vehicle, which mirror the sky.
  * `leaf` is a clipped hedge, whose flat sides show leaves; those of a `tree` have faces of their own and get only a little of it.
  * From `gloss` on, and `no`, they take the tint of their instance.
  */
-export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, shade: 5, pane: 6, gloss: 7, leaf: 8, tree: 9 } as const;
+export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, pane: 5, gloss: 6, leaf: 7, tree: 8 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
@@ -76,13 +75,6 @@ export class Solid {
       this.quad(from, [from[0], low, from[2]], [to[0], low, to[2]], to, color, undefined, shine);
     });
     return this;
-  }
-
-  /** The dark patch on the road under something so long and wide (halves), softer to its edge: what moves throws no shadow, and seems to float without it. */
-  shade(long: number, wide: number): this {
-    const patch = new PlaneGeometry(2 * long, 2 * wide).rotateX(-Math.PI / 2).translate(0, 0.02, 0);
-    const { uv } = patch.attributes;
-    return this.add(patch, Array.from({ length: uv!.count }, (_, i) => [uv!.getX(i), uv!.getY(i), 0]).flat(), SHINE.shade);
   }
 
   /** The parts of another one, turned and moved; its front, +x, comes to look `degrees` from +x towards +z. */
@@ -174,10 +166,6 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
         else if (lamp == ${SHINE.out} || lamp == ${SHINE.on}) diffuseColor.rgb *= 0.12;
         ${vehicle ? VEHICLE : ''}
         diffuseColor.a = opacity;
-        if (lamp == ${SHINE.shade}) {
-          vec2 off = pow(abs(vColor.rg * 2.0 - 1.0), vec2(3.0));
-          diffuseColor = vec4(vec3(0.0), opacity * 0.62 * (1.0 - smoothstep(0.35, 1.0, off.x + off.y)));
-        }
         ${SHEEN}`,
       )
       .replace(
