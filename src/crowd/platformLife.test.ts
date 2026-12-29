@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { outOfService } from '../alerts/outages';
+import { presetPose } from '../camera/presets';
+import type { FacilityId, Snapshot } from '../contracts/types';
+import { Obstacles } from '../obstacles/obstacles';
+import { stationObstacles } from '../obstacles/stationObstacles';
+import { trainObstacles } from '../obstacles/trainObstacles';
+import { facilityRect, inRect, PLATFORM_EDGE, PSD_BAYS, type Track } from '../scene/layout';
+import { seconds } from '../state/simTime';
+import { createStationStore } from '../state/store';
+import { trainDoorsOpen } from '../trains/doors';
+import { readFixture } from '../trains/fixture';
+import { trainCentreX } from '../trains/trackMath';
+import type { P3 } from '../world/solid';
+import { crowdMarkerCount, platformCrowd } from './crowdMath';
+import { PlatformLife, type Goer, type PlatformNow } from './platformLife';
+import { ROW, ROW_S } from './walk';
+
+const TRACKS = [1, 2] as const;
+const [one, two] = [platformCrowd(1), platformCrowd(2)];
+const slots = { 1: one.slots, 2: two.slots };
+const made = (): PlatformLife => {
+  const life = new PlatformLife(slots, { 1: one.look, 2: two.look });
+  life.prepare(Infinity);
+  return life;
+};
+/** All of the station and a train at each platform, and every door open. */
+const solid = new Obstacles([...stationObstacles(), ...TRACKS.flatMap(trainObstacles)]);
+for (const track of TRACKS) for (const name of [`TRAIN-${track}`, ...Array.from({ length: PSD_BAYS }, (_, n) => `PSD-${track} ${n}`)]) solid.open.add(name);
+
+interface Somebody {
+  at: P3;
+  walks: boolean;
+}
+const placeOf = (track: Track, place: number): P3 => [slots[track][place * 2]!, 0, slots[track][place * 2 + 1]!];
+const rowsOf = ({ walk }: Goer): number => walk.rows.length / ROW - 1;
+const rowOf = ({ walk: { rows } }: Goer, k: number): P3 => [rows[k * ROW]!, rows[k * ROW + 1]!, rows[k * ROW + 2]!];
+/** Everybody at a row of the clock: who waits, who is under way and who stands in a train. */
+const everybody = ({ sides, going }: PlatformLife, n: number): Somebody[] => [
+  ...TRACKS.flatMap((track) => sides[track].stands.map((place): Somebody => ({ at: placeOf(track, place), walks: false }))),
+  ...going.flatMap((goer): Somebody[] => {
+    const [k, last] = [n - goer.start, rowsOf(goer)];
+    if ((k < 0 && !goer.stood) || (k > last && !goer.waits && !goer.rides)) return [];
+    return [{ at: rowOf(goer, Math.min(last, Math.max(0, k))), walks: k > 0 && k < last }];
+  }),
+];
+const EYE = presetPose('platform', false).eye;
+const nowOf = (over: Partial<PlatformNow> = {}): PlatformNow => ({ counts: { 1: 0, 2: 0 }, trains: { 1: null, 2: null }, out: new Set(), every: Infinity, eye: EYE, top: Infinity, ...over });
+
+/** What the trains do in a message: a train is there from its first one on, and its doors are open two seconds after the message says so. */
+function trainsOf({ trains }: Snapshot, opened: Map<string, number>, second: number): PlatformNow['trains'] {
+  const at = (track: Track): PlatformNow['trains'][Track] => {
+    const [train] = trains.filter((one) => one.track === track).sort((a, b) => Math.abs(trainCentreX(a.position_m)) - Math.abs(trainCentreX(b.position_m)));
+    if (!train) return null;
+    if (!trainDoorsOpen(train.state)) opened.delete(train.id);
+    else if (!opened.has(train.id)) opened.set(train.id, second);
+    return { id: train.id, open: second - (opened.get(train.id) ?? Infinity) > 2 };
+  };
+  return { 1: at(1), 2: at(2) };
+}
+
+describe.each([
+  ['bhi-weekday-am-peak', '07:01:00', 180],
+  ['bhi-weekday-pm-1630', '16:28:30', 60],
+  ['bhi-sunday-car-free', '06:55:00', 35],
+])('ten minutes of %s from %s on', (recording, from, many) => {
+  const store = createStationStore();
+  const life = made();
+  const opened = new Map<string, number>();
+  const out = new Set<FacilityId>();
+  /** What somebody would see who looks closely at every fifth of a second. */
+  const wrong = new Map<string, number>();
+  const note = (what: string): void => void wrong.set(what, (wrong.get(what) ?? 0) + 1);
+  let [second, onTheWay, boarded, camedown, along, more, less] = [-1, 0, 0, 0, 0, 0, 0];
+  let before: Record<Track, number> | undefined;
+  const late: Record<Track, number> = { 1: 0, 2: 0 };
+  let lately = 0;
+  const begins = seconds(from);
+  const met = new Set<Goer>();
+  const beside = facilityRect('ESC-P2');
+
+  for (const message of readFixture(recording)) {
+    store.receive(message);
+    const snapshot = store.getState().station?.snapshot;
+    if (!snapshot || snapshot.sim_time < from || (message.type !== 'snapshot' && message.type !== 'delta')) continue;
+    // Every few seconds one of them says a second again.
+    if (seconds(snapshot.sim_time) - begins === second) continue;
+    second = seconds(snapshot.sim_time) - begins;
+    if (second > 600) break;
+    const counts = { 1: 0, 2: 0 };
+    for (const platform of snapshot.platforms) counts[platform.track as Track] = crowdMarkerCount(platform);
+    if (!before) life.reset({ 1: Array.from({ length: counts[1] }, (_, i) => i), 2: Array.from({ length: counts[2] }, (_, i) => i) });
+    for (const track of TRACKS) {
+      more += Math.max(0, counts[track] - (before ?? counts)[track]);
+      less += Math.max(0, (before ?? counts)[track] - counts[track]);
+    }
+    before = counts;
+    const trains = trainsOf(snapshot, opened, second);
+    const now = nowOf({ counts, trains, out: outOfService(snapshot), every: 12 });
+    for (const id of now.out) out.add(id);
+    for (let frame = 0; frame < 30; frame++) {
+      life.update(1000 + second + frame / 30, now);
+      if (frame % 6) continue;
+      const n = Math.round((1000 + second + frame / 30) / ROW_S);
+      const all = everybody(life, n);
+      const walking = all.filter(({ walks }) => walks);
+      onTheWay = Math.max(onTheWay, walking.length);
+      for (const { at: [x, y, z] } of walking) {
+        const floor = solid.ground(x, z, y + 0.1);
+        const hit = solid.inTheWay(x, Math.max(floor, y - 0.25), z);
+        if (hit) note(`somebody in ${hit.name}`);
+        if (Math.abs(z) > PLATFORM_EDGE - 0.4 && Math.abs(z) < PLATFORM_EDGE + 0.3 && !trains[z < 0 ? 1 : 2]?.open) note('somebody in a door that is not open');
+      }
+      for (const a of walking) {
+        for (const b of all) {
+          const far = Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]);
+          if (a === b || Math.abs(a.at[1] - b.at[1]) > 1.9 || far >= (b.walks ? 0.59 : 0.45)) continue;
+          note(b.walks ? 'two who walk too near' : 'too near to somebody who stands');
+        }
+      }
+      for (const goer of life.going) {
+        if (met.has(goer)) continue;
+        met.add(goer);
+        const [first, last] = [rowOf(goer, 0), rowOf(goer, rowsOf(goer))];
+        if (goer.rides && !goer.who.other) boarded++;
+        else if (goer.waits) camedown++;
+        else if (goer.who.other && !goer.rides) along++;
+        // Nobody comes or goes on the floor.
+        if (!goer.stood && first[1] < 0.8) note(`somebody appears at ${first.map((v) => v.toFixed(1)).join(' ')}`);
+        if (!goer.waits && !goer.rides && last[1] < 7) note(`somebody vanishes at ${last.map((v) => v.toFixed(1)).join(' ')}`);
+        if (!goer.stood && [0.3, 1, 1.7].some((high) => solid.reach(EYE, [first[0], first[1] + high, first[2]], 0.02) > 0.999)) note('somebody appears where one sees him');
+        if (now.out.has('ESC-P2') && !goer.waits && inRect(beside, last[0], last[2])) note('somebody takes an escalator that stands');
+      }
+    }
+    // One who walks through a narrow place may be in the way of somebody who has not come yet, or does not get away.
+    for (const track of TRACKS) {
+      late[track] = life.waiting(track) === counts[track] ? 0 : late[track] + 1;
+      if (late[track]) lately++;
+      if (late[track] > 9) note('a wrong number nine seconds after the message');
+    }
+  }
+
+  it('so many wait as the message says, and nobody comes or goes where one sees it', () => {
+    expect(second).toBeGreaterThan(600);
+    expect([...wrong]).toEqual([]);
+    expect(life.faded).toBe(0);
+    expect(lately, 'seconds with a number that is not right yet').toBeLessThan(6);
+  });
+
+  it('all of it happens: they come, get on, get out and walk along', () => {
+    expect(more).toBeGreaterThan(many);
+    expect(less).toBeGreaterThan(many);
+    // Some have not come yet in the last second, and some of those who go take an escalator while no door is open.
+    expect(camedown).toBeGreaterThan(more - 3);
+    expect(boarded).toBeGreaterThan(less - 25);
+    expect(along).toBeGreaterThan(20);
+    expect(onTheWay).toBeGreaterThan(30);
+    if (recording.endsWith('1630')) expect(out, 'an escalator stands meanwhile').toContain('ESC-P2');
+  });
+});

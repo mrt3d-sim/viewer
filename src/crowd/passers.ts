@@ -11,6 +11,9 @@ const HOURS = { from: 5 * 60, until: 23 * 60 + 32 } as const;
 const SHARE = [[HOURS.from, 0.25], [6 * 60, 0.6], [7 * 60, 1], [9 * 60, 1], [10 * 60, 0.6], [16 * 60, 0.7], [17 * 60, 1], [19 * 60 + 30, 1], [21 * 60, 0.5], [HOURS.until, 0.2]] as const;
 /** A phone takes so many of them. */
 const LIGHT = 0.5;
+/** Of all who could set out at a minute of the day to walk for so many seconds so many do, 0 to 1. `light`: on a phone. */
+export const shareOf = (minute: number, takes: number, light: boolean): number =>
+  minute >= HOURS.from && minute + takes / 60 < HOURS.until ? shareAt(SHARE, minute) * (light ? LIGHT : 1) : 0;
 /** Who comes or goes before one's eyes does so in this time: when the clock runs faster than people walk, and when the station closes early. */
 const GROW_S = 0.6;
 /** A moment for people who ask for less motion. */
@@ -79,10 +82,9 @@ export class Passers {
           continue;
         }
         const from = fast ? minute : minute - since / 60;
-        const open = from >= HOURS.from && from + (fast ? 0 : takes / 60) < HOURS.until && !needs.some((id) => out.has(id));
         // Neighbours have very different numbers, so that a few of them are everywhere and not all in one place.
         const rank = MathUtils.euclideanModulo(n * 0.618034 + way * 0.37, 1);
-        const there = this.turns.there(slot, n, open && rank < shareAt(SHARE, from) * (this.light ? LIGHT : 1), placed) && !shut;
+        const there = this.turns.there(slot, n, rank < shareOf(from, fast ? 0 : takes, this.light) && !needs.some((id) => out.has(id)), placed) && !shut;
         one.there = MathUtils.clamp(one.there + (there ? (fast ? step : 1) : -step), 0, 1);
         one.n = n;
         one.since = since;
