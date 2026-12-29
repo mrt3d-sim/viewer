@@ -33,6 +33,7 @@
     "src/contracts/types.ts",
     "src/crowd/crowdMath.ts",
     "src/crowd/mulberry32.ts",
+    "src/obstacles/drawnCells.ts",
     "src/scene/layout.ts",
     "src/state/reducer.ts",
     "src/state/simTime.ts",

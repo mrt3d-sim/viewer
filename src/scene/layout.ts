@@ -58,6 +58,12 @@ export const PASSAGES: Record<EntranceLetter, readonly Rect[]> = {
 
 /** The gates of the bus station: from the wall with Entrance C's stair to three cabinets, between two fences, 0.1 m wider than the stair on both sides; `assumption`. */
 export const BUS_GATES = rect(-131.2, -127.2, -0.75, 1.85);
+/** One of their cabinets: how wide, long and high, and from its middle to that of the next. */
+export const BUS_CABINET = { wide: 0.28, long: 1.3, high: 1.04, pitch: 0.87 } as const;
+/** The arms of its turnstile: how far behind its front they turn, how far they reach to both sides, and from … to over the floor. */
+export const BUS_ARMS = { behind: 0.85, reach: 0.26, low: 0.55, high: 0.9 } as const;
+/** Half the width of the rail on the fences beside them. */
+export const BUS_RAIL = 0.045;
 
 export function inRect(r: Rect, x: number, z: number, margin = 0): boolean {
   return x > r.x[0] + margin && x < r.x[1] - margin && z > r.z[0] + margin && z < r.z[1] - margin;
@@ -337,9 +343,24 @@ function securityCheck(x: number, way: 1 | -1) {
   };
 }
 export const SECURITY_CHECKS = [securityCheck(-42.9, 1), securityCheck(34.9, -1)];
+/** Of what they are made, in metres, each thing round its own middle on the floor: +X is the way people walk. */
+export const SECURITY = {
+  /** Half of the cabinet, along the belt and across it, and its top. */
+  cabinet: { long: 0.72, wide: 0.46, high: 1.36 },
+  /** Both ends of the belt, how high it runs and half its width. */
+  belt: { near: -1.55, far: 1.75, y: 0.72, wide: 0.3 },
+  /** Half the way through it, half the thickness of its sides, half their depth, its height and that of its beam. */
+  detector: { way: 0.36, edge: 0.045, deep: 0.24, high: 2.24, beam: 0.2 },
+  /** The posts of a line: from one to the next, and how many the two lines have. */
+  posts: { pitch: 1.1, high: 0.96, many: [4, 2] },
+  /** Half the width of the screen on its post, and from … to over the floor. */
+  screen: { wide: 0.25, low: 1.46, high: 1.79 },
+} as const;
 
 /** Four bins in one body, for sorted waste: at the wall before the ticket machines, and at the wall on the way from Entrance B. Places by eye; assumption. */
 export const SORTED_BINS: readonly Pose[] = [at(-51.4, CONCOURSE_Y, -9.45, 0), at(43.19, CONCOURSE_Y, -12.6, -90)];
+/** Width, depth and height of the body, and the height of the sign on it. */
+export const SORTED_BIN = [1.8, 0.46, 1.02, 0.24] as const;
 
 /**
  * Static ambient props, copied from ../assets/tools/preview/placements.json (layout v2, repeats expanded). Every
@@ -369,6 +390,17 @@ export const AMBIENT_PROPS: Record<AmbientPropId, readonly Pose[]> = {
   // (../assets/params/props.yaml platform-bench has the page).
   'platform-bench': [...row(-56.5, 0, 0, 0, 4, 5), at(51.1, 0, 0, 0)],
   'crowd-wheelchair': WHEELCHAIRS,
+};
+
+/** How high each is. */
+export const AMBIENT_HEIGHT: Record<AmbientPropId, number> = {
+  tvm: 1.9,
+  'service-booth': 2.5,
+  'waste-bin': 0.95,
+  planter: 1.4,
+  'extinguisher-cabinet': 0.9,
+  'platform-bench': 0.5,
+  'crowd-wheelchair': 1.35,
 };
 
 /** Floor footprint [x, z] before yaw: ../assets/config/budget.yaml sizes; the wheelchair as measured on its glb. */
@@ -407,7 +439,7 @@ export const DETECTORS: readonly Rect[] = SECURITY_CHECKS.map(({ detector: { pos
 export const SECURITY_RECTS: readonly Rect[] = SECURITY_CHECKS.map(({ machine: { position: [x], yaw } }) => footprint(x - Math.cos(yaw) * 0.6, -4.3, [6.5, 3.2]));
 
 /** Each of the SORTED_BINS, 1.8 x 0.46 m, with the metre of floor before it that people leave free. */
-export const SORTED_BIN_RECTS: readonly Rect[] = SORTED_BINS.map(({ position: [x, , z], yaw }) => footprint(x + Math.sin(yaw) / 2, z + Math.cos(yaw) / 2, [1.8, 1.46], yaw));
+export const SORTED_BIN_RECTS: readonly Rect[] = SORTED_BINS.map(({ position: [x, , z], yaw }) => footprint(x + Math.sin(yaw) / 2, z + Math.cos(yaw) / 2, [SORTED_BIN[0], SORTED_BIN[1] + 1], yaw));
 
 export function facilityRect(id: FacilityId): Rect {
   const { size, centre } = FACILITY_BOXES[id];
@@ -432,7 +464,7 @@ export const PLATFORM_ENDS: readonly Rect[] = [-1, 1].map((side) => footprint(si
 export const PLATFORM_SIDES: readonly Rect[] = Object.values(PSD_Z).map((z) => footprint(0, z, [PLATFORM_LENGTH, 0.3]));
 
 /** shell.py stair_walls: as thick as the gap between the stairs and the columns. */
-const STAIR_WALL_M = 0.125;
+export const STAIR_WALL_M = 0.125;
 /**
  * The stairs and escalators of the platform by group, each inside a wall from the floor to the ceiling, along both sides and across the
  * end under the head: only the front is open. So far the sides go on past the foot: past the line where the column beside it touches them, or to the end of the handrails.
@@ -522,9 +554,9 @@ export const COLUMN_HEADS: readonly (Rect & { y: number })[] = PLATFORM_COLUMNS.
 });
 
 /** shell.yaml railings.setback 0.1 + rail_width 0.05: railing outer face beyond a floor opening. */
-const RAILING_OUT = 0.15;
+export const RAILING_OUT = 0.15;
 /** shell.yaml railings.height. */
-const RAILING_HEIGHT = 1.1;
+export const RAILING_HEIGHT = 1.1;
 /** dist/shell.glb positions are quantized to about 6 mm. */
 const QUANTIZED = 0.02;
 
@@ -538,7 +570,7 @@ export function onOpeningRailing(x: number, y: number, z: number): boolean {
   return openings.some((r) => inRect(r, x, z, -RAILING_OUT - QUANTIZED)) && !openings.some((r) => inRect(r, x, z));
 }
 
-const PAID_FENCE_Z = -7.2;
+export const PAID_FENCE_Z = -7.2;
 const FENCE_HALF = 0.3;
 
 /** shell.yaml ticket_offices (4.0 × 2.4 m + 0.35 m counter), retail_units and amenities on the walls of the hall, and the ticket offices in the gate lines (gate_line). */
@@ -551,6 +583,20 @@ export const HALL_ROOMS: readonly Rect[] = [
   rect(-6, 12, 6, 9.7),
   rect(-37.8, -33.8, -2.7, 2.7),
   rect(26.2, 30.2, -2.7, 2.7),
+];
+/** The two shops among them: one walks into them by an open door in the middle of the glass front (shell.yaml retail_units, room). */
+export const SHOPS: readonly Rect[] = HALL_ROOMS.slice(2, 4);
+export const SHOP = { door: 0.9, wall: 0.15 } as const;
+
+/** The counters of the ticket offices in the gate lines, on their unpaid side. */
+export const OFFICE_COUNTERS: readonly Rect[] = [rect(-38.15, -37.8, -2.4, 2.4), rect(30.2, 30.55, -2.4, 2.4)];
+
+/** shell.yaml kiosks (vending 1.0 × 0.8, atm 0.8 × 0.8, topup 0.6 × 0.5) and info_points (1.6 × 0.6), 0.05 m off the wall, and how high each is. */
+export const KIOSKS: readonly (Rect & { high: number })[] = [
+  ...[rect(-126.5, -125.5, -9.65, -8.85), rect(-125.3, -124.3, -9.65, -8.85), rect(44.5, 45.5, -9.65, -8.85)].map((r) => ({ ...r, high: 1.9 })),
+  ...[rect(-116.4, -115.6, -9.65, -8.85), rect(-115.4, -114.6, -9.65, -8.85), rect(45.8, 46.6, -9.65, -8.85)].map((r) => ({ ...r, high: 1.7 })),
+  { ...rect(-108.3, -107.7, -9.65, -9.15), high: 1.5 },
+  ...[rect(-31.3, -29.7, 9.05, 9.65), rect(30.7, 32.3, 9.05, 9.65)].map((r) => ({ ...r, high: 1.1 })),
 ];
 
 /** Where no concourse figure may stand (assumption, layout v2 phase 1; `shell.yaml` = ../assets/params/shell.yaml). */
@@ -567,16 +613,7 @@ export const CONCOURSE_OBSTACLES: readonly Rect[] = [
   ...SORTED_BIN_RECTS,
   ...HALL_ROOMS,
   ...HALL_COLUMNS,
-  // shell.yaml kiosks (vending 1.0 × 0.8, atm 0.8 × 0.8, topup 0.6 × 0.5) and info_points (1.6 × 0.6), 0.05 m off the wall.
-  rect(-126.5, -125.5, -9.65, -8.85),
-  rect(-125.3, -124.3, -9.65, -8.85),
-  rect(-116.4, -115.6, -9.65, -8.85),
-  rect(-115.4, -114.6, -9.65, -8.85),
-  rect(-108.3, -107.7, -9.65, -9.15),
-  rect(44.5, 45.5, -9.65, -8.85),
-  rect(45.8, 46.6, -9.65, -8.85),
-  rect(-31.3, -29.7, 9.05, 9.65),
-  rect(30.7, 32.3, 9.05, 9.65),
+  ...KIOSKS,
   // placements.json concourse props (y 8, extinguisher cabinets at 8.9).
   ...ambientRects((y) => y >= CONCOURSE_Y),
   // The gates of the side exit and 1.5 m round them: who walks out needs the floor behind the lanes.

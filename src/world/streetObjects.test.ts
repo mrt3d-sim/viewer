@@ -269,7 +269,7 @@ describe('what stands in the streets', () => {
   });
 
   it.each(['street-a', 'street-b'] as const)('no press of a turn from "%s" takes the eye through the bus station or a house, or into a building', (id) => {
-    const walls = (objects.group.children as Mesh<BufferGeometry>[]).filter((m) => !m.name && !(m instanceof InstancedMesh)).map((m) => new Mesh(m.geometry, new MeshBasicMaterial({ side: DoubleSide })));
+    const walls = (objects.group.children as Mesh<BufferGeometry>[]).filter(({ name }) => name === 'street' || name === 'panes').map((m) => new Mesh(m.geometry, new MeshBasicMaterial({ side: DoubleSide })));
     expect(walls.length).toBeGreaterThan(1);
     const ray = new Raycaster();
     for (const portrait of [false, true]) {
@@ -394,10 +394,10 @@ describe('the clock', () => {
     const mixed = (opacity: number): string[] => {
       objects.setOpacity(opacity);
       const seen = objects.group.children.filter((m) => ((m as Mesh).material as Material).transparent && ((m as Mesh).material as Material).blending !== NoBlending) as Mesh<BufferGeometry, ShaderMaterial>[];
-      return seen.map(({ name, material }) => name || (material.isShaderMaterial ? 'light or water' : `glass ${material.opacity}`)).sort();
+      return seen.map(({ name, material }) => (name === 'panes' ? `${name} ${material.opacity}` : name)).sort();
     };
     expect(mixed(0.5)).toHaveLength(objects.group.children.length - 1);
-    expect(mixed(1)).toEqual(['bag', 'bag-shade', 'buses-smoke', 'cars-smoke', 'glass 0.3', 'light or water', 'light or water', 'traffic-shades']);
+    expect(mixed(1)).toEqual(['bag', 'bag-shade', 'buses-smoke', 'cars-smoke', 'glow', 'jets', 'panes 0.3', 'traffic-shades']);
     for (const name of ['buses-smoke', 'cars-smoke']) expect((mesh(name).material as unknown as ShaderMaterial).uniforms['opacity']!.value, name).toBe(1);
   });
 
