@@ -1,6 +1,6 @@
 import { Color, DynamicDrawUsage, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, MeshStandardMaterial, type BufferGeometry, type IUniform } from 'three';
 import type { CrowdId } from '../assets/manifest';
-import { atRest, PARTS } from '../crowd/living';
+import { atRest, PARTS, type Paint } from '../crowd/living';
 import type { MeshPart } from '../scene/meshPart';
 import { sendUsed } from '../scene/thrown';
 import type { Joints } from './gait';
@@ -21,18 +21,15 @@ const EYE = '#2A1C14';
  * Where which colour is on the resting figure, in metres over its soles: people in the street have no picture on them, so that each can have a
  * shirt of its own. Measured on the figures of `assets` (`dist/props/crowd-*`).
  */
-interface Look {
+interface Look extends Paint {
   /** Hair above the first height, and behind the second one (metres to the front) above the third. */
   hair: readonly [number, number, number];
   neck: number;
-  /** Lower edges of the shirt, of its sleeves and of the trousers. */
+  /** Lower edges of the shirt and of the trousers. */
   belt: number;
-  sleeve: number;
   cuff: number;
   /** Upper edge of the shoes. */
   shoe: number;
-  /** To each side of the nose, and how high. */
-  eyes: readonly [number, number];
   hairColor: string;
   shoeColor: string;
   /** The face is no wider than this to each side: hair falls beside it, or a scarf goes round it. */
@@ -44,49 +41,34 @@ interface Look {
   open?: number;
 }
 export const LOOKS: Record<CrowdId, Look> = {
-  'crowd-office': { hair: [1.65, -0.02, 1.52], neck: 1.42, belt: 0.975, sleeve: 0.865, cuff: 0.1, shoe: 0.1, eyes: [0.04, 1.59], hairColor: '#22211F', shoeColor: '#1F2023' },
-  'crowd-hijab': { hair: [1.53, 0.03, 1.2], neck: 1.33, belt: 0.225, sleeve: 0.79, cuff: 0.11, shoe: 0.055, eyes: [0.04, 1.45], hairColor: '#8E8C89', shoeColor: '#6D6664', face: 0.075, scarf: true },
+  'crowd-office': { hair: [1.65, -0.02, 1.52], neck: 1.42, belt: 0.975, sleeve: 0.865, cuff: 0.1, shoe: 0.1, eyes: [0.04, 1.59], hairColor: '#22211F', shoeColor: '#1F2023', faceless: true, torn: [-0.002, 1.14, 0.034, 0.19] },
+  'crowd-hijab': { hair: [1.53, 0.03, 1.2], neck: 1.33, belt: 0.225, sleeve: 0.79, cuff: 0.11, shoe: 0.055, eyes: [0.04, 1.45], hairColor: '#8E8C89', shoeColor: '#6D6664', face: 0.075, scarf: true, faceless: true },
   'crowd-student': { hair: [1.565, -0.02, 1.44], neck: 1.31, belt: 0.757, sleeve: 1.05, cuff: 0.15, shoe: 0.115, eyes: [0.05, 1.49], hairColor: '#3A3634', shoeColor: '#57534F', pack: '#3C3835' },
   'crowd-elder': { hair: [1.52, -0.01, 1.42], neck: 1.27, belt: 0.8, sleeve: 0.92, cuff: 0.09, shoe: 0.09, eyes: [0.045, 1.44], hairColor: '#8A867C', shoeColor: '#3D3531' },
   'crowd-casual': { hair: [1.585, -0.02, 1.45], neck: 1.36, belt: 0.8, sleeve: 1.03, cuff: 0.13, shoe: 0.13, eyes: [0.048, 1.54], hairColor: '#2E2622', shoeColor: '#A9A59C', pack: '#3B3330', open: 0.065 },
-  'crowd-woman-casual': { hair: [1.525, 0, 1.31], neck: 1.3, belt: 0.932, sleeve: 0.93, cuff: 0.13, shoe: 0.052, eyes: [0.038, 1.455], hairColor: '#26221E', shoeColor: '#2A2622', face: 0.068 },
+  'crowd-woman-casual': { hair: [1.525, 0, 1.31], neck: 1.3, belt: 0.932, sleeve: 0.93, cuff: 0.13, shoe: 0.052, eyes: [0.038, 1.455], hairColor: '#26221E', shoeColor: '#2A2622', face: 0.068, faceless: true },
 };
 
 /** Numbers of each person in its mesh beside the matrix, four each. */
 const OWN = ['legs', 'arms', 'body', 'shirt', 'wear'] as const;
 const OWN_SIZE = 4 * OWN.length;
 
-const BEND = /* glsl */ `
-attribute vec4 ${PARTS};
+/** Bends a figure at rest: `p` is a corner of it (point 1) or the way that faces (point 0), and over `neck` begins the head. The three attributes are the first twelve numbers of `poseRow`. */
+export const BENT = /* glsl */ `
 attribute vec4 legs;
 attribute vec4 arms;
 attribute vec4 body;
-attribute vec4 shirt;
-attribute vec4 wear;
-uniform vec3 hair;
-uniform vec2 head;
-varying vec3 vRest;
-varying float vArm;
-varying vec4 vShirt;
-varying vec4 vWear;
 vec2 turned(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(p.x * c + p.y * s, p.y * c - p.x * s); }
 void swing(inout vec3 p, float joint, float a) { p.yz = turned(p.yz - vec2(joint, 0.0), a) + vec2(joint, 0.0); }
 void spread(inout vec3 p, vec2 joint, float a) { p.xy = turned(p.xy - joint, -a) + joint; }
-// The place of a corner (point 1) or its normal (point 0) once the body is bent.
-vec3 bent(vec3 p, float point) {
+vec3 bent(vec3 p, float neck, float point) {
   float side = ${PARTS}.x > 4.5 ? -1.0 : 1.0;
   float limb = side < 0.0 ? ${PARTS}.x - 4.0 : ${PARTS}.x;
   vec3 at = ${PARTS}.yzw * 0.01 * point;
   float share = 1.0;
   if (limb < 0.5) {
-    // A helmet: the hair as a smooth dome round the head.
-    if (wear.a > 0.5 && position.y > head.y - 0.06 && (position.y > hair.x - 0.03 || position.z < hair.y + 0.02)) {
-      vec3 middle = vec3(0.0, head.y, 0.0);
-      vec3 out_ = normalize(position - middle);
-      p = mix(out_, middle + out_ * vec3(0.14, 0.16, 0.155), point);
-    }
     // The head looks ahead, however far the body leans.
-    if (position.y > head.x) swing(p, at.y, 0.8 * body.x);
+    if (position.y > neck) swing(p, at.y, 0.8 * body.x);
     share = clamp((position.y - ${PARTS}.w * 0.01 + 0.05) / 0.15, 0.0, 1.0);
   } else if (limb < 2.5) {
     vec3 leg = side < 0.0 ? vec3(legs.zw, body.z) : vec3(legs.xy, body.y);
@@ -101,6 +83,27 @@ vec3 bent(vec3 p, float point) {
     spread(p, vec2(side * 0.155 * point, at.x), side * body.w);
   }
   swing(p, at.z, -body.x * share);
+  return p;
+}`;
+
+const BEND = /* glsl */ `
+attribute vec4 ${PARTS};
+attribute vec4 shirt;
+attribute vec4 wear;
+uniform vec3 hair;
+uniform vec2 head;
+varying vec3 vRest;
+varying float vArm;
+varying vec4 vShirt;
+varying vec4 vWear;
+${BENT}
+// A helmet: the hair as a smooth dome round the head.
+vec3 helmeted(vec3 p, float point) {
+  if (${PARTS}.x < 0.5 && wear.a > 0.5 && position.y > head.y - 0.06 && (position.y > hair.x - 0.03 || position.z < hair.y + 0.02)) {
+    vec3 middle = vec3(0.0, head.y, 0.0);
+    vec3 out_ = normalize(position - middle);
+    return mix(out_, middle + out_ * vec3(0.14, 0.16, 0.155), point);
+  }
   return p;
 }`;
 
@@ -157,8 +160,8 @@ function figureMaterial(look: Look, joints: Joints, opacity: IUniform<number>): 
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${BEND}`)
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(bent(normal, 0.0));')
-      .replace('#include <begin_vertex>', `vec3 transformed = bent(position, 1.0);
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(bent(helmeted(normal, 0.0), head.x, 0.0));')
+      .replace('#include <begin_vertex>', `vec3 transformed = bent(helmeted(position, 1.0), head.x, 1.0);
         vRest = position;
         vArm = mod(${PARTS}.x - 1.0, 4.0) > 1.5 && ${PARTS}.x > 0.5 ? 1.0 : 0.0;
         vShirt = shirt;

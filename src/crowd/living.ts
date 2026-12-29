@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, type BufferAttribute } from 'three';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, type BufferAttribute, type WebGLProgramParametersWithUniforms } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SECURITY_CHECKS } from '../scene/layout';
 import type { MeshPart } from '../scene/meshPart';
@@ -10,6 +10,18 @@ export const PARTS = '_part';
 const [PHONE, SCREEN] = [9, 10];
 /** In metres: as wide, long and thick, and the part of it that reaches out of the hand. */
 const PHONE_M = [0.074, 0.152, 0.009, 0.085] as const;
+
+/** What the shader mends on the picture of a figure, in metres over its soles. */
+export interface Paint {
+  /** Lower edge of the sleeves. */
+  sleeve: number;
+  /** To each side of the nose, and how high. */
+  eyes: readonly [number, number];
+  /** The picture has no eyes, or smeared ones. */
+  faceless?: boolean;
+  /** The picture has a hole on the front of the white shirt: its middle and half its size. */
+  torn?: readonly [number, number, number, number];
+}
 
 /** A figure as its file has it, in metres, standing on 0 and looking to +z; its left is +x. */
 export function atRest({ geometry, matrix }: MeshPart): BufferGeometry {
@@ -23,8 +35,8 @@ export function atRest({ geometry, matrix }: MeshPart): BufferGeometry {
   const out = new BufferGeometry()
     .setAttribute('position', new Float32BufferAttribute(at, 3))
     .setAttribute('normal', new Float32BufferAttribute(facing, 3))
-    .setAttribute(PARTS, parts!.clone())
     .setIndex(geometry.index!.clone());
+  if (parts) out.setAttribute(PARTS, parts.clone());
   return uv ? out.setAttribute('uv', uv.clone()) : out;
 }
 
@@ -65,6 +77,7 @@ uniform float phones;
 uniform vec3 look;
 varying float vPhone;
 varying float vBare;
+varying float vArm;
 varying vec3 vRest;
 vec2 bow(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(p.x * c + p.y * s, p.y * c - p.x * s); }
 float drift(float t) { return 0.6 * sin(t) + 0.4 * sin(t * 0.43 + 1.7); }
@@ -78,8 +91,9 @@ vec3 living(vec3 v, vec3 at, float point, float who, float phone) {
   float hip = joint.z;
   float t = skyTime;
   bool arm = limb > 2.5;
-  // Skin shows from the collar up, under the sleeves and at the ankles.
-  vBare = limb < 0.5 ? step(joint.y - 0.1, at.y) : step(at.y, arm ? look.z : 0.16);
+  // Skin shows from the collar up, at the ankles and under the sleeves.
+  vArm = arm ? 1.0 : 0.0;
+  vBare = limb < 0.5 ? step(joint.y - 0.1, at.y) : step(at.y, 0.16);
   if (arm) {
     // On the phone: one forearm up before the chest, the other one hanging.
     float up = side < 0.0 ? phone : 0.0;
@@ -106,16 +120,19 @@ vec3 living(vec3 v, vec3 at, float point, float who, float phone) {
 }`;
 
 /**
- * On the pictures of the figures the skin is orange as on a toy: it gets one brown hue and is less bright, as light or dark as the picture has it. Two of them have a face without eyes:
- * the first two numbers of `look` say where theirs belong, in metres to each side of the nose and over the soles, and the shader paints eyes, brows and a mouth on plain skin there. The third: the lower edge of the sleeves.
+ * On the pictures of the figures the skin is orange as on a toy: it gets one brown hue and is less bright, as light or dark as the picture has it. Where `look` has eyes (the first two of
+ * its numbers) the shader paints them with brows and a mouth on plain skin; the third number is the lower edge of the sleeves.
  */
-const PAINTED = /* glsl */ `float dull = 0.0;
+const PAINTED = /* glsl */ `float dull = 0.0, bare = vArm > 0.5 ? 1.0 - smoothstep(look.z - 0.012, look.z, vRest.y) : vBare;
 {
   const vec3 BROWN = vec3(0.42, 0.2, 0.108);
   float skin = smoothstep(1.3, 1.65, diffuseColor.r / max(diffuseColor.g, 0.001)) * smoothstep(0.03, 0.1, diffuseColor.r);
   float light = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1));
+  // Below the sleeves some pictures still have the white of the cloth.
+  if (vArm > 0.5) { skin = max(skin, bare); light = max(light, 0.3 * bare); }
+  light = mix(light, min(light, 0.42), bare);
   // Some of it lies along the seams of the clothes: there it is a fold.
-  diffuseColor.rgb = mix(diffuseColor.rgb, light * mix(vec3(1.0), BROWN * 2.1, vBare), skin);
+  diffuseColor.rgb = mix(diffuseColor.rgb, light * mix(vec3(1.0), BROWN * 2.1, bare), skin);
   if (look.x > 0.0 && vRest.z > 0.03) {
     vec2 at = vec2(abs(vRest.x), vRest.y - look.y);
     float soft = fwidth(vRest.y) + 0.001;
@@ -129,6 +146,17 @@ const PAINTED = /* glsl */ `float dull = 0.0;
   }
 }`;
 
+/** The skin and the face of a figure, and the phone in its hand. */
+export function painted(shader: WebGLProgramParametersWithUniforms, { sleeve, eyes, faceless, torn = [0, 0, 0, 0] }: Paint = { sleeve: 9, eyes: [0, 0] }): void {
+  Object.assign(shader.uniforms, { look: { value: [...(faceless ? eyes : [0, 0]), sleeve] }, torn: { value: torn } });
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 look;\nuniform vec4 torn;\nvarying float vPhone;\nvarying float vBare;\nvarying float vArm;\nvarying vec3 vRest;')
+    .replace('#include <map_fragment>', '#include <map_fragment>\nif (torn.z > 0.0 && vRest.z > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.71), 1.0 - smoothstep(0.7, 1.0, length((vRest.xy - torn.xy) / torn.zw)));')
+    // Skin and cloth are matt, or they look like plastic; a phone is not, and in an eye no lamp of the ceiling is mirrored.
+    .replace('#include <roughnessmap_fragment>', `${PAINTED}\n#include <roughnessmap_fragment>\nroughnessFactor = max(roughnessFactor, 0.85);\nif (vPhone > 0.5) { diffuseColor.rgb = vPhone > 1.5 ? vec3(0.55, 0.68, 0.8) : vec3(0.02); roughnessFactor = 0.35; }`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, dull);');
+}
+
 /** Lets a figure live, in its own material. `phones`: whether anybody has one. A copy of a material keeps its `look`, but not its life. Shapes that stand in for the figures have no parts and stay as they are. */
 export function living(part: MeshPart, phones = true): MeshPart {
   const { geometry, material } = part;
@@ -137,7 +165,7 @@ export function living(part: MeshPart, phones = true): MeshPart {
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, gl) => {
     onBeforeCompile.call(material, shader, gl);
-    Object.assign(shader.uniforms, { skyTime: skyUniforms.skyTime, phones: { value: phones ? 1 : 0 }, look: { value: material.userData['look'] ?? [0, 0, 9] } });
+    Object.assign(shader.uniforms, { skyTime: skyUniforms.skyTime, phones: { value: phones ? 1 : 0 } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${LIVING}`)
       .replace(
@@ -150,24 +178,69 @@ export function living(part: MeshPart, phones = true): MeshPart {
       )
       // Without one its corners lie in one point, and nothing is drawn.
       .replace('#include <begin_vertex>', `vec3 transformed = ${PARTS}.x > 8.5 && phone < 0.5 ? vec3(0.0) : living(position, position, 1.0, who, phone);`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 look;\nvarying float vPhone;\nvarying float vBare;\nvarying vec3 vRest;')
-      // Skin and cloth are matt, or they look like plastic; a phone is not, and in an eye no lamp of the ceiling is mirrored.
-      .replace('#include <roughnessmap_fragment>', `${PAINTED}\n#include <roughnessmap_fragment>\nroughnessFactor = max(roughnessFactor, 0.85);\nif (vPhone > 0.5) { diffuseColor.rgb = vPhone > 1.5 ? vec3(0.55, 0.68, 0.8) : vec3(0.02); roughnessFactor = 0.35; }`)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, dull);');
+    painted(shader, material.userData['look'] as Paint | undefined);
   };
   material.customProgramCacheKey = () => `${key}|living`;
   return part;
 }
 
 const made = new WeakMap<BufferGeometry, MeshPart>();
-/** Of a figure from its file, once: with a phone, alive. `eyes`: where to paint them, for one without a face. */
-export function alive(part: MeshPart, sleeve: number, eyes: readonly [number, number] = [0, 0]): MeshPart {
+/** Of a figure from its file, once: with a phone, alive. */
+export function alive(part: MeshPart, look: Paint): MeshPart {
   if (!part.geometry.hasAttribute(PARTS)) return part;
   const before = made.get(part.geometry);
   if (before) return before;
-  part.material.userData['look'] = [...eyes, sleeve];
+  part.material.userData['look'] = look;
   const one = living({ geometry: withPhone(atRest(part)), material: part.material, matrix: new Matrix4() });
+  made.set(part.geometry, one);
+  return one;
+}
+
+/** Where the head of the one in a wheelchair is: from the middle of the chair, in metres. */
+const SEATED_HEAD = [-0.004, 1.18, -0.258] as const;
+const SEATED: Paint = { sleeve: 9, eyes: [0.036, 1.185], faceless: true };
+/**
+ * Who sits in a wheelchair has no parts in the file, and there a bald orange head without a face: here it turns, and gets skin, a face and short hair. Once for each file.
+ * `vRest` counts from the middle of the head, as on those who stand.
+ */
+export function seated(part: MeshPart): MeshPart {
+  const before = made.get(part.geometry);
+  if (before) return before;
+  const { material } = part;
+  const [x, y, z] = SEATED_HEAD;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { skyTime: skyUniforms.skyTime, phones: { value: 0 } });
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\n${LIVING}
+        const vec3 HEAD = vec3(${x}, 0.0, ${z});
+        vec3 seated(vec3 v, float high, float who, float point) {
+          float turn = drift(skyTime * 0.62 + who * 61.0);
+          v -= HEAD * point;
+          v.xz = bow(v.xz, 0.6 * sign(turn) * smoothstep(0.08, 0.4, abs(turn)) * smoothstep(1.04, 1.1, high));
+          return v + HEAD * point;
+        }`,
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        `float who = habit(instanceMatrix[3].xz);
+        vPhone = 0.0;
+        vArm = 0.0;
+        vBare = 1.0;
+        vRest = position - HEAD;
+        vec3 objectNormal = seated(normal, position.y, who, 0.0);`,
+      )
+      .replace('#include <begin_vertex>', 'vec3 transformed = seated(position, position.y, who, 1.0);');
+    painted(shader, SEATED);
+    // From the forehead over the ears to the neck.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.018, 0.015), step(${y - 0.09}, vRest.y) * smoothstep(-0.006, 0.006, vRest.y - ${y} - 0.62 * vRest.z));\n#include <roughnessmap_fragment>`,
+    );
+  };
+  material.customProgramCacheKey = () => 'seated';
+  const one = { geometry: atRest(part), material, matrix: new Matrix4() };
   made.set(part.geometry, one);
   return one;
 }

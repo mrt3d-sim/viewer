@@ -38,9 +38,6 @@ const FIGURE_MID_Y = 1;
 /** Camera travel (m) that re-buckets the figures by LOD. */
 const REBUCKET_M = 0.5;
 
-/** Their pictures show no eyes. */
-const FACELESS: ReadonlySet<CrowdId> = new Set<CrowdId>(['crowd-office', 'crowd-hijab']);
-
 /** Golden angle: spreads the concourse figures' facing evenly round the circle. */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
@@ -296,7 +293,7 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
  * They come after the first picture, so they come in softly, unless the loading screen still lies over it (`covered`). So do those who come to a platform later or leave it.
  */
 export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[]>; covered: boolean }) {
-  const own = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart).map((part) => alive(part, LOOKS[id].sleeve, FACELESS.has(id) ? LOOKS[id].eyes : undefined))), [figures]);
+  const own = useMemo(() => CROWD_IDS.map((id) => figures[id].map(meshPart).map((part) => alive(part, LOOKS[id]))), [figures]);
   /** See-through copies of the materials for as long as they come in: as own ones they would cost every later frame. */
   const [faint, setFaint] = useState(() =>
     covered || lessMotion() ? null : own.map((lods) => lods.map(seeThrough)),
@@ -307,7 +304,7 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
    * three throws his shaders away with the last of his materials, and builds them again while the visitor looks on. So he is always see-through and comes in without copies,
    * and his materials are made anew only when his own figure is.
    */
-  const guard = useMemo(() => office.map(meshPart).map((part) => alive(part, LOOKS['crowd-office'].sleeve)).map((part) => living({ ...part, material: inDark(part.material) }, false)), [office]);
+  const guard = useMemo(() => office.map(meshPart).map((part) => alive(part, LOOKS['crowd-office'])).map((part) => living({ ...part, material: inDark(part.material) }, false)), [office]);
   useEffect(() => () => guard.forEach(({ material }) => material.dispose()), [guard]);
   const inHall = useMemo(() => [...parts, guard], [parts, guard]);
   /** The copies for those who come to a platform or leave it later stay for the same reason, each made once. Two sets: people may come to one platform while they leave the other. */

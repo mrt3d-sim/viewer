@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Object3D, type InstancedMesh } from 'three';
+import { seated } from '../crowd/living';
 import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import { DOWNSTAIRS, drawnOn } from './cutaway';
@@ -20,7 +21,7 @@ const FLOORS_OF = Object.fromEntries(
 ) as Record<AmbientPropId, Level[]>;
 
 function PropInstances({ id, root }: { id: AmbientPropId; root: Object3D }) {
-  const part = useMemo(() => meshPart(root), [root]);
+  const part = useMemo(() => (id === 'crowd-wheelchair' ? seated(meshPart(root)) : meshPart(root)), [id, root]);
   // Those of the concourse first: a count then leaves out the ones on the platform under it.
   const placements = useMemo(() => [...AMBIENT_PROPS[id]].sort((a, b) => b.position[1] - a.position[1]), [id]);
   const upstairs = placements.filter((p) => p.position[1] !== PLATFORM_Y).length;
