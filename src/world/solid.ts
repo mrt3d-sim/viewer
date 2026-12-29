@@ -161,7 +161,8 @@ const LEAFY = /* glsl */ `
 
 /**
  * What years in the street leave on a thing: its dust up to the knee, on what lies flat too, and dark runs where the rain comes down; steel rusts under a screw, stone is chipped at its edges, its paint
- * peels and tyres rub along it. Strengths by eye (`assumption`). `px`: metres in a pixel; what is finer fades. `much`: 1 for stone and steel, less for paint that is washed.
+ * peels and tyres rub along it. Strengths by eye (`assumption`). `much`: 1 for stone and steel, less for paint that is washed. `level`: 1 on a face that looks up, 0 on a wall, -1 under a roof.
+ * `px`: metres in a pixel; what is finer fades.
  */
 const WORN = /* glsl */ `
   uniform sampler2D grain;
@@ -169,17 +170,19 @@ const WORN = /* glsl */ `
   varying vec4 vSide;
   /** How far the next edge of this side is, in metres. */
   float toEdge() {
-    return vSide.z > 0.0 ? min(min(vSide.x, vSide.z - vSide.x), min(vSide.y, vSide.w - vSide.y)) : 1.0;
+    return vSide.z * vSide.w > 0.0 ? min(min(vSide.x, vSide.z - vSide.x), min(vSide.y, vSide.w - vSide.y)) : 1.0;
   }
   float anyAt(vec2 cell) { return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453); }
 
-  vec3 worn(vec3 color, float much, float flat_, bool stone, float px) {
-    vec2 at = vec2(vPlace.x + vPlace.z, vPlace.y);
+  vec3 worn(vec3 color, float much, float level, bool stone, float px) {
+    float flat_ = smoothstep(0.7, 0.95, level);
+    // On a roof larger and turned, or one sees from above how the noise comes round again.
+    vec2 at = abs(level) > 0.7 ? mat2(0.29, 0.11, -0.11, 0.29) * vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
     vec2 over = vec2(vPlace.x + 0.7 * vPlace.y, vPlace.z + 0.7 * vPlace.y);
     float spots = texture2D(grain, at / 3.7).g - 0.5;
     float fine = texture2D(grain, over / 1.9).r - 0.5;
-    float runs = 3.0 * (textureLod(grain, vec2(at.x * 0.13, at.y * 0.014), 1.5).r - 0.5) * (1.0 - flat_);
-    float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.15, 0.1, spots));
+    float runs = 3.0 * (textureLod(grain, vec2(at.x * 0.13, at.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
+    float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
     float near = clamp(1.4 - px / 0.02, 0.0, 1.0);
     float off = toEdge();
     if (stone && near > 0.0) {
@@ -188,7 +191,7 @@ const WORN = /* glsl */ `
       vec3 bare = vec3(0.29, 0.28, 0.26) * (1.0 + 0.5 * fine);
       float gone = smoothstep(0.17, 0.2, bits + 0.45 * spots + 0.12 * fine);
       float chip = 1.0 - smoothstep(-0.004, 0.004, off - 0.09 * max(0.0, bits + 0.1 * fine - 0.12));
-      float rubber = smoothstep(0.62, 0.7, texture2D(grain, vec2(at.x / 2.9, at.y / 0.31)).g) * smoothstep(-0.02, 0.08, texture2D(grain, over / 7.0).g - 0.5) * (1.0 - flat_) * smoothstep(0.75, 0.5, vPlace.y);
+      float rubber = smoothstep(0.62, 0.7, texture2D(grain, vec2(at.x / 2.9, at.y / 0.31)).g) * smoothstep(-0.02, 0.08, texture2D(grain, over / 7.0).g - 0.5) * (1.0 - flat_) * (1.0 - smoothstep(0.5, 0.75, vPlace.y));
       color = mix(color, bare, near * max(0.75 * gone, 0.85 * chip)) * (1.0 - 0.45 * near * rubber);
     }
     color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
@@ -199,7 +202,7 @@ const WORN = /* glsl */ `
       if (which > 0.9) {
         vec2 from = (fract(cell) - vec2(0.2 + 6.0 * (which - 0.9), 0.75)) * vec2(0.83, 1.07);
         float width = 0.006 + 0.02 * min(1.0, -from.y / 0.3);
-        float rust = max(step(length(from), 0.009), smoothstep(width + px, 0.3 * width, abs(from.x + 0.03 * fine * from.y)) * smoothstep(0.012, -0.01, from.y) * smoothstep(-0.55, -0.02, from.y));
+        float rust = max(step(length(from), 0.009), (1.0 - smoothstep(0.3 * width, width + px, abs(from.x + 0.03 * fine * from.y))) * (1.0 - smoothstep(-0.01, 0.012, from.y)) * smoothstep(-0.55, -0.02, from.y));
         color = mix(color, vec3(0.19, 0.075, 0.025), 0.55 * near * rust);
       }
     }
@@ -258,7 +261,7 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
         else if (lamp == ${SHINE.leaf} || lamp == ${SHINE.tree}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
         else if (lamp == ${SHINE.out} || lamp == ${SHINE.on}) diffuseColor.rgb *= 0.12;
-        else if (lamp != ${SHINE.night} && lamp != ${SHINE.pane} && lamp != ${SHINE.litter}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp == ${SHINE.gloss} ? 0.4 : 1.0, smoothstep(0.7, 0.95, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), lamp == ${SHINE.stone}, px);
+        else if (lamp == ${SHINE.no} || lamp == ${SHINE.gloss} || lamp == ${SHINE.stone}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp == ${SHINE.gloss} ? 0.4 : 1.0, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), lamp == ${SHINE.stone}, px);
         ${vehicle ? VEHICLE : ''}
         diffuseColor.a = opacity;
         ${SHEEN}`,

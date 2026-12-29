@@ -66,7 +66,7 @@ export const LANDMARKS: Record<LandmarkId, Landmark> = {
   'deutsche-bank': { name: 'Deutsche Bank', looks: [{ wall: '#BFB9AC', glass: '#5B666D', bay: 3.4, storey: 4.2, open: [0.72, 0.55] }] },
 };
 
-/** The houses between them have no name and no likeness: five kinds in turn, none of them that of its neighbour (`assumption`). */
+/** The houses between them have no name and no likeness: five kinds in turn, each house a little lighter or darker than the next (`assumption`). */
 const PLAIN: readonly Look[] = [
   { wall: '#9C9D9E', glass: '#4E5860', bay: 3.5, storey: 4, open: [0.62, 0.46] },
   { wall: '#A89E90', glass: '#565C5E', bay: 3.2, storey: 4, open: [0.5, 0.44], end: [1.5] },
@@ -127,7 +127,8 @@ export function landmarkGeometry(clear: (x: number, z: number) => number, parts:
         open.push(...opening, bays, 1 / look.storey);
       }
     };
-    const street = foot === 0 ? Math.min(FOOT_M, top) : foot;
+    // It ends with a floor.
+    const street = foot === 0 ? Math.min(Math.max(1, Math.round(FOOT_M / look.storey)) * look.storey, top) : foot;
     outline.forEach((a, i) => {
       const c = outline[(i + 1) % outline.length]!;
       const length = a.distanceTo(c);
@@ -190,7 +191,7 @@ const WINDOWS = /* glsl */ `
   float weathered() {
     float runs = 3.0 * (textureLod(skyNoise, vec2(vOnWall.x * 0.045, vOnWall.y * 0.0035), 2.0).r - 0.5);
     float spots = texture2D(skyNoise, vOnWall / 47.0).g - 0.5;
-    return (1.0 - 0.17 * smoothstep(0.0, 0.5, runs) - 0.3 * max(0.0, spots)) * (1.0 - 0.2 * smoothstep(2.6, 0.1, vOnWall.y + 5.0 * spots));
+    return (1.0 - 0.17 * smoothstep(0.0, 0.5, runs) - 0.3 * max(0.0, spots)) * (0.8 + 0.2 * smoothstep(0.1, 2.6, vOnWall.y + 5.0 * spots));
   }`;
 
 /** All buildings, in one draw. The shader draws their windows: sharp from near by, one even tone from afar. `lit`: which are lit at night. */
@@ -219,12 +220,12 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number,
           vec2 at = vBay - clamp(behind * vec2(dot(toEye, aside), dot(toEye, upwards)) / max(dot(toEye, outwards), 0.05), -most, most);
           pane = mix(hole, hole * glassAt(at, wide), close);
           vec3 toSun = (viewMatrix * vec4(skySun, 0.0)).xyz;
-          inSun = mix(1.0, glassAt(at + clamp(behind * vec2(dot(toSun, aside), dot(toSun, upwards)) / max(dot(toSun, outwards), 0.05), -most, most), wide), close * hole);
+          inSun = mix(1.0, glassAt(at + clamp(behind * vec2(dot(toSun, aside), dot(toSun, upwards)) / max(dot(toSun, outwards), 0.05), -most, most), wide), close * hole * smoothstep(0.0, 0.1, dot(toSun, outwards)) * smoothstep(0.0, 0.1, skySun.y));
         }
         // No two windows the same, as long as one can be told from the next.
         float blind = fract(sin(dot(floor(vBay), vec2(12.99, 78.23))) * 43758.5) - 0.5;
         // A joint at each floor.
-        float joint = (1.0 - smoothstep(0.0, wide.y, abs(fract(vBay.y + 0.5) - 0.5) - 0.012)) * close * step(0.001, vOpen.w * vOpen.y);
+        float joint = (1.0 - smoothstep(0.0, wide.y, abs(fract(vBay.y + 0.5) - 0.5) - 0.012)) * close * step(0.001, vOpen.z);
         diffuseColor.rgb *= weathered() * (1.0 - 0.18 * joint);
         // Between the wall and the glass one sees the depth of the wall, which lies in its own shade.
         diffuseColor.rgb *= 1.0 - 0.42 * (hole - pane);

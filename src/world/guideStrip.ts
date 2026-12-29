@@ -7,6 +7,8 @@ import { CROSSING, kerbAt, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
 /** How far behind the kerb the strip lies, and half its width. */
 const BEHIND_KERB_M = 3.4;
 const HALF_M = 0.15;
+/** It is one tile wide. */
+export const TILE_M = 2 * HALF_M;
 /** It turns off so far before what stands in its way, and passes so far beside it where the pavement is wide enough. */
 const TURN_M = 1.5;
 const BESIDE_M = 0.9;
