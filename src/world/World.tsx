@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Camera, type Group, type Object3D } from 'three';
 import type { CrowdId } from '../assets/manifest';
@@ -9,13 +9,14 @@ import { outdoorsActive } from '../scene/cutaway';
 import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { shown as isDrawn } from '../scene/pickPoint';
-import { endInSky } from '../scene/skyLook';
+import { endInSky, MIRRORED } from '../scene/skyLook';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, comeIn, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
 import { buildingNames, otherNames } from '../hud/stored';
 import { roadNow } from './carFree';
+import type { Flyers } from './flyers';
 import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
 import type { People } from './people';
@@ -99,6 +100,13 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const objects = await createStreetObjects(street, light, next);
   const paint = groundMaterial(fade);
   const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
+  walls.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${MIRRORED}`)
+      // The glass of `storeyMap` is what is darker than its wall.
+      .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 inGlass = 0.8 * (1.0 - smoothstep(0.62, 0.95, sampledDiffuseColor.r)) * mirrored(normalize(vViewPosition), normalize(vNormal), 0.24);\ndiffuseColor.rgb *= 1.0 - inGlass.a;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += inGlass.rgb;');
+  };
   endInSky(walls);
   return {
     flat,
@@ -123,6 +131,26 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
     dispose(): void {
       for (const part of [fade, storey, windows, flat, blocks, landmarks.geometry, landmarks.material, objects, paint, walls]) part.dispose();
     },
+  };
+}
+
+/** Shows what comes after the streets once its programs are there; returns how to take it away again. */
+function later<T extends { group: Group; dispose(): void }>(name: string, get: () => RootState, coming: Promise<T | null>, show: (made: T | null) => void): () => void {
+  let live = true;
+  coming.then(
+    async (made) => {
+      if (!made || !live) return;
+      const { gl, scene, camera } = get();
+      startPrograms(gl, made.group, camera, scene);
+      await programsReady(gl);
+      if (live) show(made);
+    },
+    (error: unknown) => logError(name, error),
+  );
+  return () => {
+    live = false;
+    show(null);
+    coming.then((made) => made?.dispose(), () => undefined);
   };
 }
 
@@ -161,6 +189,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
   const others = otherNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
   const [people, setPeople] = useState<People | null>(null);
+  const [flyers, setFlyers] = useState<Flyers | null>(null);
 
   const missing = useEffectEvent(onMissing);
   const piece = useEffectEvent(onPiece);
@@ -209,26 +238,17 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
   const far = crowd?.['crowd-office'][1];
   useEffect(() => {
     if (!parts || !far) return;
-    let live = true;
     const coming = import('./people').then(({ people }) => people(figures(), parts.night, light));
-    coming.then(
-      async (made) => {
-        if (!made || !live) return;
-        const { gl, scene, camera } = get();
-        startPrograms(gl, made.group, camera, scene);
-        await programsReady(gl);
-        if (!live) return;
-        state.current.peopleSince = 0;
-        setPeople(made);
-      },
-      (error: unknown) => logError('people', error),
-    );
-    return () => {
-      live = false;
-      setPeople(null);
-      coming.then((made) => made?.dispose(), () => undefined);
-    };
+    return later('people', get, coming, (made) => {
+      state.current.peopleSince = 0;
+      setPeople(made);
+    });
   }, [get, parts, far, light]);
+  // Not before the first picture people see: it does not wait for a bird.
+  useEffect(() => {
+    if (!parts || covered) return;
+    return later('flyers', get, import('./flyers').then(({ flyers }) => flyers(light)), setFlyers);
+  }, [get, parts, covered, light]);
 
   /** The streets show whole, so nothing of the model may show through them. */
   const setWhole = (whole: boolean): void => {
@@ -275,7 +295,10 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
         s.peopleSince ||= now;
         people.setOpacity(reduced.current ? 1 : Math.min(1, (now - s.peopleSince) / COME_MS));
       }
-      parts.update(snapshot, s.before, reduced.current ? null : now / 1000, people, get().camera);
+      const seconds = reduced.current ? null : now / 1000;
+      parts.update(snapshot, s.before, seconds, people, get().camera);
+      const minute = minuteOf(snapshot?.sim_time) ?? 720;
+      flyers?.move(seconds, minute, lampLevel(minute), get().camera);
       s.before = snapshot;
       if (s.opacity < 1) {
         s.since ||= now;
@@ -296,6 +319,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />
           {people ? <primitive object={people.group} /> : null}
+          {flyers ? <primitive object={flyers.group} /> : null}
         </>
       ) : null}
     </group>

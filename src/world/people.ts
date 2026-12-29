@@ -382,7 +382,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   const bodies = parts.map((lods, i) => lods.map((part) => new Bodies(CROWD_IDS[i]!, part, Math.max(1, persons.filter(({ figure }) => figure === i).length), come)));
   const material = solidMaterial(night);
   // Of what has a patch under it, which darkens the road.
-  const mixed = solidMaterial(night);
+  const mixed = solidMaterial(night, true);
   const having = (thing: Thing): number => [...who.walking, ...who.standing, ...who.motorcycles].filter((p) => p.thing === thing).length;
   const thing = (name: string, shape: Solid, most: number, of: Material = material): InstancedMesh => {
     const mesh = new InstancedMesh(shape.geometry(), of, most);

@@ -58,7 +58,7 @@ function hull(s: Solid): Solid {
       // 0 at the lower edge of either side, 4 along the middle of the roof.
       const up = Math.min(j - 1, around - 1 - j);
       const [glass, lamp] = [(i === 4 && up > 1) || (i > 4 && i < 8 && up === 2) || (i === 9 && up > 2), up === 1 && (i === 2 || i === 10)];
-      const [color, shine] = glass ? [GLASS, SHINE.no] as const : lamp ? [i === 2 ? HEADLIGHT : TAIL, SHINE.night] as const : [PAINT, SHINE.no] as const;
+      const [color, shine] = glass ? [GLASS, SHINE.pane] as const : lamp ? [i === 2 ? HEADLIGHT : TAIL, SHINE.night] as const : [PAINT, SHINE.gloss] as const;
       const [a, b] = [(i - 1) * around + j - 1, i * around + j - 1];
       face(color, shine, a, a + 1, b + 1, b);
     }
@@ -67,8 +67,8 @@ function hull(s: Solid): Solid {
   const last = (stations - 1) * around;
   for (let j = 1; j < around / 2; j++) {
     const other = around - 1 - j;
-    face(j === 2 ? GLASS : PAINT, SHINE.no, j - 1, other + 1, other, j);
-    face(PAINT, SHINE.no, last + j, last + other, last + other + 1, last + j - 1);
+    face(j === 2 ? GLASS : PAINT, j === 2 ? SHINE.pane : SHINE.gloss, j - 1, other + 1, other, j);
+    face(PAINT, SHINE.gloss, last + j, last + other, last + other + 1, last + j - 1);
   }
   const whole = new BufferGeometry().setAttribute('position', new Float32BufferAttribute(rings.flat(2), 3)).setIndex([...parts.values()].flatMap(({ index }) => index));
   whole.computeVertexNormals();
@@ -87,9 +87,9 @@ export function car(): Solid {
 export function bus(): Solid {
   const { long, wide } = BUS;
   const s = new Solid().shade(long + 0.45, wide + 0.5)
-    .box([-long, 0.32, -wide], [long, 1.35, wide], PAINT)
-    .box([-long + 0.03, 1.35, -wide + 0.03], [long - 0.03, 2.55, wide - 0.03], GLASS)
-    .box([-long, 2.55, -wide], [long, 3, wide], PAINT)
+    .box([-long, 0.32, -wide], [long, 1.35, wide], PAINT, SHINE.gloss)
+    .box([-long + 0.03, 1.35, -wide + 0.03], [long - 0.03, 2.55, wide - 0.03], GLASS, SHINE.pane)
+    .box([-long, 2.55, -wide], [long, 3, wide], PAINT, SHINE.gloss)
     .box([-3.4, 3, -0.85], [1.2, 3.22, 0.85], '#D8D8D6')
     .box([-long + 0.3, 0.1, -wide + 0.12], [long - 0.3, 0.32, wide - 0.12], TYRE);
   for (const side of [-1, 1]) {

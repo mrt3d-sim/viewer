@@ -69,6 +69,6 @@ describe('the named buildings', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
     landmarks(new Texture(), () => 1).material.onBeforeCompile(shader, {} as WebGLRenderer);
     for (const line of ['attribute vec4 glass;', 'vGlass = glass;']) expect(shader.vertexShader).toContain(line);
-    for (const line of ['varying vec4 vGlass;', 'float pane = ', 'roughnessFactor = mix(', 'totalEmissiveRadiance *= pane']) expect(shader.fragmentShader).toContain(line);
+    for (const line of ['varying vec4 vGlass;', 'float pane = ', 'roughnessFactor = mix(', 'vec4 inGlass = pane * vGlass.a * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane']) expect(shader.fragmentShader).toContain(line);
   });
 });

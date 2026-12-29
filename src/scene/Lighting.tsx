@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import {
   BackSide,
   Color,
+  MathUtils,
   PMREMGenerator,
   ShaderMaterial,
   SphereGeometry,
@@ -15,6 +16,7 @@ import {
   type Object3D,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { dayOfYear } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import { TOKENS } from '../styles/tokens';
 import { castBetween } from './castBetween';
@@ -24,8 +26,9 @@ import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y, type Vec3 } from './lay
 import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
 import { shadowWatch } from './shadowWatch';
-import { SKY, skyUniforms } from './skyLook';
-import { minuteOf, skyAt, type Sky } from './timeOfDay';
+import { CLOUDS_REPEAT_S, SKY, skyUniforms, withSky } from './skyLook';
+import { hazeAt, lightFrom, minuteOf, skyAt, sunAt, type Sky } from './timeOfDay';
+import { useReducedMotion } from './useReducedMotion';
 
 /** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
 export const SHADOW_EXTENT = 80;
@@ -41,8 +44,10 @@ export const SUN_CENTRES: readonly Vec3[] = [[-155, 18, -22], [31, 18, -37], [-4
 export const SUN_DISTANCE = 200;
 /** 12 cm of the depth of the map. */
 const SUN_BIAS = -0.12 / (2 * SUN_DISTANCE);
+/** On the way down to a passage the light from all sides turns from that of the hour into that of the station, between these heights of the eye: the lamps win down there, and nothing jumps at the door of the hall. */
+const DOWN = [STREET_Y - 6, STREET_Y + 0.4] as const;
 const SKY_RADIUS = 1500;
-/** Over the street, in the colour of the horizon: it takes 12 % of what is 250 m away and half of what is 600 m away (by eye, `assumption`). */
+/** Over the street at noon, in the colour of the horizon: it takes 12 % of what is 250 m away and half of what is 600 m away (by eye, `assumption`). */
 export const HAZE = 0.00145;
 export const ENV_INTENSITY = 1.2;
 /** DESIGN `mat.wall-white`: inside the shell the clear colour reads as wall, not as a dark crack along seams. */
@@ -56,7 +61,7 @@ const DARK_SKY_TINT = 0.6;
 const skyVertex = /* glsl */ `
 varying vec3 vDir;
 void main() {
-  vDir = normalize(position);
+  vDir = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const skyFragment = /* glsl */ `
@@ -67,9 +72,14 @@ uniform float lift;
 varying vec3 vDir;
 void main() {
   vec3 way = normalize(vDir);
-  // lift 1 (cutaway): the overview looks down, so the gradient spans the lower half too instead of a flat horizon.
-  way.y = mix(way.y, 0.5 + 0.5 * way.y, lift);
-  gl_FragColor = vec4(mix(skyLook(way), tint, tintAmount), 1.0);
+  if (lift > 0.5) {
+    // The cutaway: a plain backdrop. The overview looks down, so its gradient spans the lower half too instead of a flat horizon.
+    gl_FragColor = vec4(mix(skyAir(0.5 + 0.5 * way.y), tint, tintAmount), 1.0);
+  } else {
+    gl_FragColor = vec4(skyLook(way), 1.0);
+    // The sun itself, larger than it is, as the air over a city shows it.
+    gl_FragColor.rgb += skySunColor * 12.0 * smoothstep(0.99982, 0.99994, dot(way, skySun)) * step(0.0, way.y) * (1.0 - skyCover);
+  }
   #include <colorspace_fragment>
   #include <premultiplied_alpha_fragment>
 }`;
@@ -105,28 +115,25 @@ export function Lighting() {
   const hemi = useRef<HemisphereLight>(null);
   const dome = useRef<Mesh>(null);
   const haze = useRef<FogExp2>(null);
-  const applied = useRef({ key: '', dim: 1 });
+  const applied = useRef({ key: '', dim: 1, sky: null as Sky | null });
+  const reduced = useReducedMotion();
   /** The heights in the shadow map; the sun's has all. */
   const casting = useRef<readonly [low: number, high: number] | null>(null);
-  const sky = useMemo(
-    () => ({
+  const sky = useMemo(() => {
+    const uniforms = { tint: { value: new Color(TOKENS.dark.bg) }, tintAmount: { value: 0 }, lift: { value: 0 } };
+    withSky(uniforms);
+    return {
       geometry: new SphereGeometry(SKY_RADIUS, 32, 16),
       material: new ShaderMaterial({
-        uniforms: {
-          ...skyUniforms,
-          tint: { value: new Color(TOKENS.dark.bg) },
-          tintAmount: { value: 0 },
-          lift: { value: 0 },
-        },
+        uniforms,
         vertexShader: skyVertex,
         fragmentShader: skyFragment,
         side: BackSide,
         depthWrite: false,
         fog: false,
       }),
-    }),
-    [],
-  );
+    };
+  }, []);
   useEffect(
     () => () => {
       sky.geometry.dispose();
@@ -171,8 +178,11 @@ export function Lighting() {
     if (!light || !h || !d || !fog) return;
     const outdoors = outdoorsActive();
     const cutaway = cutawayActive();
-    const minute = minuteOf(store.getState().station?.snapshot.sim_time);
-    fog.density = outdoors && minute !== null ? HAZE : 0;
+    const snapshot = store.getState().station?.snapshot;
+    const minute = minuteOf(snapshot?.sim_time);
+    const day = snapshot ? dayOfYear(snapshot) : 0;
+    fog.density = outdoors && minute !== null ? HAZE * hazeAt(minute, snapshot!.clock.day_type === 'weekend_holiday') : 0;
+    if (!reduced.current) skyUniforms.skyTime.value = (performance.now() / 1000) % CLOUDS_REPEAT_S;
     const metres = ([x, , z]: Vec3): number => Math.hypot(camera.position.x - x, camera.position.z - z);
     const centre = SUN_CENTRES.reduce((best, c) => (metres(c) < metres(best) ? c : best));
     // Decision 138: the overview shows the sky and time of day too; the station inside keeps its own light.
@@ -184,51 +194,54 @@ export function Lighting() {
     uniforms['lift']!.value = cutaway ? 1 : 0;
     const level = getFloor() === 'concourse' ? 'concourse' : 'platform';
     // With its first frame the renderer makes the shadow map and resets the camera of it.
-    const key = `${outdoors ? centre : level}:${minute ?? ''}:${light.shadow.map ? '' : 'new'}`;
-    if (key === applied.current.key) return;
-    applied.current.key = key;
-    const s: Sky | null = minute === null ? null : skyAt(minute);
-    const dim = s?.interior ?? 1;
-    // Again each simulated minute while dimmed, so meshes loaded since are dimmed too.
-    if (dim !== applied.current.dim || dim !== 1) {
-      applied.current.dim = dim;
-      dimInterior(scene, dim);
+    const key = `${outdoors ? centre : level}:${minute ?? ''}:${day}:${light.shadow.map ? '' : 'new'}`;
+    if (key !== applied.current.key) {
+      const s: Sky | null = minute === null ? null : skyAt(minute);
+      const dim = s?.interior ?? 1;
+      // Again each simulated minute while dimmed, so meshes loaded since are dimmed too.
+      if (dim !== applied.current.dim || dim !== 1) dimInterior(scene, dim);
+      applied.current = { key, dim, sky: outdoors ? s : null };
+      light.shadow.bias = SUN_BIAS;
+      if (outdoors && s) {
+        light.target.position.set(...centre);
+        light.position.set(...lightFrom(minute!, day)).multiplyScalar(SUN_DISTANCE).add(light.target.position);
+        light.color.copy(s.sunColor);
+        light.intensity = s.sunIntensity;
+        light.shadow.camera.far = SUN_DISTANCE * 2;
+      } else {
+        light.target.position.set(0, 0, 0);
+        light.position.set(...INDOOR.position);
+        light.color.set(0xffffff);
+        light.intensity = INDOOR.intensity;
+        light.shadow.camera.far = 60;
+      }
+      if (s) {
+        const { zenith, horizon } = outdoors ? s : s.backdrop;
+        skyUniforms.skyZenith.value.copy(zenith);
+        skyUniforms.skyHorizon.value.copy(horizon);
+        const at = sunAt(minute!, day);
+        skyUniforms.skySun.value.set(...at);
+        skyUniforms.skySunColor.value.copy(s.sunColor).multiplyScalar(MathUtils.smoothstep(at[1], -0.12, 0.02));
+        skyUniforms.skyDay.value = MathUtils.clamp(0.45 * (s.sunIntensity - 0.4), 0, 1);
+        fog.color.copy(horizon);
+      } else {
+        // Without a clock there is no dome, and the streets end in the plain background.
+        for (const { value } of [skyUniforms.skyZenith, skyUniforms.skyHorizon]) value.set(INTERIOR_BG);
+        skyUniforms.skySunColor.value.setScalar(0);
+        skyUniforms.skyDay.value = 0;
+      }
+      light.target.updateMatrixWorld();
+      light.shadow.camera.updateProjectionMatrix();
+      casting.current = outdoors ? null : CASTING[level];
+      if (casting.current) castBetween(light, ...casting.current);
+      light.shadow.needsUpdate = true;
     }
-    light.shadow.bias = SUN_BIAS;
-    if (outdoors && s) {
-      light.target.position.set(...centre);
-      light.position.set(...s.sunDir).multiplyScalar(SUN_DISTANCE).add(light.target.position);
-      light.color.copy(s.sunColor);
-      light.intensity = s.sunIntensity;
-      light.shadow.camera.far = SUN_DISTANCE * 2;
-      h.color.copy(s.hemiSky);
-      h.groundColor.copy(s.hemiGround);
-      h.intensity = s.hemiIntensity;
-      scene.environmentIntensity = s.env * ENV_INTENSITY;
-    } else {
-      light.target.position.set(0, 0, 0);
-      light.position.set(...INDOOR.position);
-      light.color.set(0xffffff);
-      light.intensity = INDOOR.intensity;
-      light.shadow.camera.far = 60;
-      h.color.set(TOKENS.light.bg);
-      h.groundColor.set(MATERIAL_TOKENS.floorConcourse.color);
-      h.intensity = INDOOR.hemi;
-      scene.environmentIntensity = ENV_INTENSITY;
-    }
-    if (s) {
-      skyUniforms.skyZenith.value.copy(s.zenith);
-      skyUniforms.skyHorizon.value.copy(s.horizon);
-      fog.color.copy(s.horizon);
-    } else {
-      // Without a clock there is no dome, and the streets end in the plain background.
-      for (const { value } of Object.values(skyUniforms)) value.set(INTERIOR_BG);
-    }
-    light.target.updateMatrixWorld();
-    light.shadow.camera.updateProjectionMatrix();
-    casting.current = outdoors ? null : CASTING[level];
-    if (casting.current) castBetween(light, ...casting.current);
-    light.shadow.needsUpdate = true;
+    const { sky: open } = applied.current;
+    const above = open ? MathUtils.smoothstep(camera.position.y, ...DOWN) : 0;
+    h.color.set(TOKENS.light.bg).lerp(open?.hemiSky ?? h.color, above);
+    h.groundColor.set(MATERIAL_TOKENS.floorConcourse.color).lerp(open?.hemiGround ?? h.groundColor, above);
+    h.intensity = MathUtils.lerp(INDOOR.hemi, open?.hemiIntensity ?? 0, above);
+    scene.environmentIntensity = MathUtils.lerp(1, open?.env ?? 0, above) * ENV_INTENSITY;
   });
 
   return (

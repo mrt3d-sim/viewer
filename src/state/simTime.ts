@@ -34,6 +34,12 @@ export function unixTime({ sim_time, emitted_at }: Pick<Snapshot, 'sim_time' | '
   return near(sim_time, Date.parse(emitted_at) / 1000 + WIB_S) - WIB_S;
 }
 
+/** The day of the year of that clock, 1 January is 1: what a recording or a demo shows has the day on which it was made. */
+export function dayOfYear(s: Pick<Snapshot, 'sim_time' | 'emitted_at'>): number {
+  const at = new Date((unixTime(s) + WIB_S) * 1000);
+  return Math.floor(at.getTime() / 1000 / DAY_S) - Date.UTC(at.getUTCFullYear(), 0, 0) / 1000 / DAY_S;
+}
+
 /**
  * The simulator built the day anew: a jump either way, the recording looping, another day type, the return to real time.
  * Midnight is none of these, even when it changes the day type.

@@ -168,7 +168,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
   await next();
   // Their patches darken the road, so theirs stays mixed with it.
-  const moving = solidMaterial(lit);
+  const moving = solidMaterial(lit, true);
   const vehicles = traffic(moving);
   const group = new Group();
   group.name = 'street-objects';
@@ -203,9 +203,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       glow.visible = night > 0;
       glow.material.uniforms['night']!.value = night;
       const sky = skyAt(minute);
-      pond.light.value.setRGB(0.92, 0.97, 1).multiplyScalar(Math.max(sky.env, night * 0.5));
-      pond.zenith.value.copy(sky.zenith);
-      pond.horizon.value.copy(sky.horizon);
+      pond.light.value.setRGB(0.92, 0.97, 1).multiplyScalar(Math.max(Math.min(1, sky.sunIntensity / 3.5), night * 0.5));
       return cars;
     },
     dispose() {

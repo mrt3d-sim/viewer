@@ -235,7 +235,8 @@ it('once whole, roads, blocks and named buildings end in the sky and are no long
   await mountWorld();
   await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000 });
   const meshes = root!.state.scene.getObjectByName('world')!.getObjectsByProperty('isMesh', true) as Mesh<BufferGeometry, Material>[];
-  const ending = meshes.map((mesh) => mesh.material).filter((material) => material.customProgramCacheKey().includes('ends in the sky'));
+  // The plane comes from afar, out of the haze, and is always mixed with it.
+  const ending = meshes.filter(({ parent }) => parent?.name !== 'flyers').map((mesh) => mesh.material).filter((material) => material.customProgramCacheKey().includes('ends in the sky'));
   expect(ending.map((material) => material.blending)).toEqual([NoBlending, NoBlending, NoBlending]);
 });
 
@@ -264,4 +265,20 @@ it('names nothing in the shot at the roundabout', async () => {
   asked.names = [];
   drawn('street', true);
   expect(asked.names).toEqual([]);
+});
+
+it('birds and plane come after the loading screen, and not for people who ask for less motion', async () => {
+  const flyers = () => root!.state.scene.getObjectByName('flyers');
+  await mountWorld(undefined, { covered: true });
+  await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
+  await act(() => new Promise((done) => setTimeout(done, 300)));
+  expect(flyers(), 'under the loading screen').toBeUndefined();
+  act(() => cover.set(false));
+  await vi.waitFor(() => (drawn('street', true), expect(flyers()?.visible).toBe(true)), { timeout: 5000, interval: 5 });
+  root!.unmount();
+  document.documentElement.dataset['motion'] = 'less';
+  await mountWorld();
+  await vi.waitFor(() => (drawn('street', true), expect(flyers()).toBeDefined()), { timeout: 5000, interval: 5 });
+  drawn('street', true);
+  expect(flyers()!.visible).toBe(false);
 });
