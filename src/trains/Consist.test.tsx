@@ -31,7 +31,7 @@ async function consistAt(track: Track, centre: number, doubleSided = false) {
     group ??= g;
   };
   const root = await mountScene(
-    <Consist id="TS-11" track={track} head={head} middle={middle} register={register} />,
+    <Consist id="TS-11" track={track} models={{ head, middle }} near={null} ready={{ current: false }} register={register} />,
     [0, 10, 60],
     [0, 0, 0],
   );

@@ -150,6 +150,41 @@ it('the inside of a car gives way where it lies in one plane with the body: the 
   expect(offsets('mat.train-body')).toEqual(Array(6).fill(0));
 });
 
+it('the models for close by join a train whose doors stand open: theirs stand as far open, and the train does not move', async () => {
+  const [far, near] = [0, 1].map(() => ({ head: fakeCar('ratangga-head-body'), middle: fakeCar('ratangga-middle') }));
+  for (const car of [far!.head, near!.head]) car.add(new Mesh(new BoxGeometry(19.6, 3, 2.8), new MeshStandardMaterial()));
+  const panel = createPlaceholderAssets().props['psd-panel'];
+  const store = withTrain();
+  const scene = (close: boolean) => (
+    <I18nProvider initialLang="id">
+      <StoreProvider store={store}>
+        <Trains head={far!.head} middle={far!.middle} {...(close ? { nearHead: near!.head, nearMiddle: near!.middle } : {})} />
+        <Psd panel={panel} />
+      </StoreProvider>
+    </I18nProvider>
+  );
+  const root = await mountScene(scene(false), [0, 10, 60], [0, 0, 0]);
+  cleanups.push(root.unmount);
+  const frame = (ms: number) => (act(() => vi.advanceTimersByTime(ms)), root.state.advance(performance.now() / 1000));
+  frame(DOOR_SLIDE_MS / 2);
+  const consist = root.state.scene.getObjectByName('consist-TS-01')!;
+  consist.position.x = 1;
+  const open = () => {
+    const leaves: number[] = [];
+    consist.traverse((o) => void (/-door-(left|right)-\d[ab]$/.test(o.name) && o.position.x !== 0 && leaves.push(Math.abs(o.position.x))));
+    return leaves;
+  };
+  expect(open()).toEqual(Array(48).fill(expect.closeTo(0.315)));
+  root.render(scene(true));
+  expect(open()).toEqual(Array(96).fill(expect.closeTo(0.315)));
+  expect([consist.position.x, consist.visible]).toEqual([1, true]);
+  consist.position.x = 0;
+  frame(DOOR_SLIDE_MS / 2);
+  expect(open()).toEqual(Array(96).fill(expect.closeTo(0.63)));
+  const inside = consist.children.flatMap((car) => car.children.filter(({ name }) => name.endsWith('-interior')));
+  expect(inside.map(({ visible }) => visible)).toEqual(Array(12).fill(true));
+});
+
 it.each<[Train['state'], metres: number]>([
   ['arriving', 6.4],
   ['departing', 3.6],

@@ -1,12 +1,14 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Object3D, type InstancedMesh } from 'three';
+import { Matrix4, Object3D, type InstancedMesh } from 'three';
+import type { StationAssets } from '../assets/useStationAssets';
 import { seated } from '../crowd/living';
 import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import { DOWNSTAIRS, drawnOn } from './cutaway';
 import type { Level } from './floors';
 import { AMBIENT_PROPS, PLATFORM_Y, type AmbientPropId } from './layout';
+import { Many, useMany } from './many';
 import { meshPart } from './meshPart';
 import { OnFloor } from './OnFloor';
 
@@ -59,8 +61,18 @@ function PropInstances({ id, root }: { id: AmbientPropId; root: Object3D }) {
   );
 }
 
-/** Static, non-pickable ambient props (no facility IDs), as far as they are here: one instanced draw per prop. */
-export function AmbientProps({ props }: { props: Partial<Record<AmbientPropId, Object3D>> }) {
+/** The ticket machines, once there is a model for close by. */
+function TicketMachines({ root, near }: { root: Object3D; near: Object3D }) {
+  const machines = useMemo(
+    () => [new Many('tvm', root, near, AMBIENT_PROPS.tvm.map(({ position, yaw }) => new Matrix4().makeRotationY(yaw).setPosition(...position)))],
+    [root, near],
+  );
+  useMany(machines);
+  return <primitive object={machines[0]!.group} />;
+}
+
+/** Static, non-pickable ambient props (no facility IDs), as far as they are here: one instanced draw per prop, two for the ticket machines. */
+export function AmbientProps({ props, near }: { props: Partial<Record<AmbientPropId, Object3D>>; near: StationAssets['near'] }) {
   return (
     <group name="ambient-props">
       {IDS.map((id) => {
@@ -68,7 +80,7 @@ export function AmbientProps({ props }: { props: Partial<Record<AmbientPropId, O
         if (!root) return null;
         return (
           <OnFloor key={id} floors={FLOORS_OF[id]}>
-            <PropInstances id={id} root={root} />
+            {id === 'tvm' && near.tvm ? <TicketMachines root={root} near={near.tvm} /> : <PropInstances id={id} root={root} />}
           </OnFloor>
         );
       })}

@@ -147,6 +147,26 @@ describe('window.__viewer', () => {
     expect(h.trainX('TS-11'), 'left the scene').toBeNull();
   });
 
+  it('counts the doors and the glass of the model of a car that is drawn, not of the other one', async () => {
+    const { registerPick } = await renderApp('?testHooks=1');
+    const { SHADOW_LAYER } = await import('./scene/nearAndFar');
+    const car = (x: number) => {
+      const panel = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ name: 'interior.screen_glass' }));
+      const leaf = Object.assign(new Group(), { name: 'ratangga-middle-door-left-1a' }).add(panel);
+      leaf.position.x = x;
+      return new Group().add(leaf);
+    };
+    const [far, near] = [car(0.5), car(0.6)];
+    const off = registerPick({ kind: 'train', id: 'TS-11' }, new Group().add(Object.assign(new Group(), { name: 'consist-TS-11' }).add(far, near)));
+    const seen = () => [hooks()!.doorLeaves('TS-11').map(({ slide }) => slide), hooks()!.screenGlass('TS-11').length];
+    near.visible = false;
+    expect(seen()).toEqual([[0.5], 1]);
+    near.visible = true;
+    far.traverse((o) => o.layers.set(SHADOW_LAYER));
+    expect(seen()).toEqual([[0.6], 1]);
+    off();
+  });
+
   it('reads after placement and rendering', async () => {
     await renderApp('?testHooks=1');
     expect(Math.max(...r3f.frames.values())).toBeGreaterThan(2);

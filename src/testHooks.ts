@@ -1,12 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Vector3, type DirectionalLight, type InstancedMesh, type Mesh, type PerspectiveCamera } from 'three';
+import { Vector3, type DirectionalLight, type InstancedMesh, type Mesh, type Object3D, type PerspectiveCamera } from 'three';
 import type { StationFacilityId } from './assets/facilityIds';
 import type { CameraPose, PresetId } from './camera/presets';
 import { escalatorSteps } from './scene/Escalators';
 import type { AssetsMode } from './scene/StationCanvas';
 import type { Floor } from './scene/floors';
 import type { Track, Vec3 } from './scene/layout';
+import { SHADOW_LAYER } from './scene/nearAndFar';
 import { pickRegistry } from './scene/picking';
 import { psdLeaves } from './scene/Psd';
 import { isAside } from './scene/sunMaps';
@@ -77,6 +78,12 @@ const AFTER_RENDER_PRIORITY = 3;
 const TRAIN_KEY = 'train:';
 const world = new Vector3();
 
+/** Each car is there with one model for afar and one for close by. */
+const drawnCars = (id: string): Object3D[] =>
+  (pickRegistry.get(`${TRAIN_KEY}${id}`)?.getObjectByName(`consist-${id}`)?.children ?? []).filter(
+    (car) => car.visible && !car.getObjectByProperty('isMesh', true)?.layers.isEnabled(SHADOW_LAYER),
+  );
+
 interface Props {
   ready: boolean;
   assetsMode: AssetsMode;
@@ -126,25 +133,27 @@ export function TestHooks(props: Props) {
       simTime: () => store.getState().station?.snapshot.sim_time ?? null,
       doorLeaves(id: string) {
         const out: { name: string; slide: number; x: number; z: number }[] = [];
-        const consist = pickRegistry.get(`${TRAIN_KEY}${id}`)?.getObjectByName(`consist-${id}`);
-        consist?.updateMatrixWorld(true);
-        consist?.traverse((o) => {
-          const panel = o.children[0];
-          if (!/-door-(left|right)-\d[ab]$/.test(o.name) || o.position.x === 0 || !panel) return;
-          const p = panel.getWorldPosition(new Vector3());
-          out.push({ name: o.name, slide: o.position.x, x: p.x, z: p.z });
-        });
+        for (const car of drawnCars(id)) {
+          car.traverse((o) => {
+            const panel = o.children[0];
+            if (!/-door-(left|right)-\d[ab]$/.test(o.name) || o.position.x === 0 || !panel) return;
+            const p = panel.getWorldPosition(new Vector3());
+            out.push({ name: o.name, slide: o.position.x, x: p.x, z: p.z });
+          });
+        }
         return out;
       },
       screenGlass(id: string) {
         const out: { transparent: boolean; depthWrite: boolean; opacity: number; castShadow: boolean }[] = [];
-        pickRegistry.get(`${TRAIN_KEY}${id}`)?.traverse((o) => {
-          const mesh = o as Mesh;
-          if (!mesh.isMesh) return;
-          for (const m of [mesh.material].flat()) {
-            if (m.name === 'interior.screen_glass') out.push({ transparent: m.transparent, depthWrite: m.depthWrite, opacity: m.opacity, castShadow: mesh.castShadow });
-          }
-        });
+        for (const car of drawnCars(id)) {
+          car.traverse((o) => {
+            const mesh = o as Mesh;
+            if (!mesh.isMesh) return;
+            for (const m of [mesh.material].flat()) {
+              if (m.name === 'interior.screen_glass') out.push({ transparent: m.transparent, depthWrite: m.depthWrite, opacity: m.opacity, castShadow: mesh.castShadow });
+            }
+          });
+        }
         return out;
       },
       psdSlides: (track: Track) => psdLeaves[track].map((l) => l.object.position.x - l.closedX),

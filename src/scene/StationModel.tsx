@@ -28,6 +28,7 @@ import { PickGeometry } from './PickGeometry';
 import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
 import { DOWNSTAIRS, drawnOn, useShellCutaway } from './cutaway';
 import { floorsOf, type Level } from './floors';
+import { standing, useNearAndFar } from './nearAndFar';
 import { PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
 import { SecurityChecks } from './SecurityChecks';
@@ -103,31 +104,45 @@ const STAIR_IDS = FACILITY_IDS.filter((id) => FACILITY_LAYOUT[id].kind === 'stai
 
 const LIFT_IDS = FACILITY_IDS.filter((id) => FACILITY_LAYOUT[id].kind === 'lift');
 
+const liftsAt = (platform: Object3D, street: Object3D, anchors: Anchors) =>
+  LIFT_IDS.flatMap((id) => {
+    const anchor = anchors.get(id);
+    if (!anchor) return [];
+    const object = (FACILITY_LAYOUT[id].position[1] === PLATFORM_Y ? platform : street).clone(true);
+    object.applyMatrix4(anchor);
+    return [{ id, object }];
+  });
+
+/** `near…`: the models for close by, once they are here. */
+interface LiftsProps {
+  platform: Object3D;
+  street: Object3D;
+  nearPlatform?: Object3D | undefined;
+  nearStreet?: Object3D | undefined;
+  anchors: Anchors;
+}
+
 /**
  * Lift props at their anchors (door side +Z, turned by the anchor): `lift` at LFT-1 from the platform, `lift-street` at
  * LFT-2 and LFT-3 from the concourse. Clones share geometry and materials with the prototype.
  */
-function Lifts({ platform, street, anchors }: { platform: Object3D; street: Object3D; anchors: Anchors }) {
-  const placed = useMemo(
-    () =>
-      LIFT_IDS.flatMap((id) => {
-        const anchor = anchors.get(id);
-        if (!anchor) return [];
-        const object = (FACILITY_LAYOUT[id].position[1] === PLATFORM_Y ? platform : street).clone(true);
-        object.applyMatrix4(anchor);
-        return [{ id, object }];
-      }),
-    [platform, street, anchors],
-  );
+function Lifts({ platform, street, nearPlatform, nearStreet, anchors }: LiftsProps) {
+  const far = useMemo(() => liftsAt(platform, street, anchors), [platform, street, anchors]);
+  const near = useMemo(() => (nearPlatform && nearStreet ? liftsAt(nearPlatform, nearStreet, anchors) : []), [nearPlatform, nearStreet, anchors]);
+  const placed = useMemo(() => far.map(({ id, object }, i) => ({ id, models: near[i] ? [object, near[i].object] : [object] })), [far, near]);
   useEffect(() => {
-    const offs = placed.map(({ id, object }) => registerOutline(`facility:${id}`, [object]));
+    const offs = placed.map(({ id, models }) => registerOutline(`facility:${id}`, models));
     return () => offs.forEach((off) => off());
   }, [placed]);
+  const pairs = useMemo(() => near.map(({ object }, i) => standing(far[i]!.object, object)), [far, near]);
+  useNearAndFar('lift', pairs);
   return (
     <group name="lifts">
-      {placed.map(({ id, object }) => (
+      {placed.map(({ id, models }) => (
         <OnFloor key={id} floors={floorsOf({ kind: 'facility', id })}>
-          <primitive object={object} />
+          {models.map((object) => (
+            <primitive key={object.uuid} object={object} />
+          ))}
         </OnFloor>
       ))}
     </group>
@@ -163,7 +178,8 @@ function Signage({ signage }: { signage: Object3D }) {
 
 /** `covered`: the loading screen lies over it. */
 export function StationModel({ assets, covered }: { assets: StationAssets; covered: boolean }) {
-  const { props, anchors } = assets;
+  const { props, near, anchors } = assets;
+  const gates = { cabinet: props['ticket-gate'], wide: props['ticket-gate-wide'], nearCabinet: near['ticket-gate'], nearWide: near['ticket-gate-wide'] };
   return (
     <group name="station">
       <Blocker>
@@ -172,10 +188,10 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
       {assets.shell && assets.lit && !covered ? <FloorMirror shell={assets.shell} /> : null}
       {assets.signage ? <Signage signage={assets.signage} /> : null}
       <OnFloor floors={PLATFORM}>
-        <Psd panel={props['psd-panel']} />
+        <Psd panel={props['psd-panel']} near={near['psd-panel']} />
       </OnFloor>
       <OnFloor floors={CONCOURSE}>
-        <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
+        <Gates {...gates} />
         <Blocker>
           <SecurityChecks cabinet={props['ticket-gate']} covered={covered} />
           {/* With the furniture, after the first picture. */}
@@ -184,13 +200,13 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
       </OnFloor>
       <OnFloor floors={DOWNSTAIRS}>
         <Blocker>
-          <PlainGates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
+          <PlainGates {...gates} />
         </Blocker>
       </OnFloor>
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
-      <Lifts platform={props.lift} street={props['lift-street']} anchors={anchors} />
-      <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} />
-      <AmbientProps props={props} />
+      <Lifts platform={props.lift} street={props['lift-street']} nearPlatform={near.lift} nearStreet={near['lift-street']} anchors={anchors} />
+      <Trains head={props['ratangga-head']} middle={props['ratangga-middle']} nearHead={near['ratangga-head']} nearMiddle={near['ratangga-middle']} />
+      <AmbientProps props={props} near={near} />
       {assets.crowd ? <Crowd figures={assets.crowd} covered={covered} /> : null}
       <group name="pick-volumes">
         {FACILITY_IDS.map((id) => (
@@ -213,7 +229,7 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
         ))}
       </group>
       {/* Last: its effects read the outline roots the siblings above register. */}
-      <OutageMarkers />
+      <OutageMarkers models={near} />
     </group>
   );
 }

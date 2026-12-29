@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react';
-import { ExtrudeGeometry, Mesh, Shape, Vector2, type BufferGeometry, type Object3D } from 'three';
-import { sideExit } from './Gates';
-import { BUS_ARMS, BUS_CABINET, BUS_GATES, BUS_RAIL, CONCOURSE_Y } from './layout';
+import { Box3, ExtrudeGeometry, Group, Mesh, Shape, Vector2, Vector3, type BufferGeometry, type Object3D } from 'three';
+import { sideExit, type GateModels } from './Gates';
+import { BUS_ARMS, BUS_CABINET, BUS_GATES, BUS_RAIL, CONCOURSE_Y, SIDE_EXIT_RECT } from './layout';
 import { mergeParts } from './mergeParts';
+import { useNearAndFar } from './nearAndFar';
 import { box, tube } from './shapes';
 
 const { x: [WALL, FRONT], z: [WEST, EAST] } = BUS_GATES;
@@ -47,15 +48,24 @@ export function busGates(cabinet: Object3D): Mesh[] {
   return mergeParts(parts);
 }
 
+const plainGates = (cabinet: Object3D, wide: Object3D): Group => new Group().add(...mergeParts([...sideExit(cabinet, wide), ...busGates(cabinet)]));
+const disposeGates = (gates: Object3D): void => gates.children.forEach((mesh) => (mesh as Mesh).geometry.dispose());
+/** Only these have a model for close by. */
+const { x: EXIT_X, z: EXIT_Z } = SIDE_EXIT_RECT;
+const EXIT = new Box3(new Vector3(EXIT_X[0], CONCOURSE_Y, EXIT_Z[0]), new Vector3(EXIT_X[1], CONCOURSE_Y + 1, EXIT_Z[1]));
+
 /** Those and the gates of the side exit, none of them a facility: one mesh for each material of both. The side exit throws a shadow, so it goes first. */
-export function PlainGates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) {
-  const meshes = useMemo(() => mergeParts([...sideExit(cabinet, wide), ...busGates(cabinet)]), [cabinet, wide]);
-  useEffect(() => () => meshes.forEach((mesh) => mesh.geometry.dispose()), [meshes]);
+export function PlainGates({ cabinet, wide, nearCabinet, nearWide }: GateModels) {
+  const far = useMemo(() => plainGates(cabinet, wide), [cabinet, wide]);
+  const near = useMemo(() => (nearCabinet && nearWide ? plainGates(nearCabinet, nearWide) : null), [nearCabinet, nearWide]);
+  useEffect(() => () => disposeGates(far), [far]);
+  useEffect(() => () => void (near && disposeGates(near)), [near]);
+  const pairs = useMemo(() => (near ? [{ far, near, metres: (eye: Vector3) => EXIT.distanceToPoint(eye) }] : []), [far, near]);
+  useNearAndFar('gate', pairs);
   return (
     <group name="plain-gates">
-      {meshes.map((mesh) => (
-        <primitive key={mesh.uuid} object={mesh} />
-      ))}
+      <primitive object={far} />
+      {near ? <primitive object={near} /> : null}
     </group>
   );
 }

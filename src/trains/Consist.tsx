@@ -1,10 +1,11 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import type { Group, Material, Mesh, Object3D, Raycaster, Intersection, Side } from 'three';
-import { DoubleSide, FrontSide, Mesh as ThreeMesh } from 'three';
+import { Box3, DoubleSide, FrontSide, Mesh as ThreeMesh, Vector3 } from 'three';
 import { RAIL_Y, TRACK_Z, type Track } from '../scene/layout';
+import { useNearAndFar, type Pair } from '../scene/nearAndFar';
 import { Pickable } from '../scene/Pickable';
 import { registerOutline } from '../scene/picking';
-import { createDoorDisplay, type DisplayText } from './doorDisplay';
+import { createDoorDisplay, type DisplayText, type DoorDisplay } from './doorDisplay';
 import { platformLeaves, platformSide, type DoorLeaf } from './doors';
 import { CAR_OFFSETS, insideBox } from './trackMath';
 
@@ -12,6 +13,10 @@ import { CAR_OFFSETS, insideBox } from './trackMath';
 const HIT_SIZE: [number, number, number] = [120, 3.7, 3.0];
 
 const noRaycast = (): void => {};
+const CAR = new Box3(new Vector3(-HIT_SIZE[0] / 12, 0, -HIT_SIZE[2] / 2), new Vector3(HIT_SIZE[0] / 12, HIT_SIZE[1], HIT_SIZE[2] / 2));
+const at = new Vector3();
+/** From the camera to a car: it stands along the track, the one way or the other. */
+const metresTo = (car: Object3D, eye: Vector3): number => CAR.distanceToPoint(car.getWorldPosition(at).sub(eye).negate());
 
 /** Cars drawn double-sided show their inside where the end wall cuts them, so the cut is picked too. */
 function drawnSide(car: Object3D): Side {
@@ -53,45 +58,64 @@ function interiorOf(cars: readonly Object3D[]): Interior {
   return interior;
 }
 
+/** The clipped cars from Trains (clones share their geometry and materials). */
+export interface CarModels {
+  head: Object3D;
+  middle: Object3D;
+}
+
+/** The six cars of a train in one model: head (nose +X) + 4 middle + head turned π. */
+export interface Cars {
+  cars: Object3D[];
+  /** Platform-side door leaves. */
+  doors: DoorLeaf[];
+  interior: Interior;
+  displays: DoorDisplay | null;
+}
+
+function carsOf({ head, middle }: CarModels, track: Track): Cars {
+  const cars = CAR_OFFSETS.map((x, i) => {
+    const isHead = i === 0 || i === CAR_OFFSETS.length - 1;
+    const car = (isHead ? head : middle).clone(true);
+    car.position.x = x;
+    if (i === CAR_OFFSETS.length - 1) car.rotation.y = Math.PI;
+    // One invisible box per consist takes the picks instead of ~50k-triangle car meshes.
+    car.traverse((o) => {
+      if ((o as Mesh).isMesh) o.raycast = noRaycast;
+    });
+    return car;
+  });
+  return { cars, doors: cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), interior: interiorOf(cars), displays: createDoorDisplay(cars) };
+}
+
 interface ConsistProps {
   id: string;
   track: Track;
-  /** Clipped prototypes from Trains (clones share their geometry and materials). */
-  head: Object3D;
-  middle: Object3D;
-  register(id: string, group: Group | null, doors?: DoorLeaf[], interior?: Interior): void;
+  models: CarModels;
+  /** For the cars by the camera, once they are here; `ready`: they can be drawn. */
+  near: CarModels | null;
+  ready: RefObject<boolean>;
+  register(id: string, group: Group | null, cars?: readonly Cars[]): void;
   /** Door indicator text; redrawn only when it changes. */
   display?: DisplayText | undefined;
 }
 
-/** Six-car Ratangga: head (nose +X) + 4 middle + head turned π; track 2 consist yawed π. */
-export const Consist = memo(function Consist({ id, track, head, middle, register, display }: ConsistProps) {
+/** Six-car Ratangga; track 2 consist yawed π. */
+export const Consist = memo(function Consist({ id, track, models, near, ready, register, display }: ConsistProps) {
   const ref = useRef<Group>(null);
 
-  const cars = useMemo(
-    () =>
-      CAR_OFFSETS.map((x, i) => {
-        const isHead = i === 0 || i === CAR_OFFSETS.length - 1;
-        const car = (isHead ? head : middle).clone(true);
-        car.position.x = x;
-        if (i === CAR_OFFSETS.length - 1) car.rotation.y = Math.PI;
-        // One invisible box per consist takes the picks instead of ~50k-triangle car meshes.
-        car.traverse((o) => {
-          if ((o as Mesh).isMesh) o.raycast = noRaycast;
-        });
-        return car;
-      }),
-    [head, middle],
-  );
-  const doors = useMemo(() => cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), [cars, track]);
-  const interior = useMemo(() => interiorOf(cars), [cars]);
-  const screens = useMemo(() => createDoorDisplay(cars), [cars]);
-  useEffect(() => () => screens?.dispose(), [screens]);
+  const far = useMemo(() => carsOf(models, track), [models, track]);
+  const close = useMemo(() => near && carsOf(near, track), [near, track]);
+  const drawn = useMemo(() => (close ? [far, close] : [far]), [far, close]);
+  useEffect(() => () => far.displays?.dispose(), [far]);
+  useEffect(() => () => close?.displays?.dispose(), [close]);
   useEffect(() => {
-    if (display) screens?.show(display);
-  }, [screens, display]);
+    if (display) for (const { displays } of drawn) displays?.show(display);
+  }, [drawn, display]);
+  const pairs = useMemo(() => (close?.cars ?? []).map((car, i): Pair => ({ far: far.cars[i]!, near: car, metres: (eye) => metresTo(car, eye) })), [far, close]);
+  useNearAndFar('car', pairs, ready);
 
-  const hitSide = useMemo(() => drawnSide(middle), [middle]);
+  const hitSide = useMemo(() => drawnSide(models.middle), [models]);
   const hitRaycast = useMemo(
     () =>
       function (this: Mesh, raycaster: Raycaster, hits: Intersection[]): void {
@@ -110,16 +134,18 @@ export const Consist = memo(function Consist({ id, track, head, middle, register
     g.visible = false;
     g.position.set(0, RAIL_Y, TRACK_Z[track]);
     g.rotation.y = track === 2 ? Math.PI : 0;
-    register(id, g, doors, interior);
+  }, [track]);
+  useLayoutEffect(() => {
+    register(id, ref.current, drawn);
     return () => register(id, null);
-  }, [id, track, register, doors, interior]);
+  }, [id, register, drawn]);
 
-  useEffect(() => registerOutline(`train:${id}`, cars), [id, cars]);
+  useEffect(() => registerOutline(`train:${id}`, drawn.flatMap(({ cars }) => cars)), [id, drawn]);
 
   return (
     <Pickable target={{ kind: 'train', id }}>
       <group ref={ref} name={`consist-${id}`}>
-        {cars.map((c, i) => (
+        {drawn.flatMap(({ cars }) => cars).map((c, i) => (
           <primitive key={i} object={c} />
         ))}
         <mesh position={[0, HIT_SIZE[1] / 2, 0]} raycast={hitRaycast} userData={{ pick: true }}>

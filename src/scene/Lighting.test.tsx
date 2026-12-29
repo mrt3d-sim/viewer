@@ -1,5 +1,6 @@
 import { createRoot, extend } from '@react-three/fiber';
 import { act } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import { dayOfYear } from '../state/simTime';
@@ -8,6 +9,7 @@ import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { setOutdoors, setShellView } from './cutaway';
 import { ENV_INTENSITY, HAZE, INTERIOR_BG, Lighting } from './Lighting';
+import { SHADOW_LAYER } from './nearAndFar';
 import { skyUniforms } from './skyLook';
 import { isAside, SUN_MAPS } from './sunMaps';
 import { thrownBy } from './thrown';
@@ -43,6 +45,15 @@ it('a thing that moves makes the light draw its shadows again', async () => {
   expect([asks(), asks()]).toEqual([true, false]);
   train.position.x += 1;
   expect(asks()).toBe(true);
+  act(() => root.unmount());
+});
+
+it('every light throws the shadow of what is drawn, and of what is there for its shadow alone', async () => {
+  const { root, scene } = await mount();
+  const lights = scene.getObjectsByProperty('isDirectionalLight', true) as THREE.DirectionalLight[];
+  expect(lights.map(({ shadow }) => [0, SHADOW_LAYER].map((layer) => shadow.camera.layers.isEnabled(layer)))).toEqual(Array(3).fill([true, true]));
+  // three.js leaves out what the camera of the picture does not see, unless the one of the light has layers of its own.
+  expect(readFileSync('node_modules/three/src/renderers/webgl/WebGLShadowMap.js', 'utf8')).toContain('? shadow.camera.layers : camera.layers');
   act(() => root.unmount());
 });
 

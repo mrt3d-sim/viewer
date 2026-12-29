@@ -25,6 +25,7 @@ import { cutawayActive, outdoorsActive } from './cutaway';
 import { getFloor } from './floors';
 import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y } from './layout';
 import { themeMix } from './themeFade';
+import { SHADOW_LAYER } from './nearAndFar';
 import { MATERIAL_TOKENS } from './Placeholders';
 import { shadowWatch } from './shadowWatch';
 import { CLOUDS_REPEAT_S, SKY, skyUniforms, withSky } from './skyLook';
@@ -279,6 +280,7 @@ export function Lighting({ phone }: { phone: boolean }) {
           shadow-camera-bottom={-half}
           shadow-camera-near={1}
           shadow-camera-far={2 * SUN_DISTANCE}
+          shadow-camera-layers-mask={1 | (1 << SHADOW_LAYER)}
         />
       ))}
       <mesh ref={dome} geometry={sky.geometry} material={sky.material} visible={false} frustumCulled={false} renderOrder={-1} raycast={() => {}} />
