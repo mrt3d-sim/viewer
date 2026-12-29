@@ -11,6 +11,9 @@ export type Surface = (typeof SURFACE)[keyof typeof SURFACE];
 /** From south to north the traffic drives over these x: what `laneMap` covers. */
 export const LANES_X = { from: -600, to: 300 } as const;
 
+/** Two shallow holes in the asphalt, beside the wheels of the outer lanes: middle and size in metres (`assumption`). Loose stones lie round them (`litter.ts`). */
+export const HOLES = [{ x: -171.5, z: -15.6, r: 0.36 }, { x: -96, z: 14.85, r: 0.42 }] as const;
+
 /**
  * All that use leaves on the ground, sizes and strengths by eye (`assumption`). A stain has an edge and spots in it: a soft dark patch would look like the shadow of something that is not there.
  * `px`: metres of ground in a pixel. What gets finer than that fades, or it would flicker.
@@ -21,6 +24,7 @@ const PATTERNS = /* glsl */ `
   varying vec2 vAt;
   ${SLABS}
   const vec3 TAR = vec3(0.026, 0.027, 0.029);
+  const vec3 HOLES[${HOLES.length}] = vec3[${HOLES.length}](${HOLES.map(({ x, z, r }) => `vec3(${x.toFixed(2)}, ${(-z).toFixed(2)}, ${r.toFixed(2)})`).join(', ')});
 
   /** Slabs lie in rows along x, each row half a slab further. */
   vec2 slabAt(vec2 at) {
@@ -32,6 +36,29 @@ const PATTERNS = /* glsl */ `
   float lineAt(float away, float halfWide, float px) {
     return (1.0 - smoothstep(halfWide, halfWide + px, away)) * min(1.0, 2.0 * halfWide / px);
   }
+  /** On the ground here, the way to the sun. */
+  vec2 toSun() { return normalize(vec2(skySun.x, -skySun.z) + 1e-4); }
+
+  /** One slab in thirty has had enough: broken across, sunken a little, or without a corner. within: metres from its middle, which: 0 … 1, its number. */
+  float damaged(vec2 within, float which, float bits, float px) {
+    vec2 half_ = vec2(0.4, 0.2);
+    if (which < 0.012) {
+      float turn = 520.0 * which;
+      float side = dot(within, vec2(cos(turn), sin(turn))) + 0.09 * bits;
+      return (side > 0.0 ? 0.84 : 1.04) * (1.0 - 0.75 * lineAt(abs(side), 0.0035, px));
+    }
+    if (which < 0.024) {
+      // The slabs beside it throw their shadow into it and catch the light on the other side.
+      vec2 sun = toSun();
+      vec2 near = half_ - within * sign(sun);
+      vec2 far = half_ + within * sign(sun);
+      float dark = max(abs(sun.x) * (1.0 - smoothstep(0.012, 0.03, near.x)), abs(sun.y) * (1.0 - smoothstep(0.012, 0.03, near.y)));
+      return 0.93 - 0.5 * dark + 0.25 * (1.0 - smoothstep(0.004, 0.012, min(far.x, far.y)));
+    }
+    if (which < 0.04) return 1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.006 + px, length(half_ - within * sign(which - 0.032)) - 0.05 - 0.09 * bits));
+    return 1.0;
+  }
+
   /** x: how much wheels roll here, y: how much drips between them. */
   vec2 wheels() {
     vec4 at = texture2D(lanes, vec2((vAt.x - ${LANES_X.from.toFixed(1)}) / ${(LANES_X.to - LANES_X.from).toFixed(1)}, vAt.y > 0.0 ? 0.25 : 0.75));
@@ -62,6 +89,7 @@ const PATTERNS = /* glsl */ `
       // Now and then one has been laid anew.
       float which = anyOf(floor(cell) + 40.0) + 0.5;
       tone *= 1.0 + slabSeen(wide) * (which > 0.985 ? 0.3 : which > 0.965 ? -0.22 : 0.0);
+      if (px < 0.03) tone *= mix(1.0, damaged((fract(cell) - 0.5) * vec2(0.8, 0.4), which, bits, px), clamp(2.0 - px / 0.015, 0.0, 1.0));
       // Spilt drinks: an edge, darker at the rim. Chewing gum, trodden flat.
       float spill = mid + 0.4 * soft + 0.5 * bits - 0.125;
       tone *= 1.0 - 0.15 * smoothstep(0.0, 0.012, spill) - 0.07 * smoothstep(0.02, 0.0, abs(spill - 0.012));
@@ -70,7 +98,11 @@ const PATTERNS = /* glsl */ `
         vec2 at = vec2(0.5) + 0.3 * vec2(anyOf(floor(spot) + 7.0), anyOf(floor(spot) + 3.0));
         tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.035, 0.035 + px / 0.47, distance(fract(spot), at))) * (1.0 - smoothstep(0.02, 0.05, px));
       }
-      return color * tone;
+      // Grass comes up in the joints where nobody walks: along walls and hedges, and here and there.
+      vec2 joint = (0.5 - abs(fract(cell) - 0.5)) * vec2(0.8, 0.4);
+      float wild = soft + 0.7 * mid + 0.16 * smoothstep(24.0, 26.5, abs(vAt.y)) - 0.2;
+      float grass = smoothstep(0.0, 0.06, wild) * (1.0 - smoothstep(0.0, 0.01 + px, min(joint.x, joint.y) - 0.004 - 0.045 * max(0.0, bits + 0.5 * fine))) * clamp(1.5 - px / 0.03, 0.0, 1.0);
+      return mix(color * tone, vec3(0.05, 0.085, 0.02) * (1.0 + 1.6 * speck + fine), 0.85 * grass);
     }
 
     if (kind == ${SURFACE.tactile}) {
@@ -91,8 +123,9 @@ const PATTERNS = /* glsl */ `
       return mix(color * (0.92 + 0.2 * fine - 0.1 * rolled.x), vec3(0.052, 0.054, 0.06), 0.85 * gone);
     }
 
-    // Oil has dripped in rows of spots that ran together; most of it where they stand and wait.
-    float oil = smoothstep(0.0, 0.03, 0.6 * rolled.y - 0.66 + bits + 0.6 * mid + 0.4 * soft + 0.15 * fine);
+    // Oil has dripped in rows of spots, some of them ran together; most of it where they stand and wait.
+    float drops = texture2D(grain, askew / 2.1 + 0.53).g - 0.5;
+    float oil = smoothstep(0.0, 0.03, 0.6 * rolled.y - 0.7 + drops + 0.6 * mid + 0.4 * soft + 0.25 * fine);
     if (kind == ${SURFACE.concrete}) {
       // Poured in fields of five metres, each with a tone of its own, their joints filled with tar.
       float field = vAt.x / 5.0;
@@ -114,6 +147,16 @@ const PATTERNS = /* glsl */ `
       float edge = max(off.x, off.y) + 0.03 * bits;
       tone *= mix(1.0, (which > 0.93 ? 0.72 : 1.22) + 0.4 * fine, 1.0 - smoothstep(0.0, px, edge));
       color = mix(color, TAR / tone, 0.7 * lineAt(abs(edge), 0.02, px));
+    }
+    // Where the edge of a lane gave way: gravel a hand deep, its rim dark on the side of the sun and light on the other.
+    for (int i = 0; i < ${HOLES.length}; i++) {
+      vec2 off = (vAt - HOLES[i].xy) / HOLES[i].z;
+      if (max(abs(off.x), abs(off.y)) > 2.4) continue;
+      float out_ = length(off * vec2(0.62, 1.0)) + 1.1 * bits + 0.9 * drops;
+      float gravel = 0.7 * texture2D(grain, vAt / 0.57).b + 0.3 * texture2D(grain, vAt / 0.31).r;
+      float rim = smoothstep(0.62, 0.95, out_) * (1.0 - smoothstep(1.0, 1.12, out_)) * dot(normalize(off), -toSun());
+      color = mix(color, vec3(0.075, 0.069, 0.06) * (0.35 + 1.5 * gravel) / tone, 1.0 - smoothstep(0.86, 0.94, out_));
+      tone *= 1.0 + 0.75 * rim;
     }
     // Cracks, filled with tar.
     float crease = abs(texture2D(grain, vAt / 27.0 + 0.7).g - 0.5 + 0.14 * bits + 0.02 * fine);

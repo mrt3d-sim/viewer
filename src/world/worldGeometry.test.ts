@@ -8,7 +8,7 @@ import { guideStrip } from './guideStrip';
 import { landmarkGeometry, plainParts } from './landmarks';
 import street from './street.json';
 import { SURFACE } from './surfaces';
-import { busLaneAt, DIVIDER, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
+import { busLaneAt, DIVIDER, EDGE_M, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
 import { corners, flatGeometry } from './worldGeometry';
 
 /** The street that is made in code, with its pavements. */
@@ -150,8 +150,9 @@ describe('the shapes of the streets', () => {
     over(THAMRIN, [2.3, 0.61], (x, z, heights) => {
       if (OPENINGS.some((r) => inRect(r, x, z))) return;
       const [here, last] = [groundAt(x, z), heights.at(-1)];
-      // The kerb stones of a median are no flat shape, and nothing may be painted over their tops.
-      const stone = Math.abs(z) < 5 && Math.min(groundAt(x, z - KERB_M), groundAt(x, z + KERB_M)) < here - 0.1;
+      // Kerb stones are no flat shape, and nothing may be painted over their tops.
+      const beside = Math.abs(z) > 5 && Math.sign(z) * (z - kerbAt(z < 0 ? -1 : 1, x));
+      const stone = beside === false ? Math.min(groundAt(x, z - KERB_M), groundAt(x, z + KERB_M)) < here - 0.1 : beside > 0 && beside < EDGE_M;
       const right = stone ? last === undefined : last !== undefined && Math.abs(last - here) < 0.02;
       if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${last}, not ${stone ? 'a kerb stone' : here}`);
     });
@@ -167,8 +168,8 @@ describe('the shapes of the streets', () => {
     const at = (x: number, z: number): number => kind(3 * faces.reduce((last, face, i) => (heightOver(face, x, z) === null ? last : i), -1));
     const x = -180;
     for (const side of [-1, 1] as const) {
-      const over = [kerbAt(side, x) + side, kerbAt(side, x) + side * 0.15, kerbAt(side, x) - side * 0.8, busLaneAt(side, x) + side * 1.2, busLaneAt(side, x) - side].map((z) => at(x, z));
-      expect(over).toEqual([SURFACE.slabs, SURFACE.plain, SURFACE.worn, SURFACE.asphalt, SURFACE.concrete]);
+      const over = [kerbAt(side, x) + side, kerbAt(side, x) - side * 0.8, busLaneAt(side, x) + side * 1.2, busLaneAt(side, x) - side].map((z) => at(x, z));
+      expect(over).toEqual([SURFACE.slabs, SURFACE.worn, SURFACE.asphalt, SURFACE.concrete]);
     }
     // On the streets of the map: round the roundabout go the buses on concrete, then the rest.
     expect([2, 10].map((out) => at(ROUNDABOUT.x, ROUNDABOUT.z + ROUNDABOUT.r + out))).toEqual([SURFACE.concrete, SURFACE.asphalt]);

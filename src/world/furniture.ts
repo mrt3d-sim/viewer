@@ -1,11 +1,14 @@
+import { Color } from 'three';
 import type { Rect } from '../scene/layout';
-import { SHINE, Solid, type P3, type Shine } from './solid';
+import { SHINE, Solid, uneven, type P3, type Shine } from './solid';
 
 /** Plain things of a street, of no maker and no operator: no name, no logo, no colours of one (batch A7). Metres; the front looks to +x. */
 const STEEL = '#8C9196';
 const DARK = '#2F343A';
 export const PALE = '#B3B1A9';
 export const STONE = '#8E8B82';
+/** The strips for blind people. */
+export const TACTILE = '#CDA648';
 const ROOF = '#B9BDBF';
 const TIMBER = '#94744F';
 const WARM = '#FFD9A6';
@@ -25,6 +28,9 @@ export interface Furnishing {
 export interface Box extends Rect {
   top: number;
 }
+
+/** Up to 6 % lighter or darker. */
+const toned = (color: string, n: number): string => `#${new Color(color).multiplyScalar(1 + 0.12 * uneven(n, 9)).getHexString()}`;
 
 /** A tall lamp with one arm over the road. */
 export function roadLamp(): Solid {
@@ -110,25 +116,61 @@ export function shelter(): { solid: Solid; glass: Solid } {
 /** The width of kerb stones: what lies behind them begins there, or it is painted over their tops. */
 export const KERB_M = 0.22;
 
-/** Kerb stones two metres long along a closed line, pale and dark in turns as on the traffic islands here. `line`: x, z against the clock from above; `high`: their top at x. */
-export function kerb(s: Solid, line: readonly (readonly [number, number])[], low: number, high: (x: number) => number): void {
+/** One stone of a row: from `a` to `b` along the edge that one sees, `deep` to its left, down to `low`. Each lies a little out of line, up to 1.5 cm and 0.7 degrees. */
+function stone(s: Solid, [ax, ay, az]: P3, [bx, by, bz]: P3, deep: number, low: number, color: string, n: number): void {
+  const length = Math.hypot(bx - ax, bz - az);
+  const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
+  const [out, turn, up] = [0.02 * uneven(n, 1), 0.02 * uneven(n, 2), 0.012 * (uneven(n, 3) + 0.5)];
+  // The joint between two.
+  const at = (along: number, inwards: number, y: number): P3 => [ax + ux * along + uz * inwards, y + up, az + uz * along - ux * inwards];
+  const [from, to] = [0.004, length - 0.004];
+  s.block([at(from, out + turn / 2, ay), at(to, out - turn / 2, by), at(to, deep, by), at(from, deep, ay)], low, toned(color, n), SHINE.stone);
+}
+
+/** A row of kerb stones, each a metre long, or `piece` metres. `line`: x, z against the clock from above, `closed` or not; `high`: their top at x; `colors` in turns. */
+export function kerb(s: Solid, line: readonly (readonly [number, number])[], low: number, high: (x: number) => number, { colors = KERB as readonly string[], deep = KERB_M, piece = 1, closed = true } = {}): void {
   let n = 0;
-  line.forEach((from, i) => {
-    const to = line[(i + 1) % line.length]!;
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [ux, uz] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
-    const pieces = Math.max(1, Math.round(length / 2));
-    for (let k = 0; k < pieces; k++) {
-      const [a, b] = [(k * length) / pieces, ((k + 1) * length) / pieces];
-      const at = (along: number, inwards: number, top: boolean): P3 => {
-        const x = from[0] + ux * along + uz * inwards;
-        return [x, top ? high(x) : low, from[1] + uz * along - ux * inwards];
-      };
-      const color = KERB[n++ % 2]!;
-      s.quad(at(a, 0, true), at(b, 0, true), at(b, KERB_M, true), at(a, KERB_M, true), color);
-      s.quad(at(a, 0, false), at(b, 0, false), at(b, 0, true), at(a, 0, true), color);
-    }
+  line.slice(closed ? 0 : 1).forEach((_, i) => {
+    const [from, to] = [line[i]!, line[(i + 1) % line.length]!];
+    const pieces = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / piece));
+    const at = (k: number): P3 => {
+      const x = from[0] + ((to[0] - from[0]) * k) / pieces;
+      return [x, high(x), from[1] + ((to[1] - from[1]) * k) / pieces];
+    };
+    for (let k = 0; k < pieces; k++) stone(s, at(k), at(k + 1), deep, low, colors[n % colors.length]!, n++ + Math.round(line[0]![0]));
   });
+}
+
+/** A concrete barrier from one place to another along the road, its upper part painted yellow. The n-th of a row stands up to 1.5 cm out of line and 0.7 degrees askew. */
+export function barrier(s: Solid, from: P3, to: P3, n: number): void {
+  const [out, turn, up] = [0.02 * uneven(n, 1), 0.014 * uneven(n, 2), 0.01 * uneven(n, 3)];
+  const [grey, yellow] = ['#9A9891', '#D9A824'].map((color) => toned(color, n)) as [string, string];
+  /** Its outline from the foot to the top, half its width at each height. */
+  const [foot, waist, top] = [[0, 0.25], [0.58, 0.13], [0.75, 0.085]] as const;
+  const at = (end: 0 | 1, [y, half]: readonly [number, number], side: number): P3 => {
+    const p = end ? to : from;
+    return [p[0] + (end ? -0.02 : 0.02), p[1] + y + (y && up), p[2] + side * half + out + (end ? turn : -turn)];
+  };
+  for (const side of [1, -1] as const) {
+    const [a, b] = side > 0 ? ([0, 1] as const) : ([1, 0] as const);
+    s.quad(at(a, foot, side), at(b, foot, side), at(b, waist, side), at(a, waist, side), grey, undefined, SHINE.stone);
+    s.quad(at(a, waist, side), at(b, waist, side), at(b, top, side), at(a, top, side), yellow, undefined, SHINE.stone);
+    const end = side > 0 ? 1 : 0;
+    s.quad(at(end, foot, side), at(end, foot, -side), at(end, waist, -side), at(end, waist, side), grey, undefined, SHINE.stone);
+    s.quad(at(end, waist, side), at(end, waist, -side), at(end, top, -side), at(end, top, side), yellow, undefined, SHINE.stone);
+  }
+  s.quad(at(0, top, 1), at(1, top, 1), at(1, top, -1), at(0, top, -1), yellow, undefined, SHINE.stone);
+}
+
+/** A low trough with a clipped plant in it, `long` metres along x round its middle; somebody has pushed each of them a little, by up to 3 degrees. */
+export function planter(s: Solid, [x, y, z]: P3, long: number, n: number): void {
+  const one = new Solid();
+  const half = long / 2;
+  const top = (l: number, w: number, high: number): [P3, P3, P3, P3] => [[-l, high, w], [l, high, w], [l, high, -w], [-l, high, -w]];
+  const [rim, soil] = [toned('#C9C7BF', n), 0.36];
+  one.block(top(half, 0.24, 0.42), 0, rim, SHINE.stone);
+  one.block(top(half - 0.15 + 0.06 * uneven(n, 4), 0.17, 0.68 + 0.08 * uneven(n, 5)), soil, n % 2 ? '#4F6E35' : '#5B7A3E', SHINE.leaf);
+  s.put(one, [x + 0.03 * uneven(n, 1), y, z + 0.03 * uneven(n, 2)], 5 * uneven(n, 3));
 }
 
 /** A clipped hedge along x between two lines, in pieces of slightly different greens. */

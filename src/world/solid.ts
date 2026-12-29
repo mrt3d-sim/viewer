@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DataUtils, DoubleSide, Euler, Float16BufferAttribute, Float32BufferAttribute, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
 import { grainMap } from '../scene/grain';
 import { MIRRORED, SKY, withSky } from '../scene/skyLook';
 
@@ -9,37 +9,51 @@ export type P3 = readonly [number, number, number];
  * `metal` is punched metal: its colour holds a place on the wall instead, in diamonds along and up, and how light the wall is there.
  * `pane` and `gloss` are the windows and the paint of a vehicle, which mirror the sky.
  * `leaf` is a clipped hedge, whose flat sides show leaves; those of a `tree` have faces of their own and get only a little of it.
+ * `stone` is stone and concrete, painted or not: its edges are chipped, its paint peels, and tyres have left their marks.
+ * `litter` lies about, each piece `put` in its place: so small that far off it shrinks to nothing before it would flicker.
  * From `gloss` on, and `no`, they take the tint of their instance.
  */
-export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, pane: 5, gloss: 6, leaf: 7, tree: 8 } as const;
+export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, pane: 5, gloss: 6, leaf: 7, tree: 8, stone: 9, litter: 10 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
+
+/** −0.5 … 0.5, always the same one for the n-th thing of a row: nothing in a street stands quite straight, and no two are alike. `of`: another one for each of its measures. */
+export function uneven(n: number, of = 0): number {
+  const s = Math.sin(n * 12.9898 + of * 78.233) * 43758.5453;
+  return s - Math.floor(s) - 0.5;
+}
 
 /** Coloured parts that end as one mesh, so as one draw. */
 export class Solid {
   private readonly position: number[] = [];
   private readonly normal: number[] = [];
   private readonly color: number[] = [];
+  /** How wide and how high the flat side of a corner is, in metres, below 0 where the corner lies at the beginning; 0: it has no edges. The shader makes them round. Of litter: x and z from its middle. */
+  private readonly side: number[] = [];
   private readonly index: number[] = [];
 
-  /** `color`: one for the whole part, or three numbers for each of its corners. */
-  add(part: BufferGeometry, color: string | readonly number[], shine: Shine = SHINE.no): this {
+  /** `color`: one for the whole part, or three numbers for each of its corners. `sides`: width and height of each four corners that are a flat side. */
+  add(part: BufferGeometry, color: string | readonly number[], shine: Shine = SHINE.no, sides?: readonly (readonly [number, number])[]): this {
     const own = typeof color === 'string' ? new Color(color).toArray() : color;
-    const { position, normal } = part.attributes;
+    const { position, normal, uv } = part.attributes;
     const first = this.position.length / 3;
     for (let i = 0; i < position!.count; i++) {
       this.position.push(position!.getX(i), position!.getY(i), position!.getZ(i));
       this.normal.push(normal!.getX(i), normal!.getY(i), normal!.getZ(i));
       for (let k = 0; k < 3; k++) this.color.push(own[(3 * i + k) % own.length]!);
       this.color.push(1 + shine);
+      const [wide, high] = sides?.[Math.floor(i / 4)] ?? [0, 0];
+      this.side.push(uv && uv.getX(i) > 0.5 ? wide : -wide, uv && uv.getY(i) > 0.5 ? high : -high);
     }
     for (let i = 0; i < part.index!.count; i++) this.index.push(first + part.index!.getX(i));
     return this;
   }
 
   box([x0, y0, z0]: P3, [x1, y1, z1]: P3, color: string, shine?: Shine): this {
-    return this.add(new BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color, shine);
+    const [x, y, z] = [x1 - x0, y1 - y0, z1 - z0];
+    const sides = [[z, y], [x, z], [x, y]] as const;
+    return this.add(new BoxGeometry(x, y, z).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color, shine, sides.flatMap((side) => [side, side]));
   }
 
   /** Round, from one point to another. */
@@ -51,18 +65,20 @@ export class Solid {
     return this.add(part, color, shine);
   }
 
-  /** A flat face; its corners go round against the clock, seen from the side that shows. `normal`: lit as if it lay that way. */
+  /** A flat face; its corners go round against the clock, seen from the side that shows. `normal`: lit as if it lay that way, so it is a piece of something round and has no edges. */
   quad(a: P3, b: P3, c: P3, d: P3, color: ColorRepresentation, normal?: P3, shine: Shine = SHINE.no): this {
     const at = [a, b, c, d].map((p) => new Vector3(...p));
     // Of the two diagonals: two corners may be the same point, and a face without a normal is black on some GPUs.
     const n = normal ?? at[2]!.clone().sub(at[0]!).cross(at[3]!.clone().sub(at[1]!)).normalize().toArray();
     const { r, g, b: blue } = new Color(color);
     const first = this.position.length / 3;
-    for (const p of at) {
+    const [wide, high] = normal ? [0, 0] : [at[1]!.distanceTo(at[0]!), at[3]!.distanceTo(at[0]!)];
+    at.forEach((p, i) => {
       this.position.push(p.x, p.y, p.z);
       this.normal.push(...n);
       this.color.push(r, g, blue, 1 + shine);
-    }
+      this.side.push(i === 1 || i === 2 ? wide : -wide, i > 1 ? high : -high);
+    });
     this.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
     return this;
   }
@@ -77,13 +93,16 @@ export class Solid {
     return this;
   }
 
-  /** The parts of another one, turned and moved; its front, +x, comes to look `degrees` from +x towards +z. */
-  put(other: Solid, [x, y, z]: P3, degrees = 0): this {
+  /** The parts of another one, turned and moved; its front, +x, comes to look `degrees` from +x towards +z. `n` as in `askew`. */
+  put(other: Solid, [x, y, z]: P3, degrees = 0, n?: number): this {
     const first = this.position.length / 3;
     const place = placing(x, y, z, degrees);
+    if (n !== undefined) askew(place, n);
     const p = new Vector3();
     for (let i = 0; i < other.position.length; i += 3) {
       p.fromArray(other.position, i).applyMatrix4(place).toArray(this.position, this.position.length);
+      if (other.color[(i / 3) * 4 + 3] === 1 + SHINE.litter) this.side.push(p.x - x, p.z - z);
+      else this.side.push(other.side[(i / 3) * 2]!, other.side[(i / 3) * 2 + 1]!);
       p.fromArray(other.normal, i).transformDirection(place).toArray(this.normal, this.normal.length);
     }
     for (const c of other.color) this.color.push(c);
@@ -96,6 +115,7 @@ export class Solid {
     geometry.setAttribute('position', new Float32BufferAttribute(this.position, 3));
     geometry.setAttribute('normal', new Float32BufferAttribute(this.normal, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(this.color, 4));
+    geometry.setAttribute('side', new Float16BufferAttribute(this.side.map(DataUtils.toHalfFloat), 2));
     geometry.setIndex(this.index);
     return geometry;
   }
@@ -104,6 +124,15 @@ export class Solid {
 /** Where a thing stands and how far it is turned from +x (north) towards +z (east). */
 export function placing(x: number, y: number, z: number, degrees = 0, scale = 1): Matrix4 {
   return new Matrix4().makeRotationY((-degrees * Math.PI) / 180).scale(new Vector3(scale, scale, scale)).setPosition(x, y, z);
+}
+
+/** The n-th of its kind stands a little askew: it leans and is turned by up to 0.7 degrees, or `degrees`, and is up to 1.5 cm out of its place and in the ground. */
+export function askew(place: Matrix4, n: number, degrees = 0.7): Matrix4 {
+  const turn = (of: number): number => (degrees / 90) * Math.PI * uneven(n, of);
+  const [x, y, z] = [12, 13, 14].map((i) => place.elements[i]!) as [number, number, number];
+  return place
+    .multiply(new Matrix4().makeRotationFromEuler(new Euler(turn(6), turn(7), turn(8))))
+    .setPosition(x + 0.03 * uneven(n, 1), y + 0.015 * (uneven(n, 3) - 0.5), z + 0.03 * uneven(n, 2));
 }
 
 /** Diamonds with dark joints: in each a lighter frame round its punched middle, in some of them bright. From afar, where they would flicker, one grey. */
@@ -131,20 +160,69 @@ const LEAFY = /* glsl */ `
   }`;
 
 /**
- * What the street leaves on a thing that stands there: its dust up to the knee, on what lies flat too, and dark runs where the rain comes down. Strengths by eye (`assumption`).
- * `much`: 1 for stone and steel, less for paint that is washed.
+ * What years in the street leave on a thing: its dust up to the knee, on what lies flat too, and dark runs where the rain comes down; steel rusts under a screw, stone is chipped at its edges, its paint
+ * peels and tyres rub along it. Strengths by eye (`assumption`). `px`: metres in a pixel; what is finer fades. `much`: 1 for stone and steel, less for paint that is washed.
  */
 const WORN = /* glsl */ `
   uniform sampler2D grain;
   varying vec3 vPlace;
-  vec3 worn(vec3 color, float much, float flat_) {
+  varying vec4 vSide;
+  /** How far the next edge of this side is, in metres. */
+  float toEdge() {
+    return vSide.z > 0.0 ? min(min(vSide.x, vSide.z - vSide.x), min(vSide.y, vSide.w - vSide.y)) : 1.0;
+  }
+  float anyAt(vec2 cell) { return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453); }
+
+  vec3 worn(vec3 color, float much, float flat_, bool stone, float px) {
     vec2 at = vec2(vPlace.x + vPlace.z, vPlace.y);
+    vec2 over = vec2(vPlace.x + 0.7 * vPlace.y, vPlace.z + 0.7 * vPlace.y);
     float spots = texture2D(grain, at / 3.7).g - 0.5;
-    float fine = texture2D(grain, vec2(vPlace.x + 0.7 * vPlace.y, vPlace.z + 0.7 * vPlace.y) / 1.9).r - 0.5;
+    float fine = texture2D(grain, over / 1.9).r - 0.5;
     float runs = 3.0 * (textureLod(grain, vec2(at.x * 0.13, at.y * 0.014), 1.5).r - 0.5) * (1.0 - flat_);
     float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.15, 0.1, spots));
+    float near = clamp(1.4 - px / 0.02, 0.0, 1.0);
+    float off = toEdge();
+    if (stone && near > 0.0) {
+      float bits = texture2D(grain, over / 1.3).g - 0.5;
+      // Its paint has gone where it was thin; under it, and where a corner broke off, is the grey of the stone.
+      vec3 bare = vec3(0.29, 0.28, 0.26) * (1.0 + 0.5 * fine);
+      float gone = smoothstep(0.17, 0.2, bits + 0.45 * spots + 0.12 * fine);
+      float chip = 1.0 - smoothstep(-0.004, 0.004, off - 0.09 * max(0.0, bits + 0.1 * fine - 0.12));
+      float rubber = smoothstep(0.62, 0.7, texture2D(grain, vec2(at.x / 2.9, at.y / 0.31)).g) * smoothstep(-0.02, 0.08, texture2D(grain, over / 7.0).g - 0.5) * (1.0 - flat_) * smoothstep(0.75, 0.5, vPlace.y);
+      color = mix(color, bare, near * max(0.75 * gone, 0.85 * chip)) * (1.0 - 0.45 * near * rubber);
+    }
     color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
+    // On posts and frames, not on walls.
+    if (!stone && much == 1.0 && near > 0.0 && flat_ < 0.5 && vSide.z < 0.6) {
+      vec2 cell = at / vec2(0.83, 1.07);
+      float which = anyAt(floor(cell));
+      if (which > 0.9) {
+        vec2 from = (fract(cell) - vec2(0.2 + 6.0 * (which - 0.9), 0.75)) * vec2(0.83, 1.07);
+        float width = 0.006 + 0.02 * min(1.0, -from.y / 0.3);
+        float rust = max(step(length(from), 0.009), smoothstep(width + px, 0.3 * width, abs(from.x + 0.03 * fine * from.y)) * smoothstep(0.012, -0.01, from.y) * smoothstep(-0.55, -0.02, from.y));
+        color = mix(color, vec3(0.19, 0.075, 0.025), 0.55 * near * rust);
+      }
+    }
+    // Hands, shoes and brooms rub the edges bright.
+    color *= 1.0 + 0.26 * near * much * (1.0 - smoothstep(0.002, 0.014, off)) * (0.7 + fine);
     return mix(color, color * 0.55 + vec3(0.035, 0.029, 0.021), 0.6 * much * foot);
+  }
+
+  /** Every edge is round over one centimetre, so that a thin line of light runs along it. Seen from more than about ten metres it is finer than a pixel. at: from here to the camera. */
+  vec3 rounded(vec3 normal, vec3 at, float px) {
+    float r = max(0.01, 0.8 * px);
+    float fades = clamp(2.0 - px / 0.008, 0.0, 1.0);
+    if (vSide.z == 0.0 || fades == 0.0) return normal;
+    vec2 before = vec2(1.0) - clamp(vSide.xy / r, 0.0, 1.0);
+    vec2 behind = vec2(1.0) - clamp((vSide.zw - vSide.xy) / r, 0.0, 1.0);
+    vec2 lean = behind - before;
+    if (lean == vec2(0.0)) return normal;
+    // The ways on this side along which its two measures grow.
+    vec3 right = -dFdx(at), up = -dFdy(at);
+    vec3 a = cross(up, normal), b = cross(normal, right);
+    vec2 dx = dFdx(vSide.xy), dy = dFdy(vSide.xy);
+    vec3 out_ = lean.x * (a * dx.x + b * dy.x) + lean.y * (a * dx.y + b * dy.y);
+    return normalize(normal + 0.9 * fades * out_ / max(dot(right, a), 1e-9));
   }`;
 
 /**
@@ -168,22 +246,24 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
     shader.uniforms['grain'] = { value: grainMap() };
     if (vehicle) withSky(shader.uniforms);
     // The tint of a car is that of its paint: its lamps stay as bright as they are. A plant has it on its leaves.
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec3 vPlace;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;').replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.gloss}.5) vColor = color;\n#endif`);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', 'attribute vec2 side;\nvarying vec3 vPlace;\nvarying vec4 vSide;\n#include <common>').replace('#include <begin_vertex>', `#include <begin_vertex>\nvPlace = position;\nvSide = vec4(step(0.0, side) * side, abs(side));\nif (color.a > ${SHINE.litter}.5) {\n  vSide = vec4(0.0);\n  transformed.xz -= side * smoothstep(30.0, 60.0, distance((modelMatrix * vec4(position, 1.0)).xyz, cameraPosition));\n}`).replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.gloss}.5) vColor = color;\n#endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${WORN}${LEAFY}${vehicle ? SKY + MIRRORED : ''}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         int lamp = int(vColor.a + 0.5) - 1;
+        float px = max(length(dFdx(vViewPosition)), length(dFdy(vViewPosition)));
         float lit = lamp == ${SHINE.night} ? night : lamp == ${SHINE.on} ? 1.8 : 0.0;
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
-        else if (lamp >= ${SHINE.leaf}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
+        else if (lamp == ${SHINE.leaf} || lamp == ${SHINE.tree}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
         else if (lamp == ${SHINE.out} || lamp == ${SHINE.on}) diffuseColor.rgb *= 0.12;
-        else if (lamp == ${SHINE.no} || lamp == ${SHINE.gloss}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp == ${SHINE.no} ? 1.0 : 0.4, smoothstep(0.7, 0.95, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
+        else if (lamp != ${SHINE.night} && lamp != ${SHINE.pane} && lamp != ${SHINE.litter}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp == ${SHINE.gloss} ? 0.4 : 1.0, smoothstep(0.7, 0.95, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), lamp == ${SHINE.stone}, px);
         ${vehicle ? VEHICLE : ''}
         diffuseColor.a = opacity;
         ${SHEEN}`,
       )
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif (lamp != ${SHINE.leaf} && lamp != ${SHINE.tree}) normal = rounded(normal, vViewPosition, px);`)
       .replace(
         '#include <emissivemap_fragment>',
         `totalEmissiveRadiance += vColor.rgb * lit${vehicle ? ' + skyIn.rgb' : ''};

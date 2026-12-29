@@ -1,7 +1,8 @@
-import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasicMaterial, MeshStandardMaterial, Mesh, type BufferGeometry, type IUniform, type Material, type Matrix4 } from 'three';
+import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Mesh, type BufferGeometry, type IUniform, type Material } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
+import { ThingShades } from '../scene/thrown';
 import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { comeIn, nextFrame } from '../scene/warmUp';
 import { busStation } from './busStation';
@@ -9,7 +10,8 @@ import { entranceHouses } from './entranceHouses';
 import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, roadLamp, shelter, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
-import { placing, Solid, solidMaterial, type P3 } from './solid';
+import { bagAt, bagCaster, litter, plasticBag } from './litter';
+import { askew, placing, Solid, solidMaterial, uneven, type P3 } from './solid';
 import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
 import { traffic } from './traffic';
 import { bush, palm, roundTree } from './trees';
@@ -32,10 +34,10 @@ export function lampLevel(minute: number): number {
 const tuples = (flat: readonly number[], size: number): number[][] => Array.from({ length: flat.length / size }, (_, i) => flat.slice(i * size, i * size + size));
 
 /** What stands on its own and only once: the street over the station, stops, signals, the island with its basin. One piece a frame, see `World.tsx`. */
-async function ground(glowing: Glow[], next: () => Promise<void>): Promise<{ solid: Solid; glass: Solid }> {
+async function ground(glowing: Glow[], light: boolean, next: () => Promise<void>): Promise<{ solid: Solid; glass: Solid }> {
   const solid = new Solid();
   const glass = new Solid();
-  thamrinSolids(solid);
+  thamrinSolids(solid, light);
 
   for (const make of [() => busStation(MEDIAN_Y), entranceHouses]) {
     await next();
@@ -54,10 +56,12 @@ async function ground(glowing: Glow[], next: () => Promise<void>): Promise<{ sol
     glowing.push({ at: [x, PAVEMENT_Y + POOL_LIFT, z0], radius: 4.2, pool: true, color: LANTERN_COLOR, power: 0.45 });
   }
   // Lights for people on both pavements and on the median, each looking over its half of the road and clear of the way to Entrance A; for cars between the lanes and the cycle lane, behind the crossing.
-  for (const [out, z0, turn] of [[-3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
-  for (const [out, z0, turn] of [[6, -16.6, 180], [-6, 15.8, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn);
+  for (const [out, z0, turn] of [[-3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn, z0);
+  for (const [out, z0, turn] of [[6, -16.6, 180], [-6, 15.8, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn, z0);
   await next();
   island(solid);
+  await next();
+  litter(solid, light);
   return { solid, glass };
 }
 
@@ -92,7 +96,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const material = solidMaterial(lit);
   const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.1, transparent: true, depthWrite: false });
   const glowing: Glow[] = [];
-  const { solid, glass } = await ground(glowing, next);
+  const { solid, glass } = await ground(glowing, light, next);
   await next();
 
   const lamps = tuples(street.lamps, 3).map(([x, z, turn]) => [x! / 10, z! / 10, turn!] as const);
@@ -135,6 +139,8 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const stand = (list: number[][], low: number, high: number): Matrix4[] =>
     list.map(([x, z]) => placing(x! / 10, groundAt(x! / 10, z! / 10) - 0.05, z! / 10, rand() * 360, low + rand() * (high - low)));
   const shade = (): Color => new Color().setScalar(0.85 + rand() * 0.3);
+  /** Of posts and lamps, none quite like the next. */
+  const toned = (i: number): Color => new Color().setScalar(1 + 0.12 * uneven(i, 9));
   // Farther trees need fewer leaves.
   const byEntrance = ([x, z]: number[]): boolean => Math.min(...NEAR_BY.map((at) => Math.hypot(x! / 10 - at[0], z! / 10 - at[1]))) < 110;
   const trees = tuples(street.trees, 2);
@@ -155,8 +161,8 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const panes = new Mesh(glass.geometry(), pane);
   const solids: Mesh[] = [body];
   for (const make of [
-    () => instanced('lamps', roadLamp().geometry(), material, posts.map(([x, z, turn]) => placing(x, groundAt(x, z), z, turn))),
-    () => instanced('lanterns', lantern().geometry(), material, lanterns.map(([x, y, z], i) => placing(x, y, z, i * 40))),
+    () => instanced('lamps', roadLamp().geometry(), material, posts.map(([x, z, turn], i) => askew(placing(x, groundAt(x, z), z, turn), i)), toned),
+    () => instanced('lanterns', lantern().geometry(), material, lanterns.map(([x, y, z], i) => askew(placing(x, y, z, i * 40), i + 500)), toned),
     () => instanced('trees', roundTree(light ? 110 : 340), material, stand(near, 0.8, 1.2)),
     () => instanced('trees-far', roundTree(light ? 80 : 150), material, stand(far, 0.8, 1.25), shade),
     // Higher than the roof of the bus station.
@@ -169,9 +175,17 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   await next();
   const moving = solidMaterial(lit, true);
   const vehicles = traffic(moving);
+  // Every gust moves it, so it is in no map of the sun.
+  const bag = new Mesh(plasticBag().geometry(), material);
+  bag.name = 'bag';
+  bag.receiveShadow = true;
+  bag.matrixAutoUpdate = false;
+  bag.renderOrder = -0.32;
+  const bagShade = new ThingShades('bag-shade', 1);
+  const foot = new Matrix4();
   const group = new Group();
   group.name = 'street-objects';
-  group.add(...solids, ...vehicles.meshes, pond.mesh, panes, pond.jets, glow, cover);
+  group.add(...solids, ...vehicles.meshes, bag, bagShade.mesh, pond.mesh, panes, pond.jets, glow, cover);
   for (const mesh of solids) mesh.renderOrder = -0.4;
   pond.mesh.renderOrder = -0.3;
   pond.mesh.receiveShadow = true;
@@ -187,7 +201,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     night: lit,
     setOpacity(opacity) {
       for (const own of [material, moving, pond.mesh.material]) comeIn(own, opacity);
-      vehicles.shade.opacity = opacity;
+      for (const shadow of [vehicles.shade, bagShade.mesh.material as Material]) shadow.opacity = opacity;
       pane.opacity = opacity * PANE;
       for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
     },
@@ -195,6 +209,11 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       // For the shader, whose numbers get coarse when they are large.
       pond.time.value = (seconds ?? STILL_S) % 3600;
       const cars = vehicles.move(seconds, open, atOnce);
+      const up = bagAt(seconds ?? STILL_S, bag.matrix, foot);
+      bag.matrixWorldNeedsUpdate = true;
+      bagShade.mesh.count = 0;
+      bagShade.add(foot.elements, bagCaster(up));
+      bagShade.send();
       const minute = minuteOf(simTime) ?? 720;
       if (minute === shown) return cars;
       shown = minute;

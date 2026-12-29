@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
-import type { Furnishing } from './furniture';
+import { TACTILE, type Furnishing } from './furniture';
 import { bmx } from './rides';
 import { placing, SHINE, Solid, type P3 } from './solid';
 import { PAVEMENT_Y } from './thamrin';
@@ -24,7 +24,6 @@ const WHITE = '#DADBD7';
 const PANEL = '#A7A9A8';
 const CLADDING = ['#74766F', '#70726B'] as const;
 const HEDGE = '#4E6B32';
-const TACTILE = '#E3BC55';
 const LIGHT = '#FFF0DA';
 const PANE = '#A9C3C6';
 const BLUE = '#27365F';

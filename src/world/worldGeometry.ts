@@ -1,5 +1,6 @@
 import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
 import { ISLAND } from './fountain';
+import { TACTILE } from './furniture';
 import { guideStrip } from './guideStrip';
 import { SURFACE, type Surface } from './surfaces';
 import { box, PAVEMENT_Y, thamrinFlats } from './thamrin';
@@ -81,7 +82,6 @@ export class Builder {
 
 const UP = [0, 1, 0] as const;
 const PAINT = '#DEDCD2';
-const TACTILE = '#CDA648';
 const CROSSING_M = 4;
 /** On the road round the pond, as distances from the middle of the island: the outer edge of the concrete lane for buses, and the lines between the others (`assumption`). */
 const BUS_RING = 57;

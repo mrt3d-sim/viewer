@@ -17,7 +17,7 @@ export function columnHeads(ceiling: Mesh): Mesh {
   const plates = COLUMN_HEADS.map(({ x: [x0, x1], z: [z0, z1], y }) => {
     const lightAt = (z: number): Vector2 => new Raycaster(new Vector3((x0 + x1) / 2, 0, Math.sign(z0) * z), UP).intersectObject(ceiling, false)[0]!.uv1!;
     const [open, shaded] = [lightAt(PLATFORM_HEIGHT - y > 0.05 ? BLADES_Z : BARE_Z), lightAt(SHADED_Z)];
-    const plate = box([x0, y, z0], [x1, PLATFORM_HEIGHT, z1]);
+    const plate = box([x0, y, z0], [x1, PLATFORM_HEIGHT, z1], false);
     const normal = plate.attributes['normal']!;
     const light: number[] = [];
     for (let i = 0; i < normal.count; i++) {
