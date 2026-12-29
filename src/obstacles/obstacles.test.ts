@@ -32,6 +32,9 @@ describe('what is solid', () => {
   it('tells how far something round gets on a straight way', () => {
     expect(all.reach([0, 1.5, 0], [1, 1.5, 0], 0.2)).toBe(1);
     expect(all.reach([0, 1.5, 0], [4, 1.5, 0], 0.2) * 4).toBeCloseTo(1.8, 1);
+    // From within something nowhere, and a line of sight has an end.
+    expect(all.reach([2.1, 1.5, 0], [4, 1.5, 0], 0.2)).toBe(0);
+    expect(all.reach([0, 1.5, 0], [4, 1.5, 0], 0) * 4).toBeCloseTo(1.95, 1);
     // Over the post, and not through the floor.
     expect(all.reach([0, 1.5, 4], [0, 1.5, 6], 0.2)).toBe(1);
     expect(all.reach([0, 1.5, 0], [0, -1.5, 0], 0.2) * 3).toBeCloseTo(1.3, 1);
@@ -56,6 +59,9 @@ describe('what is solid', () => {
     const roof = new Obstacles([box('roof', [-1, 1], [-1, 1], 0, 5)]);
     expect(roof.ground(2, 0, 5)).toBe(-Infinity);
     expect(roof.walk([0, 5, 0], 9, 0)[0], 'the feet stay on it').toBeLessThanOrEqual(1.01);
+    expect(roof.walk([0.9, 5, 0], 3, 0.5)[2], 'and go along its edge').toBeCloseTo(0.5, 2);
+    const stage = new Obstacles([box('stage', [-5, 0], [-5, 5], 0, 0.3), floor]);
+    expect(stage.walk([-1, 0.3, 0], 3, 0)[0], 'a step down of 0.3 m is an edge').toBeLessThanOrEqual(0.01);
   });
 
   it('knows what stands open, and what is there only now', () => {
@@ -68,6 +74,18 @@ describe('what is solid', () => {
     expect(world.walk([0, 0, 0], -5, 0)[0]).toBeCloseTo(-1.5, 2);
     world.passing = [];
     expect(world.walk([0, 0, 0], -5, 0)[0]).toBe(-5);
+  });
+
+  it('nobody is in his own way, only in that of others', () => {
+    const [self, other] = [0, 0.6].map((x): Obstacle => ({ name: 'somebody', at: [[x, 0]], r: 0.25, low: 0, high: 1.7 })) as [Obstacle, Obstacle];
+    const world = new Obstacles([floor]);
+    world.passing = [self, other];
+    const who = { ...PERSON, self };
+    expect(world.inTheWay(0, 0, 0)).toBe(self);
+    expect(world.inTheWay(0, 0, 0, who)).toBeNull();
+    expect(world.walk([0, 0, 0], -0.02, 0, who)).toEqual([-0.02, 0, 0]);
+    expect(world.walk([0, 0, 0], 1, 0, who)[0]).toBeCloseTo(0.1, 2);
+    expect(world.reach([0, 1, 0], [-1, 1, 0], 0.2, self)).toBe(1);
   });
 });
 
@@ -102,6 +120,11 @@ describe('somebody who walks through the station and the street', async () => {
     const { x, z } = facilityRect(id);
     const treads = Array.from({ length: 160 }, (_, i) => (all.ground(x[0] + 0.05 + i * 0.1, (z[0] + z[1]) / 2 + 0.3, high) - low) * 6);
     expect(treads.filter((n) => Math.abs(n - Math.round(n)) > 1e-6)).toEqual([]);
+  });
+
+  it.each([['ESC-C3', [-70.95, 21.45], [0.025, 0]], ['ESC-C2', [27.75, -32.55], [0, 0.025]]] as const)('is not thrown aside where %s comes down over his head', (_, [x, z], [dx, dz]) => {
+    const [nx, , nz] = all.walk([x, CONCOURSE_Y, z], dx, dz);
+    expect(Math.hypot(nx - x, nz - z)).toBeLessThan(0.03);
   });
 
   it('comes through a gate only while it stands open', () => {
