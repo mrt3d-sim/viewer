@@ -44,7 +44,7 @@ describe('roadNow', () => {
     const seven = sunday('07:00:00');
     expect(roadNow(seven, undefined).jump).toBe(true);
     expect(roadNow(seven, seven).jump).toBe(false);
-    expect(roadNow(sunday('07:00:01'), seven)).toEqual({ closed: true, minute: 420, fast: false, jump: false });
+    expect(roadNow(sunday('07:00:01'), seven)).toEqual({ closed: true, minute: 420 + 1 / 60, fast: false, jump: false });
     expect(roadNow(sunday('09:58:00'), seven).jump).toBe(true);
     expect(roadNow(sunday('06:59:00'), seven).jump).toBe(true);
     expect(roadNow(snapshot('07:00:01', 'weekday', 'simulated'), seven)).toMatchObject({ closed: false, jump: true });

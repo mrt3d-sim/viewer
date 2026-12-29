@@ -1,3 +1,4 @@
+import { CROWD_IDS } from '../assets/manifest';
 import type { CrowdLevel, Platform } from '../contracts/types';
 import {
   CONCOURSE_OBSTACLES,
@@ -148,6 +149,13 @@ export function crowdSlots(track: Track, seed = 428248 + track): Float32Array {
     out.set(slot, i * 2);
   }
   return out;
+}
+
+const worked: Partial<Record<Track, { slots: Float32Array; look: CrowdLook }>> = {};
+/** The places of a platform and who stands there, worked out once for all who ask. */
+export function platformCrowd(track: Track): { slots: Float32Array; look: CrowdLook } {
+  const slots = worked[track]?.slots ?? crowdSlots(track);
+  return (worked[track] ??= { slots, look: crowdLook(track, CROWD_IDS.length, slots) });
 }
 
 /** Public concourse and passages: where concourse figures may stand. */

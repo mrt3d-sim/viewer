@@ -15,6 +15,11 @@ import { TRACK_Z } from '../scene/layout';
 import { psdLeaves } from '../scene/Psd';
 import type { Train } from '../contracts/types';
 
+/** The train at each platform, or the one that comes there or leaves: metres from its stop, and how far its doors stand open, 0 to 1. For those who get on and off (`platforms.ts`), in the same frame. */
+export const trainsNow: Record<Track, { id: string; x: number; open: number } | null> = { 1: null, 2: null };
+/** After the camera, and before who walks and who waits. */
+const TRAINS_PRIORITY = -0.3;
+
 /** "id:track" list of renderable trains; a string so the selector result is stable between deltas. */
 function trainKey(s: StoreState): string {
   const trains = s.station?.snapshot.trains ?? [];
@@ -141,6 +146,7 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
     }
     const samples = interpolator.sample(now);
     const screens: Record<Track, number> = { 1: 0, 2: 0 };
+    trainsNow[1] = trainsNow[2] = null;
     for (const [id, p] of groups.current) {
       const sample = samples.get(id);
       const drawn = sample && drawnX(sample.x, leaving.current.has(id));
@@ -150,6 +156,7 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
       const next = rolling ? 0 : stepDoor(prev, open.current.has(id), delta * 1000 * pace.current, reduced.current);
       screens[p.track] = Math.max(screens[p.track], next);
       place(p.group, drawn);
+      if (drawn !== undefined && p.group.visible && !(Math.abs(drawn) >= Math.abs(trainsNow[p.track]?.x ?? Infinity))) trainsNow[p.track] = { id, x: drawn, open: next };
       if (p.interior) {
         const { x, y, z } = camera.position;
         const near =
@@ -162,7 +169,8 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
     }
     // The screen doors go with the doors of the train behind them.
     for (const track of [1, 2] as const) placeLeaves(psdLeaves[track], screens[track]);
-  });
+  }, TRAINS_PRIORITY);
+  useEffect(() => () => void (trainsNow[1] = trainsNow[2] = null), []);
 
   return (
     <group name="trains">

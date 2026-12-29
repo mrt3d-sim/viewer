@@ -70,7 +70,7 @@ declare global {
 }
 
 /**
- * After Trains has placed the groups (0), the composer has rendered (1) and the camera rig has cut (2).
+ * After Trains has placed the groups (−0.3), the composer has rendered (1) and the camera rig has cut (2).
  * Rendering is already manual through those two, so this priority takes nothing over from R3F.
  */
 const AFTER_RENDER_PRIORITY = 3;

@@ -12,7 +12,10 @@ import { useStationStore } from '../state/StoreProvider';
 import { roadNow } from '../world/carFree';
 import type { Walkers as Drawn } from './walking';
 
-/** Those who walk along, outside and in the hall. They come after the first picture, softly. `light`: for a phone. */
+/** After the camera and the trains, and before those who stand (`Crowd.tsx`): whoever comes to his place or leaves it is drawn by one of the two in every frame. */
+const WALKERS_PRIORITY = -0.2;
+
+/** Those who walk: outside, in the hall and on the platforms. They come after the first picture, softly. `light`: for a phone. */
 export function Walkers({ figures, light }: { figures: Record<CrowdId, Object3D[]>; light: boolean }) {
   const get = useThree((s) => s.get);
   const store = useStationStore();
@@ -36,8 +39,8 @@ export function Walkers({ figures, light }: { figures: Record<CrowdId, Object3D[
     // On the way from a recording to real time nothing is known for a moment: everything stays as it was.
     const snapshot = store.getState().station?.snapshot ?? s.before;
     if (snapshot && snapshot !== s.before) Object.assign(s, { shut: isClosed(snapshot), out: outOfService(snapshot) });
-    walkers.move(reduced.current ? null : now / 1000, roadNow(snapshot, s.before), s.shut, s.out, camera, reduced.current ? 1 : Math.min(1, (now - s.since) / COME_MS));
+    walkers.move(reduced.current ? null : now / 1000, roadNow(snapshot, s.before), s.shut, s.out, camera, reduced.current ? 1 : Math.min(1, (now - s.since) / COME_MS), snapshot?.platforms ?? []);
     s.before = snapshot;
-  });
+  }, WALKERS_PRIORITY);
   return walkers ? <primitive object={walkers.group} /> : null;
 }
