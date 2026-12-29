@@ -1,7 +1,7 @@
-import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, ShapeUtils, Vector2 } from 'three';
 import { ISLAND } from './fountain';
 import { TACTILE } from './furniture';
-import { guideStrip } from './guideStrip';
+import { guideStrip, TILE_M } from './guideStrip';
 import { SURFACE, type Surface } from './surfaces';
 import { box, PAVEMENT_Y, thamrinFlats } from './thamrin';
 
@@ -118,10 +118,10 @@ function paint(street: Street): Vector2[][] {
 /** Roads, pavements, green, water and the paint on the roads: texture coordinates in metres, as the ground has them. */
 export function flatGeometry(street: Street): BufferGeometry {
   const b = new Builder();
-  const lay = (colour: string, surface: Surface, [outline, ...holes]: Vector2[][], y: (x: number) => number): void => {
+  const lay = (colour: string, surface: Surface, [outline, ...holes]: Vector2[][], y: (x: number) => number, from: readonly [number, number] = [0, 0]): void => {
     const c = [...new Color(colour).toArray(), 1 + surface];
     const first = b.position.length / 3;
-    for (const p of [outline!, ...holes].flat()) b.vertex(p, y(p.x), UP, c, p.x, p.y);
+    for (const p of [outline!, ...holes].flat()) b.vertex(p, y(p.x), UP, c, p.x - from[0], p.y - from[1]);
     for (const [i, j, k] of ShapeUtils.triangulateShape(outline!, holes) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
   };
   for (const [layer, [colour, surface]] of Object.entries(FLAT) as [keyof typeof FLAT, readonly [string, Surface]][]) for (const rings of street[layer]) lay(colour, surface, rings.map(corners), () => 0);
@@ -129,6 +129,7 @@ export function flatGeometry(street: Street): BufferGeometry {
   lay(...FLAT.busway, [ring(BUS_RING), ring(ISLAND.r - 1)], () => 0);
   for (const bar of paint(street)) lay(PAINT, SURFACE.paint, [bar], () => 0);
   for (const { color, surface = SURFACE.plain, rings, y } of thamrinFlats()) lay(color, surface, rings, y);
-  for (const piece of guideStrip()) lay(TACTILE, SURFACE.tactile, [box(piece)], () => PAVEMENT_Y);
+  // Its tiles begin at its own edge: less than one of them off the measure of the ground, which goes for all else.
+  for (const piece of guideStrip()) lay(TACTILE, SURFACE.tactile, [box(piece)], () => PAVEMENT_Y, [MathUtils.euclideanModulo(piece.x[0], TILE_M), MathUtils.euclideanModulo(-piece.z[1], TILE_M)]);
   return b.build(4);
 }

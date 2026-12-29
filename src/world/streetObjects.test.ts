@@ -20,7 +20,7 @@ import { createStreetObjects, lampLevel } from './streetObjects';
 import { insideOut } from './testSides';
 import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
 import { PIECES } from './World';
-import { corners } from './worldGeometry';
+import { corners, ROAD_ORDER } from './worldGeometry';
 
 const objects = await createStreetObjects(street, false);
 const mesh = (name: string): InstancedMesh => objects.group.getObjectByName(name) as InstancedMesh;
@@ -160,6 +160,16 @@ describe('what stands in the streets', () => {
     const jets = objects.group.children.find((m) => 'time' in ((m as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms ?? {})) as Mesh<BufferGeometry, ShaderMaterial>;
     objects.update('12:00:00', 3605);
     expect(jets.material.uniforms['time']!.value).toBe(5);
+    expect(jets.material.vertexShader, 'and leans with the wind').toContain('gustAt(modelMatrix[3].xz');
+  });
+
+  it('leaves fall round the camera, and none where people ask for less motion', () => {
+    const falls = (seconds: number | null): number => {
+      objects.update('12:00:00', seconds, true, false, new Vector3(-172, 2.5, -20));
+      return mesh('leaves').visible ? places('leaves').filter(({ y }) => y > PAVEMENT_Y + 0.1).length : 0;
+    };
+    expect(falls(50)).toBeGreaterThan(4);
+    expect(falls(null)).toBe(0);
   });
 
   it('stays light enough for a phone', async () => {
@@ -168,9 +178,9 @@ describe('what stands in the streets', () => {
     expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
-    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(25);
-    expect(drawn(phone.group)).toBeLessThan(195_000);
-    expect(drawn(objects.group)).toBeLessThan(290_000);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(26);
+    expect(drawn(phone.group)).toBeLessThan(200_000);
+    expect(drawn(objects.group)).toBeLessThan(300_000);
     expect(TREES.slice(0, 4).reduce((sum, name) => sum + mesh(name).count, 0)).toBeGreaterThan(150);
     phone.dispose();
   });
@@ -366,8 +376,8 @@ describe('the clock', () => {
       return [...new Set(green.map((i) => color!.getW(i) - 1))].sort();
     };
     const built = objects.group.children.find((m) => !(m as InstancedMesh).isInstancedMesh && (m as Mesh).geometry.attributes['color']?.itemSize === 4) as Mesh;
-    // Green are also a drum of each bin, some of the leaves that lie about and the signals of the crossing, and punched metal keeps a place on the wall where others have their colour.
-    expect(kindsOfGreen(built)).toEqual([SHINE.no, SHINE.out, SHINE.on, SHINE.metal, SHINE.leaf, SHINE.litter]);
+    // Green are also a drum of each bin and the signals of the crossing, and punched metal keeps a place on the wall where others have their colour.
+    expect(kindsOfGreen(built)).toEqual([SHINE.no, SHINE.out, SHINE.on, SHINE.metal, SHINE.leaf]);
   });
 
   it('the pond mirrors the sky of the hour, not the room that lights the station', () => {
@@ -380,20 +390,36 @@ describe('the clock', () => {
     expect(shader.uniforms['skyHorizon'], 'the one of the dome').toBe(skyUniforms.skyHorizon);
   });
 
-  it('once whole, only glass, light, falling water, smoke and the shadows of the traffic are mixed with what is behind them', () => {
+  it('once whole, only glass, a thin bag, light, falling water, smoke and the shadows of what moves are mixed with what is behind them', () => {
     const mixed = (opacity: number): string[] => {
       objects.setOpacity(opacity);
       const seen = objects.group.children.filter((m) => ((m as Mesh).material as Material).transparent && ((m as Mesh).material as Material).blending !== NoBlending) as Mesh<BufferGeometry, ShaderMaterial>[];
       return seen.map(({ name, material }) => (name === 'panes' ? `${name} ${material.opacity}` : name)).sort();
     };
     expect(mixed(0.5)).toHaveLength(objects.group.children.length - 1);
-    expect(mixed(1)).toEqual(['bag-shade', 'buses-smoke', 'cars-smoke', 'glow', 'jets', 'panes 0.3', 'traffic-shades']);
+    expect(mixed(1)).toEqual(['bag', 'bag-shade', 'buses-smoke', 'cars-smoke', 'glow', 'jets', 'panes 0.3', 'traffic-shades']);
+  });
+
+  it('litter and the bag come after the road, which would cover what lies so low, and the bag rests for people who ask for less motion', () => {
+    const [loose, bag] = [mesh('litter'), mesh('bag')];
+    for (const { renderOrder, castShadow } of [loose, bag]) expect([renderOrder > ROAD_ORDER, castShadow]).toEqual([true, false]);
+    const { color } = loose.geometry.attributes;
+    expect(new Set(Array.from({ length: color!.count }, (_, i) => color!.getW(i) - 1))).toEqual(new Set([SHINE.litter]));
+    const places = [0, 15, 33, 90].map((t) => {
+      objects.update('12:00:00', null, true, false);
+      const still = bag.matrix.toArray();
+      objects.update('12:00:00', t);
+      return [still, bag.matrix.toArray()];
+    });
+    expect(new Set(places.map(([still]) => still!.join())).size).toBe(1);
+    expect(new Set(places.map(([, moved]) => moved!.join())).size).toBeGreaterThan(2);
   });
 
   it('lights the lamps at night', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as WebGLProgramParametersWithUniforms;
     (mesh('lamps').material as Material).onBeforeCompile(shader, {} as WebGLRenderer);
-    for (const line of ['uniform float night;', 'int lamp = ', SHEEN, 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
+    for (const line of ['uniform float night;', 'int lamp = ', 'normal = rounded(', SHEEN, 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
+    expect(shader.vertexShader, 'far off litter shrinks to nothing').toContain('transformed.xz -= side');
     const night = (time: string): number => {
       objects.update(time, 0);
       return shader.uniforms['night']!.value as number;
