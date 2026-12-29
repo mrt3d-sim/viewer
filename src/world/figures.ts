@@ -3,8 +3,7 @@ import type { CrowdId } from '../assets/manifest';
 import { atRest, PARTS, type Paint } from '../crowd/living';
 import type { MeshPart } from '../scene/meshPart';
 import { sendUsed } from '../scene/thrown';
-import type { Ends, Joints } from './gait';
-import type { P3 } from './solid';
+import type { Joints } from './gait';
 
 /** What a person of the street wears. `style`: with shorts, or with a vest over the shirt. `helmet`: 0 for none, else one of `HELMETS`. */
 export interface Dress {
@@ -183,18 +182,6 @@ export function jointsOf(geometry: BufferGeometry): Joints {
   };
   const [[hip, knee], [shoulder, elbow]] = [row(1), row(3)];
   return { hip, knee, shoulder, elbow };
-}
-
-/** Where its hands and shoes are. */
-export function endsOf(geometry: BufferGeometry, { elbow }: Joints): Ends {
-  const [parts, { position }] = [geometry.getAttribute(PARTS), geometry.attributes];
-  /** Of the lower end of a limb, on both sides. */
-  const middle = (part: number, under: number): P3 => {
-    const all = Array.from({ length: parts.count }, (_, i) => i).filter((i) => parts.getX(i) > 0 && parts.getX(i) % 4 === part % 4 && position!.getY(i) < under);
-    const mean = (of: (i: number) => number): number => all.reduce((sum, i) => sum + of(i), 0) / all.length;
-    return [mean((i) => Math.abs(position!.getX(i))), mean((i) => position!.getY(i)), mean((i) => position!.getZ(i))];
-  };
-  return { hand: middle(4, elbow - 0.2), shoe: middle(2, 0.08)[0] };
 }
 
 /** Files of before have no parts, and neither have the shapes that stand in for them: nobody walks then. */

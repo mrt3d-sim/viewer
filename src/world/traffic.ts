@@ -1,20 +1,13 @@
-import { Color, DynamicDrawUsage, Group, InstancedMesh, type Camera, type InstancedBufferAttribute, type IUniform, type Material, type Object3D } from 'three';
-import type { CrowdId } from '../assets/manifest';
+import { Color, DynamicDrawUsage, Group, type Camera, type InstancedBufferAttribute, type IUniform, type Object3D } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
-import { meshPart } from '../scene/meshPart';
-import { PeopleShades, sendUsed } from '../scene/thrown';
-import { comeIn, nextFrame } from '../scene/warmUp';
+import { nextFrame } from '../scene/warmUp';
 import { ARCHES } from './busStation';
 import { Drive, moment, type Manner, type Moment } from './drive';
 import { Exhaust, type Smoke } from './exhaust';
-import { Bodies, canWalk, endsOf, HELMETS, LOOKS, type Dress } from './figures';
-import { headAt, poseRow, riding } from './gait';
 import { glows, POOL_LIFT, type Glow } from './glow';
 import { lane, type Across } from './lanes';
-import { helmet } from './rides';
-import { solidMaterial } from './solid';
 import { Turns } from './turns';
-import { EXTRA, Fleet, KINDS, placeOf, type AllMeasures, type Kind, type Level } from './vehicles';
+import { EXTRA, Fleet, KINDS, RIDERS, type AllMeasures, type Kind, type Level, type Looks, type Many } from './vehicles';
 
 /** How everybody drives, by eye (`assumption`): cars, buses and scooters. */
 const CAR: Omit<Manner, 'speed'> = { brakes: 1.7, gains: 1.1, side: 1.9, rear: 1.32, axles: 2.7, lean: 0.014, dip: 0.009 };
@@ -25,9 +18,9 @@ export const STOP_S = 10;
 
 /** Their smoke: about half of the cars have some, and most of the buses, whose is thicker and darker, and of the scooters. */
 const SMOKES = {
-  car: { share: 0.5, thick: 0.6, pale: 0.6, life: 1.7 },
-  bus: { share: 0.8, thick: 0.95, pale: 0.2, life: 2.6 },
-  scooter: { share: 0.8, thick: 0.62, pale: 0.6, life: 1.7 },
+  car: { share: 0.5, thick: 0.4, pale: 0.6, life: 1.7 },
+  bus: { share: 0.8, thick: 0.75, pale: 0.2, life: 2.6 },
+  scooter: { share: 0.8, thick: 0.34, pale: 0.6, life: 1.4 },
 } as const satisfies Record<string, Smoke>;
 
 /** Their light at night, by eye (`assumption`): a haze round the head lamps on each side, and a pool on the road so far before the nose. `night` goes up to 2.4. */
@@ -37,12 +30,13 @@ const LIGHT = '#FFF3E0';
 
 const colors = (...hex: string[]): Color[] => hex.map((c) => new Color(c));
 /** Everyday ones, none of a brand or an operator. */
-const TINTS = colors('#E4E4E1', '#E4E4E1', '#A9ADB1', '#6B7075', '#33363A', '#33363A', '#8C8375', '#5B2A2C', '#2F3D52');
+const TINTS = colors('#D3D3CF', '#D3D3CF', '#A9ADB1', '#6B7075', '#33363A', '#33363A', '#8C8375', '#5B2A2C', '#2F3D52');
 const PAINTS = colors('#B5342B', '#2C5A94', '#E0DED8', '#24282D', '#24282D', '#4C7F80', '#8A9097');
-const [WHITE, SILVER] = colors('#E4E4E1', '#C4C6C6') as [Color, Color];
+const [WHITE, SILVER] = colors('#D3D3CF', '#BDC0C1') as [Color, Color];
 /** No green, orange or yellow: those would be an operator's. */
 const JACKETS = colors('#343A46', '#565E69', '#713033', '#2F4A73', '#85827A', '#574A44');
-const TROUSERS = colors('#272C3A', '#38475C', '#4A3D38', '#1F2023', '#6B6F76', '#7F8076');
+const TROUSERS = [0x272c3a, 0x38475c, 0x4a3d38, 0x1f2023, 0x6b6f76, 0x7f8076];
+const HELMETS = [0x22262b, 0xc9cacb, 0x22262b, 0x8e2b2b, 0xc9cacb];
 
 interface Who {
   kind: Kind;
@@ -55,28 +49,17 @@ const CARS: readonly Who[] = [{ kind: 'van' }, { kind: 'sedan', tint: WHITE, ext
 const BUSES = 3;
 /** On each of the four lines, on a computer and on a phone. */
 const SCOOTERS = [8, 5] as const;
-/** Without a backpack and without a long dress. */
-const RIDERS = ['crowd-office', 'crowd-woman-casual', 'crowd-elder'] as const satisfies readonly CrowdId[];
-
-const HELMET_TINTS = colors(...HELMETS);
-
 /** Over this many metres one comes in and goes out at the ends of the road, far off. */
 const FADE_M = 18;
-/** Nearer than this one sees the finer riders; on a phone. */
-const NEAR_M = [45, 20] as const;
 
 /** Somebody on the road. */
-export interface Driver {
-  kind: Kind;
-  tint: Color;
-  extra: number;
+export interface Driver extends Looks {
   drive: Drive;
   /** Seconds ahead of the first one on its line. */
   start: number;
   now: Moment;
   /** Of its full size, at the ends of the road less; 0: it is not there. */
   size: number;
-  rider?: { figure: number; dress: Dress };
 }
 
 export interface Traffic {
@@ -93,7 +76,7 @@ export interface Traffic {
 }
 
 /** Who drives where: all on a line by one table, so nobody ever drives into another. A bus stops behind the arch of the bus station that lies farthest ahead. */
-export async function drivers(light: boolean, riders: boolean, next: () => Promise<void> = nextFrame): Promise<Driver[]> {
+export async function drivers(light: boolean, next: () => Promise<void> = nextFrame): Promise<Driver[]> {
   const rand = mulberry32(74);
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
   const out: Driver[] = [];
@@ -102,7 +85,7 @@ export async function drivers(light: boolean, riders: boolean, next: () => Promi
     await next();
     const drive = new Drive(lane(side, at), manner);
     who.forEach(({ kind, tint, extra = EXTRA.none, rider }, i) => {
-      out.push({ kind, tint: tint ?? pick(kind === 'scooter' ? PAINTS : TINTS), extra, drive, start: ((i + rand() * spread) * drive.takes) / who.length, now: moment(), size: 0, ...(rider && { rider }) });
+      out.push({ kind, tint: tint ?? pick(kind === 'scooter' ? PAINTS : TINTS), extra, dirt: (out.length * 0.618034) % 1, drive, start: ((i + rand() * spread) * drive.takes) / who.length, now: moment(), size: 0, ...(rider && { rider }) });
     });
   };
   for (const side of [-1, 1] as const) {
@@ -112,12 +95,11 @@ export async function drivers(light: boolean, riders: boolean, next: () => Promi
       const first = side + 1 + k;
       await line(side, (across) => across[k], { ...CAR, speed }, 0.6, CARS.map((_, i) => CARS[(i + 3 * first) % CARS.length]!));
     }
-    if (!riders) continue;
     const scooters = (): (Who & Pick<Driver, 'rider'>)[] =>
       Array.from({ length: SCOOTERS[light ? 1 : 0] }, (_, i) => ({
         kind: 'scooter',
         extra: i % 3 === 1 ? EXTRA.box : EXTRA.none,
-        rider: { figure: [0, 1, 0, 2][i % 4]!, dress: { shirt: pick(JACKETS), style: 0, trousers: pick(TROUSERS), helmet: ([1, 2, 1, 3, 2] as const)[i % 5]! } },
+        rider: { who: RIDERS[i % 3 === 2 ? 1 : 0], jacket: pick(JACKETS), trousers: pick(TROUSERS), helmet: HELMETS[i % 5]! },
       }));
     // Between the two lanes, and beside the outer one at the kerb.
     await line(side, ([, inner, outer]) => (inner + outer) / 2, { ...SCOOTER, speed: 12.5 }, 0.5, scooters());
@@ -128,30 +110,15 @@ export async function drivers(light: boolean, riders: boolean, next: () => Promi
 
 /**
  * Cars, buses and scooters in the streets: decoration, not data (`assumption`). Everybody's place is a formula of the time, so nothing is kept from frame to frame. `files`: the second and the third size
- * of the models; `figures`: those of the station, who ride: without the parts of their bodies there are no scooters.
+ * of the models.
  */
-export async function traffic(files: readonly [Object3D, Object3D], figures: Record<CrowdId, Object3D[]>, night: IUniform<number>, light: boolean, next: () => Promise<void> = nextFrame): Promise<Traffic> {
-  const parts = RIDERS.map((id) => [figures[id][1]!, figures[id][2]!].map(meshPart));
-  const everybody = await drivers(light, parts.flat().every(canWalk), next);
+export async function traffic(files: readonly [Object3D, Object3D], night: IUniform<number>, light: boolean, next: () => Promise<void> = nextFrame): Promise<Traffic> {
+  const everybody = await drivers(light, next);
   await next();
-  const many = Object.fromEntries(KINDS.map((kind) => [kind, everybody.filter((one) => one.kind === kind).length])) as Record<Kind, number>;
+  const many = Object.fromEntries([...KINDS, ...RIDERS].map((model) => [model, everybody.filter(({ kind, rider }) => kind === model || rider?.who === model).length])) as Many;
   const fleet = new Fleet(files, many, night, light);
   await next();
 
-  const { scooter: seat } = fleet.measures;
-  const come: IUniform<number> = { value: 0 };
-  const helmets = new InstancedMesh(helmet().geometry(), solidMaterial(night, true), Math.max(1, many.scooter));
-  helmets.name = 'helmets';
-  helmets.instanceMatrix.setUsage(DynamicDrawUsage);
-  helmets.setColorAt(0, WHITE);
-  helmets.frustumCulled = false;
-  const bodies = many.scooter ? parts.map((lods, i) => lods.map((part) => new Bodies(RIDERS[i]!, part, everybody.filter(({ rider }) => rider?.figure === i).length, come))) : [];
-  const poses = bodies.map(([body]) => Float32Array.from(poseRow(riding({ ...body!.joints, ...endsOf(body!.mesh.geometry, body!.joints) }, seat))));
-  const heads = bodies.map(([body], i) => {
-    const { neck, eyes } = LOOKS[RIDERS[i]!];
-    return headAt(body!.joints, neck, eyes[1], poses[i]![8]!);
-  });
-  const riderShades = new PeopleShades('rider-shades', Math.max(1, many.scooter));
   const lights = glows(everybody.flatMap(() => [POOL, HAZE, HAZE].map((one): Glow => ({ ...one, at: [0, 0, 0], pool: one === POOL, color: LIGHT }))));
   lights.name = 'traffic-lights';
   lights.renderOrder = 0.1;
@@ -171,63 +138,23 @@ export async function traffic(files: readonly [Object3D, Object3D], figures: Rec
 
   const group = new Group();
   group.name = 'traffic';
-  const riders = [helmets, ...bodies.flat().map(({ mesh }) => mesh)];
-  for (const mesh of riders) {
-    mesh.receiveShadow = true;
-    mesh.renderOrder = -0.32;
-    mesh.raycast = () => {};
-  }
-  group.add(fleet.group, ...riders, riderShades.mesh, lights, ...smokes.map(({ smoke }) => smoke.mesh));
+  group.add(fleet.group, lights, ...smokes.map(({ smoke }) => smoke.mesh));
 
   const turns = new Turns(everybody.length);
-  const [behind, body, upright] = [moment(), new Float32Array(16), new Float32Array(16)];
+  const behind = moment();
   /** Where somebody is at a second, and how big yet. */
   const placed = ({ drive, start }: Driver, seconds: number, out: Moment): number => {
     const { gone } = drive.at((start + seconds) % drive.takes, out);
     return Math.max(0, Math.min(1, gone / FADE_M, (drive.length - gone) / FADE_M));
   };
-  /** Of what looks to +x the matrix for somebody who looks to +z, so far before it and up in it. */
-  const facing = (place: Float32Array, ahead: number, up: number, out: Float32Array): Float32Array => {
-    for (let k = 0; k < 3; k++) {
-      out[k] = -place[8 + k]!;
-      out[4 + k] = place[4 + k]!;
-      out[8 + k] = place[k]!;
-      out[12 + k] = place[12 + k]! + place[k]! * ahead + place[4 + k]! * up;
-    }
-    out[15] = 1;
-    return out;
-  };
-  const seated = ({ now, size, rider }: Driver, place: Float32Array): void => {
-    const { figure, dress } = rider!;
-    const near = fleet.sight.far(now.x, now.y, now.z) < NEAR_M[light ? 1 : 0];
-    const [who, pose, back] = [bodies[figure]![near ? 0 : 1]!, poses[figure]!, seat.seat[0]];
-    // Near by he has a real helmet; under it his hair is dark and smooth.
-    const { matrix, at } = who.add(pose, near ? { ...dress, helmet: 1 } : dress);
-    matrix.set(facing(place, back, pose[12]!, body), at);
-    if (near) {
-      const [ahead, up] = heads[figure]!;
-      const n = helmets.count++;
-      helmets.instanceMatrix.array.set(place, n * 16);
-      for (let k = 0; k < 3; k++) helmets.instanceMatrix.array[n * 16 + 12 + k]! += place[k]! * (back + ahead) + place[4 + k]! * (pose[12]! + up);
-      HELMET_TINTS[dress.helmet - 1]!.toArray(helmets.instanceColor!.array, n * 3);
-    }
-    riderShades.add(facing(placeOf(now, size, 0, upright), 0, 0, body), pose, who.joints, back);
-  };
-
-  let shown = 0;
   return {
     group,
     measures: fleet.measures,
     everybody,
     finest: (root) => fleet.finest(root),
-    show(finest) {
-      if (finest) comeIn(finest.material, shown);
-      fleet.show(finest);
-    },
+    show: (finest) => fleet.show(finest),
     setOpacity(opacity) {
-      shown = come.value = opacity;
-      for (const material of [...fleet.materials, ...riders.map((mesh) => mesh.material as Material)]) comeIn(material, opacity);
-      for (const { mesh } of [fleet.shades, riderShades]) (mesh.material as Material).opacity = opacity;
+      fleet.setOpacity(opacity);
       for (const mesh of [lights, ...smokes.map(({ smoke }) => smoke.mesh)]) mesh.material.uniforms['opacity']!.value = opacity;
     },
     move(seconds, camera, open = true, atOnce = false) {
@@ -238,7 +165,6 @@ export async function traffic(files: readonly [Object3D, Object3D], figures: Rec
         return false;
       }
       fleet.look(camera);
-      for (const mesh of [...riders, riderShades.mesh]) mesh.count = 0;
       lights.visible = night.value > 0;
       let cars = false;
       everybody.forEach((one, i) => {
@@ -247,8 +173,7 @@ export async function traffic(files: readonly [Object3D, Object3D], figures: Rec
         const there = bus || turns.there(i, Math.floor((one.start + seconds) / one.drive.takes), open, atOnce);
         cars ||= there && !bus;
         one.size = there ? placed(one, seconds, one.now) : 0;
-        const place = fleet.add(one.kind, one.now, one.size, one.tint, one.extra);
-        if (place && one.rider) seated(one, place);
+        fleet.add(one, one.now, one.size);
         if (lights.visible) shine(one, i);
       });
       for (const { smoke, of, stays } of smokes) {
@@ -258,17 +183,10 @@ export async function traffic(files: readonly [Object3D, Object3D], figures: Rec
       }
       spots.needsUpdate = lights.visible;
       fleet.send();
-      for (const filled of [...bodies.flat(), riderShades]) filled.send();
-      sendUsed(helmets, helmets.instanceColor!);
       return cars;
     },
     dispose() {
       fleet.dispose();
-      for (const mesh of [...riders, riderShades.mesh]) {
-        mesh.geometry.dispose();
-        (mesh.material as Material).dispose();
-        mesh.dispose();
-      }
       for (const mesh of [lights, ...smokes.map(({ smoke }) => smoke.mesh)]) {
         mesh.geometry.dispose();
         mesh.material.dispose();

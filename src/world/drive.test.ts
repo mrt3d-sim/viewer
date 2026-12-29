@@ -4,7 +4,7 @@ import { MEASURES } from './testVehicles';
 import { drivers, STOP_S } from './traffic';
 import type { Kind } from './vehicles';
 
-const everybody = await drivers(false, true, async () => {});
+const everybody = await drivers(false, async () => {});
 /** Of each line its table, and one of those who drive by it. */
 const LINES = [...new Set(everybody.map(({ drive }) => drive))].map((drive, i) => [`${i} ${everybody.find((one) => one.drive === drive)!.kind}`, drive, everybody.find((one) => one.drive === drive)!.kind] as const);
 const STEP_S = 0.05;

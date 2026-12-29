@@ -1,13 +1,12 @@
-import { Color, OrthographicCamera, Vector3, type BufferAttribute, type InstancedMesh, type Material, type MeshStandardMaterial, type ShaderMaterial } from 'three';
+import { Color, Vector3, type BufferAttribute, type InstancedMesh, type Material, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { presetPose } from '../camera/presets';
-import { CROWD_IDS } from '../assets/manifest';
 import { GROUND_Y } from '../scene/Ground';
 import { ARCHES } from './busStation';
 import { moment, type Moment } from './drive';
 import { PUFFS, type Exhaust } from './exhaust';
 import { SKIN } from './figures';
-import { above, figures } from './testFigures';
+import { above } from './testFigures';
 import { onRoad } from './testRoad';
 import { trail } from './testSmoke';
 import { MEASURES, vehicleFile, widest } from './testVehicles';
@@ -17,7 +16,7 @@ import { EXTRA, KINDS, type Kind } from './vehicles';
 import { ROAD_ORDER } from './worldGeometry';
 
 const at_once = async (): Promise<void> => {};
-const make = (light = false, parts = true): Promise<Traffic> => traffic([vehicleFile(), vehicleFile()], figures(parts), { value: 0 }, light, at_once);
+const make = (light = false): Promise<Traffic> => traffic([vehicleFile(), vehicleFile()], { value: 0 }, light, at_once);
 const made = await make();
 const { everybody, group } = made;
 const camera = above();
@@ -147,59 +146,35 @@ describe('the traffic', () => {
     expect([cars, of(everybody, 'van'), of(everybody, 'sedan', EXTRA.taxi), of(everybody, 'bus'), of(everybody, 'scooter')]).toEqual([32, 12, 4, 6, 32]);
     for (const kind of ['hatch', 'suv', 'sedan', 'delivery'] as const) expect(of(everybody, kind), kind).toBeGreaterThanOrEqual(4);
     expect(Math.abs(of(everybody, 'scooter', EXTRA.box) / 32 - 1 / 3)).toBeLessThan(0.1);
-    expect(of(await drivers(true, true, at_once), 'scooter')).toBe(20);
-    expect(of(await drivers(false, false, at_once), 'scooter'), 'nobody rides without the parts of a body').toBe(0);
+    expect(of(await drivers(true, at_once), 'scooter')).toBe(20);
   });
 });
-
-/** Sixteen numbers of each in a draw. */
-const matrices = ({ count, instanceMatrix: { array } }: InstancedMesh): number[][] => Array.from({ length: count }, (_, i) => Array.from(array.slice(i * 16, i * 16 + 16)));
 
 describe('the drawing of the traffic', () => {
   it('draws each one once, with its shadow, after the road, which that darkens', () => {
     made.move(7, camera);
     const there = everybody.filter(({ size }) => size > 0).length;
     const meshes = (group.children[0]!.children as InstancedMesh[]);
-    const levels = meshes.filter(({ name }) => name === '').flatMap(({ children }) => children as InstancedMesh[]);
+    const levels = meshes.filter(({ name }) => name === '').flatMap(({ children }) => children as InstancedMesh[]).filter(({ name }) => name.startsWith('drive-'));
+    const [riders, vehicles] = [true, false].map((rides) => levels.filter(({ name }) => name.startsWith('drive-rider-') === rides)) as [InstancedMesh[], InstancedMesh[]];
     const count = (list: InstancedMesh[]): number => list.reduce((sum, mesh) => sum + mesh.count, 0);
     expect(there).toBeGreaterThan(60);
-    expect(count(levels)).toBe(there);
+    expect([count(vehicles), count(riders)]).toEqual([there, everybody.filter(({ size, rider }) => size > 0 && rider).length]);
     const shades = named<InstancedMesh>('traffic-shades');
     expect(shades.count).toBe(there);
     for (const mesh of levels) expect([shades.renderOrder > ROAD_ORDER, mesh.renderOrder > shades.renderOrder, mesh.renderOrder < -0.3]).toEqual([true, true, true]);
   });
 
-  it('on each scooter sits somebody, in clothes that are no operator\'s and not like skin; from near he has a helmet with a visor', () => {
-    const scooters = everybody.filter(({ rider }) => rider);
-    expect(scooters).toHaveLength(32);
+  it('on each scooter sits somebody in a helmet, in clothes that are no operator\'s and not like skin, some of them women', () => {
+    const riders = everybody.flatMap(({ kind, rider }) => (rider ? [{ kind, ...rider }] : []));
+    expect([riders.length, new Set(riders.map(({ kind }) => kind)), riders.filter(({ who }) => who === 'rider-woman').length]).toEqual([32, new Set(['scooter']), expect.closeTo(10, -1)]);
     const inEyes = (color: Color): Vector3 => new Vector3().setFromColor(color.clone().convertLinearToSRGB());
-    for (const { kind, rider } of scooters) {
-      const { shirt, trousers, helmet } = rider!.dress;
-      expect([kind, helmet > 0]).toEqual(['scooter', true]);
-      for (const cloth of [shirt, trousers]) expect(inEyes(cloth).distanceTo(inEyes(new Color(SKIN))), cloth.getHexString()).toBeGreaterThan(0.2);
-      const { s, h } = shirt.getHSL({ h: 0, s: 0, l: 0 });
-      expect(s < 0.25 || h > 0.5 || h < 0.03, shirt.getHexString()).toBe(true);
+    for (const { jacket, trousers } of riders) {
+      for (const cloth of [jacket, new Color(trousers)]) expect(inEyes(cloth).distanceTo(inEyes(new Color(SKIN))), cloth.getHexString()).toBeGreaterThan(0.2);
+      const { s, h } = jacket.getHSL({ h: 0, s: 0, l: 0 });
+      expect(s < 0.25 || h > 0.5 || h < 0.03, jacket.getHexString()).toBe(true);
     }
-    // From twelve metres beside one of them.
-    made.move(30, camera);
-    const one = scooters.find(({ size, now: { x } }) => size === 1 && x > -250 && x < 50)!;
-    const near = new OrthographicCamera(-900, 900, 900, -900, 1, 4000);
-    near.position.set(one.now.x, one.now.y + 1.5, one.now.z + 12);
-    near.lookAt(one.now.x, one.now.y + 1, one.now.z);
-    made.move(30, near);
-    const riders = CROWD_IDS.flatMap((id) => group.getObjectsByProperty('name', `walk-${id}`) as InstancedMesh[]);
-    const seat = MEASURES.scooter.seat[0];
-    const his = riders.flatMap(matrices).filter((m) => Math.hypot(m[12]! - one.now.x - one.now.dx * seat, m[14]! - one.now.z - one.now.dz * seat) < 0.25);
-    expect(his, 'one body on it').toHaveLength(1);
-    // A figure looks to +z.
-    expect([his[0]![8], his[0]![10]]).toEqual([expect.closeTo(one.now.dx, 2), expect.closeTo(one.now.dz, 2)]);
-    const helmets = named<InstancedMesh>('helmets');
-    const worn = matrices(helmets).filter((m) => Math.hypot(m[12]! - one.now.x, m[14]! - one.now.z) < 0.5);
-    expect(worn).toHaveLength(1);
-    const high = worn[0]![13]! - one.now.y;
-    expect([high > 1.3, high < 1.75], `${high} m over the road`).toEqual([true, true]);
-    expect(helmets.count, 'none for who is far off').toBeLessThan(riders.reduce((sum, { count }) => sum + count, 0));
-    expect(named<InstancedMesh>('rider-shades').count).toBe(riders.reduce((sum, { count }) => sum + count, 0));
+    expect(new Set(riders.map(({ helmet }) => helmet)).size).toBe(3);
   });
 
   const SMOKES = [['car', 1.7, 10], ['bus', 2.6, 3], ['scooter', 1.7, 20]] as const;
@@ -226,7 +201,7 @@ describe('the drawing of the traffic', () => {
 
   it('at night light lies on the road before each of them and hangs round its head lamps; by day it is not drawn', async () => {
     const night = { value: 0 };
-    const other = await traffic([vehicleFile(), vehicleFile()], figures(true), night, false, at_once);
+    const other = await traffic([vehicleFile(), vehicleFile()], night, false, at_once);
     const lights = other.group.getObjectByName('traffic-lights') as InstancedMesh;
     const spots = lights.geometry.getAttribute('spot') as BufferAttribute;
     other.move(7, camera);
@@ -290,7 +265,6 @@ describe('the drawing of the traffic', () => {
       expect(made.move(300.02, camera, false, true)).toBe(false);
       expect(cars.every(({ size }) => size === 0)).toBe(true);
       expect(['car', 'bus', 'scooter'].map((name) => smoke(name).visible), 'no smoke of those who are gone').toEqual([false, true, false]);
-      expect(named<InstancedMesh>('helmets').count).toBe(0);
       expect(made.move(300.04, camera, true, true)).toBe(true);
       expect(cars.filter(({ size }) => size > 0.99).length).toBeGreaterThan(52);
     });
@@ -301,14 +275,13 @@ describe('the drawing of the traffic', () => {
     other.setOpacity(0.25);
     const meshes = other.group.getObjectsByProperty('isMesh', true) as InstancedMesh<InstancedMesh['geometry'], Material>[];
     const opacity = (material: Material): number => ((material as ShaderMaterial).uniforms?.['opacity']?.value as number | undefined) ?? material.opacity;
-    // Of the riders the shader itself has it.
-    expect(new Set(meshes.filter(({ name }) => !name.startsWith('walk-')).map(({ material }) => opacity(material)))).toEqual(new Set([0.25]));
+    expect(new Set(meshes.map(({ material }) => opacity(material)))).toEqual(new Set([0.25]));
     for (const mesh of meshes) expect(mesh.raycast.length, mesh.name).toBe(0);
     other.move(20, camera);
     for (const { visible, count, instanceMatrix } of meshes.filter((mesh) => mesh.isInstancedMesh)) expect([visible, visible ? instanceMatrix.updateRanges : []]).toEqual([count > 0, count > 0 ? [{ start: 0, count: count * 16 }] : []]);
     const finest = other.finest(vehicleFile());
     other.show(finest);
-    expect((finest.material as MeshStandardMaterial | Material).opacity, 'who comes later comes as the others are').toBe(0.25);
+    expect(new Set((finest.group.children as InstancedMesh[]).map(({ material }) => (material as Material).opacity)), 'who comes later comes as the others are').toEqual(new Set([0.25]));
     other.dispose();
   });
 });

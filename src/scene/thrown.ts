@@ -59,6 +59,11 @@ const THING = /* glsl */ `
   varying vec4 vLow;
   varying vec4 vHigh;
   varying vec4 vMore;
+  /** The farther outside of two edges, but round where they meet, so wide: nothing that moves here has the corners of a box. */
+  float rounded(float a, float b, float wide) {
+    float near = max(wide - abs(a - b), 0.0);
+    return max(a, b) + 0.25 * near * near / wide;
+  }
   /** What a box throws is its foot, drawn along the ground from its lower edge to its top: softer, the higher up the light passes that is missing here. */
   float hides(vec4 box, float under) {
     vec2 lean = -vFrom.xz / max(vFrom.y, 0.02);
@@ -68,12 +73,15 @@ const THING = /* glsl */ `
     float side = dot(across, across) > 0.5 ? abs(dot(across, at)) - dot(abs(across), box.yz) : -1.0;
     float high = clamp(dot(at, lean) / max(dot(lean, lean), 0.0001), 0.0, box.w);
     float soft = 0.025 + 0.02 * high * length(vec3(lean, 1.0));
-    return 1.0 - smoothstep(-soft, soft, max(max(off.x, off.y), side));
+    float wide = min(0.6, 1.4 * min(box.y, box.z));
+    return 1.0 - smoothstep(-soft, soft, rounded(rounded(off.x, off.y, wide), side, wide));
   }
   vec3 thrown() {
     vec2 off = abs(vGround - vec2(vLow.x, 0.0)) - vLow.yz;
     float away = length(max(off, 0.0)) + min(max(off.x, off.y), 0.0);
-    return left(vMore.y * max(hides(vLow, vMore.x), vHigh.w > 0.0 ? hides(vHigh, vLow.w) : 0.0), vMore.y * 0.8 * (1.0 - smoothstep(-0.35, 0.45, away)), max(vLow.w, vHigh.w));
+    // Under something narrow the dark is narrow too.
+    float wide = min(0.45, 0.1 + 0.5 * vLow.z);
+    return left(vMore.y * max(hides(vLow, vMore.x), vHigh.w > 0.0 ? hides(vHigh, vLow.w) : 0.0), vMore.y * 0.8 * (1.0 - smoothstep(-0.8 * wide, wide, away)), max(vLow.w, vHigh.w));
   }`;
 
 /** Of a pose (`POSE_SIZE` numbers, as `Bodies` bends the figures by it) the limbs again, as sticks: near enough for a shadow, and it walks. */

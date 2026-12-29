@@ -75,8 +75,8 @@ export class Exhaust {
           float age = mod(now - born.w, ${AGAIN_S.toFixed(1)});
           float old = age / life;
           float own = fract(sin(born.w * 12.9898 + born.x * 3.1) * 43758.5453);
-          // Behind who drives it begins at the pipe; at one who stands each puff comes in where the last one was.
-          float there = way.w * (way.z > 0.0 ? 1.0 : smoothstep(0.0, 0.1, old)) * pow(max(1.0 - old, 0.0), 1.3) * step(old, 1.0);
+          // It is seen from a hand behind the pipe on, where the air has cooled it, and thins out as it spreads.
+          float there = way.w * smoothstep(0.0, way.z > 0.0 ? 0.05 : 0.1, old) * pow(max(1.0 - old, 0.0), 1.7) * step(old, 1.0);
           // Blown out to the back, soon stopped by the air, then it rises and the wind takes it along.
           vec2 back = way.xy * 0.45 * (1.0 - exp(-5.0 * age));
           vec2 gone = vec2(${WIND.x.toFixed(2)}, ${WIND.y.toFixed(2)}) * (0.15 + 1.1 * gustAt(born.xz, now)) * age * age * 0.6;
@@ -97,6 +97,8 @@ export class Exhaust {
           vFogDepth = -p.z;
           // In the measure of its size: half the way between both ends, and the place on the card.
           vLong = -0.25 * far * (p.z + other.z) / size;
+          // Who looks along the trail has all its puffs one behind the other: each counts for less then, or they would be a ball of cotton.
+          if (way.z > 0.0) there *= mix(0.4, 1.0, smoothstep(0.0, 1.2, vLong));
           vAt = vec2(position.x * (1.0 + vLong), position.y);
           vPuff = vec2(there, own);
         }`,
@@ -114,7 +116,7 @@ export class Exhaust {
           // From the line between both ends, not from its middle: where two puffs meet it is as thick as between.
           float away = length(vec2(max(abs(vAt.x) - max(vLong - 0.3, 0.0), 0.0), vAt.y));
           float wisps = texture2D(grain, vAt * 0.28 + vPuff.y * vec2(7.0, 3.0)).g;
-          float soft = 1.0 - smoothstep(0.1, 1.0, away + 1.5 * (0.5 - wisps));
+          float soft = 1.0 - smoothstep(0.0, 1.0, away + 1.1 * (0.5 - wisps));
           // By day as bright as the air, times its own shade; by night as the lamps make it, all of it alike.
           vec3 light = mix(vec3(0.05, 0.046, 0.042), mix(vec3(dot(skyHorizon, vec3(0.3, 0.6, 0.1))), skyHorizon, 0.4), skyDay);
           gl_FragColor = vec4(light * mix(1.0, pale, skyDay) * (0.85 + 0.3 * vPuff.y), opacity * vPuff.x * soft * (1.0 - smoothstep(0.8, 1.0, away)));

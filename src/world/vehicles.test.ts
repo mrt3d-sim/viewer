@@ -1,16 +1,18 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Color, Matrix4, PerspectiveCamera, ShaderLib, Vector3, type Group, type InstancedMesh, type Mesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { Color, Matrix4, NoBlending, NormalBlending, PerspectiveCamera, ShaderLib, Vector3, type Group, type InstancedMesh, type Material, type Mesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { describe, expect, it } from 'vitest';
 import { moment } from './drive';
 import { MEASURES, vehicleFile, widest } from './testVehicles';
-import { casterOf, EXTRA, Fleet, KINDS, placeOf, type Kind } from './vehicles';
+import { casterOf, EXTRA, Fleet, KINDS, placeOf, riddenOf, RIDERS, type Kind, type Looks, type Many } from './vehicles';
 
 const FILES = [0, 1, 2].map((level) => resolve(process.cwd(), process.env['ASSETS_DIR'] ?? '../assets/dist', `props/vehicles.lod${level}.glb`));
 const WHITE = new Color(1, 1, 1);
-const many = Object.fromEntries(KINDS.map((kind) => [kind, 3])) as Record<Kind, number>;
+const MODELS = [...KINDS, ...RIDERS];
+const many = Object.fromEntries(MODELS.map((model) => [model, 3])) as Many;
+const some = (kind: Kind, more: Partial<Looks> = {}): Looks => ({ kind, tint: WHITE, extra: EXTRA.none, dirt: 0, ...more });
 
 /** As the tests see a file, its buffer is one of theirs. */
 async function read(file: string): Promise<{ scene: Group; size: number }> {
@@ -25,6 +27,18 @@ const files = here ? await Promise.all(FILES.map(read)) : [];
 describe.skipIf(!here)('the files of ../assets', () => {
   it.each(KINDS)('say of a %s what the tests know of it, and in all three sizes it is as large', (kind) => {
     for (const { scene } of files) expect(scene.getObjectByName(kind)!.userData).toEqual({ name: kind, ...MEASURES[kind] });
+  });
+
+  it.each(RIDERS)('have a %s in all three sizes, who sits on the scooter with the shoes on its footboard and is no wider than its handlebar', (who) => {
+    files.forEach(({ scene }, level) => {
+      const { geometry, matrixWorld } = scene.getObjectByName(who) as Mesh;
+      expect(geometry.index!.count / 3).toBeLessThanOrEqual([5_000, 1_000, 200][level]!);
+      const all = Array.from({ length: geometry.attributes['position']!.count }, (_, i) => new Vector3().fromBufferAttribute(geometry.attributes['position']!, i).applyMatrix4(matrixWorld));
+      const span = (of: (p: Vector3) => number): [number, number] => [Math.min(...all.map(of)), Math.max(...all.map(of))];
+      const [[back, front], [low, high]] = [span(({ x }) => x), span(({ y }) => y)];
+      expect([back > -0.6, front < 0.6, low > 0.2, low < 0.36, high > 1.55, high < 1.8], `${level}: ${[back, front, low, high].map((v) => v.toFixed(2)).join(' ')}`).toEqual(Array(6).fill(true));
+      expect(Math.max(...span(({ z }) => z).map(Math.abs)), `${level}`).toBeLessThan(MEASURES.scooter.size[1] / 2 + 0.05);
+    });
   });
 
   it.each(KINDS)('a %s is only there wider than its body where the tests say so, and not too fine', (kind) => {
@@ -53,23 +67,44 @@ const look = (fleet: Fleet, eye: readonly [number, number, number]): void => {
   camera.lookAt(0, 0.9, 0);
   fleet.look(camera);
 };
-const drawn = (fleet: Fleet, level: number): string[] => (fleet.levels[level]?.group.children as InstancedMesh[] | undefined ?? []).filter(({ count }) => count > 0).map(({ name, count }) => `${count} ${name}`);
+const draws = (fleet: Fleet, level: number): InstancedMesh[] => (fleet.levels[level]?.group.children ?? []) as InstancedMesh[];
+const drawn = (fleet: Fleet, level: number): string[] => draws(fleet, level).filter(({ count }) => count > 0).map(({ name, count }) => `${count} ${name}`);
 
 describe('the vehicles', () => {
   it('have one draw for each kind and size, and use the numbers of their file as they are', () => {
     const files = [vehicleFile(), vehicleFile()] as const;
     const fleet = new Fleet(files, many, { value: 0 }, false);
     fleet.show(fleet.finest(vehicleFile()));
-    expect(fleet.levels.map((level) => level!.group.children.map(({ name }) => name))).toEqual([0, 1, 2].map(() => KINDS.map((kind) => `drive-${kind}`)));
+    expect([0, 1, 2].map((level) => draws(fleet, level).map(({ name }) => name).filter((name) => name.startsWith('drive-')))).toEqual([0, 1, 2].map(() => MODELS.map((model) => `drive-${model}`)));
     files.forEach((file, i) => {
-      for (const kind of KINDS) {
-        const mesh = fleet.levels[i + 1]!.group.getObjectByName(`drive-${kind}`) as InstancedMesh;
-        expect(mesh.geometry.getAttribute('position')).toBe((file.getObjectByName(kind) as Mesh).geometry.getAttribute('position'));
+      for (const model of MODELS) {
+        const mesh = fleet.levels[i + 1]!.group.getObjectByName(`drive-${model}`) as InstancedMesh;
+        expect(mesh.geometry.getAttribute('position')).toBe((file.getObjectByName(model) as Mesh).geometry.getAttribute('position'));
       }
     });
     const ys = fleet.levels[2]!.corners('bus').map(({ y }) => y);
     expect([Math.min(...ys), Math.max(...ys)]).toEqual([expect.closeTo(0, 2), expect.closeTo(3.407, 2)]);
     fleet.dispose();
+  });
+
+  it('the glass of both finer sizes is drawn after all one sees through it, at the same places, and mixed with that also when the rest is no longer; from afar it is closed', () => {
+    const [file, night] = [vehicleFile(), { value: 0 }];
+    const fleet = new Fleet([file, vehicleFile()], many, night, false);
+    fleet.setOpacity(1);
+    look(fleet, [40, 0.9, 0]);
+    fleet.add(some('van'), moment(), 1);
+    fleet.add(some('scooter', { rider: { who: 'rider-man', jacket: WHITE, trousers: 0, helmet: 0 } }), { ...moment(), z: 3 }, 1);
+    fleet.send();
+    expect(drawn(fleet, 1)).toEqual(['1 drive-van', '1 glass-van', '1 drive-scooter', '1 drive-rider-man', '1 glass-rider-man']);
+    expect(draws(fleet, 2).filter(({ name }) => name.startsWith('glass-'))).toEqual([]);
+    for (const model of ['van', 'rider-man']) {
+      const [body, panes] = ['drive', 'glass'].map((name) => fleet.levels[1].group.getObjectByName(`${name}-${model}`) as InstancedMesh) as [InstancedMesh, InstancedMesh];
+      const corners = [body, panes].map(({ geometry }) => geometry.index!.count);
+      expect([corners[1], corners[0]! + corners[1]!], 'one box of it is a window').toEqual([36, (file.getObjectByName(model) as Mesh).geometry.index!.count]);
+      expect([panes.instanceMatrix === body.instanceMatrix, panes.visible, panes.renderOrder > body.renderOrder]).toEqual([true, true, true]);
+      const [solid, glass] = [body, panes].map(({ material }) => material as Material) as [Material, Material];
+      expect([solid.blending, glass.blending, glass.transparent, glass.depthWrite, glass.opacity]).toEqual([NoBlending, NormalBlending, true, false, 1]);
+    }
   });
 
   it.each([
@@ -79,7 +114,7 @@ describe('the vehicles', () => {
     const fleet = new Fleet([vehicleFile(), vehicleFile()], many, { value: 0 }, light);
     const levelAt = (far: number): number => {
       look(fleet, [far, 0.9, 0]);
-      fleet.add('van', moment(), 1, WHITE, EXTRA.none);
+      fleet.add(some('van'), moment(), 1);
       return [0, 1, 2].findIndex((level) => drawn(fleet, level).length > 0);
     };
     expect(levelAt(10), 'before the finest ones have come').toBe(1);
@@ -93,8 +128,8 @@ describe('the vehicles', () => {
     const fleet = new Fleet([vehicleFile(), vehicleFile()], many, { value: 0 }, false);
     fleet.show(fleet.finest(vehicleFile()));
     look(fleet, [0, 0.9, 28]);
-    fleet.add('van', moment(), 1, WHITE, EXTRA.none);
-    fleet.add('bus', moment(), 1, WHITE, EXTRA.kota);
+    fleet.add(some('van'), moment(), 1);
+    fleet.add(some('bus', { extra: EXTRA.kota }), moment(), 1);
     expect([0, 1, 2].map((level) => drawn(fleet, level))).toEqual([['1 drive-bus'], ['1 drive-van'], []]);
   });
 
@@ -102,36 +137,47 @@ describe('the vehicles', () => {
     const fleet = new Fleet([vehicleFile(), vehicleFile()], many, { value: 0 }, false);
     look(fleet, [0, 0.9, 28]);
     const at = (z: number) => ({ ...moment(), z });
-    expect(fleet.add('van', at(0), 1, WHITE, EXTRA.none)).not.toBeNull();
-    expect(fleet.add('van', at(60), 1, WHITE, EXTRA.none)).toBeNull();
-    expect(fleet.add('van', at(-5), 0, WHITE, EXTRA.none), 'not there yet').toBeNull();
-    expect(fleet.shades.mesh.count).toBe(1);
+    fleet.add(some('van'), at(0), 1);
+    fleet.add(some('van'), at(60), 1);
+    // Not there yet.
+    fleet.add(some('van'), at(-5), 0);
+    expect([drawn(fleet, 1), fleet.shades.mesh.count]).toEqual([['1 drive-van'], 1]);
   });
 
-  it('keep for the shader how far they have rolled, how they steer, lean and dip, their paint, lamps, kind, extra and speed; a scooter leans with all it has', () => {
+  it('keep for the shader how far they have rolled, how they steer, lean and dip, their paint, lamps, kind, extra, speed and dirt; a scooter leans with all it has, and its rider with it', () => {
     const fleet = new Fleet([vehicleFile(), vehicleFile()], many, { value: 0 }, false);
     look(fleet, [40, 0.9, 0]);
     const now = { ...moment(), gone: 12, speed: 7, steer: 0.2, lean: 0.1, dip: 0.05, brakes: 1 };
-    for (const [kind, extra, lean] of [['sedan', EXTRA.taxi, 0.1], ['scooter', EXTRA.box, 0]] as const) {
-      fleet.add(kind, now, 1, new Color(0.5, 0.25, 0.125), extra);
-      const { geometry } = fleet.levels[1].group.getObjectByName(`drive-${kind}`) as InstancedMesh;
-      const row = (name: string): number[] => Array.from({ length: geometry.getAttribute(name).itemSize }, (_, k) => geometry.getAttribute(name).getComponent(0, k));
-      expect(row('drive').map((v) => +v.toFixed(3))).toEqual([12, 0.2, lean, 0.05]);
-      expect(row('paint')).toEqual([0.5, 0.25, 0.125, 1]);
-      expect(row('which')).toEqual([KINDS.indexOf(kind), extra, 7]);
+    const mesh = (model: string): InstancedMesh => fleet.levels[1].group.getObjectByName(`drive-${model}`) as InstancedMesh;
+    const row = (model: string, name: string): number[] => {
+      const all = mesh(model).geometry.getAttribute(name);
+      return Array.from({ length: all.itemSize }, (_, k) => +all.getComponent(0, k).toFixed(3));
+    };
+    const rider = { who: 'rider-woman', jacket: new Color(0.25, 0.5, 0.75), trousers: 0x272c3a, helmet: 0xc9cacb } as const;
+    for (const [kind, extra, lean, more] of [['sedan', EXTRA.taxi, 0.1, {}], ['scooter', EXTRA.box, 0, { rider }]] as const) {
+      fleet.add(some(kind, { tint: new Color(0.5, 0.25, 0.125), extra, dirt: 0.75, ...more }), now, 1);
+      expect(['drive', 'paint', 'which'].map((name) => row(kind, name))).toEqual([[12, 0.2, lean, 0.05], [0.5, 0.25, 0.125, 1], [KINDS.indexOf(kind), extra, 7, 0.75]]);
     }
+    expect(['drive', 'paint', 'which'].map((name) => row('rider-woman', name)), 'his colours').toEqual([[0x272c3a, 0xc9cacb, 0, 0], [0.25, 0.5, 0.75, 0], [MODELS.indexOf('rider-woman'), EXTRA.none, 0, 0]]);
+    const place = (model: string): number[] => Array.from(mesh(model).instanceMatrix.array.slice(0, 16));
+    expect(place('rider-woman')).toEqual(place('scooter'));
+    expect(mesh('rider-man').count).toBe(0);
   });
 
   it('every change of the shader finds its place in that of three.js', () => {
     const fleet = new Fleet([vehicleFile(), vehicleFile()], many, { value: 0 }, false);
-    for (const level of [fleet.finest(vehicleFile()), fleet.levels[1]]) {
+    fleet.show(fleet.finest(vehicleFile()));
+    const materials = [0, 1, 2].map((level) => [...new Set(draws(fleet, level).map(({ material }) => material as Material))]);
+    expect(materials.map((all) => all.map((material) => material.customProgramCacheKey()))).toEqual([['vehicle spokes', 'vehicle glass'], ['vehicle closed', 'vehicle glass'], ['vehicle closed']]);
+    for (const material of materials.flat()) {
       const { vertexShader, fragmentShader } = ShaderLib.lambert;
       const shader = { uniforms: {}, vertexShader, fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
-      level.material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
+      material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
       for (const code of ['attribute vec4 drive', 'vLook = ', 'objectNormal = driven(', 'transformed = ']) expect(shader.vertexShader).toContain(code);
-      for (const code of ['varying vec3 vWheel', 'int finish', 'reflectedLight.directDiffuse /', 'totalEmissiveRadiance += shines']) expect(shader.fragmentShader).toContain(code);
+      for (const code of ['varying vec3 vWheel', 'vec3 around(', 'int finish', 'reflectedLight.directDiffuse /', 'totalEmissiveRadiance += shines']) expect(shader.fragmentShader).toContain(code);
       expect(shader.fragmentShader, 'its glow is the lamps').not.toContain('#include <emissivemap_fragment>');
-      expect(shader.fragmentShader.includes('held = 0.75')).toBe(level.material.alphaToCoverage);
+      const look = material.customProgramCacheKey().split(' ')[1];
+      expect([shader.fragmentShader.includes('held = 0.93'), shader.fragmentShader.includes('held = 1.0 - 0.75'), material.alphaToCoverage]).toEqual([look === 'glass', look === 'spokes', look === 'spokes']);
     }
   });
 });
@@ -149,7 +195,7 @@ it('a vehicle stands with its front to where it goes, higher on the way up, and 
 
 it('its shadow is that of its body, and of what stands on that', () => {
   const fleet = new Fleet([vehicleFile(), vehicleFile()], many, { value: 0 }, false);
-  for (const kind of KINDS) {
+  for (const kind of KINDS.slice(0, -1)) {
     const { low: [, long, wide, sill], high, under } = casterOf(fleet.levels[2].corners(kind), MEASURES[kind]);
     const { size: [length, , top], body: [, narrow] } = MEASURES[kind];
     expect(long, kind).toBeGreaterThan(0.47 * length);
@@ -158,4 +204,6 @@ it('its shadow is that of its body, and of what stands on that', () => {
     expect(high![3], kind).toBeCloseTo(top - 0.02);
     expect([under > 0.1, sill > under, sill < top], kind).toEqual([true, true, true]);
   }
+  const { low, high } = riddenOf(fleet.levels[2].corners('scooter'), fleet.levels[2].corners('rider-man'));
+  expect([low[1] > 0.45 * MEASURES.scooter.size[0], low[2] < 0.2, high![1] < 0.35, high![2] < 0.3, high![3]], 'narrow, with somebody on it').toEqual([true, true, true, true, expect.closeTo(1.7, 2)]);
 });

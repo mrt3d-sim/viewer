@@ -1,7 +1,7 @@
-import { CylinderGeometry, LineCurve3, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { CylinderGeometry, LineCurve3, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { BICYCLE } from './gait';
 import type { Caster } from '../scene/thrown';
-import { SHINE, Solid, type P3 } from './solid';
+import { Solid, type P3 } from './solid';
 
 /** Takes the tint of its instance. */
 const PAINT = '#FFFFFF';
@@ -90,17 +90,6 @@ export function bmx(): Solid {
 
   const leaning = s.geometry().rotateX(LEAN);
   return new Solid().add(leaning, Array.from(leaning.attributes['color']!.array).filter((_, i) => i % 4 < 3));
-}
-
-/** With a tinted visor before the eyes, as most who ride a scooter wear one; its middle is that of the head, between the eyes and the ears. */
-export function helmet(): Solid {
-  /** Of a ball: from which angle to which, down from its top and round it; 0 is its front. */
-  const part = (size: number, [top, low]: readonly [number, number], [from, to]: readonly [number, number], steps: number): SphereGeometry =>
-    new SphereGeometry(1, steps, 4, Math.PI + from, to - from, top, low - top).scale(0.158 * size, 0.165 * size, 0.143 * size);
-  return new Solid()
-    .add(part(1, [0, 1.2], [0, 2 * Math.PI], 14), PAINT, SHINE.gloss)
-    .add(part(1, [1.2, 2.15], [1, 2 * Math.PI - 1], 12), PAINT, SHINE.gloss)
-    .add(part(1.035, [1.12, 1.95], [-1.08, 1.08], 8), '#14171A', SHINE.pane);
 }
 
 export const board = (): Solid =>

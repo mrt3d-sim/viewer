@@ -196,13 +196,13 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
   }, [get, parts, far, light]);
   const { others: models, finest } = vehicles ?? {};
   useEffect(() => {
-    if (!parts || !far || !models) return;
-    const coming = import('./traffic').then(({ traffic }) => traffic(models, figures(), parts.night, light));
+    if (!parts || !models) return;
+    const coming = import('./traffic').then(({ traffic }) => traffic(models, parts.night, light));
     return later('traffic', get, coming, (made) => {
       state.current.trafficSince = 0;
       setTraffic(made);
     });
-  }, [get, parts, far, models, light]);
+  }, [get, parts, models, light]);
   useEffect(() => {
     if (!traffic || !finest) return;
     return later('vehicles', get, Promise.resolve(traffic.finest(finest)), (made) => traffic.show(made));

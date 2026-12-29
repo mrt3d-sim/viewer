@@ -101,7 +101,7 @@ const CLOSE_CHECK_MS = 250;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Order of the late files: what the entrance shows from afar (first the people, some of whom ride, then the vehicles), the light of the rooms, furniture, people and vehicles from close by. */
+/** Order of the late files: what the entrance shows from afar (first the people, then the vehicles), the light of the rooms, furniture, people and vehicles from close by. */
 function lateSteps(m: StationManifest): [people: string[], vehicles: readonly string[], light: string[], ...rest: string[][]] {
   return [
     CROWD_IDS.flatMap((id) => m.crowdUrls[id].slice(1)),
