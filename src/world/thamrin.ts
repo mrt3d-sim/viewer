@@ -135,27 +135,27 @@ export function thamrinFlats(): Flat[] {
 
     // Paint: beside the barriers and the cycle lane, between three lanes, before the lights.
     const [inner, outer] = [busLane(0.75), kerbs(-CYCLE_LANE_M - 0.45)];
-    for (const x of without(BARRIER.x, [GAP])) out.push(...strip(...x, busLane(0.65), inner, PAINT, roadY));
-    out.push(...strip(south + RAMP_M, north - RAMP_M, kerbs(-CYCLE_LANE_M), kerbs(-CYCLE_LANE_M + 0.12), PAINT, roadY));
+    for (const x of without(BARRIER.x, [GAP])) out.push(...strip(...x, busLane(0.65), inner, PAINT, roadY, SURFACE.paint));
+    out.push(...strip(south + RAMP_M, north - RAMP_M, kerbs(-CYCLE_LANE_M), kerbs(-CYCLE_LANE_M + 0.12), PAINT, roadY, SURFACE.paint));
     for (let x = south + 8; x < north - 8; x += 8) {
       if (x + 3 > GAP[0] - 3 && x < GAP[1] + 3) continue;
       for (const k of [1 / 3, 2 / 3]) {
         const lane = (at: number): number => MathUtils.lerp(inner(at), outer(at), k);
-        out.push(...strip(x, x + 3, (at) => lane(at) - 0.06, (at) => lane(at) + 0.06, PAINT, roadY));
+        out.push(...strip(x, x + 3, (at) => lane(at) - 0.06, (at) => lane(at) + 0.06, PAINT, roadY, SURFACE.paint));
       }
     }
     const stop = CROSSING.x + side * 5.4;
     const [a, b] = [median(0.3)(stop), kerbs(-0.2)(stop)];
-    bar([stop - 0.18, stop + 0.18], [Math.min(a, b), Math.max(a, b)], PAINT);
+    bar([stop - 0.18, stop + 0.18], [Math.min(a, b), Math.max(a, b)], PAINT, SURFACE.paint);
   }
   // The crossing goes through the median, on the level of the road.
   bar(GAP, [medianAt(-1, CROSSING.x), medianAt(1, CROSSING.x)], MEDIAN, SURFACE.concrete);
   const [west, east] = [kerbAt(-1, CROSSING.x), kerbAt(1, CROSSING.x)];
   for (let z = west + 0.75; z < east - 0.5; z++) {
     if (z + 0.5 > medianAt(-1, CROSSING.x) && z < medianAt(1, CROSSING.x)) continue;
-    bar([CROSSING.x - 1.5, CROSSING.x + 1.5], [z, z + 0.5], PAINT);
+    bar([CROSSING.x - 1.5, CROSSING.x + 1.5], [z, z + 0.5], PAINT, SURFACE.paint);
   }
-  for (const x of [-2.4, 2.4]) for (const [a, b] of [[west, medianAt(-1, CROSSING.x)], [medianAt(1, CROSSING.x), east]] as const) bar([CROSSING.x + x - 0.08, CROSSING.x + x + 0.08], [a, b], PAINT);
+  for (const x of [-2.4, 2.4]) for (const [a, b] of [[west, medianAt(-1, CROSSING.x)], [medianAt(1, CROSSING.x), east]] as const) bar([CROSSING.x + x - 0.08, CROSSING.x + x + 0.08], [a, b], PAINT, SURFACE.paint);
   for (const { outline, soil } of medians()) {
     const xs = outline.map(([x]) => x);
     const [a, b] = [Math.min(...xs), Math.max(...xs)];

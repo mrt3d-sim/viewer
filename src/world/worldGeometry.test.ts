@@ -5,10 +5,11 @@ import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { ISLAND as ROUNDABOUT } from './fountain';
 import { KERB_M } from './furniture';
 import { guideStrip } from './guideStrip';
+import { landmarkGeometry, plainParts } from './landmarks';
 import street from './street.json';
 import { SURFACE } from './surfaces';
 import { busLaneAt, DIVIDER, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
-import { blockGeometry, corners, flatGeometry } from './worldGeometry';
+import { corners, flatGeometry } from './worldGeometry';
 
 /** The street that is made in code, with its pavements. */
 const THAMRIN: Rect = { x: [...ROAD.x], z: [...WALKS] };
@@ -131,7 +132,7 @@ describe('the shapes of the streets', () => {
 
   it('end with the strip for blind people, so that nothing is painted over it', () => {
     const { color } = flatGeometry(street).attributes;
-    const yellow = new Color('#E3BC55').toArray();
+    const yellow = new Color('#CDA648').toArray();
     for (let i = color!.count - 4 * guideStrip().length; i < color!.count; i++) yellow.forEach((c, k) => expect(color!.getComponent(i, k)).toBeCloseTo(c));
   });
 
@@ -179,9 +180,10 @@ describe('the shapes of the streets', () => {
       [0, 0, 100, 0, 0, 200, -100, 0],
       [0, 0, 0, 200, 100, 0, 0, -200],
     ]) {
-      const geometry = blockGeometry({ ...street, blocks: [[30, ...ring]] }, () => 0.25);
+      const geometry = landmarkGeometry(() => 0.25, plainParts({ blocks: [[30, ...ring]] }));
       geometry.computeBoundingBox();
-      expect(geometry.boundingBox).toMatchObject({ min: { x: 0, y: 0, z: 0 }, max: { x: 10, y: 30, z: 20 } });
+      expect(geometry.boundingBox!.min.length()).toBe(0);
+      expect(geometry.boundingBox!.max.toArray()).toEqual([10, 30, 20]);
       expect(Math.min(...facing(geometry))).toBeGreaterThan(0);
       expect(geometry.index!.count / 3, 'two bands on four sides, and the roof').toBe(4 * 2 * 2 + 2);
       const { normal, position, color } = geometry.attributes;

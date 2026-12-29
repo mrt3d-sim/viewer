@@ -10,12 +10,11 @@ import { COLUMN, island, POND } from './fountain';
 import { SHELTER_ROOF, SHELTER_SIGN } from './furniture';
 import { NEAR_M } from './Labels';
 import { hidden, LABEL_PX, LABELS, placeLabels, type Place } from './labelPlaces';
-import { LANDMARK_PARTS, LANDMARKS, landmarkGeometry } from './landmarks';
+import { LANDMARK_PARTS, LANDMARKS, landmarkGeometry, plainParts } from './landmarks';
 import { Solid } from './solid';
 import street from './street.json';
 import { createStreetObjects } from './streetObjects';
 import { CROSSING, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS } from './thamrin';
-import { blockGeometry } from './worldGeometry';
 
 type Point = [number, number, number];
 
@@ -35,7 +34,7 @@ const DRAWN = (() => {
   island(pond);
   const all: [owner: string, BufferGeometry][] = [
     ...LANDMARK_PARTS.map((part): [string, BufferGeometry] => [part.id, landmarkGeometry(() => 1, [part])]),
-    [BLOCK, blockGeometry(street, () => 1)],
+    [BLOCK, landmarkGeometry(() => 1, plainParts(street))],
     ...[houses.solid, houses.glass].map((s): [string, BufferGeometry] => [HOUSE, s.geometry()]),
     ...[station.solid, station.glass].map((s): [string, BufferGeometry] => ['bus-station', s.geometry()]),
     ['monument', pond.geometry()],
