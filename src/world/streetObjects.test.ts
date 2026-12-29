@@ -160,6 +160,16 @@ describe('what stands in the streets', () => {
     const jets = objects.group.children.find((m) => 'time' in ((m as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms ?? {})) as Mesh<BufferGeometry, ShaderMaterial>;
     objects.update('12:00:00', 3605);
     expect(jets.material.uniforms['time']!.value).toBe(5);
+    expect(jets.material.vertexShader, 'and leans with the wind').toContain('gustAt(modelMatrix[3].xz');
+  });
+
+  it('leaves fall round the camera, and none where people ask for less motion', () => {
+    const falls = (seconds: number | null): number => {
+      objects.update('12:00:00', seconds, true, false, new Vector3(-172, 2.5, -20));
+      return mesh('leaves').visible ? places('leaves').filter(({ y }) => y > PAVEMENT_Y + 0.1).length : 0;
+    };
+    expect(falls(50)).toBeGreaterThan(4);
+    expect(falls(null)).toBe(0);
   });
 
   it('stays light enough for a phone', async () => {

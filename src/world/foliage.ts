@@ -158,21 +158,26 @@ export function palm(): BufferGeometry {
 }
 
 /**
- * Leaves that stand out from something clipped, so that nobody sees the block under them: from its top, its long sides and, with `ends`, from the short ones. It lies along x round 0, so long, so high
- * and with that half width, its top at 0. So many sprays, `size` metres wide.
+ * Leaves that stand out from something clipped, so that nobody sees the block under them: from its top, its long sides and, with `ends`, from the short ones. It lies along x round 0, so long and with
+ * that half width, its top at 0, and no leaf hangs lower than `high`. So many sprays, `size` metres wide.
  */
 export function hedgeLeaves(long: number, high: number, half: number, [count, size]: readonly [count: number, size: number], ends = false): BufferGeometry {
   const rand = mulberry32(83);
   const s = new Plant();
+  /** The middle of a spray lies no lower than this. */
+  const low = Math.max(high / 3, high - 0.4 * size);
   /** Each side: from its middle along it, up it and out of it. */
   const sides = [
-    ...[1, -1].map((e) => ({ at: [0, -high / 2, e * half], along: [long, 0, 0], up: [0, high, 0], out: [0, 0.25, e] })),
+    ...[1, -1].map((e) => ({ at: [0, -low / 2, e * half], along: [long, 0, 0], up: [0, low, 0], out: [0, 0.25, e] })),
     { at: [0, 0, 0], along: [long, 0, 0], up: [0, 0, 2 * half], out: [0, 1, 0] },
-    ...(ends ? [1, -1] : []).map((e) => ({ at: [(e * long) / 2, -high / 2, 0], along: [0, 0, 2 * half], up: [0, high, 0], out: [e, 0.25, 0] })),
+    ...(ends ? [1, -1] : []).map((e) => ({ at: [(e * long) / 2, -low / 2, 0], along: [0, 0, 2 * half], up: [0, low, 0], out: [e, 0.25, 0] })),
   ].map(({ at, along, up, out }) => ({ at: new Vector3(...at), along: new Vector3(...along), up: new Vector3(...up), out: new Vector3(...out).normalize() }));
-  const area = sides.reduce((sum, { along, up }) => sum + along.length() * up.length(), 0);
-  for (const { at, along, up, out } of sides) {
-    const n = Math.max(2, Math.round((count * along.length() * up.length()) / area));
+  /** What leaves have to cover of a side, down to its foot. */
+  const face = ({ along, up, out }: (typeof sides)[number]): number => along.length() * (out.y > 0.9 ? up.length() : high);
+  const area = sides.reduce((sum, side) => sum + face(side), 0);
+  for (const side of sides) {
+    const { at, along, up, out } = side;
+    const n = Math.max(2, Math.round((count * face(side)) / area));
     for (let i = 0; i < n; i++) {
       // Evenly over the side: by chance alone some places would stay bare.
       const p = at.clone().addScaledVector(along, (i + 0.25 + 0.5 * rand()) / n - 0.5).addScaledVector(up, ((i * 0.618034 + 0.12 * rand()) % 1) - 0.5);
@@ -207,7 +212,7 @@ const wave = (often: number): string => ((2 * Math.PI * often) / GUSTS_S).toFixe
 
 /** Of all plants made here. `wind`: seconds, which begin anew after `GUSTS_S`. */
 export function foliageMaterial(wind: IUniform<number>): MeshLambertMaterial {
-  const material = new MeshLambertMaterial({ vertexColors: true, map: leafMap(), alphaTest: 0.5, alphaToCoverage: true, side: DoubleSide, transparent: true, shadowSide: DoubleSide });
+  const material = new MeshLambertMaterial({ vertexColors: true, map: leafMap().texture, alphaTest: 0.5, alphaToCoverage: true, side: DoubleSide, forceSinglePass: true, transparent: true, shadowSide: DoubleSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { wind, grain: { value: grainMap() } });
     shader.vertexShader = shader.vertexShader
@@ -236,6 +241,8 @@ export function foliageMaterial(wind: IUniform<number>): MeshLambertMaterial {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', 'uniform sampler2D grain;\nvarying float vLoose;\nvarying vec3 vPlace;\n#include <common>')
+      // The ramp of three.js begins where a pixel is half leaf, which would then cover nothing: every crown got thinner with the distance.
+      .replace('#include <alphatest_fragment>', 'diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 0.0001) + 0.5, 0.0, 1.0);\nif (diffuseColor.a == 0.0) discard;')
       .replace(
         '#include <map_fragment>',
         `if (vLoose > 0.01) {

@@ -5,14 +5,14 @@ import { ENTRANCES } from '../scene/layout';
 import { ThingShades } from '../scene/thrown';
 import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { comeIn, nextFrame } from '../scene/warmUp';
-import { busStation, STATION_BOXES } from './busStation';
+import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
 import { bush, foliageMaterial, hedgeLeaves, leafyTree, palm } from './foliage';
 import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, PLANT, roadLamp, shelter, STRIP, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { fallingLeaves } from './leaves';
-import { bagAt, bagCaster, bins, HOUSES, litter, plasticBag } from './litter';
+import { bagAt, bagCaster, bins, litter, plasticBag } from './litter';
 import { askew, placing, Solid, solidMaterial, tone, type P3 } from './solid';
 import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
 import { traffic } from './traffic';
@@ -27,9 +27,9 @@ const NEAR_BY = [[-155, -22], [31, -37], [-44, 22]] as const;
  * How many sprays of leaves a tree near one of these places and any other has, and how wide each is: the fewer, the larger, so that its crown stays as dense. Then those on two metres of a hedge and on
  * the plant in a planter. For a computer and for a phone.
  */
-const LEAVES = [
-  { near: [190, 1.3], far: [100, 1.7], hedge: [60, 0.62], planter: [36, 0.4], bush: 14 },
-  { near: [90, 1.75], far: [50, 2.1], hedge: [28, 0.9], planter: [15, 0.6], bush: 8 },
+export const LEAVES = [
+  { near: [190, 1.3], far: [100, 1.7], hedge: [60, 0.62], planter: [48, 0.45], bush: 14 },
+  { near: [90, 1.75], far: [50, 2.1], hedge: [32, 0.9], planter: [24, 0.6], bush: 8 },
 ] as const;
 /** Where people ask for less motion the water stands still: a moment of it, not an empty basin. */
 const STILL_S = 4;
@@ -218,7 +218,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     mesh.renderOrder = -0.32;
   }
   const bagShade = new ThingShades('bag-shade', 1);
-  const falling = fallingLeaves(material, trees, [...HOUSES, ...STATION_BOXES]);
+  const falling = fallingLeaves(material, trees);
   falling.mesh.renderOrder = -0.32;
   const foot = new Matrix4();
   const group = new Group();

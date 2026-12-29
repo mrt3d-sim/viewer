@@ -87,10 +87,10 @@ function rail(s: Solid, from: P3, to: P3, posts: number): void {
   }
 }
 
-/** Over the low end of a stair and its railing, which our station leaves open in front of the houses: stone up to `base`, a clipped hedge on it. */
+/** Over the low end of a stair and its railing, which our station leaves open in front of the houses: stone up to `base`, a clipped hedge on it. At x1 stands the house: leaves would come out of its wall inside. */
 function trough(s: Solid, { x: [x0, x1], z: [z0, z1] }: Rect, base: number): Matrix4[] {
   s.box([x0, WELL_TOP, z0], [x1, base, z1], STONE);
-  return hedge(s, x0 + 0.05, x1 - 0.05, () => z0 + 0.05, () => z1 - 0.05, base, OVER_RAILING - base);
+  return hedge(s, x0 + 0.05, x1 - 0.6, () => z0 + 0.05, () => z1 - 0.05, base, OVER_RAILING - base);
 }
 
 interface House {
@@ -186,6 +186,7 @@ function glassHouse(house: House): Furnishing {
   floor(solid, { x: [back.x, landing], z: plinth.z }, [{ x: [back.x, 0], z: well.z }]);
   const leaves = trough(solid, { x: [plinth.x[0], back.x + 0.02], z: [-wall, wall] }, base);
   solid.quad([back.x + 0.03, WELL_TOP, half - 0.12], [back.x + 0.03, WELL_TOP, -half + 0.12], [back.x + 0.03, OVER_RAILING, -half + 0.12], [back.x + 0.03, OVER_RAILING, half - 0.12], SOFFIT);
+  solid.quad([back.x + 0.02, base, -half + 0.12], [back.x + 0.02, base, half - 0.12], [back.x + 0.02, OVER_RAILING, half - 0.12], [back.x + 0.02, OVER_RAILING, -half + 0.12], roof);
   solid.quad([well.x[0], WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[1]], [well.x[0], WELL_TOP - 0.01, well.z[1]], WHITE);
   for (let x = eave - 1.4; under(x) > PAVEMENT_Y + 4.3; x -= 2.6) for (const z of half < 2 ? [0] : [-1.1, 1.1]) solid.box([x - 0.14, under(x - 0.07) - 0.05, z - 0.6], [x, under(x - 0.07) + 0.05, z + 0.6], LIGHT, SHINE.night);
   return { solid, glass, lamps: [[landing / 2, FLOOR, 0]], leaves };

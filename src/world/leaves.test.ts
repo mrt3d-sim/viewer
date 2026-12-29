@@ -1,8 +1,7 @@
 import { Matrix4, MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { inRect } from '../scene/layout';
-import { fallingLeaves } from './leaves';
-import { HOUSES } from './litter';
+import { CLOSED, fallingLeaves } from './leaves';
 import street from './street.json';
 import { groundAt } from './thamrin';
 import { GUSTS_S } from './wind';
@@ -19,7 +18,7 @@ const all = ({ mesh }: ReturnType<typeof fallingLeaves>): { at: Vector3; size: n
 
 describe('leaves that come off', () => {
   it.each(PLACES)('%s: five to fifteen are in the air, more in a gust, and the others lie there for a while', (_, eye) => {
-    const leaves = fallingLeaves(new MeshBasicMaterial(), TREES, HOUSES);
+    const leaves = fallingLeaves(new MeshBasicMaterial(), TREES);
     const at = new Vector3(...eye);
     const inAir: number[] = [];
     for (let t = 0; t < GUSTS_S; t += 1 / 30) {
@@ -36,24 +35,26 @@ describe('leaves that come off', () => {
     expect(all(leaves).filter(({ size, at: { x, y, z } }) => size > 0 && y < groundAt(x, z) + 0.01).length).toBeGreaterThan(4);
   });
 
-  it('none jumps, and none is seen to fall through a house', () => {
-    const leaves = fallingLeaves(new MeshBasicMaterial(), TREES, HOUSES);
-    const eye = new Vector3(-172, 2.5, -20);
+  it.each([['Entrance A', [-172, 2.5, -20]], ['the western shelter', [-213, 2.5, -24]], ['the bus station', [-200, 2.5, -9]]] as const)('beside %s none jumps, vanishes in a moment, or is seen to fall through a wall or a roof', (_, place) => {
+    const leaves = fallingLeaves(new MeshBasicMaterial(), TREES);
+    const eye = new Vector3(...place);
     leaves.move(0, eye);
     let before = all(leaves);
     for (let t = 1 / 60; t < GUSTS_S; t += 1 / 60) {
       leaves.move(t, eye);
       const now = all(leaves);
       now.forEach(({ at, size }, i) => {
-        if (size > 0.05 && before[i]!.size > 0.05) expect(at.distanceTo(before[i]!.at), `leaf ${i}, second ${t}`).toBeLessThan(0.12);
-        if (size > 0 && at.y < 4) expect(HOUSES.some((r) => inRect(r, at.x, at.z)), `leaf ${i}, second ${t}`).toBe(false);
+        const [was, which] = [before[i]!, `leaf ${i}, second ${t}`];
+        if (size > 0.05 && was.size > 0.05) expect(at.distanceTo(was.at), which).toBeLessThan(0.12);
+        if (Math.hypot(was.at.x - eye.x, was.at.z - eye.z) < 30) expect(was.size - size, which).toBeLessThan(0.1);
+        if (size > 0) expect(CLOSED.some((box) => at.y < box.top && inRect(box, at.x, at.z)), which).toBe(false);
       });
       before = now;
     }
   });
 
   it('there are none with less motion, from high up and in the station', () => {
-    const leaves = fallingLeaves(new MeshBasicMaterial(), TREES, HOUSES);
+    const leaves = fallingLeaves(new MeshBasicMaterial(), TREES);
     const seen = (seconds: number | null, y: number): boolean => (leaves.move(seconds, new Vector3(-172, y, -20)), leaves.mesh.visible);
     expect([seen(1, 2.5), seen(null, 2.5), seen(2, 60), seen(3, -8), seen(4, 2.5)]).toEqual([true, false, false, false, true]);
   });

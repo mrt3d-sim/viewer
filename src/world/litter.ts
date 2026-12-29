@@ -3,7 +3,7 @@ import { mulberry32 } from '../crowd/mulberry32';
 import { grow, inRect, type Rect } from '../scene/layout';
 import type { Caster } from '../scene/thrown';
 import { AT_LIFT, HOUSE_HULLS } from './entranceHouses';
-import { guideStrip } from './guideStrip';
+import { around, guideStrip } from './guideStrip';
 import { SHINE, Solid, type P3, type Shine } from './solid';
 import { HOLES } from './surfaces';
 import { busLaneAt, CROSSING, groundAt, HEDGES, kerbAt, ROAD, STOPS, WALKS } from './thamrin';
@@ -32,13 +32,8 @@ export interface Piece {
   turn: number;
 }
 
-const boundsOf = (points: readonly P3[]): Rect => {
-  const [xs, zs] = [points.map(([x]) => x), points.map(([, , z]) => z)];
-  return { x: [Math.min(...xs), Math.max(...xs)], z: [Math.min(...zs), Math.max(...zs)] };
-};
-
 /** Houses at the entrances and their lift: leaves lie before them, not in them. */
-export const HOUSES: readonly Rect[] = [...HOUSE_HULLS.map(boundsOf), AT_LIFT];
+export const HOUSES: readonly Rect[] = [...HOUSE_HULLS.map(around), AT_LIFT];
 
 /** Where each piece lies; every place is an `assumption`. `trees`: x and z of each. */
 export function litterPlaces(trees: readonly (readonly [number, number])[] = []): Piece[] {

@@ -17,6 +17,7 @@ const GREEN = '#25E06C';
 const KERB = ['#B9B7AE', '#34373A'] as const;
 /** Under the leaves of a clipped plant, where it is dark. */
 export const INSIDE = ['#1D2913', '#202D15', '#1B2611'] as const;
+const SOIL = '#3A3128';
 
 /** A piece of the street in its own place: its parts, its panes, and the floor under each of its lamps. */
 export interface Furnishing {
@@ -177,27 +178,32 @@ export function planter(s: Solid, at: P3, long: number, n: number): void {
   const half = long / 2;
   const top = (l: number, w: number, high: number): [P3, P3, P3, P3] => [[-l, high, w], [l, high, w], [l, high, -w], [-l, high, -w]];
   one.block(top(half, 0.24, 0.42), 0, toned('#C9C7BF', n), SHINE.stone);
-  one.block(top(PLANT.long - 0.03, PLANT.wide - 0.03, grown(n) - 0.03), PLANT.soil, INSIDE[n & 1]!, SHINE.leaf);
+  one.quad(...top(half - 0.03, 0.21, 0.43), SOIL, undefined, SHINE.leaf);
+  // Well behind its leaves, or one sees a box.
+  one.block(top(PLANT.long - 0.1, PLANT.wide - 0.09, grown(n) - 0.1), PLANT.soil, INSIDE[n & 1]!, SHINE.leaf);
   s.put(one, ...pushed(at, n));
 }
 /** Where the leaves of that plant are: its top. */
 export function plantIn(at: P3, n: number): Matrix4 {
   const [[x, y, z], degrees] = pushed(at, n);
-  return placing(x, y + grown(n), z, degrees);
+  // Every second one the other way round, so that nobody sees the same leaves twice.
+  return placing(x, y + grown(n), z, degrees + (n & 1) * 180);
 }
 
 /** One piece of the leaves on a hedge: how long, how far down from its top, and half as wide as this. */
-export const STRIP = { long: 2, high: 1.1, half: 0.55 } as const;
+export const STRIP = { long: 2, high: 1.15, half: 0.55 } as const;
 /** So far behind its leaves the hedge itself ends. */
-const BEHIND = 0.05;
+const BEHIND = 0.1;
 
-/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips. */
+/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips, which hang no lower than it stands. */
 export function hedge(s: Solid, from: number, to: number, west: (x: number) => number, east: (x: number) => number, y: number, high: number): Matrix4[] {
   const count = Math.max(1, Math.round((to - from) / STRIP.long));
-  // Leaves at both ends too: a strip across the hedge, most of it inside.
-  const across = [from, to].map((x, i) => {
-    const [middle, wide] = [(west(x) + east(x)) / 2, east(x) - west(x)];
-    return placing(x + (i ? -1 : 1) * 0.3 * STRIP.half, y + high, middle, 90).scale(new Vector3(wide / STRIP.long, 1, 0.3));
+  const low = Math.min(1, high / STRIP.high);
+  // Leaves at both ends too: strips across the hedge, most of them inside.
+  const across = [from, to].flatMap((x, i) => {
+    const wide = east(x) - west(x);
+    const n = Math.max(1, Math.round(wide / STRIP.long));
+    return Array.from({ length: n }, (_, k) => placing(x + (i ? -1 : 1) * 0.3 * STRIP.half, y + high, west(x) + ((k + 0.5) / n) * wide, 90 + (k % 2) * 180).scale(new Vector3(wide / n / STRIP.long, low, 0.3)));
   });
   return Array.from({ length: count }, (_, i) => {
     const [a, b] = [from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count];
@@ -210,7 +216,7 @@ export function hedge(s: Solid, from: number, to: number, west: (x: number) => n
       const [za, zb] = [a, b].map((x) => MathUtils.lerp(west(x), east(x), (row + 0.5) / rows)) as [number, number];
       // Every second one the other way round, so that nobody sees the same leaves twice.
       const degrees = MathUtils.radToDeg(Math.atan2(zb - za, b - a)) + ((i + row) % 2) * 180;
-      return placing((a + b) / 2, top, (za + zb) / 2, degrees).scale(new Vector3((b - a) / STRIP.long, 1, wide / rows / (2 * STRIP.half)));
+      return placing((a + b) / 2, top, (za + zb) / 2, degrees).scale(new Vector3((b - a) / STRIP.long, low, wide / rows / (2 * STRIP.half)));
     });
   }).flat().concat(across);
 }

@@ -172,8 +172,8 @@ export function StationCanvas({ fixedDpr, open, phone, children, ...station }: S
     <Canvas
       shadows="percentage"
       dpr={fixedDpr ?? [1, 2]}
-      // The composer draws into multisampled buffers of its own; those of the canvas would only cost time.
-      gl={{ antialias: false, depth: false, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
+      // The composer draws into multisampled buffers of its own; those of the canvas would only cost time. Without an alpha nothing of the page shines through the edge of a leaf.
+      gl={{ alpha: false, antialias: false, depth: false, toneMapping: ACESFilmicToneMapping, outputColorSpace: SRGBColorSpace }}
       camera={{ position: station.start.eye, fov: 50, near: 0.1, far: 2000 }}
       onCreated={({ gl, camera }) => {
         gl.localClippingEnabled = true;

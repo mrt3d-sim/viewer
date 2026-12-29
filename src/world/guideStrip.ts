@@ -1,8 +1,8 @@
 import { ENTRANCES, grow, inRect, type Rect } from '../scene/layout';
 import { AT_LIFT, BLOCK_B, DOORS_B, HOUSE_HULLS } from './entranceHouses';
-import { SHELTER_ROOF } from './furniture';
+import { SHELTER_ROOF, type Box } from './furniture';
 import type { P3 } from './solid';
-import { CROSSING, kerbAt, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
+import { CROSSING, kerbAt, PAVEMENT_Y, RAMP_M, ROAD, STOPS, WALKS } from './thamrin';
 
 /** How far behind the kerb the strip lies, and half its width. */
 const BEHIND_KERB_M = 3.4;
@@ -14,13 +14,13 @@ const TURN_M = 1.5;
 const BESIDE_M = 0.9;
 
 const span = (values: number[]): [number, number] => [Math.min(...values), Math.max(...values)];
-const around = (points: readonly P3[]): Rect => ({ x: span(points.map(([x]) => x)), z: span(points.map(([, , z]) => z)) });
+export const around = (points: readonly P3[]): Box => ({ x: span(points.map(([x]) => x)), z: span(points.map(([, , z]) => z)), top: Math.max(...points.map(([, y]) => y)) });
 
 /** What stands on the pavements: the houses of the entrances, the lift between D and E with its ramp and its bicycle rack, the shelters of the stops. */
-const STANDING: readonly Rect[] = [
+export const STANDING: readonly Box[] = [
   ...HOUSE_HULLS.map(around),
-  AT_LIFT,
-  ...STOPS.map(({ x, z }): Rect => ({ x: [x + SHELTER_ROOF.x[0], x + SHELTER_ROOF.x[1]], z: [z + SHELTER_ROOF.z[0], z + SHELTER_ROOF.z[1]] })),
+  { ...AT_LIFT, top: PAVEMENT_Y + 1.1 },
+  ...STOPS.map(({ x, z }): Box => ({ x: [x + SHELTER_ROOF.x[0], x + SHELTER_ROOF.x[1]], z: [z + SHELTER_ROOF.z[0], z + SHELTER_ROOF.z[1]], top: PAVEMENT_Y + SHELTER_ROOF.y[1] })),
 ];
 
 /** The strip that guides blind people along both pavements, in straight pieces: round what stands in its way, and to the steps of the entrances. */
