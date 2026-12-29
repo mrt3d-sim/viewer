@@ -157,8 +157,9 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   until they have loaded, the sun still shines in. Its map has to hold the passages and the ground over them also when the sun is low (`SUN_DISTANCE` in `Lighting.tsx`).
 - A light haze lies over them in the colour of the horizon at that hour (`HAZE` in `Lighting.tsx`): it takes 12 % of what is 250 m away and half of what is 600 m away
   (`assumption`, by eye). It is the fog of three.js, there from the first picture and 0 in the hall, on the platform and on "Semua", so no shader is built twice. The
-  sky dome has none. Shaders of our own take it from `haze.ts`: a lamp's glow and a name get weaker with it, the jets take its colour. Towards the edge the ground
-  and the blocks also turn clear, and both read as one haze, because the sky behind them has the same colour.
+  sky dome has none. Shaders of our own take it from `haze.ts`: a lamp's glow and a name get weaker with it, the jets take its colour. Towards the edge the ground,
+  the flat shapes on it and the blocks also turn into the sky behind them (`endInSky` in `src/scene/skyLook.ts`, the same formula as the sky dome). That goes by colour: they stay
+  opaque, so nothing shines through them, and the graphics chip never works out what they hide.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
 - Two draws, and one for the named buildings, whose windows the shader paints. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
   paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can
@@ -166,7 +167,12 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   Between the kerbs of that street the ground goes without light while the streets show whole (`roadOver`): nobody sees it there, also not from far
   off under a pavement, which has a side at its outer edge for that. Its light took 1.5 ms of a frame on the crossing (M1, resolution 2). It keeps
   its depth, which the road does not write.
-  `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both turn clear towards the edge like the ground.
+  `blockGeometry` makes the blocks, with a dark ground floor, faint windows and a line per storey. Both turn into the sky towards the edge like the ground.
+- Room for a frame (M1, resolution 2; batch A10, 14.2 to 14.8 ms became 6.7 to 7.1 ms in the street views). Whatever is mixed with what lies behind it costs the chip the light of both, so
+  the streets are mixed only while they fade in (`comeIn` in `src/scene/warmUp.ts`), and what has soft edges has a material of its own (`moving` in `streetObjects.ts`, `mixed` in `people.ts`).
+  From the street the hall and the platform are not drawn, only what one can see down the stairs and lifts (`HIDDEN.street` and `DOWNSTAIRS` in `cutaway.ts`), as found with pictures from about 6,000
+  places over all nine openings: whoever puts something new into the hall says there whether it shows. The scene is drawn into 4 bytes a sample without keeping its depth (`slimBuffer` in
+  `SelectionOutline.tsx`); a fine grain in every material hides the steps of that, and a chip that cannot draw into it keeps half floats.
 - The flat shapes have a pattern (`surfaces.ts`): slabs of 0.8 × 0.4 m on the pavements, each row half a slab further and each slab a little lighter or darker, grain and large soft
   patches on the asphalt, grain and stains on the concrete of the bus lanes and the median, a worn cycle lane. Paint, kerbs, the yellow strip, soil and grass are plain. Which one a
   shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. Hedges and planters show leaves in the same way (`SHINE.leaf` in
