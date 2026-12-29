@@ -2,12 +2,12 @@ import { useEffect, useMemo } from 'react';
 import { ExtrudeGeometry, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, ShapeGeometry, type BufferGeometry, type Object3D, type Shape } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture } from '../alerts/OutageMarkers';
-import { SORTED_BINS } from './layout';
+import { SORTED_BIN, SORTED_BINS } from './layout';
 import { mergeParts } from './mergeParts';
 import { box, rounded, tube } from './shapes';
 
 /** All in metres, round the middle of its place on the floor: the front looks to +Z, its left is -X. Sizes and shades are an `assumption`, by eye. */
-const [WIDE, DEEP, HIGH, SIGN] = [1.8, 0.46, 1.02, 0.24];
+const [WIDE, DEEP, HIGH, SIGN] = SORTED_BIN;
 /** One of the four, the steel round its front, and how high the feet are. */
 const [PART, EDGE, FEET] = [WIDE / 4, 0.015, 0.07];
 /** The coloured fronts lie a little behind the steel, and what is dark a little behind them. */

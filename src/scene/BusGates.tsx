@@ -1,16 +1,15 @@
 import { useEffect, useMemo } from 'react';
 import { ExtrudeGeometry, Mesh, Shape, Vector2, type BufferGeometry, type Object3D } from 'three';
 import { sideExit } from './Gates';
-import { BUS_GATES, CONCOURSE_Y } from './layout';
+import { BUS_CABINET, BUS_GATES, CONCOURSE_Y } from './layout';
 import { mergeParts } from './mergeParts';
 import { box, tube } from './shapes';
 
 const { x: [WALL, FRONT], z: [WEST, EAST] } = BUS_GATES;
-/** Metres of a cabinet: how wide and how long, and from the middle of one to that of the next. */
-const [WIDE, LONG, PITCH] = [0.28, 1.3, 0.87];
+const { wide: WIDE, long: LONG, high: HIGH, pitch: PITCH } = BUS_CABINET;
 const BACK = FRONT - LONG;
 /** A cabinet from the side, metres behind its front and over the floor: two legs under a beam, both ends of the beam slanted, the front one for the card reader. */
-const SIDE = [[0, 0], [0, 0.86], [0.17, 1.04], [LONG - 0.17, 1.04], [LONG, 0.86], [LONG, 0], [1.14, 0], [1.14, 0.76], [0.28, 0.76], [0.28, 0]] as const;
+const SIDE = [[0, 0], [0, 0.86], [0.17, HIGH], [LONG - 0.17, HIGH], [LONG, 0.86], [LONG, 0], [1.14, 0], [1.14, 0.76], [0.28, 0.76], [0.28, 0]] as const;
 const READER = [[0.021, 0.882], [0.151, 1.02], [0.147, 1.024], [0.016, 0.886]] as const;
 
 const cut = (side: readonly (readonly [number, number])[], z: number, wide: number): BufferGeometry =>

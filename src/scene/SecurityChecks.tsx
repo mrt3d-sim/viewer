@@ -5,23 +5,19 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import { canvasTexture } from '../alerts/OutageMarkers';
 import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
-import { SECURITY_CHECKS, type Pose } from './layout';
+import { SECURITY, SECURITY_CHECKS, type Pose } from './layout';
 import { mergeParts } from './mergeParts';
 import { box, rounded, tube } from './shapes';
 import { useReducedMotion } from './useReducedMotion';
 import { COME_MS } from './warmUp';
 
-/** All in metres, each thing round its own middle on the floor: +X is the way people walk. */
 const SIDES = [-1, 1] as const;
-/** Half of the cabinet, along the belt and across it. */
-const [LONG, WIDE] = [0.72, 0.46];
-/** Both ends of the belt, how high it runs and half its width. */
-const [NEAR, FAR, BELT_Y, BELT] = [-1.55, 1.75, 0.72, 0.3];
+const { long: LONG, wide: WIDE, high: TOP } = SECURITY.cabinet;
+const { near: NEAR, far: FAR, y: BELT_Y, wide: BELT } = SECURITY.belt;
 /** The tunnel: half its width and its top. */
 const [TUNNEL, TUNNEL_Y] = [0.32, 1.15];
-/** The detector: half the way through it, half the thickness of its sides, half their depth, its height and that of its beam. */
-const [WAY, EDGE, DEEP, HIGH, BEAM] = [0.36, 0.045, 0.24, 2.24, 0.2];
-const POST_PITCH = 1.1;
+const { way: WAY, edge: EDGE, deep: DEEP, high: HIGH, beam: BEAM } = SECURITY.detector;
+const { pitch: POST_PITCH, high: POST, many: MANY } = SECURITY.posts;
 
 const outline = (points: readonly (readonly [number, number])[]): Vector2[] => points.map(([z, y]) => new Vector2(z, y));
 /** An outline across the way, `deep` along it. Its edges are blunted, so that they catch the light. */
@@ -33,7 +29,7 @@ function along(shape: Shape, deep: number): BufferGeometry {
 type Add = (as: Mesh, ...pieces: BufferGeometry[]) => void;
 
 function machine(add: Add, steel: Mesh, dark: Mesh): void {
-  const hull = new Shape(outline([[-WIDE, 0.09], [WIDE, 0.09], [WIDE, 1.28], [WIDE - 0.08, 1.36], [0.08 - WIDE, 1.36], [-WIDE, 1.28]]));
+  const hull = new Shape(outline([[-WIDE, 0.09], [WIDE, 0.09], [WIDE, TOP - 0.08], [WIDE - 0.08, TOP], [0.08 - WIDE, TOP], [-WIDE, TOP - 0.08]]));
   hull.holes.push(new Path(outline([[-TUNNEL, 0.62], [-TUNNEL, TUNNEL_Y], [TUNNEL, TUNNEL_Y], [TUNNEL, 0.62]])));
   add(steel, along(hull, 2 * LONG));
   add(dark, box([0.05 - LONG, 0, 0.05 - WIDE], [LONG - 0.05, 0.1, WIDE - 0.05]));
@@ -78,7 +74,7 @@ function line(add: Add, steel: Mesh, dark: Mesh, posts: number): void {
   for (let i = 0; i < posts; i++) {
     const x = i * POST_PITCH;
     add(steel, tube([x, 0, 0], [x, 0.02, 0], 0.14), tube([x, 0.02, 0], [x, 0.94, 0], 0.028));
-    add(dark, tube([x, 0.85, 0], [x, 0.96, 0], 0.036));
+    add(dark, tube([x, 0.85, 0], [x, POST, 0], 0.036));
   }
   add(dark, box([0, 0.875, -0.002], [(posts - 1) * POST_PITCH, 0.925, 0.002]));
 }
@@ -101,7 +97,7 @@ export function securityChecks(cabinet: Object3D): Mesh[] {
       placed(check.machine, (add) => machine(add, steel, dark)),
       placed(check.detector, (add) => detector(add, steel, dark)),
       placed(check.screen, (add) => screen(add, steel, dark)),
-      ...check.lines.map((first, i) => placed(first, (add) => line(add, steel, dark, i === 0 ? 4 : 2))),
+      ...check.lines.map((first, i) => placed(first, (add) => line(add, steel, dark, MANY[i]!))),
     ]),
   );
 }
