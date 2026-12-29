@@ -15,6 +15,7 @@ import { isClosed, rebuilt } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
 import { LOOKS } from '../world/figures';
 import { alive, living } from './living';
+import { IN_ROW, standing } from './standing';
 import {
   CONCOURSE_CROWD,
   CROWD_COLOR,
@@ -23,7 +24,7 @@ import {
   crowdLod,
   crowdLook,
   crowdMarkerCount,
-  crowdSlots,
+  platformCrowd,
   duringChange,
   nextChange,
   type Change,
@@ -59,9 +60,9 @@ interface CrowdGroup {
 /** Of their shadows the maps of the light have the rest. */
 const shadesFor = (slots: Float32Array): PeopleShades => new PeopleShades('shades', slots.length / 2, false);
 
-function platformGroup(track: Track, variants: number): CrowdGroup {
-  const slots = crowdSlots(track);
-  return { name: `crowd-${track}`, y: PLATFORM_Y, slots, look: crowdLook(track, variants, slots), shades: shadesFor(slots), track };
+function platformGroup(track: Track): CrowdGroup {
+  const { slots, look } = platformCrowd(track);
+  return { name: `crowd-${track}`, y: PLATFORM_Y, slots, look, shades: shadesFor(slots), track };
 }
 
 function concourseGroup(variants: number): CrowdGroup {
@@ -147,6 +148,7 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
   const lastEye = useRef(new Vector3(Infinity, 0, 0));
   /** The mesh each one is drawn with, in turn; null when they have to be filled anew. */
   const drawnWith = useRef<number[] | null>(null);
+  const before = useRef(IN_ROW);
   const count = useRef(0);
   const rimMaterial = useMemo(
     () => new MeshStandardMaterial({ color: CROWD_COLOR.normal, roughness: 1, transparent: true, opacity: RIM_OPACITY, depthWrite: false }),
@@ -179,16 +181,9 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
   );
 
   useEffect(() => {
-    const m = new Matrix4();
-    for (const r of [rims.current, inks.current]) {
-      if (!r) continue;
-      for (let i = 0; i < max; i++) r.setMatrixAt(i, m.makeRotationX(-Math.PI / 2).setPosition(slots[i * 2]!, y + RIM_Y, slots[i * 2 + 1]!));
-      r.instanceMatrix.needsUpdate = true;
-      r.count = 0;
-    }
     lastEye.current.x = Infinity;
     drawnWith.current = null;
-  }, [slots, y, max, parts]);
+  }, [parts]);
 
   const scratch = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
@@ -213,7 +208,10 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
       softly &&= last.current !== undefined && snapshot !== undefined && !rebuilt(last.current, snapshot);
       last.current = snapshot;
     }
-    const next = nextChange(change.current, count.current, now, softly);
+    const places = track === undefined ? IN_ROW : standing[track];
+    const { order, many } = places;
+    const next = many === null ? nextChange(change.current, count.current, now, softly) : places === before.current ? change.current : { from: many, to: many, since: now };
+    before.current = places;
     const { stay, drawn, there } = duringChange(next, now);
     if (drawn > stay) {
       for (const mesh of meshes.current.slice(OWN)) {
@@ -229,21 +227,25 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
     if (next === change.current && camera.position.distanceTo(lastEye.current) < REBUCKET_M) return;
     lastEye.current.copy(camera.position);
     const eye = camera.position;
-    const wanted = Array.from({ length: drawn }, (_, i) => {
-      const lod = crowdLod(Math.hypot(slots[i * 2]! - eye.x, y + FIGURE_MID_Y - eye.y, slots[i * 2 + 1]! - eye.z));
-      return look.variant[i]! * CROWD_LODS.length + lod + (i < stay ? 0 : OWN);
+    const wanted = order.slice(0, drawn).map((at, i) => {
+      const lod = crowdLod(Math.hypot(slots[at * 2]! - eye.x, y + FIGURE_MID_Y - eye.y, slots[at * 2 + 1]! - eye.z));
+      return look.variant[at]! * CROWD_LODS.length + lod + (i < stay ? 0 : OWN);
     });
     // Whoever walks by gets few of them another model: filled in anew they would have every map of the sun drawn again.
     if (next === change.current && wanted.length === drawnWith.current?.length && wanted.every((k, i) => k === drawnWith.current![i])) return;
     change.current = next;
     drawnWith.current = wanted;
-    if (rims.current) rims.current.count = stay;
-    if (inks.current) inks.current.count = stay;
+    for (const r of [rims.current, inks.current]) {
+      if (!r) continue;
+      for (let i = 0; i < stay; i++) r.setMatrixAt(i, scratch.makeRotationX(-Math.PI / 2).setPosition(slots[order[i]! * 2]!, y + RIM_Y, slots[order[i]! * 2 + 1]!));
+      r.instanceMatrix.needsUpdate = true;
+      r.count = stay;
+    }
     shades.mesh.count = 0;
-    for (const place of placed.slice(0, drawn)) shades.add(place.elements, STANDING.pose, STANDING.joints);
+    for (const at of order.slice(0, drawn)) shades.add(placed[at]!.elements, STANDING.pose, STANDING.joints);
     shades.come(stay, there);
     const filled = new Array<number>(meshes.current.length).fill(0);
-    wanted.forEach((k, i) => meshes.current[k]?.setMatrixAt(filled[k]!++, scratch.multiplyMatrices(placed[i]!, parts[look.variant[i]!]![k % CROWD_LODS.length]!.matrix)));
+    wanted.forEach((k, i) => meshes.current[k]?.setMatrixAt(filled[k]!++, scratch.multiplyMatrices(placed[order[i]!]!, parts[look.variant[order[i]!]!]![k % CROWD_LODS.length]!.matrix)));
     meshes.current.forEach((mesh, k) => {
       if (!mesh) return;
       mesh.count = filled[k]!;
@@ -338,7 +340,7 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
   }, [get]);
   useEffect(() => () => faint?.flat().forEach(({ material }) => material.dispose()), [faint]);
   const groups = useMemo(
-    () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length), entranceGroup(parts.length)],
+    () => [...TRACKS.map(platformGroup), concourseGroup(parts.length), entranceGroup(parts.length)],
     [parts.length],
   );
   useEffect(

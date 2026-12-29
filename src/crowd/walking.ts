@@ -1,25 +1,30 @@
 import { Color, DynamicDrawUsage, Group, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, MathUtils, NoBlending, type Camera, type Material, type Object3D } from 'three';
 import type { StationFacilityId } from '../assets/facilityIds';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
-import type { FacilityId } from '../contracts/types';
+import type { FacilityId, Platform } from '../contracts/types';
+import type { Spot } from '../obstacles/obstacles';
+import { CAR } from '../obstacles/trainObstacles';
 import { cutawayActive, cutPlane, DOWNSTAIRS, drawnOn, outdoorsActive } from '../scene/cutaway';
 import { openFor, openLanes } from '../scene/gateLanes';
 import { roadOver } from '../scene/Ground';
-import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, inRect, PLATFORM_HEIGHT, STREET_Y } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, inRect, PLATFORM_EDGE, PLATFORM_HEIGHT, PLATFORM_Y, STREET_Y, TRACK_Z } from '../scene/layout';
 import { meshPart, type MeshPart } from '../scene/meshPart';
 import { skyUniforms } from '../scene/skyLook';
 import { PeopleShades, sendUsed, Sight } from '../scene/thrown';
 import { nextFrame } from '../scene/warmUp';
+import { trainsNow } from '../trains/Trains';
 import type { RoadNow } from '../world/carFree';
 import { BENT, canWalk, jointsOf, LOOKS } from '../world/figures';
 import { CLIMB, cycle, DESCEND, lookUp, POSE_SIZE, SHORT_STEPS, stepping, WALK, type Gait, type Joints } from '../world/gait';
 import { crowdLod } from './crowdMath';
 import { CUT_M, JOURNEYS } from './journeys';
-import { atRest, LIVING, painted } from './living';
+import { alive, LIVING, painted, PARTS } from './living';
 import { Passers, type Timed } from './passers';
-import { ROW, rowAt, walkOf } from './walk';
+import { PHONE } from './platformLife';
+import { FADE_M, Platforms, TALL_M } from './platforms';
+import { ROW, ROW_S, rowAt, walkOf } from './walk';
 
-/** Numbers of each one in its mesh beside the matrix, four each: the pose; how much of him walks, his habits, how much of him is there; the tint of his shirt. */
+/** Numbers of each one in its mesh beside the matrix, four each: the pose; how much of him walks, the place that his habits come from, how much of him is there; the tint of his shirt, and how far he holds up his phone. */
 const OWN = ['legs', 'arms', 'body', 'own', 'tint'] as const;
 const OWN_SIZE = 4 * OWN.length;
 
@@ -29,7 +34,7 @@ function walkingMaterial(id: CrowdId, source: Material): Material {
   const material = Object.assign(source.clone(), { transparent: true, blending: NoBlending, forceSinglePass: true });
   const uniforms = {
     skyTime: skyUniforms.skyTime,
-    phones: { value: 0 },
+    phones: { value: 1 },
     neck: { value: neck },
     // Its lower edge and its upper one, and whether a pack hides its back.
     shirt: { value: [belt, scarf ? 1.2 : neck, pack ? 1 : 0] },
@@ -40,12 +45,14 @@ function walkingMaterial(id: CrowdId, source: Material): Material {
       .replace('#include <common>', `#include <common>\n${LIVING}\n${BENT}\nattribute vec4 own;\nattribute vec4 tint;\nuniform float neck;\nvarying vec4 vTint;`)
       .replace(
         '#include <beginnormal_vertex>',
-        `vPhone = 0.0;
+        `float who = habit(own.yz), phone = tint.a * onPhone(who, own.yz);
+        vPhone = max(0.0, ${PARTS}.x - 8.0);
         vRest = position;
-        vTint = vec4(tint.rgb, own.z);
-        vec3 objectNormal = normalize(mix(living(normal, position, 0.0, own.y, 0.0), bent(normal, neck, 0.0), own.x));`,
+        vTint = vec4(tint.rgb, own.w);
+        vec3 objectNormal = normalize(mix(living(normal, position, 0.0, who, phone), bent(normal, neck, 0.0), own.x));`,
       )
-      .replace('#include <begin_vertex>', 'vec3 transformed = mix(living(position, position, 1.0, own.y, 0.0), bent(position, neck, 1.0), own.x);');
+      // He takes it out of a pocket, and puts it back there.
+      .replace('#include <begin_vertex>', `vec3 transformed = ${PARTS}.x > 8.5 && phone < 0.1 ? vec3(0.0) : mix(living(position, position, 1.0, who, phone), bent(position, neck, 1.0), own.x);`);
     painted(shader, LOOKS[id]);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 shirt;\nvarying vec4 vTint;')
@@ -69,8 +76,8 @@ class Walking {
   readonly mesh: InstancedMesh;
   private readonly own: InstancedInterleavedBuffer;
 
-  constructor(id: CrowdId, part: MeshPart, most: number) {
-    const geometry = atRest(part);
+  constructor(id: CrowdId, part: MeshPart, private readonly most: number) {
+    const geometry = alive(part, LOOKS[id]).geometry.clone();
     this.own = new InstancedInterleavedBuffer(new Float32Array(most * OWN_SIZE), OWN_SIZE);
     this.own.setUsage(DynamicDrawUsage);
     OWN.forEach((name, i) => geometry.setAttribute(name, new InterleavedBufferAttribute(this.own, 4, i * 4)));
@@ -84,16 +91,19 @@ class Walking {
     this.mesh.count = 0;
   }
 
-  add(matrix: ArrayLike<number>, pose: Float32Array, walks: number, habits: number, there: number, tint: Color): void {
+  add(matrix: ArrayLike<number>, pose: Float32Array, walks: number, [hx, hz]: Spot, there: number, tint: Color, phone: number): void {
+    if (this.mesh.count === this.most) return;
     const n = this.mesh.count++;
     (this.mesh.instanceMatrix.array as Float32Array).set(matrix, n * 16);
     const own = this.own.array as Float32Array;
     const at = n * OWN_SIZE;
     for (let i = 0; i < 12; i++) own[at + i] = pose[i]!;
     own[at + 12] = walks;
-    own[at + 13] = habits;
-    own[at + 14] = there;
+    own[at + 13] = hx;
+    own[at + 14] = hz;
+    own[at + 15] = there;
     tint.toArray(own, at + 16);
+    own[at + 19] = phone;
   }
 
   send(): void {
@@ -115,11 +125,14 @@ const STEPS_OFF_S = 0.4;
 const NEAR_EYE = [0.35, 0.8] as const;
 /** So many seconds somebody takes to come at the beginning of his way, and to go at its end: from the hall one sees as far down the stairs as that. */
 const ENDS_S = 1;
-/** Seen from outside the station, whoever goes to another floor comes and goes over so many metres on the stairs, and before a cut slices him, who is as tall as this. */
-const [FADE_M, TALL_M] = [0.9, 1.9];
+/** So many are on their way over both platforms and in their trains, with every place in these taken: no more than a quarter of them has the same body in the same size. */
+const PLATFORM_MOST = 600;
+/** Between two pictures the platforms are looked at for so long, before anybody walks there. */
+const LOOK_MS = 6;
 
 const ESCALATORS = (Object.keys(FACILITY_LAYOUT) as StationFacilityId[]).filter((id) => FACILITY_LAYOUT[id].kind === 'escalator').map((id) => ({ id, rect: facilityRect(id) }));
 const HIJAB = CROWD_IDS.indexOf('crowd-hijab');
+const tintOf = (any: number): Color => TINTS[Math.floor(MathUtils.euclideanModulo(any, 1) * TINTS.length)]!;
 
 /** A cycle in the measures of somebody who is so tall. */
 const cycleOf = (joints: Joints, gait: Gait, tall: number): Float32Array => {
@@ -131,12 +144,15 @@ export interface Walkers {
   group: Group;
   /** From now on they have these bodies: the finest size of a figure comes later. */
   refine(figures: Record<CrowdId, Object3D[]>): void;
-  /** `seconds`: of the page, null for people who ask for less motion. `shut`: the station is closed. `out`: what is out of service. `come`: how far all of them have come in, 0 to 1. */
-  move(seconds: number | null, now: RoadNow, shut: boolean, out: ReadonlySet<FacilityId>, camera: Camera, come: number): void;
+  /** `seconds`: of the page, null for people who ask for less motion. `shut`: the station is closed. `out`: what is out of service. `come`: how far all of them have come in, 0 to 1. `waiting`: so many wait on the platforms. */
+  move(seconds: number | null, now: RoadNow, shut: boolean, out: ReadonlySet<FacilityId>, camera: Camera, come: number, waiting: readonly Platform[]): void;
   dispose(): void;
 }
 
-/** Those who walk along (`journeys.ts`), over the pavements and through the hall: decoration, not data. Without the parts of the bodies in the files nobody does. */
+/**
+ * Those who walk along (`journeys.ts`), over the pavements and through the hall: decoration, not data. And those who come to a platform, get on a train and out of it (`platforms.ts`):
+ * so many wait there as the messages say. Without the parts of the bodies in the files nobody walks.
+ */
 export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boolean, next: () => Promise<void> = nextFrame): Promise<Walkers | null> {
   if (!CROWD_IDS.every((id) => figures[id].map(meshPart).every(canWalk))) return null;
   const ways: Timed[] = [];
@@ -146,7 +162,10 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
   }
   const passers = new Passers(ways, light);
   // On a way each figure comes after the five others.
-  const most = ways.reduce((sum, { takes, every }) => sum + Math.ceil((Math.ceil(takes / every) + 1) / CROWD_IDS.length), 0);
+  const most = ways.reduce((sum, { takes, every }) => sum + Math.ceil((Math.ceil(takes / every) + 1) / CROWD_IDS.length), PLATFORM_MOST / 4);
+  const platforms = new Platforms(light);
+  await next();
+  while (!platforms.life.prepare(LOOK_MS)) await next();
   const group = new Group();
   group.name = 'walkers';
   const made = new Map<Object3D, Walking>();
@@ -163,7 +182,7 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
   refine(figures);
   const joints = CROWD_IDS.map((id) => jointsOf(meshPart(figures[id][1]!).geometry));
   const cycles = joints.map((j, figure) => SIZES.map((tall) => [figure === HIJAB ? SHORT_STEPS : WALK, CLIMB, DESCEND, STOPPED].map((gait) => cycleOf(j, gait, tall)) as [Float32Array, Float32Array, Float32Array, Float32Array]));
-  const shades = new PeopleShades('walkers-shades', passers.slots);
+  const shades = new PeopleShades('walkers-shades', passers.slots + PLATFORM_MOST);
   shades.mesh.receiveShadow = true;
   group.add(shades.mesh);
 
@@ -172,11 +191,43 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
   const [row, pose, other, place] = [new Float32Array(ROW), new Float32Array(POSE_SIZE), new Float32Array(POSE_SIZE), new Float32Array(16)];
   place[15] = 1;
   const sight = new Sight();
+  /** How far he whom `row` has has begun to climb an escalator that has stopped; `was`: a `step` before. */
+  const climbing = (was: number, step: number, out: ReadonlySet<FacilityId>): number => {
+    const stands = row[7]! < 0.05 && row[8]! > 0 && ESCALATORS.some(({ id, rect }) => out.has(id) && inRect(rect, row[0]!, row[2]!));
+    return MathUtils.clamp(was + (stands ? step : -step), 0, 1);
+  };
+  /** One more in this picture, where and how `row` has him. `phone`: how far he holds it up. `seen`: how much of him is there. */
+  const add = (figure: number, tall: number, home: Spot, tint: Color, climbs: number, phone: number, seen: number): void => {
+    const [x, y, z, dx, dz, , , , steep] = row as unknown as [number, number, number, number, number, number, number, number, number];
+    const { eye } = sight;
+    if (eye.y > y - 0.3 && eye.y < y + 2.3) seen *= MathUtils.smoothstep(Math.hypot(x - eye.x, z - eye.z), ...NEAR_EYE);
+    if (seen <= 0) return;
+    const table = cycles[figure]![MathUtils.clamp(Math.round((tall - SIZES[0]) / (SIZES[1] - SIZES[0])), 0, 2)]!;
+    const rides = row[7]! < 0.05 && steep > 0;
+    const steps = rides ? climbs : row[7]!;
+    const phase = row[figure === HIJAB ? 6 : 5]!;
+    lookUp(table[0], phase, pose);
+    if (steep) {
+      lookUp(table[rides ? 3 : steep > 0 ? 1 : 2], phase, other);
+      for (let k = 0; k < POSE_SIZE; k++) pose[k] = MathUtils.lerp(pose[k]!, other[k]!, Math.abs(steep));
+    }
+    for (let k = 0; k < POSE_SIZE; k++) pose[k]! *= steps;
+    place[0] = place[10] = dz * tall;
+    place[8] = dx * tall;
+    place[2] = -place[8];
+    place[5] = tall;
+    place[12] = x;
+    place[13] = y + pose[12]! * tall;
+    place[14] = z;
+    bodies[figure]![crowdLod(sight.far(x, y, z))]!.add(place, pose, Math.min(1, steps / SMALL), home, seen, tint, phone);
+    place[13] = y;
+    shades.add(place, pose, joints[figure]!, 0, 1 - seen);
+  };
   let last = NaN;
   return {
     group,
     refine,
-    move(seconds, now, shut, out, camera, come) {
+    move(seconds, now, shut, out, camera, come, waiting) {
       const step = seconds === null ? 1 : MathUtils.clamp((seconds - last) / STEPS_OFF_S, 0, 1) || 0;
       last = seconds ?? NaN;
       passers.update(seconds, now, shut, out);
@@ -188,45 +239,41 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
       const top = Math.min(STREET_Y - 1, cutPlane.constant - TALL_M);
       sight.look(camera, group);
       const { eye } = sight;
+      platforms.update(seconds, now, shut, out, waiting, eye);
       // From the platform one looks up its stairs, higher than the place where their ways end.
       const hall = drawnOn(DOWNSTAIRS) && (open || eye.y > PLATFORM_HEIGHT);
       for (const { way, n, slot, since, there } of passers.now) {
         rowAt(ways[way]!, since, row);
-        const [x, y, z, dx, dz, , , , steep] = row as unknown as [number, number, number, number, number, number, number, number, number];
+        const [x, y, z, dx] = row as unknown as [number, number, number, number];
         if (Math.abs(y - CONCOURSE_Y) < 0.1) openFor(x, z, dx);
-        const rides = row[7]! < 0.05 && steep > 0;
-        const stands = rides && ESCALATORS.some(({ id, rect }) => out.has(id) && inRect(rect, x, z));
-        climbs[slot] = MathUtils.clamp(climbs[slot]! + (stands ? step : -step), 0, 1);
+        climbs[slot] = climbing(climbs[slot]!, step, out);
         if (!(y > STREET_Y - 1 ? street : hall) || !sight.has(x, y, z)) continue;
-        const figure = MathUtils.euclideanModulo(n + 2 * way, CROWD_IDS.length);
         const chance = MathUtils.euclideanModulo(n * 0.754877 + way * 0.56984, 1);
-        const size = Math.floor(chance * SIZES.length);
-        const tall = SIZES[size]!;
-        const table = cycles[figure]![size]!;
-        const steps = rides ? climbs[slot]! : row[7]!;
-        const phase = row[figure === HIJAB ? 6 : 5]!;
-        lookUp(table[0], phase, pose);
-        if (steep) {
-          lookUp(table[rides ? 3 : steep > 0 ? 1 : 2], phase, other);
-          for (let k = 0; k < POSE_SIZE; k++) pose[k] = MathUtils.lerp(pose[k]!, other[k]!, Math.abs(steep));
-        }
-        for (let k = 0; k < POSE_SIZE; k++) pose[k]! *= steps;
-        const aside = Math.hypot(x - eye.x, z - eye.z);
-        const near = eye.y > y - 0.3 && eye.y < y + 2.3 ? MathUtils.smoothstep(aside, ...NEAR_EYE) : 1;
         const stairs = open ? MathUtils.smoothstep(y, CUT_M, CUT_M + FADE_M) * (1 - MathUtils.smoothstep(y, top - FADE_M, top)) : 1;
-        const ends = seconds === null ? 1 : MathUtils.clamp(Math.min(since, ways[way]!.takes - since) / ENDS_S, 0, 1);
-        const seen = there * come * near * stairs * ends;
-        if (seen <= 0) continue;
-        place[0] = place[10] = dz * tall;
-        place[8] = dx * tall;
-        place[2] = -place[8];
-        place[5] = tall;
-        place[12] = x;
-        place[13] = y + pose[12]! * tall;
-        place[14] = z;
-        bodies[figure]![crowdLod(sight.far(x, y, z))]!.add(place, pose, Math.min(1, steps / SMALL), MathUtils.euclideanModulo(chance * 97, 1), seen, TINTS[Math.floor(MathUtils.euclideanModulo(chance * 31, 1) * TINTS.length)]!);
-        place[13] = y;
-        shades.add(place, pose, joints[figure]!, 0, 1 - seen);
+        const ends = seconds === null ? 1 : Math.min(since, ways[way]!.takes - since) / ENDS_S;
+        const figure = MathUtils.euclideanModulo(n + 2 * way, CROWD_IDS.length);
+        add(figure, SIZES[Math.floor(chance * SIZES.length)]!, [chance * 90, chance * 37], tintOf(chance * 31), climbs[slot]!, 0, there * come * stairs * MathUtils.clamp(ends, 0, 1));
+      }
+      const inTrain = Math.abs(Math.abs(eye.z) - TRACK_Z[2]) < CAR.side && eye.y > PLATFORM_Y && eye.y < CAR.roof;
+      for (const goer of platforms.life.going) {
+        const { who, walk, start, stood, waits, rides, fades } = goer;
+        const since = seconds! - start * ROW_S;
+        if (since < 0 && !stood) continue;
+        rowAt(walk, since, row);
+        if (Math.abs(row[2]!) > PLATFORM_EDGE) {
+          // One looks into a train by its doors only.
+          const train = trainsNow[row[2]! < 0 ? 1 : 2];
+          if (!train || !(train.open || inTrain)) continue;
+          row[0]! += train.x;
+        }
+        const [x, y, z] = row as unknown as [number, number, number];
+        goer.climbs = climbing(goer.climbs ?? 0, step, out);
+        if (!sight.has(x, y, z)) continue;
+        const left = walk.takes - since;
+        const ends = fades ? (fades > 0 ? since : left) / walk.takes : Math.min(stood ? 1 : since / ENDS_S, waits || rides ? 1 : left / ENDS_S);
+        const phone = who.other ? 0 : fades ? 1 : (stood ? -since : waits ? -left : 0) / (PHONE * ROW_S);
+        const stairs = 1 - MathUtils.smoothstep(y, platforms.top - FADE_M, platforms.top);
+        add(who.figure, who.tall, who.home, who.other ? tintOf(who.home[0]) : TINTS[0]!, goer.climbs, MathUtils.clamp(phone, 0, 1), platforms.there * come * stairs * MathUtils.clamp(ends, 0, 1));
       }
       for (const body of made.values()) {
         // As for those who stand: outside the houses throw their shade on them, and in the station the map is too coarse for a face.
@@ -237,6 +284,7 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
     },
     dispose() {
       openLanes.clear();
+      platforms.dispose();
       for (const mesh of [...made.values()].map((body) => body.mesh).concat(shades.mesh)) {
         mesh.geometry.dispose();
         (mesh.material as Material).dispose();
