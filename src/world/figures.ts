@@ -1,5 +1,6 @@
-import { BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, MeshStandardMaterial, Vector3, type BufferAttribute, type IUniform } from 'three';
+import { Color, DynamicDrawUsage, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, MeshStandardMaterial, type BufferGeometry, type IUniform } from 'three';
 import type { CrowdId } from '../assets/manifest';
+import { atRest, PARTS } from '../crowd/living';
 import type { MeshPart } from '../scene/meshPart';
 import { sendUsed } from '../scene/thrown';
 import type { Joints } from './gait';
@@ -13,7 +14,7 @@ export interface Dress {
 }
 const HELMETS = ['#22262B', '#D9DADB', '#8E2B2B'] as const;
 const VEST = '#E3742C';
-export const SKIN = '#D6906A';
+export const SKIN = '#B47C5B';
 const EYE = '#2A1C14';
 
 /**
@@ -54,9 +55,6 @@ export const LOOKS: Record<CrowdId, Look> = {
 /** Numbers of each person in its mesh beside the matrix, four each. */
 const OWN = ['legs', 'arms', 'body', 'shirt', 'wear'] as const;
 const OWN_SIZE = 4 * OWN.length;
-
-/** `_PART` of the figure files: the part of the body (0 trunk, 1 thigh, 2 shin, 3 upper arm, 4 forearm on the left, 5 to 8 on the right), then in centimetres the joint it hangs on, the next one, the hip. */
-const PARTS = '_part';
 
 const BEND = /* glsl */ `
 attribute vec4 ${PARTS};
@@ -170,22 +168,6 @@ function figureMaterial(look: Look, joints: Joints, opacity: IUniform<number>): 
       .replace('#include <color_fragment>', 'diffuseColor = vec4(dressed(), come);');
   };
   return material;
-}
-
-/** In metres, standing on 0 and looking to +z, as the shader bends it. */
-function atRest({ geometry, matrix }: MeshPart): BufferGeometry {
-  const { position, normal, [PARTS]: parts } = geometry.attributes as Record<string, BufferAttribute>;
-  const v = new Vector3();
-  const [at, facing] = [new Float32Array(position!.count * 3), new Float32Array(position!.count * 3)];
-  for (let i = 0; i < position!.count; i++) {
-    v.fromBufferAttribute(position!, i).applyMatrix4(matrix).toArray(at, i * 3);
-    v.fromBufferAttribute(normal!, i).transformDirection(matrix).toArray(facing, i * 3);
-  }
-  return new BufferGeometry()
-    .setAttribute('position', new Float32BufferAttribute(at, 3))
-    .setAttribute('normal', new Float32BufferAttribute(facing, 3))
-    .setAttribute(PARTS, parts!.clone())
-    .setIndex(geometry.index!.clone());
 }
 
 /** Of a figure at rest, from its own file. */

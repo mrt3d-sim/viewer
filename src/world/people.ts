@@ -123,7 +123,7 @@ const TOGETHER: readonly (readonly (readonly [right: number, before: number, chi
 
 const colors = (...hex: string[]): Color[] => hex.map((c) => new Color(c));
 const SHIRTS = colors('#D9483B', '#ECEBE6', '#2F5FA8', '#E9B23A', '#343A46', '#3C9D97', '#D97F9C', '#7DB3DE', '#7F5DA6', '#B9BDC2', '#5C7F4F', '#A9D3B8', '#7A3B4A', '#B9CC4B', '#B9A8DC');
-const TROUSERS = colors('#272C3A', '#38475C', '#4A3D38', '#1F2023', '#6B6F76', '#8C8375');
+const TROUSERS = colors('#272C3A', '#38475C', '#4A3D38', '#1F2023', '#6B6F76', '#7F8076');
 /** No green, orange or yellow: those would be an operator's. */
 const JACKETS = colors('#343A46', '#565E69', '#713033', '#2F4A73', '#85827A', '#574A44');
 const PAINTS = colors('#C9352B', '#2C62A5', '#E8E6E0', '#24282D', '#3C9D97', '#D9A32B', '#8A9097');
