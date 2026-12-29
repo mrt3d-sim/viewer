@@ -16,7 +16,7 @@ function scene() {
   train.castShadow = people.castShadow = true;
   root.add(new Group().add(train), people, lamp);
   const changed = shadowWatch();
-  return { root, train, people, lamp, changed: (heights: readonly [number, number] | null = null) => (root.updateMatrixWorld(), changed(root, heights)) };
+  return { root, train, people, lamp, changed: (heights: readonly [number, number] = [-Infinity, Infinity]) => (root.updateMatrixWorld(), changed(root, heights)) };
 }
 
 describe('shadowWatch', () => {

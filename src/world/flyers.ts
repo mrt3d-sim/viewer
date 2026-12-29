@@ -18,7 +18,7 @@ type Many = readonly [number, number];
 const FLOCKS: readonly { x: number; z: number; long: number; wide: number; y: number; round: number; many: Many }[] = [
   { x: POND.x, z: POND.z, long: 44, wide: 40, y: 33, round: 27, many: [14, 8] },
   // Before the eyes of who stands at Entrance A.
-  { x: -112, z: 1.5, long: 60, wide: 17, y: 20.5, round: 30, many: [9, 5] },
+  { x: -112, z: 1.5, long: 60, wide: 17, y: 20.5, round: 30, many: [9, 8] },
 ];
 /** From a tree in the west to a palm or a tree in the east: near these x and z. */
 const WAYS: readonly (readonly [west: readonly [number, number], east: readonly [number, number]])[] = [
@@ -115,13 +115,13 @@ export class Hoppers {
     });
   }
 
-  /** Where it is, and how high; `eye`: of the camera. */
-  at(i: number, seconds: number, eye: Vector3, out: Vector3): { flying: boolean; done: number } {
+  /** Where it is, and how high; `eye`: of the camera. `up`: it flies even if nobody comes. */
+  at(i: number, seconds: number, eye: Vector3, out: Vector3, up = false): { flying: boolean; done: number } {
     const bird = this.birds[i]!;
     let done = (seconds - bird.start) / bird.lasts;
     const scared = eye.y < LOW_EYE_M && Math.hypot(eye.x - bird.to[0], eye.z - bird.to[1]) < SCARED_M;
-    if (done >= 1 && (scared || done < 0 || seconds > bird.start + bird.lasts + bird.rest)) {
-      Object.assign(bird, this.next(bird.to, seconds, scared ? eye : null));
+    if (done >= 1 && (scared || up || seconds > bird.start + bird.lasts + bird.rest)) {
+      Object.assign(bird, this.next(bird.to, seconds, scared ? eye : null, up));
       done = 0;
     }
     const s = MathUtils.clamp(done, 0, 1);
@@ -131,11 +131,11 @@ export class Hoppers {
     return { flying, done: s };
   }
 
-  private next(at: [number, number], start: number, from: Vector3 | null): Hopper {
+  private next(at: [number, number], start: number, from: Vector3 | null, up: boolean): Hopper {
     const [low, high] = HOPPING.degrees;
     const now = degreesOf(at);
     const r = MathUtils.lerp(...HOPPING.r, this.rand());
-    if (from || this.rand() < 0.03) {
+    if (from || up || this.rand() < 0.03) {
       // Away from who comes, or to where there is more room.
       const side = from ? Math.sign(now - degreesOf([from.x, from.z])) || 1 : now > (low + high) / 2 ? -1 : 1;
       const turn = 16 + 14 * this.rand();
@@ -156,7 +156,10 @@ export class Hoppers {
 /** One plane in each stretch of time, at a moment of its own: so the next one comes after two to four minutes. */
 const SLOT_S = 180;
 const LATE_S = 60;
-const PLANE = { high: 1500, speed: 95, reach: 5200, aside: 700 } as const;
+/** The page opens so far into the first stretch: its plane is in the start view half a minute later. */
+const EARLY_S = 105;
+/** It passes the station in the north-east, low enough to be in the picture of who looks along the street: overhead nobody would ever see it. `gone`: from here to there it fades out, so that it never comes or goes at once. */
+const PLANE = { high: 1100, speed: 95, reach: 5650, beside: 2400, aside: 450, gone: [4500, 6000] } as const;
 /** From the south-east to the north-west. */
 const COURSE = new Vector3(Math.SQRT1_2, 0, -Math.SQRT1_2);
 /** It is drawn so far off, behind all buildings, and as small as it would be where it is: the camera sees no farther than 2 km. */
@@ -164,13 +167,14 @@ const DRAWN_M = 1200;
 
 /** Where the plane is, seen from the station, and which way it flies (1: to the north-west); null between two of them. */
 export function planeAt(seconds: number, out: Vector3): 1 | -1 | null {
-  const slot = Math.floor(seconds / SLOT_S);
+  const now = seconds + EARLY_S;
+  const slot = Math.floor(now / SLOT_S);
   for (const n of [slot, slot - 1]) {
     const rand = mulberry32(n + 9001);
-    const along = (seconds - n * SLOT_S - LATE_S * rand()) * PLANE.speed - PLANE.reach;
+    const along = (now - n * SLOT_S - LATE_S * rand()) * PLANE.speed - PLANE.reach;
     if (along < -PLANE.reach || along > PLANE.reach) continue;
     const way = rand() < 0.5 ? 1 : -1;
-    const aside = (2 * rand() - 1) * PLANE.aside;
+    const aside = PLANE.beside + (2 * rand() - 1) * PLANE.aside;
     out.copy(COURSE).multiplyScalar(way * along);
     out.x -= COURSE.z * aside;
     out.z += COURSE.x * aside;
@@ -223,21 +227,23 @@ function bird(): BufferGeometry {
   );
   for (let i = 0; i < SIDES; i++) {
     const j = (i + 1) % SIDES;
-    index.push(beak, rings[0]![j]!, rings[0]![i]!);
+    index.push(beak, rings[0]![i]!, rings[0]![j]!);
     for (let k = 1; k < rings.length; k++) {
       const [near, far] = [rings[k - 1]!, rings[k]!];
-      index.push(near[i]!, near[j]!, far[i]!, near[j]!, far[j]!, far[i]!);
+      index.push(near[i]!, far[i]!, near[j]!, near[j]!, far[i]!, far[j]!);
     }
   }
   const tail = ([[-0.3, 0.04, 0], [-0.63, 0.03, -0.1], [-0.63, 0.03, 0.1]] as const).map((at) => corner(at, [at[0], at[1], at[2] * 0.45], [0, 1, 0], grey(0.65), 0));
   index.push(...tail);
   for (const s of [-1, 1]) {
+    // What faces upwards or outwards on its right side goes the other way round on its left.
+    const faces = (...of: number[]): unknown => index.push(...(s > 0 ? of : of.reverse()));
     const [front, back, elbow, bend, tip] = WING.map(([[x, y, z], [fx, fy, fz], along, shade]) => corner([x, y, z * s], [fx, fy, fz * s], [0, 1, 0], grey(shade), along)) as [number, number, number, number, number];
-    index.push(front, back, elbow, back, bend, elbow, elbow, bend, tip);
+    faces(front, back, elbow, back, bend, elbow, elbow, bend, tip);
     const foot = ([[-0.012, -0.05], [0.012, -0.05], [0.012, -LEG], [-0.012, -LEG], [0.07, -LEG]] as const).map(([x, y]) => corner([x, y, 0.045 * s], [x, y, 0.045 * s], [0, 0, s], [1.5, 0.62, 0.52], -1));
-    index.push(foot[0]!, foot[1]!, foot[2]!, foot[0]!, foot[2]!, foot[3]!);
+    faces(foot[0]!, foot[2]!, foot[1]!, foot[0]!, foot[3]!, foot[2]!);
     const toe = corner([0.07, -LEG, 0.075 * s], [0.07, -LEG, 0.075 * s], [0, 1, 0], [1.5, 0.62, 0.52], -1);
-    index.push(foot[3]!, foot[4]!, toe);
+    faces(foot[3]!, toe, foot[4]!);
   }
   const geometry = new BufferGeometry();
   for (const [name, list, size] of [['position', position, 3], ['folded', folded, 3], ['normal', normal, 3], ['color', color, 3], ['wing', wing, 1]] as const) geometry.setAttribute(name, new Float32BufferAttribute(list, size));
@@ -276,8 +282,9 @@ function airliner(): BufferGeometry {
   const [white, grey, dark] = ['#E9EBEC', '#C3C8CC', '#7C848B'];
   s.tube([-12, 0, 0], [13, 0, 0], 2, 2, 10, white).tube([13, 0, 0], [18.6, -0.4, 0], 2, 0.5, 10, white).tube([-12, 0, 0], [-19, 1, 0], 2, 0.35, 10, white);
   for (const z of [-1, 1]) {
-    s.quad([4.5, -0.8, 1.6 * z], [-4.6, 0.7, 17.4 * z], [-6.4, 0.7, 17.4 * z], [-4.5, -0.8, 1.6 * z], grey, [0, 1, 0]);
-    s.quad([-13.6, 0.9, 0.8 * z], [-17.8, 1.2, 6.4 * z], [-19.2, 1.2, 6.4 * z], [-17.6, 0.9, 0.8 * z], grey, [0, 1, 0]);
+    const wing = (a: P3, b: P3, c: P3, d: P3): unknown => (z < 0 ? s.quad(a, b, c, d, grey, [0, 1, 0]) : s.quad(d, c, b, a, grey, [0, 1, 0]));
+    wing([4.5, -0.8, 1.6 * z], [-4.6, 0.7, 17.4 * z], [-6.4, 0.7, 17.4 * z], [-4.5, -0.8, 1.6 * z]);
+    wing([-13.6, 0.9, 0.8 * z], [-17.8, 1.2, 6.4 * z], [-19.2, 1.2, 6.4 * z], [-17.6, 0.9, 0.8 * z]);
     s.tube([-0.6, -1.9, 5.8 * z], [4, -1.9, 5.8 * z], 0.9, 1.15, 8, dark);
   }
   s.quad([-12.5, 1.6, 0], [-17.6, 7.6, 0], [-19.8, 7.6, 0], [-18, 1.4, 0], white, [0, 0, 1]);
@@ -371,14 +378,16 @@ export function flyers(light: boolean): Flyers {
 
   const moveBirds = (seconds: number, there: number): void => {
     time.value = seconds % 3600;
-    // At once in the first picture and after a pause; else each comes and goes in a second and a half, far off.
+    // At once in the first picture and after a pause; else each comes and goes in a second and a half, on the wing.
     const step = Number.isNaN(last) || seconds < last || seconds - last > 5 ? 1 : (seconds - last) / 1.5;
     last = seconds;
     birds.visible = false;
     for (let i = 0; i < total; i++) {
-      size[i] = MathUtils.clamp(size[i]! + (i < Math.round(there * total) ? step : -step), 0, 1);
-      let [swing, open, long] = [0, 1, 0];
       const n = i - flock.length;
+      const wanted = i < Math.round(there * total) ? 1 : 0;
+      const sits = step < 1 && n >= singles && size[i] !== wanted && !hoppers.at(n - singles, seconds, eye, at, true).flying;
+      if (!sits) size[i] = MathUtils.clamp(size[i]! + (wanted ? step : -step), 0, 1);
+      let [swing, open, long] = [0, 1, 0];
       if (size[i]! === 0) long = 0;
       else if (n < 0) {
         const { n: which, own } = flock[i]!;
@@ -424,7 +433,7 @@ export function flyers(light: boolean): Flyers {
     if (way === null) return;
     at.sub(eye);
     const far = at.length();
-    gone.value = Math.exp(-((far / 3500) ** 2));
+    gone.value = 0.85 * (1 - MathUtils.smoothstep(far, ...PLANE.gone));
     const scale = DRAWN_M / far;
     for (const mesh of [plane, lamps]) {
       mesh.position.copy(at).multiplyScalar(scale).add(eye);

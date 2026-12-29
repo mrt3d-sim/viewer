@@ -1,4 +1,4 @@
-import { Matrix4, ShaderLib, type ShadowMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { Matrix4, ShaderLib, SrcColorFactor, ZeroFactor, type ShadowMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
 import { PeopleShades, ThingShades, thrownBy } from './thrown';
 
@@ -13,7 +13,8 @@ it.each([things, people])('%#: finds the places in the shader of three, and mult
   for (const line of ['vec3 thrown() {', 'mix(vec3(1.0), thrown(), opacity', 'gl_FragColor.rgb = mix(vec3(1.0), gl_FragColor.rgb, exp(']) expect(shader.fragmentShader).toContain(line);
   expect(shader.fragmentShader).not.toContain('getShadowMask() )');
   expect(shader.uniforms['from'], 'the light of the hour').toBe(thrownBy.from);
-  expect(mesh.receiveShadow, 'where a map has shade it adds none').toBe(true);
+  expect(shader.fragmentShader, 'where a map has shade it adds none').toContain('* sunShadow();');
+  expect([material.blendSrc, material.blendDst]).toEqual([ZeroFactor, SrcColorFactor]);
 });
 
 it('two kinds take two programs', () => {

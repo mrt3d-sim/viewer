@@ -1,9 +1,10 @@
-import { InstancedMesh, PerspectiveCamera, Vector3, type Object3D } from 'three';
+import { InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Points, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { POND } from './fountain';
 import { birdsAt, flockAt, flyers, Hoppers, HOPPING, planeAt, singleAt } from './flyers';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
+import { insideOut } from './testSides';
 import { corners } from './worldGeometry';
 
 const NOWHERE = new Vector3(0, 500, 0);
@@ -122,17 +123,82 @@ describe('what is drawn', () => {
   it('birds and a plane by day, only the lamps of the plane at night, nothing for people who ask for less motion', () => {
     const made = flyers(false);
     // The first plane is in the sky then.
-    expect(shown(made, 107, 720, 0)).toEqual(['birds', 'plane']);
-    expect(shown(made, 107, 1200, 1)).toEqual(['birds', 'plane-lamps']);
-    expect(shown(made, 112, 1200, 1), 'the birds go softly').toEqual(['plane-lamps']);
+    expect(shown(made, 30, 720, 0)).toEqual(['birds', 'plane']);
+    expect(shown(made, 30, 1200, 1)).toEqual(['birds', 'plane-lamps']);
+    expect(shown(made, 35, 1200, 1), 'the birds go softly').toEqual(['plane-lamps']);
     expect(shown(made, null, 720, 0)).toEqual([]);
     made.dispose();
   });
 
-  it('a phone has about half of the birds, and all of them fit in one draw', () => {
+  it('those on the paving take off to go for the night, and come back on the wing', () => {
+    const made = flyers(false);
+    const birds = made.group.getObjectByName('birds') as InstancedMesh;
+    const matrix = new Matrix4();
+    const last = (seconds: number, minute: number): [size: number, high: number] => {
+      made.move(seconds, minute, 0, camera);
+      birds.getMatrixAt(birds.count - 1, matrix);
+      return [matrix.getMaxScaleOnAxis(), matrix.elements[13]!];
+    };
+    const [whole] = last(0, 720);
+    for (const minute of [1200, 720]) {
+      const from = minute === 1200 ? 0 : 10;
+      const half = Array.from({ length: 200 }, (_, i) => last(from + 0.05 * (i + 1), minute)).filter(([size]) => size > 0.1 * whole && size < 0.9 * whole);
+      expect(half.length, `${minute}`).toBeGreaterThan(5);
+      for (const [, high] of half) expect(high).toBeGreaterThan(0.5);
+    }
+    expect(last(21, 720)[0]).toBeCloseTo(whole);
+    made.dispose();
+  });
+
+  it('birds lean into their bends', () => {
+    const made = flyers(false);
+    const birds = made.group.getObjectByName('birds') as InstancedMesh;
+    const at = (seconds: number): Matrix4 => {
+      made.move(seconds, 720, 0, camera);
+      const matrix = new Matrix4();
+      birds.getMatrixAt(0, matrix);
+      return matrix;
+    };
+    for (let t = 10; t < 40; t++) {
+      const [before, now, after] = [t - 0.1, t, t + 0.1].map(at) as [Matrix4, Matrix4, Matrix4];
+      const place = (m: Matrix4): Vector3 => new Vector3().setFromMatrixPosition(m);
+      const bend = place(before).add(place(after)).addScaledVector(place(now), -2).setY(0);
+      expect(bend.dot(new Vector3().setFromMatrixColumn(now, 1)), `at ${t} s`).toBeGreaterThan(0);
+    }
+    made.dispose();
+  });
+
+  it('the plane comes and goes softly; its white lamps blink, those on its wings burn', () => {
+    const made = flyers(false);
+    const lamps = made.group.getObjectByName('plane-lamps') as Points;
+    const light = (i: number, seconds: number): number => {
+      made.move(seconds, 1200, 1, camera);
+      const { color } = lamps.geometry.attributes;
+      return lamps.visible ? color!.getX(i) + color!.getY(i) + color!.getZ(i) : 0;
+    };
+    const flash = Array.from({ length: 24 }, (_, i) => light(2, 30 + 0.05 * i));
+    expect([Math.min(...flash), Math.max(...flash) > 1]).toEqual([0, true]);
+    let last = light(0, 0);
+    let most = 0;
+    for (let t = 0; t < 720; t += 0.5) {
+      const now = light(0, t);
+      expect(Math.abs(now - last), `at ${t} s`).toBeLessThan(0.1);
+      last = now;
+      most = Math.max(most, now);
+    }
+    expect(most).toBeGreaterThan(1);
+    made.dispose();
+  });
+
+  it('both are lit from outside', () => {
+    const made = flyers(false);
+    for (const name of ['birds', 'plane']) expect(insideOut((made.group.getObjectByName(name) as Mesh).geometry), name).toBe(0);
+    made.dispose();
+  });
+
+  it('a phone has two thirds of the birds, and all of them fit in one draw', () => {
     const [desktop, phone] = [false, true].map((light) => (flyers(light).group.getObjectByName('birds') as InstancedMesh).count) as [number, number];
-    expect(desktop).toBeGreaterThanOrEqual(8 + 8);
-    expect(phone).toBeGreaterThanOrEqual(8);
-    expect(phone / desktop).toBeLessThan(0.65);
+    expect(phone, 'two flocks').toBeGreaterThanOrEqual(8 + 8);
+    expect(phone / desktop).toBeLessThan(0.7);
   });
 });
