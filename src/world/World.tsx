@@ -1,4 +1,4 @@
-import { useFrame, useThree, type RootState } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3, type Camera, type Group, type Object3D } from 'three';
 import type { CrowdId } from '../assets/manifest';
@@ -8,6 +8,7 @@ import { logError } from '../errors/logError';
 import { outdoorsActive } from '../scene/cutaway';
 import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
+import { later } from '../scene/later';
 import { shown as isDrawn } from '../scene/pickPoint';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
@@ -95,26 +96,6 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
     dispose(): void {
       for (const part of [fade, windows, lanes, flat, landmarks.geometry, landmarks.material, objects, paint]) part.dispose();
     },
-  };
-}
-
-/** Shows what comes after the streets once its programs are there; returns how to take it away again. */
-function later<T extends { group: Group; dispose(): void }>(name: string, get: () => RootState, coming: Promise<T | null>, show: (made: T | null) => void): () => void {
-  let live = true;
-  coming.then(
-    async (made) => {
-      if (!made || !live) return;
-      const { gl, scene, camera } = get();
-      startPrograms(gl, made.group, camera, scene);
-      await programsReady(gl);
-      if (live) show(made);
-    },
-    (error: unknown) => logError(name, error),
-  );
-  return () => {
-    live = false;
-    show(null);
-    coming.then((made) => made?.dispose(), () => undefined);
   };
 }
 

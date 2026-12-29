@@ -1,4 +1,4 @@
-import { Color, CustomBlending, DynamicDrawUsage, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, PlaneGeometry, ShadowMaterial, SrcColorFactor, Vector3, ZeroFactor, type BufferAttribute, type InterleavedBuffer, type IUniform } from 'three';
+import { Color, CustomBlending, DynamicDrawUsage, Frustum, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, Matrix4, PlaneGeometry, ShadowMaterial, Sphere, SrcColorFactor, Vector3, ZeroFactor, type BufferAttribute, type Camera, type InterleavedBuffer, type IUniform, type Object3D } from 'three';
 import type { Joints } from '../world/gait';
 
 /**
@@ -212,13 +212,13 @@ export class PeopleShades {
     ({ mesh: this.mesh, own: this.own } = patches(name, most, ['legs', 'arms', 'body', 'more', 'joints'], 'vec2(0.2) + abs(more.yz)', 'joints.z + 0.35 + max(more.x, 0.0)', PERSON, sunny));
   }
 
-  /** `pose` as `poseRow` has it; `ahead`: metres that the body sits before its place. */
-  add(place: ArrayLike<number>, pose: ArrayLike<number>, { hip, knee, shoulder, elbow }: Joints, ahead = 0): void {
+  /** `pose` as `poseRow` has it; `ahead`: metres that the body sits before its place; `away`: how much of it is not there. */
+  add(place: ArrayLike<number>, pose: ArrayLike<number>, { hip, knee, shoulder, elbow }: Joints, ahead = 0, away = 0): void {
     const n = this.mesh.count++;
     (this.mesh.instanceMatrix.array as Float32Array).set(place, n * 16);
     const own = this.own.array as Float32Array;
     own.set(pose, n * 20);
-    own.set([ahead, 0, hip, knee, shoulder, elbow], n * 20 + 14);
+    own.set([ahead, away, hip, knee, shoulder, elbow], n * 20 + 14);
   }
 
   /** All after the first `first` have come in so far, from 0 to 1. */
@@ -229,5 +229,40 @@ export class PeopleShades {
 
   send(): void {
     sendUsed(this.mesh, this.own);
+  }
+}
+
+/** The middle of somebody over his soles. */
+const HIGH_M = 0.9;
+/** Whom the camera sees: also who is just out of the picture, for as long as his shadow lies in it. That is long while the sun is low. */
+export class Sight {
+  readonly eye = new Vector3();
+  private readonly frustum = new Frustum();
+  private readonly matrix = new Matrix4();
+  private readonly ball = new Sphere();
+  /** From somebody to the middle of what he throws. */
+  private readonly lean = new Vector3();
+
+  /** `group`: all places are given in its frame. */
+  look(camera: Camera, group: Object3D): void {
+    camera.updateMatrixWorld();
+    group.updateWorldMatrix(true, false);
+    this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(group.matrixWorld));
+    group.worldToLocal(this.eye.setFromMatrixPosition(camera.matrixWorld));
+    const { x: east, y: up, z: south } = thrownBy.from.value;
+    const flat = Math.hypot(east, south);
+    const half = Math.min(HIGH_M / Math.max(up, 0.02), (LONGEST * HIGH_M) / (flat || 1));
+    this.lean.set(-east * half, HIGH_M, -south * half);
+    this.ball.radius = 1.6 + flat * half;
+  }
+
+  has(x: number, y: number, z: number): boolean {
+    this.ball.center.set(x, y, z).add(this.lean);
+    return this.frustum.intersectsSphere(this.ball);
+  }
+
+  /** Metres from the eye. */
+  far(x: number, y: number, z: number): number {
+    return Math.hypot(x - this.eye.x, y + HIGH_M - this.eye.y, z - this.eye.z);
   }
 }

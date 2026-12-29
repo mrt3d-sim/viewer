@@ -40,10 +40,15 @@ export function roadNow(s: Pick<Snapshot, 'sim_time' | 'emitted_at' | 'clock'> |
 /** Minute of the day, and the share of all people who are there (`assumption`). */
 const CROWD = [[CAR_FREE.from, 0.2], [6 * 60 + 30, 1], [9 * 60, 1], [CAR_FREE.until, 0.2]] as const;
 
+/** Between the entries of such a table, whose first minute has come; after the last one it stays as it is. */
+export function shareAt(table: readonly (readonly [minute: number, share: number])[], minute: number): number {
+  const i = table.findIndex(([to], n) => n > 0 && minute <= to);
+  if (i < 0) return table.at(-1)![1];
+  const [[a, from], [b, to]] = [table[i - 1]!, table[i]!];
+  return from + ((minute - a) / (b - a)) * (to - from);
+}
+
 /** From 0 to 1; nobody walks on the road when it is open. */
 export function crowdedness(minute: number): number {
-  if (minute < CAR_FREE.from || minute >= CAR_FREE.until) return 0;
-  const i = CROWD.findIndex(([to], n) => n > 0 && minute <= to);
-  const [[a, from], [b, to]] = [CROWD[i - 1]!, CROWD[i]!];
-  return from + ((minute - a) / (b - a)) * (to - from);
+  return minute < CAR_FREE.from || minute >= CAR_FREE.until ? 0 : shareAt(CROWD, minute);
 }
