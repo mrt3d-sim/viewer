@@ -64,6 +64,7 @@ describe('on the platforms people come and go on foot', () => {
     t = pictures(t, 30, RUSH, waiting(4, 4));
     const [stood, order] = [places(1), standing[1].order];
     expect(stood).not.toEqual(IN_ROW.order.slice(0, stood.length));
+    expect([...order].sort((a, b) => a - b), 'each place once').toEqual(IN_ROW.order);
     expect(made.life.going.length).toBeGreaterThan(0);
     expect(made.there).toBe(1);
     t = pictures(t, 1, FAST, waiting(4, 4));

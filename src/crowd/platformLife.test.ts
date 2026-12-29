@@ -158,3 +158,87 @@ describe.each([
     if (recording.endsWith('1630')) expect(out, 'an escalator stands meanwhile').toContain('ESC-P2');
   });
 });
+
+describe('who comes and who goes', () => {
+  const life = made();
+  let t = 5000;
+  /** So many seconds with these people, trains and outages; everybody who sets out meanwhile. */
+  const play = (seconds: number, over: Partial<PlatformNow>): Set<Goer> => {
+    const met = new Set<Goer>();
+    for (const until = t + seconds; t < until; t += 0.05) {
+      life.update(t, nowOf(over));
+      for (const goer of life.going) met.add(goer);
+    }
+    return met;
+  };
+  const first = (many: number): number[] => Array.from({ length: many }, (_, i) => i);
+  /** Where somebody's way ends: at the top of a flight, or on a track. */
+  const endsAt = (goer: Goer): string => {
+    const [x, y, z] = rowOf(goer, rowsOf(goer));
+    if (y > 7) return (['ESC-P1', 'ESC-P2', 'STR-P3'] as const).find((id) => inRect(facilityRect(id), x, z)) ?? `nowhere: ${x} ${z}`;
+    return Math.abs(z) > PLATFORM_EDGE ? 'train' : goer.waits ? 'place' : `nowhere: ${x} ${z}`;
+  };
+  const ends = (goers: Iterable<Goer>): string[] => [...new Set([...goers].map(endsAt))].sort();
+  const shut = { 1: { id: 'A', open: false }, 2: null };
+  const open = { 1: { id: 'A', open: true }, 2: null };
+
+  it.each<[string, Partial<PlatformNow>, string[]]>([
+    ['no train is there', {}, ['ESC-P1', 'ESC-P2', 'STR-P3']],
+    ['its doors are shut, and one escalator stands', { trains: shut, out: new Set<FacilityId>(['ESC-P2']) }, ['ESC-P1', 'STR-P3']],
+    ['no escalator runs', { out: new Set<FacilityId>(['ESC-P1', 'ESC-P2']) }, ['STR-P3']],
+    ['its doors stand open', { trains: open }, ['train']],
+  ])('whoever goes takes what is open: %s', (_, now, expected) => {
+    life.reset({ 1: first(40), 2: [] });
+    life.faded = 0;
+    const gone = [...play(12, { counts: { 1: 24, 2: 0 }, ...now })].filter(({ who }) => !who.other);
+    expect(gone).toHaveLength(16);
+    expect(ends(gone)).toEqual(expected);
+    expect(life.faded).toBe(0);
+    expect(life.waiting(1)).toBe(24);
+  });
+
+  it('a few get out of each train and take an escalator that runs, or stay in it when none does; and all in it leave with it', () => {
+    for (const [out, expected] of [[[], ['ESC-P1', 'ESC-P2', 'STR-P3']], [['ESC-P1'], ['ESC-P2', 'STR-P3']], [['ESC-P1', 'ESC-P2', 'STR-P3'], ['train']]] as const) {
+      const others = new Set<Goer>();
+      for (let n = 0; n < 6; n++) {
+        life.reset({ 1: first(10), 2: [] });
+        play(1, { counts: { 1: 10, 2: 0 } });
+        const came = play(1, { counts: { 1: 10, 2: 0 }, trains: shut });
+        expect(came.size).toBeGreaterThanOrEqual(3);
+        expect(came.size).toBeLessThanOrEqual(8);
+        play(6, { counts: { 1: 10, 2: 0 }, trains: open, out: new Set<FacilityId>(out) });
+        for (const goer of life.going) others.add(goer);
+        play(0.2, { counts: { 1: 10, 2: 0 } });
+        expect(life.going.filter(({ rides }) => rides)).toEqual([]);
+      }
+      expect(ends([...others].filter(({ leaving }) => leaving === undefined))).toEqual(expected);
+    }
+    life.reset({ 1: first(10), 2: [] });
+    expect(play(1, { counts: { 1: 10, 2: 0 }, trains: open }).size, 'nobody saw this train come').toBe(0);
+  });
+
+  it('nobody goes on through a door that shuts', () => {
+    life.reset({ 1: first(60), 2: [] });
+    play(2.5, { counts: { 1: 30, 2: 0 }, trains: open });
+    const n = Math.ceil(t / ROW_S);
+    const before = life.going.filter((goer) => Math.abs(rowOf(goer, Math.min(rowsOf(goer), Math.max(0, n - goer.start)))[2]) < PLATFORM_EDGE);
+    expect(before.length).toBeGreaterThan(5);
+    life.faded = 0;
+    play(0.05, { counts: { 1: 30, 2: 0 }, trains: shut });
+    expect(life.faded).toBe(before.length);
+    expect(life.going.filter(({ fades }) => fades === -1)).toHaveLength(before.length);
+    play(1, { counts: { 1: 30, 2: 0 }, trains: shut });
+    expect(life.going.every(({ rides }) => rides)).toBe(true);
+  });
+
+  it('when the number falls before the new ones are there, so many of them go on as soon as they are', () => {
+    life.reset({ 1: [], 2: [] });
+    play(4, { counts: { 1: 12, 2: 0 } });
+    expect(life.sides[1].stands).toEqual([]);
+    play(3, { counts: { 1: 3, 2: 0 } });
+    expect(life.waiting(1)).toBe(3);
+    play(90, { counts: { 1: 3, 2: 0 } });
+    expect(life.sides[1].stands).toHaveLength(3);
+    expect(life.waiting(1)).toBe(3);
+  });
+});
