@@ -6,7 +6,8 @@ import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { setOutdoors, setShellView } from './cutaway';
-import { ENV_INTENSITY, HAZE, Lighting } from './Lighting';
+import { ENV_INTENSITY, HAZE, INTERIOR_BG, Lighting } from './Lighting';
+import { skyUniforms } from './skyLook';
 import { hazeAt, skyAt } from './timeOfDay';
 
 async function mount(...things: THREE.Object3D[]) {
@@ -85,5 +86,20 @@ it('on the way down to a passage the light from all sides turns into that of the
   }
   setOutdoors(false);
   expect(at(9.6), 'the hall begins as the passage ends').toEqual(last.map((v) => expect.closeTo(v)));
+  act(() => root.unmount());
+});
+
+it('without a clock there is no sky, and the streets end in the plain background: at the start, and on the way back from a recording', async () => {
+  const { root, store, frame } = await mount();
+  const plain = new THREE.Color(INTERIOR_BG).getHexString();
+  const { skyZenith, skyHorizon, skySunColor } = skyUniforms;
+  const ends = (): string[] => (frame(), [skyZenith, skyHorizon, skySunColor].map(({ value }) => value.getHexString()));
+  setOutdoors(true);
+  expect(ends()).toEqual([plain, plain, '000000']);
+  store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
+  for (const colour of ends()) expect([plain, '000000']).not.toContain(colour);
+  store.restart(null);
+  expect(ends()).toEqual([plain, plain, '000000']);
+  setOutdoors(false);
   act(() => root.unmount());
 });

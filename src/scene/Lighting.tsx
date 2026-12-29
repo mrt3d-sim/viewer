@@ -50,6 +50,8 @@ const SKY_RADIUS = 1500;
 /** Over the street at noon, in the colour of the horizon: it takes 12 % of what is 250 m away and half of what is 600 m away (by eye, `assumption`). */
 export const HAZE = 0.00145;
 export const ENV_INTENSITY = 1.2;
+/** DESIGN `mat.wall-white`: inside the shell the clear colour reads as wall, not as a dark crack along seams. */
+export const INTERIOR_BG = '#EEF0F2';
 /**
  * In the cutaway the sky is the backdrop of the UI (decision 138), so in the dark theme it leans toward the page
  * colour (decision 144 "sky tint"); on the street it stays the real sky. Amount `assumption`, by eye.
@@ -222,6 +224,11 @@ export function Lighting() {
         skyUniforms.skySunColor.value.copy(s.sunColor).multiplyScalar(MathUtils.smoothstep(at[1], -0.12, 0.02));
         skyUniforms.skyDay.value = MathUtils.clamp(0.45 * (s.sunIntensity - 0.4), 0, 1);
         fog.color.copy(horizon);
+      } else {
+        // Without a clock there is no dome, and the streets end in the plain background.
+        for (const { value } of [skyUniforms.skyZenith, skyUniforms.skyHorizon]) value.set(INTERIOR_BG);
+        skyUniforms.skySunColor.value.setScalar(0);
+        skyUniforms.skyDay.value = 0;
       }
       light.target.updateMatrixWorld();
       light.shadow.camera.updateProjectionMatrix();

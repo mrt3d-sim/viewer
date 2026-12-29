@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react';
-import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, type Object3D } from 'three';
+import { Group, Mesh, MeshStandardMaterial, NoBlending, PlaneGeometry, type Object3D } from 'three';
 import { afterEach, expect, it } from 'vitest';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { SelectionProvider } from '../selection/SelectionProvider';
@@ -60,4 +60,13 @@ it('has the sorted bins with the furniture, not before', async () => {
   expect(shown('sorted-bins')).toBe(0);
   root.render(model({ props: { ...props, 'waste-bin': late } }));
   expect(shown('sorted-bins')).toBe(2);
+});
+
+it('shows from the street what one sees down its stairs and lifts, and nothing else of the station; the ground is opaque and ends in the sky', async () => {
+  root = await mountScene(model({}), [0, 30, -60], [0, 18, 0]);
+  setShellView('street');
+  for (const name of ['escalator-concourse', 'lift-street', 'plain-gates', 'planter', 'crowd-wheelchair']) expect(shown(name), name).toBeGreaterThan(0);
+  for (const name of ['escalator', 'lift', 'gates', 'security-checks', 'sorted-bins', 'psd', 'tvm']) expect(shown(name), name).toBe(0);
+  const { material } = root.state.scene.getObjectByName('SHELL-street') as Mesh<PlaneGeometry, MeshStandardMaterial>;
+  expect([material.blending, material.customProgramCacheKey()]).toEqual([NoBlending, expect.stringContaining('ends in the sky')]);
 });

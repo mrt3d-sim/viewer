@@ -178,7 +178,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   the streets are mixed only while they fade in (`comeIn` in `src/scene/warmUp.ts`), and what has soft edges has a material of its own (`moving` in `streetObjects.ts`, `mixed` in `people.ts`).
   From the street the hall and the platform are not drawn, only what one can see down the stairs and lifts (`HIDDEN.street` and `DOWNSTAIRS` in `cutaway.ts`), as found with pictures from about 6,000
   places over all nine openings: whoever puts something new into the hall says there whether it shows. The scene is drawn into 4 bytes a sample without keeping its depth (`slimBuffer` in
-  `SelectionOutline.tsx`); a fine grain in every material hides the steps of that, and a chip that cannot draw into it keeps half floats.
+  `SelectionOutline.tsx`); a fine grain in the materials of three.js hides the steps of that, and a chip that cannot draw into it keeps half floats.
 - The flat shapes have a pattern (`surfaces.ts`): slabs of 0.8 × 0.4 m on the pavements, each row half a slab further and each slab a little lighter or darker, grain and large soft
   patches on the asphalt, grain and stains on the concrete of the bus lanes and the median, a worn cycle lane. Paint, kerbs, the yellow strip, soil and grass are plain. Which one a
   shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. Hedges and planters show leaves in the same way (`SHINE.leaf` in
