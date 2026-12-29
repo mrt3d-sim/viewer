@@ -1,7 +1,7 @@
 import { MathUtils, Vector2 } from 'three';
 import { facilityRect, WELLS, type Rect } from '../scene/layout';
 import { barrier, hedge, kerb, KERB_M, planter, STONE } from './furniture';
-import { SHINE, type P3, type Solid } from './solid';
+import type { P3, Solid } from './solid';
 import { SURFACE, type Surface } from './surfaces';
 
 /** The street over the station. It is not in the data, because it has heights: road, pavement and median over the ground of the streets round it. */
@@ -243,8 +243,8 @@ function edge(s: Solid, from: number, to: number, looksTo: Side, z: (x: number) 
   }
 }
 
-/** What stands up from the decks: kerbs, barriers, planters, hedges, the hut. `light`: on a phone kerb stones are three metres long, or they alone were a tenth of all its triangles. */
-export function thamrinSolids(s: Solid, light = false): void {
+/** What stands up from the decks: kerbs, barriers, planters, hedges, the hut. `light`: on a phone kerb stones are three metres long, or they alone were a tenth of all its triangles. `next` as in `createStreetObjects`. */
+export async function thamrinSolids(s: Solid, light: boolean, next: () => Promise<void>): Promise<void> {
   const piece = light ? 3 : 1;
   const [south, north] = ROAD.x;
   for (const side of SIDES) {
@@ -254,20 +254,25 @@ export function thamrinSolids(s: Solid, light = false): void {
     const outer = side < 0 ? WALKS[0] : WALKS[1];
     const stairs = OPENINGS.filter(({ z }) => z[0] < outer && z[1] > outer).map(({ x }) => x);
     for (const [from, to] of without(ROAD.x, stairs)) edge(s, from, to, side, () => outer, () => 0);
+    await next();
     barriers(s, side);
+    await next();
     planters(s, side);
+    await next();
   }
   kerb(s, [...ISLAND, ...medianLine(south, GAP[0])], -0.05, medianY, { piece });
   kerb(s, DIVIDER, -0.05, medianY, { piece });
+  await next();
   kerb(s, medianLine(GAP[1], north), -0.05, medianY, { piece });
+  await next();
   for (const [a, b] of [[-127, HUT.x[0] - 0.3], [HUT.x[1] + 0.3, north - RAMP_M]] as const) hedge(s, a, b, (x) => medianAt(-1, x) + 0.35, (x) => medianAt(1, x) - 0.35, MEDIAN_Y, 1);
   for (const { side, x: [a, b] } of HEDGES) {
     const [near, far] = [side < 0 ? WALKS[0] : WALKS[1], (side < 0 ? WALKS[0] : WALKS[1]) + side * 1.1];
     hedge(s, a, b, () => Math.min(near, far), () => Math.max(near, far), 0, 1.5);
   }
   const { x, z, high } = HUT;
-  s.box([x[0], MEDIAN_Y, z[0]], [x[1], MEDIAN_Y + high - 0.25, z[1]], '#8B8983', SHINE.stone)
-    .box([x[0] - 0.15, MEDIAN_Y + high - 0.25, z[0] - 0.15], [x[1] + 0.15, MEDIAN_Y + high, z[1] + 0.15], '#A3A19A', SHINE.stone)
+  s.box([x[0], MEDIAN_Y, z[0]], [x[1], MEDIAN_Y + high - 0.25, z[1]], '#8B8983')
+    .box([x[0] - 0.15, MEDIAN_Y + high - 0.25, z[0] - 0.15], [x[1] + 0.15, MEDIAN_Y + high, z[1] + 0.15], '#A3A19A')
     .box([x[0] + 2.6, MEDIAN_Y, z[1]], [x[0] + 4.4, MEDIAN_Y + 2.3, z[1] + 0.03], '#5E6469');
 }
 

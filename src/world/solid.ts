@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DataUtils, DoubleSide, Euler, Float16BufferAttribute, Float32BufferAttribute, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DataUtils, DoubleSide, Euler, Float16BufferAttribute, Float32BufferAttribute, MathUtils, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
 import { grainMap } from '../scene/grain';
 import { MIRRORED, SKY, withSky } from '../scene/skyLook';
 
@@ -10,10 +10,11 @@ export type P3 = readonly [number, number, number];
  * `pane` and `gloss` are the windows and the paint of a vehicle, which mirror the sky.
  * `leaf` is a clipped hedge, whose flat sides show leaves; those of a `tree` have faces of their own and get only a little of it.
  * `stone` is stone and concrete, painted or not: its edges are chipped, its paint peels, and tyres have left their marks.
+ * `steel` rusts under its screws; that of what stands for a real building is left as `no`.
  * `litter` lies about, each piece `put` in its place: so small that far off it shrinks to nothing before it would flicker.
  * From `gloss` on, and `no`, they take the tint of their instance.
  */
-export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, pane: 5, gloss: 6, leaf: 7, tree: 8, stone: 9, litter: 10 } as const;
+export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, pane: 5, gloss: 6, leaf: 7, tree: 8, stone: 9, steel: 10, litter: 11 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
@@ -24,12 +25,15 @@ export function uneven(n: number, of = 0): number {
   return s - Math.floor(s) - 0.5;
 }
 
+/** The n-th of its kind is up to 6 % lighter or darker. */
+export const tone = (n: number): number => 1 + 0.12 * uneven(n, 9);
+
 /** Coloured parts that end as one mesh, so as one draw. */
 export class Solid {
   private readonly position: number[] = [];
   private readonly normal: number[] = [];
   private readonly color: number[] = [];
-  /** How wide and how high the flat side of a corner is, in metres, below 0 where the corner lies at the beginning; 0: it has no edges. The shader makes them round. Of litter: x and z from its middle. */
+  /** How wide and how high the flat side of a corner is, in metres, below 0 where the corner lies at the beginning; 0: that way it has no edges. The shader makes them round. Of litter: x and z from its middle. */
   private readonly side: number[] = [];
   private readonly index: number[] = [];
 
@@ -83,6 +87,13 @@ export class Solid {
     return this;
   }
 
+  /** One piece of a curve, which goes on before `a` and behind `b`: it has edges only on its long sides. */
+  piece(a: P3, b: P3, c: P3, d: P3, color: ColorRepresentation): this {
+    this.quad(a, b, c, d, color);
+    for (let i = this.side.length - 8; i < this.side.length; i += 2) this.side[i] = 0;
+    return this;
+  }
+
   /** A top with four corners, against the clock from above, and its walls down to `low`. */
   block(top: readonly [P3, P3, P3, P3], low: number, color: string, shine?: Shine): this {
     this.quad(...top, color, undefined, shine);
@@ -93,11 +104,12 @@ export class Solid {
     return this;
   }
 
-  /** The parts of another one, turned and moved; its front, +x, comes to look `degrees` from +x towards +z. `n` as in `askew`. */
+  /** The parts of another one, turned and moved; its front, +x, comes to look `degrees` from +x towards +z. `n` as in `askew` and `tone`. */
   put(other: Solid, [x, y, z]: P3, degrees = 0, n?: number): this {
     const first = this.position.length / 3;
     const place = placing(x, y, z, degrees);
     if (n !== undefined) askew(place, n);
+    const light = n === undefined ? 1 : tone(n);
     const p = new Vector3();
     for (let i = 0; i < other.position.length; i += 3) {
       p.fromArray(other.position, i).applyMatrix4(place).toArray(this.position, this.position.length);
@@ -105,7 +117,7 @@ export class Solid {
       else this.side.push(other.side[(i / 3) * 2]!, other.side[(i / 3) * 2 + 1]!);
       p.fromArray(other.normal, i).transformDirection(place).toArray(this.normal, this.normal.length);
     }
-    for (const c of other.color) this.color.push(c);
+    other.color.forEach((c, i) => this.color.push(i % 4 === 3 ? c : c * light));
     for (const i of other.index) this.index.push(first + i);
     return this;
   }
@@ -126,13 +138,13 @@ export function placing(x: number, y: number, z: number, degrees = 0, scale = 1)
   return new Matrix4().makeRotationY((-degrees * Math.PI) / 180).scale(new Vector3(scale, scale, scale)).setPosition(x, y, z);
 }
 
-/** The n-th of its kind stands a little askew: it leans and is turned by up to 0.7 degrees, or `degrees`, and is up to 1.5 cm out of its place and in the ground. */
-export function askew(place: Matrix4, n: number, degrees = 0.7): Matrix4 {
-  const turn = (of: number): number => (degrees / 90) * Math.PI * uneven(n, of);
+/** The n-th of its kind stands a little askew: it leans and is turned by up to 0.7 degrees in all, and is up to 1.5 cm out of its place and in the ground. */
+export function askew(place: Matrix4, n: number): Matrix4 {
+  const turn = (of: number): number => MathUtils.degToRad((2 * 0.7) / Math.sqrt(3)) * uneven(n, of);
   const [x, y, z] = [12, 13, 14].map((i) => place.elements[i]!) as [number, number, number];
   return place
     .multiply(new Matrix4().makeRotationFromEuler(new Euler(turn(6), turn(7), turn(8))))
-    .setPosition(x + 0.03 * uneven(n, 1), y + 0.015 * (uneven(n, 3) - 0.5), z + 0.03 * uneven(n, 2));
+    .setPosition(x + 0.021 * uneven(n, 1), y + 0.015 * (uneven(n, 3) - 0.5), z + 0.021 * uneven(n, 2));
 }
 
 /** Diamonds with dark joints: in each a lighter frame round its punched middle, in some of them bright. From afar, where they would flicker, one grey. */
@@ -161,7 +173,7 @@ const LEAFY = /* glsl */ `
 
 /**
  * What years in the street leave on a thing: its dust up to the knee, on what lies flat too, and dark runs where the rain comes down; steel rusts under a screw, stone is chipped at its edges, its paint
- * peels and tyres rub along it. Strengths by eye (`assumption`). `much`: 1 for stone and steel, less for paint that is washed. `level`: 1 on a face that looks up, 0 on a wall, -1 under a roof.
+ * peels and tyres rub along it. Strengths by eye (`assumption`). `much`: less for the paint of a car, which is washed. `kind`: its `SHINE`. `level`: 1 on a face that looks up, 0 on a wall, -1 under a roof.
  * `px`: metres in a pixel; what is finer fades.
  */
 const WORN = /* glsl */ `
@@ -170,11 +182,13 @@ const WORN = /* glsl */ `
   varying vec4 vSide;
   /** How far the next edge of this side is, in metres. */
   float toEdge() {
-    return vSide.z * vSide.w > 0.0 ? min(min(vSide.x, vSide.z - vSide.x), min(vSide.y, vSide.w - vSide.y)) : 1.0;
+    vec2 off = min(vSide.xy, vSide.zw - vSide.xy) + 1.0 - step(1e-4, vSide.zw);
+    return min(off.x, off.y);
   }
   float anyAt(vec2 cell) { return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453); }
 
-  vec3 worn(vec3 color, float much, float level, bool stone, float px) {
+  vec3 worn(vec3 color, int kind, float level, float px) {
+    float much = kind == ${SHINE.gloss} ? 0.4 : 1.0;
     float flat_ = smoothstep(0.7, 0.95, level);
     // On a roof larger and turned, or one sees from above how the noise comes round again.
     vec2 at = abs(level) > 0.7 ? mat2(0.29, 0.11, -0.11, 0.29) * vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
@@ -185,7 +199,7 @@ const WORN = /* glsl */ `
     float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
     float near = clamp(1.4 - px / 0.02, 0.0, 1.0);
     float off = toEdge();
-    if (stone && near > 0.0) {
+    if (kind == ${SHINE.stone} && near > 0.0) {
       float bits = texture2D(grain, over / 1.3).g - 0.5;
       // Its paint has gone where it was thin; under it, and where a corner broke off, is the grey of the stone.
       vec3 bare = vec3(0.29, 0.28, 0.26) * (1.0 + 0.5 * fine);
@@ -195,8 +209,7 @@ const WORN = /* glsl */ `
       color = mix(color, bare, near * max(0.75 * gone, 0.85 * chip)) * (1.0 - 0.45 * near * rubber);
     }
     color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
-    // On posts and frames, not on walls.
-    if (!stone && much == 1.0 && near > 0.0 && flat_ < 0.5 && vSide.z < 0.6) {
+    if (kind == ${SHINE.steel} && near > 0.0 && flat_ < 0.5) {
       vec2 cell = at / vec2(0.83, 1.07);
       float which = anyAt(floor(cell));
       if (which > 0.9) {
@@ -215,7 +228,7 @@ const WORN = /* glsl */ `
   vec3 rounded(vec3 normal, vec3 at, float px) {
     float r = max(0.01, 0.8 * px);
     float fades = clamp(2.0 - px / 0.008, 0.0, 1.0);
-    if (vSide.z == 0.0 || fades == 0.0) return normal;
+    if (vSide.z + vSide.w == 0.0 || fades == 0.0) return normal;
     vec2 before = vec2(1.0) - clamp(vSide.xy / r, 0.0, 1.0);
     vec2 behind = vec2(1.0) - clamp((vSide.zw - vSide.xy) / r, 0.0, 1.0);
     vec2 lean = behind - before;
@@ -261,7 +274,7 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
         else if (lamp == ${SHINE.leaf} || lamp == ${SHINE.tree}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
         else if (lamp == ${SHINE.out} || lamp == ${SHINE.on}) diffuseColor.rgb *= 0.12;
-        else if (lamp == ${SHINE.no} || lamp == ${SHINE.gloss} || lamp == ${SHINE.stone}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp == ${SHINE.gloss} ? 0.4 : 1.0, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), lamp == ${SHINE.stone}, px);
+        else if (lamp == ${SHINE.no} || lamp == ${SHINE.gloss} || lamp == ${SHINE.stone} || lamp == ${SHINE.steel}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), px);
         ${vehicle ? VEHICLE : ''}
         diffuseColor.a = opacity;
         ${SHEEN}`,
