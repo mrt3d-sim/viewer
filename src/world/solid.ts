@@ -139,11 +139,12 @@ const WORN = /* glsl */ `
   varying vec3 vPlace;
   vec3 worn(vec3 color, float much, float level) {
     float flat_ = smoothstep(0.7, 0.95, level);
-    vec2 at = abs(level) > 0.7 ? vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
+    // On a roof larger and turned, or one sees from above how the noise comes round again.
+    vec2 at = abs(level) > 0.7 ? mat2(0.29, 0.11, -0.11, 0.29) * vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
     float spots = texture2D(grain, at / 3.7).g - 0.5;
     float fine = texture2D(grain, vec2(vPlace.x + 0.7 * vPlace.y, vPlace.z + 0.7 * vPlace.y) / 1.9).r - 0.5;
     float runs = 3.0 * (textureLod(grain, vec2(at.x * 0.13, at.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
-    float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.15, 0.1, spots));
+    float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
     color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
     return mix(color, color * 0.55 + vec3(0.035, 0.029, 0.021), 0.6 * much * foot);
   }`;
