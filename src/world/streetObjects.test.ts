@@ -171,7 +171,7 @@ describe('what stands in the streets', () => {
     expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
-    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(23);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(25);
     expect(drawn(phone.group)).toBeLessThan(195_000);
     expect(drawn(objects.group)).toBeLessThan(290_000);
     expect(TREES.slice(0, 4).reduce((sum, name) => sum + mesh(name).count, 0)).toBeGreaterThan(150);
@@ -383,14 +383,14 @@ describe('the clock', () => {
     expect(shader.uniforms['skyHorizon'], 'the one of the dome').toBe(skyUniforms.skyHorizon);
   });
 
-  it('once whole, only glass, light, falling water and the shadows of the traffic are mixed with what is behind them', () => {
+  it('once whole, only glass, light, falling water, smoke and the shadows of the traffic are mixed with what is behind them', () => {
     const mixed = (opacity: number): string[] => {
       objects.setOpacity(opacity);
       const seen = objects.group.children.filter((m) => ((m as Mesh).material as Material).transparent && ((m as Mesh).material as Material).blending !== NoBlending) as Mesh<BufferGeometry, ShaderMaterial>[];
       return seen.map(({ name, material }) => name || (material.isShaderMaterial ? 'light or water' : `glass ${material.opacity}`)).sort();
     };
     expect(mixed(0.5)).toHaveLength(objects.group.children.length - 1);
-    expect(mixed(1)).toEqual(['bag-shade', 'glass 0.3', 'light or water', 'light or water', 'traffic-shades']);
+    expect(mixed(1)).toEqual(['bag-shade', 'buses-smoke', 'cars-smoke', 'glass 0.3', 'light or water', 'light or water', 'traffic-shades']);
   });
 
   it('lights the lamps at night', () => {

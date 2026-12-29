@@ -5,6 +5,7 @@ import { meshPart } from '../scene/meshPart';
 import { PeopleShades, sendUsed, ThingShades, type Caster } from '../scene/thrown';
 import { comeIn, nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
+import { Exhaust } from './exhaust';
 import { Bodies, canWalk, type Dress } from './figures';
 import { ISLAND, ISLAND_Y, POND } from './fountain';
 import { BICYCLE, boarding, CAMERA, cycle, cycling, GLIDE_M, kneeling, lookUp, photographing, POSE_SIZE, posing, riding, RUN, SHORT_STEPS, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
@@ -406,14 +407,15 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   };
   const shades = [new PeopleShades('people-shades', persons.length), new ThingShades('ride-shades', (Object.keys(CASTERS) as Thing[]).reduce((sum, kind) => sum + having(kind), 0))] as const;
   const [ofPeople, ofThings] = shades;
+  const smoke = new Exhaust('motorcycles-smoke', Math.max(1, who.motorcycles.length), { at: [-0.95, 0.36, 0.17], share: 0.8, thick: 0.62, pale: 1.05, life: 1.7 });
   const meshes = [...Object.values(things), ...bodies.flat().map(({ mesh }) => mesh), ...shades.map(({ mesh }) => mesh)];
   for (const mesh of meshes) mesh.raycast = () => {};
   for (const mesh of [...Object.values(things), ...bodies.flat().map((body) => body.mesh)]) mesh.renderOrder = -0.32;
-  group.add(...meshes);
+  group.add(...meshes, smoke.mesh);
 
   const presence = new Presence(who);
   const [frustum, ball, matrix, eye] = [new Frustum(), new Sphere(new Vector3(), 1.6), new Matrix4(), new Vector3()];
-  const [spot, row] = [{ x: 0, y: 0, z: 0, dx: 1, dz: 0 }, new Float32Array(POSE_SIZE)];
+  const [spot, behind, row] = [{ x: 0, y: 0, z: 0, dx: 1, dz: 0 }, { x: 0, y: 0, z: 0, dx: 1, dz: 0 }, new Float32Array(POSE_SIZE)];
   const inView = ({ x, y, z }: Spot): boolean => {
     ball.center.set(x, y + HIGH_M, z);
     return frustum.intersectsSphere(ball);
@@ -467,6 +469,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
     },
     setOpacity(opacity) {
       come.value = opacity;
+      smoke.mesh.material.uniforms['opacity']!.value = opacity;
       for (const { mesh } of shades) (mesh.material as Material).opacity = opacity;
       for (const own of [material, painted, ...bodies.flat().map(({ mesh }) => mesh.material as Material)]) comeIn(own, opacity);
     },
@@ -477,6 +480,8 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       group.worldToLocal(eye.setFromMatrixPosition(view.matrixWorld));
       presence.update(seconds, now, cars, (at) => inView(at) && farOff(at) < UNSEEN_M);
       for (const mesh of meshes) mesh.count = 0;
+      if (seconds !== null) who.motorcycles.forEach((mover, i) => presence.motorcycles[i] && smoke.follow(i, seconds, (then) => markOf(mover, then, FADE_M.motorcycles, behind)));
+      smoke.show(seconds);
       for (const [list, there, fade] of [[who.walking, presence.walking, FADE_M.people], [who.motorcycles, presence.motorcycles, FADE_M.motorcycles]] as const) {
         list.forEach((mover, i) => {
           if (!there[i]) return;
@@ -491,6 +496,8 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       for (const filled of [...bodies.flat(), ...shades]) filled.send();
     },
     dispose() {
+      smoke.mesh.geometry.dispose();
+      smoke.mesh.material.dispose();
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         for (const m of [mesh.material].flat()) m.dispose();

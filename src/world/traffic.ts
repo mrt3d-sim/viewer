@@ -2,7 +2,9 @@ import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferA
 import { mulberry32 } from '../crowd/mulberry32';
 import { ThingShades, type Caster } from '../scene/thrown';
 import { ARCHES } from './busStation';
+import { Exhaust, type Pipe } from './exhaust';
 import { ISLAND } from './fountain';
+import type { Spot } from './people';
 import { SHINE, Solid, type Shine } from './solid';
 import { groundAt } from './thamrin';
 
@@ -21,6 +23,11 @@ const CASTERS = {
   car: { low: [0, 2.1, 0.84, 0.95], high: [-0.3, 1.5, 0.7, 1.66], under: 0.2 },
   bus: { low: [0, 6, 1.25, 3.05], under: 0.28 },
 } as const satisfies Record<string, Caster>;
+/** Their smoke: about half of the cars have some, and most of the buses, whose is thicker and darker. */
+const PIPES = {
+  car: { at: [-2.2, 0.27, 0.42], share: 0.5, thick: 0.6, pale: 1.05, life: 1.7 },
+  bus: { at: [-6.05, 0.4, -0.8], share: 0.8, thick: 0.95, pale: 0.2, life: 2.6 },
+} as const satisfies Record<string, Pipe>;
 
 function wheels(s: Solid, at: readonly number[], radius: number, wide: number): Solid {
   for (const x of at) {
@@ -209,6 +216,7 @@ export interface Traffic {
   meshes: InstancedMesh[];
   /** Of their shadows. */
   shade: Material;
+  smoke: Exhaust['mesh'][];
   /** Where everybody is `seconds` after the start; null: nobody is there. `open`: cars may come, else those on the road drive out; `atOnce`: the clock has jumped, nobody saw them drive. Whether a car is on the road. */
   move(seconds: number | null, open?: boolean, atOnce?: boolean): boolean;
 }
@@ -254,7 +262,7 @@ interface Flow {
 }
 
 /**
- * Cars and buses in the streets: decoration, not data (`assumption`). Two draws, and one for their shadows. Everybody's place is a formula of the time, so nothing is kept from
+ * Cars and buses in the streets: decoration, not data (`assumption`). Two draws, as many for their smoke, and one for their shadows. Everybody's place is a formula of the time, so nothing is kept from
  * frame to frame. A bus stops behind the arch of the bus station that lies farthest ahead.
  */
 export function traffic(material: Material): Traffic {
@@ -287,18 +295,34 @@ export function traffic(material: Material): Traffic {
       flow(meshes[0], (i * CARS) / 2 + CARS / 4, CARS / 4, lane(side, ([, , outer]) => outer), 10),
     ];
   });
+  const smokes = [new Exhaust('cars-smoke', CARS, PIPES.car), new Exhaust('buses-smoke', BUSES, PIPES.bus)] as const;
   const [at, along, place] = [new Vector3(), new Vector3(), new Matrix4()];
+  const spot: Spot = { x: 0, y: 0, z: 0, dx: 1, dz: 0 };
+  /** Where the i-th one of a flow is at a second, and how big yet. */
+  const placeOf = ({ curve, length, speed, stop, takes, ahead }: Flow, i: number, seconds: number): { spot: Spot; size: number } => {
+    const gone = MathUtils.clamp(metres((ahead[i]! + seconds) % takes, speed, stop), 0, length);
+    curve.getPointAt(gone / length, at);
+    curve.getTangentAt(gone / length, along);
+    Object.assign(spot, { x: at.x, y: groundAt(at.x, at.z), z: at.z, dx: along.x, dz: along.z });
+    return { spot, size: Math.min(1, gone / FADE_M, (length - gone) / FADE_M) };
+  };
   return {
     meshes: [...meshes, shades.mesh],
     shade: shades.mesh.material as Material,
+    smoke: smokes.map(({ mesh }) => mesh),
     move(seconds, open = true, atOnce = false) {
       let cars = false;
       for (const mesh of meshes) mesh.visible = seconds !== null;
       shades.mesh.count = 0;
       shades.mesh.visible = false;
-      if (seconds === null) return cars;
-      for (const { mesh, first, curve, length, speed, stop, takes, ahead, turns } of flows) {
-        ahead.forEach((start, i) => {
+      if (seconds === null) {
+        for (const smoke of smokes) smoke.show(null);
+        return cars;
+      }
+      for (const flow of flows) {
+        const { mesh, first, takes, turns } = flow;
+        const kind = mesh === meshes[0] ? 0 : 1;
+        flow.ahead.forEach((start, i) => {
           if (turns) {
             if (!turns.there(i, Math.floor((start + seconds) / takes), open, atOnce)) {
               mesh.setMatrixAt(first + i, NOBODY);
@@ -306,18 +330,16 @@ export function traffic(material: Material): Traffic {
             }
             cars = true;
           }
-          const gone = Math.min(metres((start + seconds) % takes, speed, stop), length);
-          curve.getPointAt(gone / length, at);
-          curve.getTangentAt(gone / length, along);
-          const turn = -Math.atan2(along.z, along.x);
-          const size = Math.min(1, gone / FADE_M, (length - gone) / FADE_M);
-          mesh.setMatrixAt(first + i, place.makeRotationY(turn).scale(along.setScalar(size)).setPosition(at.x, groundAt(at.x, at.z), at.z));
-          if (size > 0) shades.add(place.elements, mesh === meshes[0] ? CASTERS.car : CASTERS.bus);
+          const { spot: { x, y, z, dx, dz }, size } = placeOf(flow, i, seconds);
+          mesh.setMatrixAt(first + i, place.makeRotationY(-Math.atan2(dz, dx)).scale(along.setScalar(size)).setPosition(x, y, z));
+          if (size > 0) shades.add(place.elements, kind ? CASTERS.bus : CASTERS.car);
+          smokes[kind].follow(first + i, seconds, (then) => placeOf(flow, i, then));
         });
         mesh.instanceMatrix.needsUpdate = true;
       }
       meshes[0].visible = cars;
       shades.send();
+      for (const smoke of smokes) smoke.show(seconds);
       return cars;
     },
   };

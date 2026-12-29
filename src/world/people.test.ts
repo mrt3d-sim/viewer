@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshStandardMaterial, OrthographicCamera, Uint8BufferAttribute, Vector3, type Object3D } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshStandardMaterial, OrthographicCamera, Uint8BufferAttribute, Vector3, type Object3D, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { closest } from '../assets/closeUp';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
@@ -318,11 +318,12 @@ describe('the drawing', () => {
     expect(drawn(made.group, /^skates$/)).toBe(2 * having('skates'));
     expect(drawn(made.group, /^people-shades$/)).toBe(drawn(made.group, /^walk-/));
     expect(drawn(made.group, /^ride-shades$/)).toBe(['bicycle', 'board', 'cone', 'barrier'].reduce((sum, kind) => sum + having(kind), 0));
+    expect(drawn(made.group, /smoke/)).toBe(0);
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
-    // A rider, what they ride, and the shadow of each.
-    expect(drawn(made.group, /./)).toBe(4 * motorcycles.length);
-    for (const { visible, count: used, instanceMatrix } of made.group.children as InstancedMesh[]) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
+    // A rider, what they ride, and the shadow of each; and one draw for the smoke behind all of them.
+    expect(drawn(made.group, /./)).toBe(4 * motorcycles.length + 1);
+    for (const { visible, count: used, instanceMatrix } of made.group.children.filter((m) => m instanceof InstancedMesh)) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
     made.dispose();
   });
 
@@ -363,7 +364,7 @@ describe('the drawing', () => {
     const made = (await people(figures(true), { value: 0 }, true, now))!;
     made.setOpacity(0.25);
     const meshes = made.group.children as InstancedMesh[];
-    expect(new Set(meshes.filter(({ name }) => !name.startsWith('walk-')).map(({ material }) => (material as MeshStandardMaterial).opacity))).toEqual(new Set([0.25]));
+    expect(new Set(meshes.filter(({ name }) => !name.startsWith('walk-')).map(({ material }) => (material as ShaderMaterial).uniforms?.['opacity']?.value ?? (material as MeshStandardMaterial).opacity))).toEqual(new Set([0.25]));
     for (const mesh of meshes) expect(mesh.raycast.length).toBe(0);
     made.move(500, road(450, { jump: true }), false, above());
     const { at } = PHONE.standing.find((p) => p.person)!;

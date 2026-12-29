@@ -1,0 +1,151 @@
+import { DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type IUniform } from 'three';
+import { mulberry32 } from '../crowd/mulberry32';
+import { grainMap } from '../scene/grain';
+import { skyUniforms, WIND } from '../scene/skyLook';
+import { hazeUniforms } from './haze';
+import type { Spot } from './people';
+import type { P3 } from './solid';
+import { GUST } from './wind';
+
+/** So many puffs hang behind each vehicle (`assumption`, like all that follows). */
+export const PUFFS = 14;
+/** Farther apart than this two puffs are not of one trail: the vehicle has come in at the other end of the road. */
+const APART_M = 4;
+/** The shader's seconds begin anew after so many, or they would get coarse. */
+const AGAIN_S = 3600;
+
+export interface Pipe {
+  /** Its end: metres before the middle of the vehicle, over the ground and to the right. */
+  at: P3;
+  /** How many of the vehicles smoke, 0 to 1; how thick the smoke is and how pale, and for how many seconds a puff is there. */
+  share: number;
+  thick: number;
+  pale: number;
+  life: number;
+}
+
+/**
+ * The smoke of all vehicles of a kind, in one draw. A puff is born where the pipe is just then, and stays there: the shader lets it rise, grow, go with the wind and thin out. Where a vehicle was at a
+ * moment is a formula, so after a jump of the clock or behind one's back nothing is missing, and each has its smoke in a place of its own. Decoration, not data.
+ */
+export class Exhaust {
+  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  private readonly pipe: Pipe;
+  /** Seconds from one puff to the next. */
+  private readonly every: number;
+  /** Of each vehicle: how thick its smoke is, 0 for none, and how long after the others its puffs come. */
+  private readonly own: readonly (readonly [thick: number, late: number])[];
+  /** Which puff, counted from the first second on, is in a place now. */
+  private readonly puff: Float64Array;
+  private readonly now: IUniform<number> = { value: 0 };
+  /** Where and when each is born; and the way of its vehicle, how far that goes until the next puff, and how thick it is. */
+  private readonly born: InstancedBufferAttribute;
+  private readonly way: InstancedBufferAttribute;
+  /** When a vehicle of them drove last. */
+  private last = NaN;
+
+  constructor(name: string, many: number, pipe: Pipe) {
+    this.pipe = pipe;
+    this.every = pipe.life / PUFFS;
+    const rand = mulberry32(61 + many);
+    // Evenly through the list, so that about so many of them are on any piece of road.
+    this.own = Array.from({ length: many }, (_, i) => [(i * 0.618034) % 1 < pipe.share ? pipe.thick * (0.65 + 0.35 * rand()) : 0, rand()] as const);
+    this.puff = new Float64Array(many * PUFFS).fill(NaN);
+    const four = (): InstancedBufferAttribute => new InstancedBufferAttribute(new Float32Array(many * PUFFS * 4), 4).setUsage(DynamicDrawUsage);
+    [this.born, this.way] = [four(), four()];
+    const card = new InstancedBufferGeometry().setIndex([0, 1, 2, 0, 2, 3]);
+    card.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setAttribute('born', this.born).setAttribute('way', this.way);
+    card.instanceCount = many * PUFFS;
+    const material = new ShaderMaterial({
+      uniforms: { ...hazeUniforms(), now: this.now, opacity: { value: 0 }, pale: { value: pipe.pale }, skyHorizon: skyUniforms.skyHorizon, skyDay: skyUniforms.skyDay, grain: { value: grainMap() } },
+      fog: true,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute vec4 born;
+        attribute vec4 way;
+        uniform float now;
+        varying vec2 vAt;
+        varying vec2 vPuff;
+        #include <fog_pars_vertex>
+        ${GUST}
+        void main() {
+          float age = mod(now - born.w, ${AGAIN_S.toFixed(1)});
+          float old = age / ${pipe.life.toFixed(2)};
+          float own = fract(sin(born.w * 12.9898 + born.x * 3.1) * 43758.5453);
+          float there = way.w * smoothstep(0.0, 0.1, old) * pow(max(1.0 - old, 0.0), 1.3) * step(old, 1.0);
+          // Blown out to the back, soon stopped by the air, then it rises and the wind takes it along.
+          vec2 back = way.xy * 0.45 * (1.0 - exp(-5.0 * age));
+          vec2 gone = vec2(${WIND.x.toFixed(2)}, ${WIND.y.toFixed(2)}) * (0.15 + 1.1 * gustAt(born.xz, now)) * age * age * 0.6;
+          float aside = (own - 0.5) * 0.5 * age;
+          vec3 at = born.xyz + vec3(gone.x - back.x - way.y * aside, 0.16 * age + 0.22 * age * age, gone.y - back.y + way.x * aside);
+          // Drawn out from here to where the puff before was born, so all of them are one trail, from behind too.
+          vec4 here = modelViewMatrix * vec4(at, 1.0);
+          vec4 p = position.x > 0.0 ? here : modelViewMatrix * vec4(at - vec3(way.x, 0.0, way.y) * way.z, 1.0);
+          vec4 other = modelViewMatrix * vec4(at - vec3(way.x, 0.0, way.y) * (position.x > 0.0 ? way.z : 0.0), 1.0);
+          // None before the eye itself.
+          there *= smoothstep(0.4, 1.6, -max(p.z, other.z));
+          vec2 along = position.x * (p.xy / min(p.z, -0.1) - other.xy / min(other.z, -0.1));
+          float far = length(along);
+          vec2 axis = far > 0.0001 ? -along / far : vec2(1.0, 0.0);
+          float size = 0.09 + 0.85 * pow(old, 0.75) * (0.8 + 0.4 * own);
+          p.xy += (axis * position.x + vec2(-axis.y, axis.x) * position.y) * size;
+          gl_Position = there > 0.0 ? projectionMatrix * p : vec4(2.0, 2.0, 2.0, 1.0);
+          vFogDepth = -p.z;
+          vAt = position.xy;
+          vPuff = vec2(there, own);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float opacity;
+        uniform float pale;
+        uniform vec3 skyHorizon;
+        uniform float skyDay;
+        uniform sampler2D grain;
+        varying vec2 vAt;
+        varying vec2 vPuff;
+        #include <fog_pars_fragment>
+        void main() {
+          float wisps = texture2D(grain, vAt * 0.28 + vPuff.y * vec2(7.0, 3.0)).g;
+          float soft = 1.0 - smoothstep(0.1, 1.0, length(vAt) + 1.5 * (0.5 - wisps));
+          // As bright as the air by day, and by night as the lamps make it.
+          vec3 light = mix(vec3(0.05, 0.046, 0.042), mix(vec3(dot(skyHorizon, vec3(0.3, 0.6, 0.1))), skyHorizon, 0.4), skyDay);
+          gl_FragColor = vec4(light * pale * (0.85 + 0.3 * vPuff.y), opacity * vPuff.x * soft * (1.0 - smoothstep(0.8, 1.0, length(vAt))));
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+    });
+    this.mesh = new Mesh(card, material);
+    this.mesh.name = name;
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 0.05;
+    this.mesh.raycast = () => {};
+  }
+
+  /** Vehicle `i` drives on. `where`: its place at any second, and how big it is there; asked only for the puffs that are new. */
+  follow(i: number, seconds: number, where: (seconds: number) => { spot: Spot; size: number }): void {
+    this.last = seconds;
+    const [thick, late] = this.own[i]!;
+    if (!thick) return;
+    const [ahead, up, right] = this.pipe.at;
+    const newest = Math.floor(seconds / this.every - late);
+    for (let n = newest; n > newest - PUFFS; n--) {
+      const k = i * PUFFS + (((n % PUFFS) + PUFFS) % PUFFS);
+      if (this.puff[k] === n) break;
+      this.puff[k] = n;
+      const birth = (n + late) * this.every;
+      const before = where(birth - this.every).spot;
+      const [x0, z0] = [before.x, before.z];
+      const { spot: { x, y, z, dx, dz }, size } = where(birth);
+      const step = Math.hypot(x - x0, z - z0);
+      this.born.setXYZW(k, x + dx * ahead - dz * right, y + up, z + dz * ahead + dx * right, ((birth % AGAIN_S) + AGAIN_S) % AGAIN_S);
+      this.way.setXYZW(k, dx, dz, step < APART_M ? step : 0, thick * size);
+      this.born.needsUpdate = this.way.needsUpdate = true;
+    }
+  }
+
+  /** After all have driven on: so late it is for the smoke. Where nobody has for a while, or with null, there is none to draw. */
+  show(seconds: number | null): void {
+    this.mesh.visible = seconds !== null && Math.abs(seconds - this.last) < this.pipe.life;
+    if (seconds !== null) this.now.value = seconds % AGAIN_S;
+  }
+}
