@@ -84,8 +84,8 @@ const PATTERNS = /* glsl */ `
     if (kind == ${SURFACE.grass}) {
       // Dry in patches, and bare where too many walk.
       float worn = mid + 0.9 * soft;
-      vec3 turf = mix(color, vec3(0.17, 0.155, 0.06), 0.6 * smoothstep(-0.02, 0.14, worn));
-      turf = mix(turf, vec3(0.14, 0.11, 0.075), 0.75 * smoothstep(0.13, 0.17, worn + 0.5 * bits));
+      vec3 turf = mix(color, vec3(0.155, 0.155, 0.065), 0.6 * smoothstep(-0.02, 0.14, worn));
+      turf = mix(turf, vec3(0.135, 0.115, 0.085), 0.75 * smoothstep(0.13, 0.17, worn + 0.5 * bits));
       return turf * (1.0 + 1.1 * (texture2D(grain, vAt / 3.1).b - 0.5) + 0.6 * bits);
     }
 
@@ -125,6 +125,8 @@ const PATTERNS = /* glsl */ `
     if (kind == ${SURFACE.worn}) return mix(color * (1.0 + 0.3 * fine + 0.3 * speck), vec3(0.05), 0.62 * smoothstep(0.02, 0.1, 0.5 * mid + 0.55 * bits + 0.4 * fine));
 
     vec3 rolled = wheels();
+    // What tyres leave runs along the lane: in round spots it would look like the shadow of something.
+    float along = texture2D(grain, vec2(vAt.x / 41.0, vAt.y / 1.3)).g - 0.5;
     if (kind == ${SURFACE.paint}) {
       float gone = smoothstep(0.05, 0.12, 0.45 * mid + 0.6 * bits + 0.25 * fine + 0.1 * rolled.x);
       return mix(color * (0.92 + 0.2 * fine - 0.1 * rolled.x), mix(vec3(0.052, 0.054, 0.06), vec3(0.258, 0.254, 0.23), rolled.z), 0.85 * gone);
@@ -137,14 +139,14 @@ const PATTERNS = /* glsl */ `
       // Poured in fields of five metres, each with a tone of its own, their joints filled with tar.
       float field = vAt.x / 5.0;
       float tone = 1.0 + 0.2 * fine + 0.4 * speck + 0.18 * mid + 0.1 * soft + 0.12 * anyOf(vec2(floor(field), step(0.0, vAt.y)));
-      tone *= 1.0 - (0.2 + 0.5 * bits) * rolled.x;
+      tone *= 1.0 - (0.2 + 0.5 * along) * rolled.x;
       tone *= 1.0 - 0.36 * oil - 0.08 * rolled.y;
       return mix(color * tone, TAR, 0.75 * lineAt((0.5 - abs(fract(field) - 0.5)) * 5.0, 0.012, px));
     }
 
     float tone = 1.0 + 0.5 * fine + 0.55 * speck + 0.28 * mid + 0.22 * soft;
     // Tyres polish it, oil stays between them.
-    tone *= 1.0 + (0.14 + 0.4 * bits) * rolled.x;
+    tone *= 1.0 + (0.14 + 0.4 * along) * rolled.x;
     tone *= 1.0 - 0.34 * oil - 0.12 * rolled.y;
     // Mended places: cut out along the road, filled with other asphalt, sealed at the edge.
     vec2 cell = vAt / vec2(14.0, 3.4);
@@ -168,8 +170,8 @@ const PATTERNS = /* glsl */ `
     // Cracks, filled with tar.
     float crease = abs(texture2D(grain, vAt / 27.0 + 0.7).g - 0.5 + 0.14 * bits + 0.02 * fine);
     float creased = fwidth(crease);
-    float crack = (1.0 - smoothstep(0.0, 0.0022 + creased, crease)) * smoothstep(0.0, 0.05, mid) * min(1.0, 0.004 / creased);
-    return mix(color * tone, TAR, 0.7 * crack);
+    float crack = (1.0 - smoothstep(0.0, 0.0028 + creased, crease)) * smoothstep(-0.03, 0.02, mid) * min(1.0, 0.007 / creased);
+    return mix(color * tone, TAR, 0.75 * crack);
   }`;
 
 /** For the roads, the pavements and the paint on them, one over the other at one height: the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in. `lanes` and `wheel`: see `laneMap.ts`. */
