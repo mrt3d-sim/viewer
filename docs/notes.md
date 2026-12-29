@@ -185,6 +185,14 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   blind people has knobs, with dirt between them. The tracks lie under the wheels in every bend, because `laneMap.ts` takes them from the lines the vehicles drive on. A stain has an edge: a soft dark patch would look like
   the shadow of something that is not there. Which pattern a shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. Hedges and planters show leaves in the same way
   (`SHINE.leaf` in `solid.ts`), trees only a little (`SHINE.tree`); all other things of `Solid` have dust up to the knee and runs of rain (`WORN`). Sizes and strengths are chosen by eye (`assumption`).
+- Nothing there is perfect. `uneven(n)` in `solid.ts` gives the n-th thing of a row its own number, the same on every visit; from that posts, lamps, kerb stones, barriers, bins and planters are out of their place by up to
+  1.5 cm, lean or turn by up to 0.7° (planters 3°) and differ by up to 6 % in their tint. Every edge is round over one centimetre, in the shader: `side` holds how wide and high the flat side of a corner is, so the light runs along the
+  edge without one more corner in the mesh (`rounded` in `solid.ts`). A `piece` of a curve has none where the next one goes on from it. The boxes made for the station (`shapes.ts`) have theirs in the mesh. Concrete (`SHINE.stone`) is chipped at its edges, its paint peels
+  and tyres have left their marks; the steel of posts, racks and bins (`SHINE.steel`) rusts under a screw. In the ground some slabs are broken, sunken or without a corner, grass comes up in the joints where nobody walks, and beside the lanes are two shallow holes (`HOLES`).
+  What stands for a real building, and the station, has dust, runs of rain and stains, but nothing broken. Kerb stones are 1 m long, on a phone 3 m. All of it is an `assumption`, by eye.
+- Litter lies where wind and people leave it (`litter.ts`): along the kerbs, under hedges and benches, round the five bins, of which one is full. None on the strip for blind people, on the crossing or in the station; the test asks every
+  piece. A phone has half of it. It is a mesh of its own, drawn after the road: that is pulled towards the camera and would cover what lies so low. It shrinks to nothing between 30 and 60 m, before it would flicker. One plastic bag goes round between the bicycle rack at Entrance A and the hedge, only while a gust pushes it, and comes down flat.
+- One wind (`wind.ts`): `gustAt(x, z, seconds)` is 0 in a lull and 1 in a gust. Gusts go over the street the way the clouds go (`WIND`), 9 m in a second, and come again after 120 s. The shaders have the same function (`GUST`).
 - All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`), in a worker, so that the first picture does not wait
   for it: grain, clouds and leaves, one a channel. It is there about 2 s before the loading screen goes; without it hedges are one flat green, and roads and pavements have no
   grain. If the worker cannot start, the page makes the picture itself. Each goes round one half, and its smaller pictures come to just that, so from afar a surface has its plain colour again.
@@ -194,7 +202,6 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
   (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
   colour says what makes a face shine: the night, or a signal that is on. A phone gets fewer leaves, bush leaves and jets.
-  Things that throw a shadow have no colour of their own per instance: that would need another shader in the first frame.
 - The entrances have their houses there (`entranceHouses.ts`): A, C, D, E and F the glass house with the curved roof, B one low building, the lift
   between D and E its tower. Forms and sizes measured in free photos (10 to 20 %), places from `scene/layout.ts`. Every stair and lift lies wholly
   under a roof; `entranceHouses.test.ts` checks it. The stairwells of the station file are 21 to 22 m long, because its concourse lies 10 m under the

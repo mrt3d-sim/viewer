@@ -45,7 +45,7 @@ function windowMap(): DataTexture {
 }
 
 /** So many are made, one a frame, so that the page stays free. */
-export const PIECES = 16;
+export const PIECES = 25;
 /** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
 const SLICE_MS = 30;
 
