@@ -223,9 +223,9 @@ describe('train doors', () => {
   });
 
   it('tells those who want to get on where the train is and how far its doors stand open', async () => {
-    const m = await mount([train('TS-01', 1, 'boarding'), train('TS-02', 1, 'approaching', 900)]);
+    const m = await mount([train('TS-00', 1, 'departing', -600), train('TS-01', 1, 'boarding'), train('TS-02', 1, 'approaching', 900)]);
     m.frame(DOOR_SLIDE_MS / 2);
-    expect(trainsNow).toEqual({ 1: { id: 'TS-01', x: 0, open: 0.5 }, 2: null });
+    expect(trainsNow, 'the nearest one').toEqual({ 1: { id: 'TS-01', x: 0, open: 0.5 }, 2: null });
     expect(m.root.state.internal.subscribers.some(({ priority }) => priority < -0.2), 'before those who walk').toBe(true);
     m.frame(DOOR_SLIDE_MS / 2);
     expect(trainsNow[1]).toMatchObject({ id: 'TS-01', open: 1 });

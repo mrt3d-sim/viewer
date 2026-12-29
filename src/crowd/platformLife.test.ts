@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { outOfService } from '../alerts/outages';
-import { presetPose } from '../camera/presets';
+import { presetPose, PRESETS, type PresetId } from '../camera/presets';
 import type { FacilityId, Snapshot } from '../contracts/types';
 import { Obstacles } from '../obstacles/obstacles';
 import { stationObstacles } from '../obstacles/stationObstacles';
@@ -13,8 +13,8 @@ import { readFixture } from '../trains/fixture';
 import { trainCentreX } from '../trains/trackMath';
 import type { P3 } from '../world/solid';
 import { crowdMarkerCount, platformCrowd } from './crowdMath';
-import { PlatformLife, type Goer, type PlatformNow } from './platformLife';
-import { ROW, ROW_S } from './walk';
+import { hiddenFrom, PlatformLife, TOP, type Goer, type PlatformNow } from './platformLife';
+import { flightOf, ROW, ROW_S } from './walk';
 
 const TRACKS = [1, 2] as const;
 const [one, two] = [platformCrowd(1), platformCrowd(2)];
@@ -45,6 +45,10 @@ const everybody = ({ sides, going }: PlatformLife, n: number): Somebody[] => [
   }),
 ];
 const EYE = presetPose('platform', false).eye;
+/** Of all views that stand on the platform. */
+const EYES = (Object.keys(PRESETS) as PresetId[]).flatMap((id) => [false, true].map((portrait) => presetPose(id, portrait).eye)).filter(([, y, z]) => y < 3 && Math.abs(z) < PLATFORM_EDGE);
+/** Whether one sees somebody who is there: something of his body, which is as wide as it is. */
+const sees = (eye: P3, [x, y, z]: P3): boolean => [-0.2, 0, 0.2].some((aside) => [0.3, 1, 1.7].some((high) => solid.reach(eye, [x, y + high, z + aside], 0.02) > 0.999));
 const nowOf = (over: Partial<PlatformNow> = {}): PlatformNow => ({ counts: { 1: 0, 2: 0 }, trains: { 1: null, 2: null }, out: new Set(), every: Infinity, eye: EYE, top: Infinity, ...over });
 
 /** What the trains do in a message: a train is there from its first one on, and its doors are open two seconds after the message says so. */
@@ -109,6 +113,7 @@ describe.each([
         const floor = solid.ground(x, z, y + 0.1);
         const hit = solid.inTheWay(x, Math.max(floor, y - 0.25), z);
         if (hit) note(`somebody in ${hit.name}`);
+        if (y < 1 && EYES.some((eye) => Math.hypot(x - eye[0], z - eye[2]) < 0.99)) note(`somebody at ${x.toFixed(2)} ${z.toFixed(2)} before the eye ${EYES.find((eye) => Math.hypot(x - eye[0], z - eye[2]) < 0.99)}`);
         if (Math.abs(z) > PLATFORM_EDGE - 0.4 && Math.abs(z) < PLATFORM_EDGE + 0.3 && !trains[z < 0 ? 1 : 2]?.open) note('somebody in a door that is not open');
       }
       for (const a of walking) {
@@ -128,7 +133,7 @@ describe.each([
         // Nobody comes or goes on the floor.
         if (!goer.stood && first[1] < 0.8) note(`somebody appears at ${first.map((v) => v.toFixed(1)).join(' ')}`);
         if (!goer.waits && !goer.rides && last[1] < 7) note(`somebody vanishes at ${last.map((v) => v.toFixed(1)).join(' ')}`);
-        if (!goer.stood && [0.3, 1, 1.7].some((high) => solid.reach(EYE, [first[0], first[1] + high, first[2]], 0.02) > 0.999)) note('somebody appears where one sees him');
+        if (!goer.stood && sees(EYE, first)) note('somebody appears where one sees him');
         if (now.out.has('ESC-P2') && !goer.waits && inRect(beside, last[0], last[2])) note('somebody takes an escalator that stands');
       }
     }
@@ -157,6 +162,26 @@ describe.each([
     expect(onTheWay).toBeGreaterThan(30);
     if (recording.endsWith('1630')) expect(out, 'an escalator stands meanwhile').toContain('ESC-P2');
   });
+});
+
+it('from no place on the platform one sees somebody begin on a stair, unless he comes from its very top', () => {
+  const plain: string[] = [];
+  let places = 0;
+  for (const [group, id, lanes] of [[0, 'STR-P1', [-0.45, 0.45]], [1, 'STR-P2', [-0.45, 0.45]], [2, 'STR-P3', [1.25, 0.55]]] as const) {
+    const flight = flightOf(id);
+    const { foot: [footX, , footZ], way: [ux], long, rise } = flight;
+    for (let x = footX - 12; x <= footX + 12; x += 0.75) {
+      for (let z = -4.4; z <= 4.4; z += 0.55) {
+        const eye: P3 = [x, 1.65, z];
+        const high = hiddenFrom(eye, group, flight);
+        if (high === TOP || solid.inTheWay(x, 0, z, { r: 0.05, tall: 1.7 })) continue;
+        places++;
+        for (const left of lanes) if (sees(eye, [footX + (ux * long * high) / rise, high, footZ - ux * left])) plain.push(`${id} from ${x.toFixed(1)} ${z.toFixed(1)}: at ${high.toFixed(1)}`);
+      }
+    }
+  }
+  expect(places).toBeGreaterThan(800);
+  expect(plain).toEqual([]);
 });
 
 describe('who comes and who goes', () => {
@@ -195,6 +220,23 @@ describe('who comes and who goes', () => {
     expect(ends(gone)).toEqual(expected);
     expect(life.faded).toBe(0);
     expect(life.waiting(1)).toBe(24);
+  });
+
+  it('nobody comes down a stair that is out of service, and with none left they come softly', () => {
+    const startsAt = (goer: Goer): string => {
+      const [x, y, z] = rowOf(goer, 0);
+      return goer.fades ? 'softly' : y < 0.8 ? 'the floor' : (['STR-P1', 'STR-P2', 'STR-P3'] as const).find((id) => inRect(facilityRect(id), x, z)) ?? `nowhere: ${x} ${z}`;
+    };
+    for (const [out, expected] of [[[], ['STR-P1', 'STR-P2', 'STR-P3']], [['STR-P1'], ['STR-P2', 'STR-P3']], [['STR-P1', 'STR-P2', 'STR-P3'], ['softly']]] as const) {
+      life.reset({ 1: first(10), 2: [] });
+      const some = { counts: { 1: 50, 2: 0 }, out: new Set<FacilityId>(out) };
+      const came = [...play(30, some)];
+      expect(life.waiting(1)).toBe(50);
+      expect([...new Set(came.filter(({ who }) => !who.other).map(startsAt))].sort()).toEqual(expected);
+      life.reset({ 1: first(10), 2: [] });
+      const others = [...play(60, { counts: { 1: 10, 2: 0 }, out: some.out, every: 1 })];
+      expect([...new Set(others.map(startsAt))].sort()).toEqual(expected.filter((way) => way !== 'softly'));
+    }
   });
 
   it('a few get out of each train and take an escalator that runs, or stay in it when none does; and all in it leave with it', () => {

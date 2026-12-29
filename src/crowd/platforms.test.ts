@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { presetPose } from '../camera/presets';
 import type { Platform } from '../contracts/types';
 import { cutPlane, setShellView } from '../scene/cutaway';
+import { trainsNow } from '../trains/Trains';
 import type { RoadNow } from '../world/carFree';
 import { CHANGE_MS } from './crowdMath';
 import { CUT_M } from './journeys';
@@ -80,13 +81,24 @@ describe('on the platforms people come and go on foot', () => {
     expect(made.there).toBe(1);
   });
 
-  it.each<[string, RoadNow, number]>([['a jump in time', { ...RUSH, jump: true }, 0.1], ['three seconds without a picture', RUSH, 3]])('after %s everybody stands there at once', (_, now, later) => {
+  it.each<[string, RoadNow, number]>([['a jump in time', { ...RUSH, jump: true }, 0.1], ['half a minute without a message', { ...RUSH, minute: RUSH.minute + 0.5 }, 0.1], ['three seconds without a picture', RUSH, 3]])('after %s everybody stands there at once', (_, now, later) => {
     let t = begin();
     t = pictures(t, 30, RUSH, waiting(4, 9));
     expect(made.life.going.length).toBeGreaterThan(0);
     made.update(t - 0.1 + later, now, false, new Set(), waiting(60, 2), EYE);
     expect([places(1), places(2)]).toEqual([IN_ROW.order.slice(0, 60), IN_ROW.order.slice(0, 2)]);
     expect(made.life.going).toEqual([]);
+  });
+
+  it('nobody sets out for a train whose doors still move', () => {
+    const t = begin();
+    const update = vi.spyOn(made.life, 'update');
+    for (const open of [0, 0.5, 1]) {
+      trainsNow[1] = { id: 'A', x: 0, open };
+      pictures(t, 1, RUSH, waiting(10, 4));
+      expect((update.mock.lastCall![1] as PlatformNow).trains).toEqual({ 1: { id: 'A', open: open === 1 }, 2: null });
+    }
+    trainsNow[1] = null;
   });
 
   it('but not with less motion, nor while the station is closed, nor where one sees only the hall', () => {

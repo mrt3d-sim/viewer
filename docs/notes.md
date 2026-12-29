@@ -574,19 +574,21 @@ another one, on a phone every 24 s. These two are decoration and not in the numb
 
 | File | What it knows |
 |---|---|
-| `platformLife.ts` | Who waits, who comes and who goes. A way is found when somebody sets out (`Paths`), round everything solid and round everybody who stands. He sets out as soon as nobody who is under way will come nearer to him than 0.6 m, up to 8 s later: whoever comes is out of sight until then. In each picture at most one way is looked for: about 1 ms, seldom 10 |
-| `platforms.ts` | When people come and go on foot: at 1×, while one sees the platform and the station is open. Else they come and go softly where they stand ("People come and go"). After a jump in time, or two seconds without a picture, everybody stands there at once |
+| `platformLife.ts` | Who waits, who comes and who goes. A way is found when somebody sets out (`Paths`), round everything solid and round everybody who stands. He sets out as soon as nobody who is under way will come nearer to him than 0.6 m, up to 8 s later: whoever comes is out of sight until then. In a picture one way is looked for, about 1 ms, seldom 10; under ten pictures a second more |
+| `platforms.ts` | When people come and go on foot: at 1×, while one sees the platform and the station is open. Else they come and go softly where they stand ("People come and go"). After a jump in time, a quarter of a minute without a message or two seconds without a picture, everybody stands there at once |
 | `standing.ts` | The places of a platform in the order in which they are taken. `platforms.ts` changes it, `Crowd.tsx` draws people at the first so many |
 | `trainsNow` in `../trains/Trains.tsx` | Which train is at each platform, and how far its doors stand open |
 
 - **The number is right at every moment.** Whoever is on his way to his place counts, whoever is on his way to the train does not. In the recordings it is right within the second of the message, seldom some seconds
   later, when one who walks through a narrow place is in the way of all others. The stairs take about five people a second: 40 more at once are all on their way after 4 s, 140 more after half a minute.
 - `platformLife.test.ts` plays ten minutes of each recording and looks five times a second: nobody is in anything solid or in a door that is not open, nobody comes nearer than 0.59 m to somebody who walks or
-  0.45 m to somebody who stands, and nobody comes or goes on the floor or where the view of the platform sees him. `walking.test.ts` follows everybody who is drawn, from the stair to his place and into the train.
+  0.45 m to somebody who stands or 1 m to the eye of a view, and nobody comes or goes on the floor or where the view of the platform sees him. From no place on the platform one sees somebody begin halfway up a stair. `walking.test.ts` follows everybody who is drawn, from the stair to his place and into the train.
 - **In one frame somebody either stands or walks.** The camera moves first (−0.5), then the trains (−0.3), then those who walk (−0.2), then the rest. Both drawings take the place where he waits for his habits, so he breathes on
   in the same pose. He puts his phone away before he goes and takes it out once he stands there.
 - From the platform one sees them on the stairs as high up as the ceiling lets one look, and those of the hall are not drawn. From over it, and in the overview, they fade before those of the hall begin.
-- Limits: whoever is not through a door when it shuts goes softly, and so does whoever finds no way for 8 s (never in the recordings). The windows of the train are
+- A stair or an escalator that is out of service is taken by nobody who has not set out yet; who comes while all three stairs are, comes softly.
+- Limits: whoever is not through a door when it shuts goes softly, and so does whoever finds no way for 8 s (never in the recordings). Whoever is on his way to an escalator when it stops still climbs it, up to
+  20 s later. Whoever stands throws the shadow of the lamps of the station and whoever walks does not, so a patch of floor beside him gets lighter or darker by up to 22 of 255 when he sets out or arrives. The windows of the train are
   dark, so one sees those who got on by the open doors and from within only. The people of the hall and those of the platforms are two sets that end on the stairs: somebody who stood on a stair would see it.
 
 ## Interpretations
