@@ -150,8 +150,9 @@ describe('the traffic', () => {
   it('each one throws its own shadow, after the road, which that darkens, and before what stands on it', () => {
     update('12:00:00', 7);
     const shades = group.getObjectByName('traffic-shades') as InstancedMesh;
-    const there = [cars, buses].flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => Array.from(mesh.instanceMatrix.array.slice(i * 16, i * 16 + 16)))).filter(([a, , c]) => Math.hypot(a!, c!) > 0);
-    const shaded = Array.from({ length: shades.count }, (_, i) => Array.from(shades.instanceMatrix.array.slice(i * 16, i * 16 + 16)));
+    // With half its length at the end: that of a car is not that of a bus.
+    const there = [cars, buses].flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => [...mesh.instanceMatrix.array.slice(i * 16, i * 16 + 16), mesh === cars ? 2.1 : 6])).filter(([a, , c]) => Math.hypot(a!, c!) > 0);
+    const shaded = Array.from({ length: shades.count }, (_, i) => [...shades.instanceMatrix.array.slice(i * 16, i * 16 + 16), shades.geometry.getAttribute('low').getY(i)]);
     const sorted = (list: number[][]): string[] => list.map((place) => place.map((v) => v.toFixed(3)).join()).sort();
     expect(sorted(shaded)).toEqual(sorted(there));
     expect(shaded.length).toBeGreaterThan(30);

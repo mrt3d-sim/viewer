@@ -10,7 +10,7 @@ export const thrownBy = { from: { value: new Vector3(0, 1, 0) }, shade: { value:
 /** Over the ground, metres: under the soles, and over the paint of the road. */
 const LIFT = 0.012;
 /** So many times as long as a thing is high its shadow gets at most: that of a sun 11 degrees up. Lower down it is faint, and mostly behind a house. */
-const LONGEST = 5;
+export const LONGEST = 5;
 /** So far round what is given as the foot of a thing the ground may be darker. */
 const ROUND = 0.5;
 
@@ -166,7 +166,6 @@ function patches(name: string, most: number, names: readonly string[], foot: str
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.count = 0;
   mesh.frustumCulled = false;
-  mesh.receiveShadow = true;
   // After the ground, which they darken, and before who stands on it, whose soles they would hide.
   mesh.renderOrder = -0.33;
   mesh.raycast = () => {};
