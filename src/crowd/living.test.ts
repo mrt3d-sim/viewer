@@ -4,12 +4,13 @@ import { expect, it } from 'vitest';
 import type { MeshPart } from '../scene/meshPart';
 import { alive, living, PARTS } from './living';
 
+type V3 = [number, number, number];
 /** Part of the body, its joints as in the files, and its box: middle and size. */
-const BODY = [
+const BODY: readonly [number, V3, V3, V3][] = [
   [0, [80, 140, 90], [0, 1.2, 0], [0.4, 1, 0.2]],
   [4, [107, 90, 90], [0.2, 0.95, 0], [0.08, 0.26, 0.08]],
   [8, [107, 90, 90], [-0.2, 0.95, 0], [0.08, 0.26, 0.08]],
-] as const;
+];
 /** In half its size, turned back by the matrix of its node, as a file may have it. */
 function figure(): MeshPart {
   const boxes = BODY.map(([part, joints, middle, size]) => {
