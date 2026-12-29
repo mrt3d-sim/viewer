@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CONCOURSE_Y, PLATFORM_Y, STREET_Y } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, PLATFORM_HEIGHT, PLATFORM_Y, PSD_Z, STREET_Y } from '../scene/layout';
 import drawn from './drawn.json';
-import { metres, PER_M } from './drawnCells';
-import { Obstacles, type Height, type Obstacle, type Spot } from './obstacles';
+import { metres } from './drawnCells';
+import { Obstacles } from './obstacles';
 import { stationObstacles } from './stationObstacles';
 import { cityGround } from './streetObstacles';
+import { unseen } from './testUnseen';
 
 const list = stationObstacles();
 const all = new Obstacles([...list, cityGround]);
-const heightAt = (height: Height, [x, z]: Spot): number => (typeof height === 'number' ? height : height(x, z));
 
 /** The fields in which something shows, from the rows that `scripts/drawn.ts` has written. */
 function fieldsOf(rows: readonly number[][]): Set<string> {
@@ -21,16 +21,6 @@ function fieldsOf(rows: readonly number[][]): Set<string> {
     });
   }
   return fields;
-}
-
-/** Along its outline, every 25 cm. */
-function outline({ at, r }: Obstacle): Spot[] {
-  if (r) return Array.from({ length: 12 }, (_, i) => [at[0]![0] + Math.cos((i * Math.PI) / 6) * r, at[0]![1] + Math.sin((i * Math.PI) / 6) * r]);
-  return at.flatMap(([ax, az], i) => {
-    const [bx, bz] = at[(i + 1) % at.length]!;
-    const many = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25));
-    return Array.from({ length: many }, (_, n): Spot => [ax + ((bx - ax) * n) / many, az + ((bz - az) * n) / many]);
-  });
 }
 
 describe.each([['platform', PLATFORM_Y], ['concourse', CONCOURSE_Y], ['street', STREET_Y]] as const)('what is solid in the station, %s', (name, y) => {
@@ -46,21 +36,33 @@ describe.each([['platform', PLATFORM_Y], ['concourse', CONCOURSE_Y], ['street', 
   });
 
   it('has nothing that nobody sees', () => {
-    const shows = ([x, z]: Spot): boolean => {
-      const [i, k] = [Math.floor(x * PER_M), Math.floor(z * PER_M)];
-      for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (fields.has(`${i + a} ${k + b}`)) return true;
-      return false;
-    };
-    const walked = ([x, z]: Spot): boolean => all.ground(x, z, y) > y - 0.1 && !all.inTheWay(x, y, z, { r: 0.05, tall: 1.8 });
     // The record leaves out the leaves of the screen doors, which move.
-    const unseen = list.filter((one) => !one.name.startsWith('PSD')).flatMap((one) =>
-      outline(one)
-        .filter((at) => heightAt(one.high, at) > y + 0.3 && heightAt(one.low, at) < y + 1.8)
-        // Only where somebody could stand beside it.
-        .filter(([x, z]) => ([[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]] as const).some(([dx, dz]) => walked([x + dx, z + dz])))
-        .filter((at) => !shows(at))
-        .map(([x, z]) => `${one.name} ${x.toFixed(2)} ${z.toFixed(2)}`),
-    );
-    expect(unseen).toEqual([]);
+    const still = list.filter((one) => !one.name.startsWith('PSD'));
+    expect(unseen(all, still, (x, z) => (all.ground(x, z, y) > y - 0.1 ? y : NaN), () => fields)).toEqual([]);
+  });
+});
+
+describe('what has no field in the record', () => {
+  it('a stair has treads of 0.3 m, and a landing of 1.2 m after every twelfth step', () => {
+    const { x: [, foot], z } = facilityRect('STR-C1');
+    const steps = (from: number): number => Math.round((all.ground(foot - from, (z[0] + z[1]) / 2, STREET_Y) - CONCOURSE_Y) * 6);
+    expect([0.1, 3.2, 3.4, 4.4, 4.6, 21.2, 21.4].map(steps)).toEqual([1, 11, 12, 12, 13, 59, 60]);
+  });
+
+  it('platform and hall have a ceiling', () => {
+    const up = (y: number): number => y + 1.5 + all.reach([20, y + 1.5, 4], [20, y + 7, 4], 0.1) * 5.5;
+    expect(up(PLATFORM_Y)).toBeCloseTo(PLATFORM_HEIGHT - 0.1, 0);
+    expect(up(CONCOURSE_Y)).toBeCloseTo(CONCOURSE_Y + 3, 0);
+  });
+
+  it.each([
+    ['GATE-1 0', [FACILITY_LAYOUT['GATE-1'].position[0], CONCOURSE_Y, -6.26]],
+    ['GATE-1 7', [FACILITY_LAYOUT['GATE-1'].position[0], CONCOURSE_Y, 6.3]],
+    ['PSD-1 0', [-57.5, PLATFORM_Y, PSD_Z[1]]],
+    ['PSD-2 23', [57.5, PLATFORM_Y, PSD_Z[2]]],
+    ['LFT-1 8 +', [6, CONCOURSE_Y, 0]],
+    ['LFT-1 0 -', [7.8, PLATFORM_Y, 0]],
+  ] as const)('%s is where its name says', (name, [x, y, z]) => {
+    expect(all.inTheWay(x, y, z, { r: 0.05, tall: 1.6 })?.name).toBe(name);
   });
 });
