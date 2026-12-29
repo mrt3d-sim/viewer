@@ -43,6 +43,10 @@ interface Seen {
   x: number;
   y: number;
   z: number;
+  /** Which way he looks, as long as he is large; and how far he leans to the front. */
+  dx: number;
+  dz: number;
+  leans: number;
   walks: number;
   there: number;
 }
@@ -51,9 +55,10 @@ const seen = ({ group }: Walkers): Seen[] =>
     .filter(({ name, visible }) => name.startsWith('walking-') && visible)
     .flatMap((mesh) =>
       Array.from({ length: mesh.count }, (_, i) => {
-        const [x, y, z] = new Matrix4().fromArray(mesh.instanceMatrix.array, i * 16).elements.slice(12) as V3;
-        const own = mesh.geometry.getAttribute('own') as InterleavedBufferAttribute;
-        return { x, y, z, walks: own.getX(i), there: own.getZ(i) };
+        const at = new Matrix4().fromArray(mesh.instanceMatrix.array, i * 16).elements;
+        const [x, y, z] = at.slice(12) as V3;
+        const [own, body] = ['own', 'body'].map((name) => mesh.geometry.getAttribute(name) as InterleavedBufferAttribute) as [InterleavedBufferAttribute, InterleavedBufferAttribute];
+        return { x, y, z, dx: at[8]!, dz: at[10]!, leans: body.getX(i), walks: own.getX(i), there: own.getZ(i) };
       }),
     );
 
@@ -80,15 +85,58 @@ describe('those who walk', async () => {
     made.move(5000, RUSH, false, NONE, ALL, 1);
     const both = seen(made);
     expect(both.length).toBeGreaterThan(inside.length + 80);
-    expect(both.every(({ there }) => there === 1)).toBe(true);
+    expect(both.filter(({ there }) => there < 1).length, 'only who has just set out, or is about to go').toBeLessThan(6);
+    expect((made.group.children as InstancedMesh[]).find(({ name }) => name === 'walkers-shades')!.count, 'each has a shade').toBe(both.length);
     setShellView('platform');
     made.move(5000, RUSH, false, NONE, ALL, 1);
     expect(seen(made)).toEqual([]);
   });
 
+  it('look the way they go, in their full width, and lean to the front only on the way up a stair', () => {
+    const large = [0.96, 1, 1.04];
+    let turns = 0;
+    const [up, down]: [number[], number[]] = [[], []];
+    for (let t = 5000; t < 5024; t += 0.5) {
+      made.move(t, RUSH, false, NONE, ALL, 1);
+      const before = seen(made);
+      made.move(t + 0.1, RUSH, false, NONE, ALL, 1);
+      const after = seen(made);
+      for (const { x, y, z, dx, dz, leans, walks } of before) {
+        const tall = Math.hypot(dx, dz);
+        expect(Math.min(...large.map((one) => Math.abs(one - tall))), `${x} ${y} ${z}`).toBeLessThan(1e-4);
+        const next = after.find((one) => Math.hypot(one.x - x, one.z - z) < 0.2 && Math.abs(one.y - y) < 0.3);
+        if (!next || Math.hypot(next.x - x, next.z - z) < 0.03) continue;
+        turns++;
+        expect((next.x - x) * dx + (next.z - z) * dz, `${x} ${y} ${z}`).toBeGreaterThan(0);
+        // On a stair, in the middle of it; on an escalator one stands.
+        if (walks < 1 || Math.abs(next.y - y) < 0.03 || y > STREET_Y - 1.5) continue;
+        (next.y > y ? up : down).push(leans);
+      }
+    }
+    expect(turns).toBeGreaterThan(2000);
+    const middle = (list: number[]): number => list.sort((a, b) => a - b)[list.length >> 1]!;
+    expect(middle(up)).toBeGreaterThan(0.1);
+    expect(middle(down)).toBeLessThan(0.02);
+  });
+
+  it('come and go in a second, also where one looks down the stairs from the hall', () => {
+    const near = lookFrom([-17.3, 9.7, 0.6], [-25, 5, 0.6]);
+    const heads: Seen[] = [];
+    for (let t = 5000; t < 5024; t += 0.1) {
+      const before = seen(made);
+      made.move(t, RUSH, false, NONE, near, 1);
+      const now = seen(made);
+      heads.push(...now);
+      const fresh = now.filter(({ x, y, z }) => y < 7.5 && !before.some((one) => Math.hypot(one.x - x, one.y - y, one.z - z) < 0.3));
+      if (t > 5000) for (const { there } of fresh) expect(there).toBeLessThan(0.2);
+    }
+    expect(heads.filter(({ y }) => y < 7).length).toBeGreaterThan(20);
+    expect(heads.some(({ there }) => there === 1)).toBe(true);
+  });
+
   it('come in softly, fade between the floors where one sees them all, and nobody walks through the camera', () => {
     made.move(5000, RUSH, false, NONE, ALL, 0.25);
-    expect(seen(made).every(({ there }) => there === 0.25)).toBe(true);
+    expect(seen(made).every(({ there }) => there <= 0.25)).toBe(true);
     setShellView('all');
     const over = Array.from({ length: 24 }, (_, t) => {
       made.move(5000 + t, RUSH, false, NONE, ALL, 1);
@@ -135,20 +183,23 @@ describe('those who walk', async () => {
   });
 
   it('open the gate they walk through, and only that one', () => {
-    const open = new Set<string>();
+    const [open, shut] = [new Set<string>(), new Set<string>()];
     for (let t = 5000; t < 5024; t += 0.5) {
       made.move(t, RUSH, false, NONE, ALL, 1);
       const inLanes = seen(made).filter(({ x, y, z }) => Math.abs(y - CONCOURSE_Y) < 0.1 && Math.abs(z) < 7 && (Math.abs(x + 34.8) < 0.45 || Math.abs(x - 27.2) < 0.45));
       expect([...openLanes.values()].filter((share) => share === 1).length).toBeGreaterThanOrEqual(inLanes.length);
       for (const [name, share] of openLanes) if (share === 1) open.add(name);
+      for (const name of open) if (!openLanes.has(name)) shut.add(name);
     }
     expect(open.size).toBe(11);
+    expect(shut.size, 'and it shuts again').toBeGreaterThan(8);
   });
 
   it('get their finest bodies later, and nobody is gone meanwhile', () => {
     const near = lookFrom([-60, 9.6, -5], [-40, 9, -5]);
     made.move(5000, RUSH, false, NONE, near, 1);
     const before = seen(made).length;
+    expect(before, 'whoever stands in the hall sees them').toBeGreaterThan(5);
     const drawn = made.group.children.length;
     made.refine(figures());
     made.move(5000, RUSH, false, NONE, near, 1);

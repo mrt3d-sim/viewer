@@ -41,24 +41,23 @@ export class Passers {
   /** Of each way: so many are on it at once, and the first of their slots. */
   private readonly rooms: { many: number; first: number }[] = [];
   private readonly turns: Turns;
-  private readonly there: Float32Array;
+  /** One for each slot, used again and again. */
+  private readonly all: Passer[] = [];
   private last = NaN;
 
   constructor(ways: readonly Timed[], light: boolean) {
     this.ways = ways;
     this.light = light;
-    let first = 0;
-    for (const { takes, every } of ways) {
+    ways.forEach(({ takes, every }, way) => {
       const many = Math.ceil(takes / every) + 1;
-      this.rooms.push({ many, first });
-      first += many;
-    }
-    this.turns = new Turns(first);
-    this.there = new Float32Array(first);
+      this.rooms.push({ many, first: this.all.length });
+      for (let i = 0; i < many; i++) this.all.push({ way, n: 0, slot: this.all.length, since: 0, there: 0 });
+    });
+    this.turns = new Turns(this.all.length);
   }
 
   get slots(): number {
-    return this.there.length;
+    return this.all.length;
   }
 
   update(seconds: number | null, { minute, fast, jump }: RoadNow, shut: boolean, out: ReadonlySet<FacilityId>): void {
@@ -73,9 +72,10 @@ export class Passers {
       const latest = Math.floor((now - first) / every);
       for (let n = latest; n > latest - many; n--) {
         const slot = room + MathUtils.euclideanModulo(n, many);
+        const one = this.all[slot]!;
         const since = now - first - n * every;
         if (since >= takes) {
-          this.there[slot] = 0;
+          one.there = 0;
           continue;
         }
         const from = fast ? minute : minute - since / 60;
@@ -83,8 +83,10 @@ export class Passers {
         // Neighbours have very different numbers, so that a few of them are everywhere and not all in one place.
         const rank = MathUtils.euclideanModulo(n * 0.618034 + way * 0.37, 1);
         const there = this.turns.there(slot, n, open && rank < shareAt(SHARE, from) * (this.light ? LIGHT : 1), placed) && !shut;
-        this.there[slot] = MathUtils.clamp(this.there[slot]! + (there ? (fast ? step : 1) : -step), 0, 1);
-        if (this.there[slot]) this.now.push({ way, n, slot, since, there: this.there[slot]! });
+        one.there = MathUtils.clamp(one.there + (there ? (fast ? step : 1) : -step), 0, 1);
+        one.n = n;
+        one.since = since;
+        if (one.there) this.now.push(one);
       }
     });
   }

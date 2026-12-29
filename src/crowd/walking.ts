@@ -113,6 +113,8 @@ const SMALL = 0.4;
 const STEPS_OFF_S = 0.4;
 /** Nobody walks through a camera: from so far off he is there, and from so near not at all. */
 const NEAR_EYE = [0.35, 0.8] as const;
+/** So many seconds somebody takes to come at the beginning of his way, and to go at its end: from the hall one sees as far down the stairs as that. */
+const ENDS_S = 1;
 /** Seen from outside the station, whoever goes to another floor comes and goes over so many metres on the stairs, and before a cut slices him, who is as tall as this. */
 const [FADE_M, TALL_M] = [0.9, 1.9];
 
@@ -167,7 +169,8 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
 
   /** Of each place in the timetable: how far he who stood on an escalator has begun to climb it, since it stopped. */
   const climbs = new Float32Array(passers.slots);
-  const [row, pose, other] = [new Float32Array(ROW), new Float32Array(POSE_SIZE), new Float32Array(POSE_SIZE)];
+  const [row, pose, other, place] = [new Float32Array(ROW), new Float32Array(POSE_SIZE), new Float32Array(POSE_SIZE), new Float32Array(16)];
+  place[15] = 1;
   const sight = new Sight();
   let last = NaN;
   return {
@@ -211,11 +214,19 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
         const aside = Math.hypot(x - eye.x, z - eye.z);
         const near = eye.y > y - 0.3 && eye.y < y + 2.3 ? MathUtils.smoothstep(aside, ...NEAR_EYE) : 1;
         const stairs = open ? MathUtils.smoothstep(y, CUT_M, CUT_M + FADE_M) * (1 - MathUtils.smoothstep(y, top - FADE_M, top)) : 1;
-        const seen = there * come * near * stairs;
+        const ends = seconds === null ? 1 : MathUtils.clamp(Math.min(since, ways[way]!.takes - since) / ENDS_S, 0, 1);
+        const seen = there * come * near * stairs * ends;
         if (seen <= 0) continue;
-        const facing = [dz * tall, 0, -dx * tall, 0, 0, tall, 0, 0, dx * tall, 0, dz * tall, 0];
-        bodies[figure]![crowdLod(sight.far(x, y, z))]!.add([...facing, x, y + pose[12]! * tall, z, 1], pose, Math.min(1, steps / SMALL), MathUtils.euclideanModulo(chance * 97, 1), seen, TINTS[Math.floor(MathUtils.euclideanModulo(chance * 31, 1) * TINTS.length)]!);
-        shades.add([...facing, x, y, z, 1], pose, joints[figure]!, 0, 1 - seen);
+        place[0] = place[10] = dz * tall;
+        place[8] = dx * tall;
+        place[2] = -place[8];
+        place[5] = tall;
+        place[12] = x;
+        place[13] = y + pose[12]! * tall;
+        place[14] = z;
+        bodies[figure]![crowdLod(sight.far(x, y, z))]!.add(place, pose, Math.min(1, steps / SMALL), MathUtils.euclideanModulo(chance * 97, 1), seen, TINTS[Math.floor(MathUtils.euclideanModulo(chance * 31, 1) * TINTS.length)]!);
+        place[13] = y;
+        shades.add(place, pose, joints[figure]!, 0, 1 - seen);
       }
       for (const body of made.values()) {
         // As for those who stand: outside the houses throw their shade on them, and in the station the map is too coarse for a face.

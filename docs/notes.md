@@ -556,12 +556,14 @@ the traffic; the number on a platform stays the published one.
   minutes, and that every way keeps clear of what is solid, of those who stand and, by a metre, of the camera of each named view. A timetable costs nothing while it runs, and what is proven once stays so.
 - **To change a way:** change its places in `journeys.ts` and run the test. It names the two ways that now come too near each other; another `first` for one of them (whole times of 0.8 s, one round of an
   escalator's steps) mostly solves that. `Paths` in `obstacles/route.ts` finds a way round everything from one place to another.
-- **Nobody appears or vanishes in plain sight:** ways begin and end behind the houses in the south, at the end of the pavement in the north, and on the stairs between hall and platform 5.6 m up, where neither
-  floor sees them. Only in the overview, which sees all floors at once, they fade over 0.9 m of the stairs. A clock that runs faster than real time, or jumps, changes who is there within 0.6 s.
+- **Where ways begin and end:** behind the houses in the south, at the end of the pavement in the north, and on the stairs between hall and platform, 5.6 m up. From the hall one sees down to there, so everybody
+  comes softly in his first second and goes in his last one (`ENDS_S`). From the platform none of them is drawn. In the overview, which sees all floors at once, they fade over 0.9 m of the stairs, and under a
+  flat cut before it slices them. A clock that runs faster than real time, or jumps, changes who is there within 0.6 s.
 - Everybody keeps left, on stairs and escalators too. No escalator runs down, so whoever goes down takes the stairs beside it. At Entrance D there is only an escalator, so people only leave there, and nobody uses C.
 - Whoever comes nearer than 0.8 m to the camera dissolves grain by grain, so nobody walks through it in the cinematic.
 - For people who ask for less motion they stand still where they are at one moment.
-- Limits: the flaps of the lanes are not part of the outline of a selected gate line; no one walks on the pavements while the streets are not there (`?world=0`); whoever only walks along holds no phone.
+- Limits: the flaps of the lanes are not part of the outline of a selected gate line. When a gate line fails, whoever has set out already still walks through it, and its flaps open for him, up to five minutes
+  later. On a landing of the stairs the standing foot slips by about 5 cm at each step. No one walks on the pavements while the streets are not there (`?world=0`). Whoever only walks along holds no phone.
 
 ## Interpretations
 

@@ -2,6 +2,7 @@ import { BoxGeometry, Matrix4, MeshStandardMaterial, ShaderLib, Uint8BufferAttri
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { expect, it } from 'vitest';
 import type { MeshPart } from '../scene/meshPart';
+import { skyUniforms } from '../scene/skyLook';
 import { alive, living, PARTS, seated, type Paint } from './living';
 
 type V3 = [number, number, number];
@@ -60,6 +61,8 @@ it('every hook of its shader is there, and a copy of its material lives too, wit
     for (const code of ['vec3 living(', 'objectNormal = living(', 'transformed = _part.x > 8.5']) expect(vertexShader).toContain(code);
     for (const code of ['varying vec3 vRest', 'vec3 BROWN', 'max(roughnessFactor, 0.85)', 'max(metalnessFactor, dull)']) expect(fragmentShader).toContain(code);
     expect(uniforms).toMatchObject({ look: { value: [0.04, 1.59, 0.9] }, torn: { value: LOOK.torn }, phones: { value: phones } });
+    expect(uniforms['skyTime'], 'they breathe by the clock of the page').toBe(skyUniforms.skyTime);
+    expect(vertexShader.match(/step\(4\.5, distance\(place/g), 'no phone at the two checks').toHaveLength(2);
     expect(part.material.customProgramCacheKey()).toContain('living');
   }
   expect(copy.geometry).toBe(one.geometry);
