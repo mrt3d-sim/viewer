@@ -85,7 +85,7 @@ vec3 living(vec3 v, vec3 at, float point, float who, float phone) {
     float up = side < 0.0 ? phone : 0.0;
     if (limb > 3.5) v.yz = bow(v.yz - vec2(joint.y, 0.0) * point, 0.12 + up * (1.72 + 0.03 * sin(t * 2.3 + who * 9.0))) + vec2(joint.y, 0.0) * point;
     v.yz = bow(v.yz - vec2(joint.x, 0.0) * point, 0.06 + 0.07 * drift(t * 0.95 + who * 31.0) + up * 0.36) + vec2(joint.x, 0.0) * point;
-    v.x += up * 0.09 * point * smoothstep(joint.x, joint.x - 0.45, at.y);
+    v.x += up * 0.09 * point * (1.0 - smoothstep(joint.x - 0.45, joint.x, at.y));
   }
   // Now and then one looks somewhere else, and stays there for a while; who reads bends the head.
   float neck = limb < 0.5 ? smoothstep(joint.y - 0.01, joint.y + 0.07, at.y) : 0.0;
