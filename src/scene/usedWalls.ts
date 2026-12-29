@@ -29,10 +29,10 @@ const USED = /* glsl */ `
     float level = (1.0 - smoothstep(0.004, 0.004 + size.y, abs(fract(up / 1.2 + 0.5) - 0.5) * 1.2)) * min(1.0, 0.008 / size.y) * step(0.6, up) * step(up, 3.0);
     float upright = straight * (1.0 - smoothstep(0.004, 0.004 + px, abs(fract(along / 1.2 + 0.5) - 0.5) * 1.2)) * min(1.0, 0.008 / px);
     float panel = anyOf(floor(vec2(along, up) / 1.2)) * straight;
-    // Shoes, bags and trolleys: short level strokes near the floor.
+    // Shoes, bags and trolleys: short level strokes near the floor. Which of them one sees goes by the height too, or the same ones would lie over each other in rows.
     float strokes = texture2D(grain, vec2(at.x / 1.4, up / 0.15)).g;
-    float where = texture2D(grain, at / vec2(6.3, 3.1) + 0.43).g;
-    float scuff = smoothstep(0.62, 0.68, strokes) * smoothstep(0.47, 0.6, where) * smoothstep(0.95, 0.2, up) * clamp(1.3 - 60.0 * size.y, 0.0, 1.0);
+    float where = texture2D(grain, vec2(at.x / 3.7, up / 0.53) + 0.43).g;
+    float scuff = smoothstep(0.62, 0.68, strokes) * smoothstep(0.5, 0.6, where) * smoothstep(-0.08, 0.08, cloud) * smoothstep(0.8, 0.12, up) * clamp(1.3 - 60.0 * size.y, 0.0, 1.0);
     color *= (1.0 + 0.05 * panel + 0.09 * cloud) * (1.0 - 0.32 * max(level, upright)) * (1.0 - 0.13 * exp(-up / 0.35)) * (1.0 - 0.26 * scuff);
     return mix(color, vec3(0.115, 0.12, 0.13), 0.8 * (1.0 - smoothstep(0.11, 0.11 + size.y, up)));
   }`;
