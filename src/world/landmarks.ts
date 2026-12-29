@@ -90,7 +90,7 @@ const SHOP = { glass: '#6B7A80', open: [0.86, 0.8] } as const;
 const ROOF = '#8B8A85';
 const BLANK = [0, 0] as const;
 
-/** `clear`: how much of a building at a place is to be seen, 0 … 1: they turn clear towards the edge. */
+/** `clear`: how much of a building at a place is to be seen, 0 … 1: towards the edge they turn into the sky. */
 export function landmarkGeometry(clear: (x: number, z: number) => number, parts = LANDMARK_PARTS): BufferGeometry {
   const b = new Builder();
   const pane: number[] = [];

@@ -88,9 +88,15 @@ export function slimBuffer(composer: Composer | null): void {
   inputBuffer.texture.format = RGBFormat;
   inputBuffer.texture.type = UnsignedInt101111Type;
 }
-/** Those 4 bytes make steps that one sees on a smooth wall, 1/64 to 1/128 of the light and twice that in blue: a grain as fine as one step hides them. It only adds, as what lies between two steps is cut off. Every material of the scene has this piece near its end, and the passes of the composer have not. */
-ShaderChunk.premultiplied_alpha_fragment += /* glsl */ `
+/**
+ * Those 4 bytes make steps that one sees on a smooth wall, 1/64 to 1/128 of the light and twice that in blue: a grain as fine as one step hides them. It only adds, as what lies between two steps
+ * is cut off. That happens again with each layer that is mixed in: behind several panes of glass up to 6 of 255 of the blue are lost. All materials of three.js have this piece near their end;
+ * the lamps' glow, the jets and the names of the street have shaders of their own without it, and so have the passes of the composer.
+ */
+const GRAIN = /* glsl */ `
   gl_FragColor.rgb *= 1.0 + vec3(1.0, 1.0, 2.0) / 90.0 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));`;
+// Once, also when this file is loaded again while somebody works on it.
+if (!ShaderChunk.premultiplied_alpha_fragment.includes(GRAIN)) ShaderChunk.premultiplied_alpha_fragment += GRAIN;
 
 /**
  * Post-process outline on the real geometry of hovered + selected targets (DESIGN "Selection"); hidden parts
