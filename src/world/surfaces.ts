@@ -130,9 +130,9 @@ const PATTERNS = /* glsl */ `
       return mix(color * (0.92 + 0.2 * fine - 0.1 * rolled.x), mix(vec3(0.052, 0.054, 0.06), vec3(0.258, 0.254, 0.23), rolled.z), 0.85 * gone);
     }
 
-    // Oil has dripped in rows of spots, some of them ran together; most of it where they stand and wait.
-    float drops = texture2D(grain, askew / 2.1 + 0.53).g - 0.5;
-    float oil = smoothstep(0.0, 0.03, 0.6 * rolled.y - 0.7 + drops + 0.6 * mid + 0.4 * soft + 0.25 * fine);
+    // Oil has dripped in rows of spots, each no wider than a hand; where many cars stood and waited they ran together.
+    float drops = texture2D(grain, askew / 0.7 + 0.53).g - 0.5;
+    float oil = smoothstep(0.0, 0.08, drops - 0.5 + 0.28 * rolled.y + 0.55 * mid + 0.45 * soft + 0.2 * fine);
     if (kind == ${SURFACE.concrete}) {
       // Poured in fields of five metres, each with a tone of its own, their joints filled with tar.
       float field = vAt.x / 5.0;
@@ -152,14 +152,14 @@ const PATTERNS = /* glsl */ `
     if (which > 0.86) {
       vec2 off = (abs(fract(cell) - 0.5) - vec2(0.1 + 0.28 * fract(which * 37.0), 0.18 + 0.2 * fract(which * 91.0))) * vec2(14.0, 3.4);
       float edge = max(off.x, off.y) + 0.03 * bits;
-      tone *= mix(1.0, (which > 0.93 ? 0.72 : 1.22) + 0.4 * fine, 1.0 - smoothstep(0.0, px, edge));
-      color = mix(color, TAR / tone, 0.7 * lineAt(abs(edge), 0.02, px));
+      tone *= mix(1.0, (which > 0.93 ? 0.86 : 1.2) + 0.5 * fine, 1.0 - smoothstep(0.0, px, edge));
+      color = mix(color, TAR / tone, 0.85 * lineAt(abs(edge), 0.025, px));
     }
     // Where the edge of a lane gave way: gravel a hand deep, its rim dark on the side of the sun and light on the other.
     for (int i = 0; i < ${HOLES.length}; i++) {
       vec2 off = (vAt - HOLES[i].xy) / HOLES[i].z;
       if (max(abs(off.x), abs(off.y)) > 2.4) continue;
-      float out_ = length(off * vec2(0.62, 1.0)) + 1.1 * bits + 0.9 * drops;
+      float out_ = length(off * vec2(0.62, 1.0)) + 1.3 * bits + 0.4 * drops;
       float gravel = 0.7 * texture2D(grain, vAt / 0.57).b + 0.3 * texture2D(grain, vAt / 0.31).r;
       float rim = smoothstep(0.62, 0.95, out_) * (1.0 - smoothstep(1.0, 1.12, out_)) * dot(normalize(off), -toSun());
       color = mix(color, vec3(0.075, 0.069, 0.06) * (0.35 + 1.5 * gravel) / tone, 1.0 - smoothstep(0.86, 0.94, out_));

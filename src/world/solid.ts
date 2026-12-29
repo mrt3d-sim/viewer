@@ -226,8 +226,9 @@ const WORN = /* glsl */ `
       vec3 bare = vec3(0.29, 0.28, 0.26) * (1.0 + 0.5 * fine);
       float gone = smoothstep(0.17, 0.2, bits + 0.45 * spots + 0.12 * fine);
       float chip = 1.0 - smoothstep(-0.004, 0.004, off - 0.09 * max(0.0, bits + 0.1 * fine - 0.12));
-      float rubber = smoothstep(0.62, 0.7, texture2D(grain, vec2(at.x / 2.9, at.y / 0.31)).g) * smoothstep(-0.02, 0.08, texture2D(grain, over / 7.0).g - 0.5) * (1.0 - flat_) * (1.0 - smoothstep(0.5, 0.75, vPlace.y));
-      color = mix(color, bare, near * max(0.75 * gone, 0.85 * chip)) * (1.0 - 0.45 * near * rubber);
+      // Long thin scratches, broken up: short dark spots would look like the shadow of something.
+      float rubber = smoothstep(0.6, 0.66, texture2D(grain, vec2(at.x / 13.0, at.y / 0.17)).g) * smoothstep(-0.25, 0.25, texture2D(grain, vec2(at.x / 0.9, at.y / 0.3)).r - 0.5) * (1.0 - flat_) * (1.0 - smoothstep(0.5, 0.75, vPlace.y));
+      color = mix(color, bare, near * max(0.75 * gone, 0.85 * chip)) * (1.0 - 0.4 * near * rubber);
     }
     color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
     if (kind == ${SHINE.steel} && near > 0.0 && flat_ < 0.5) {
