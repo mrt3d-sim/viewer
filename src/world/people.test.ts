@@ -103,7 +103,7 @@ describe.each(EVERYBODY)('the people on %s', (_, who) => {
     const touching: string[] = [];
     for (let t = 0; t < 110; t += 0.5) {
       cars.move(t);
-      const vehicles = cars.meshes.flatMap((mesh, k) =>
+      const vehicles = cars.meshes.filter(({ name }) => name !== 'traffic-shades').flatMap((mesh, k) =>
         Array.from({ length: mesh.count }, (_, i): Taken => {
           const m = [...mesh.instanceMatrix.array].slice(i * 16, i * 16 + 16) as number[];
           const size = Math.hypot(m[0]!, m[2]!);
@@ -316,9 +316,12 @@ describe('the drawing', () => {
     expect(drawn(made.group, /^walk-/)).toBe(walking.length + still.filter((p) => p.person).length);
     expect(['bicycle', 'board', 'camera', 'cone', 'barrier', 'motorcycle'].map((name) => drawn(made.group, new RegExp(`^${name}$`)))).toEqual(['bicycle', 'board', 'camera', 'cone', 'barrier', 'motorcycle'].map(having));
     expect(drawn(made.group, /^skates$/)).toBe(2 * having('skates'));
+    expect(drawn(made.group, /^people-shades$/)).toBe(drawn(made.group, /^walk-/));
+    expect(drawn(made.group, /^ride-shades$/)).toBe(['bicycle', 'board', 'cone', 'barrier'].reduce((sum, kind) => sum + having(kind), 0));
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
-    expect(drawn(made.group, /./)).toBe(2 * motorcycles.length);
+    // A rider, what they ride, and the shadow of each.
+    expect(drawn(made.group, /./)).toBe(4 * motorcycles.length);
     for (const { visible, count: used, instanceMatrix } of made.group.children as InstancedMesh[]) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
     made.dispose();
   });

@@ -27,7 +27,7 @@ export interface Street {
   zebra: readonly number[];
 }
 
-/** When the roads and all that is flat are drawn: before the vehicles, whose patches darken them. */
+/** When the roads and all that is flat are drawn: before the shadows of what moves, which darken them. */
 export const ROAD_ORDER = -0.35;
 
 /** Painted in this order, all at one height. */

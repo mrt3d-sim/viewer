@@ -50,6 +50,7 @@ interface StationCanvasProps extends StationProps {
   fixedDpr?: number;
   /** The loading screen is gone. */
   open: boolean;
+  phone: boolean;
   children?: ReactNode;
 }
 
@@ -166,7 +167,7 @@ function Backdrop() {
   return <primitive object={color} attach="background" />;
 }
 
-export function StationCanvas({ fixedDpr, open, children, ...station }: StationCanvasProps) {
+export function StationCanvas({ fixedDpr, open, phone, children, ...station }: StationCanvasProps) {
   const { t } = useI18n();
   const [settle] = useState(() => settlingFactor(3));
   const pictureDpr = useRef(fixedDpr ?? dprFor(START_FACTOR));
@@ -197,7 +198,7 @@ export function StationCanvas({ fixedDpr, open, children, ...station }: StationC
         />
       ) : null}
       <Backdrop />
-      <Lighting />
+      <Lighting phone={phone} />
       <Station {...station} />
       {children}
     </Canvas>

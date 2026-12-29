@@ -4,7 +4,6 @@ import { presetPose } from '../camera/presets';
 import { GROUND_Y } from '../scene/Ground';
 import street from './street.json';
 import { ARCHES } from './busStation';
-import { SHINE } from './solid';
 import { createStreetObjects } from './streetObjects';
 import { onRoad } from './testRoad';
 import { ROAD } from './thamrin';
@@ -140,20 +139,23 @@ describe('the traffic', () => {
     }
   });
 
-  it.each([[cars, CAR], [buses, BUS]] as const)('%#: has a soft dark patch under it, and nothing else reaches out of its size', (mesh, half) => {
-    const { position, color } = mesh.geometry.attributes;
-    const corners = Array.from({ length: position!.count }, (_, i) => ({ x: Math.abs(position!.getX(i)), y: position!.getY(i), z: Math.abs(position!.getZ(i)), shade: color!.getW(i) === 1 + SHINE.shade }));
-    const under = corners.filter(({ shade }) => shade);
-    expect(under).toHaveLength(4);
-    for (const { x, y, z } of under) expect([x > half.long, x < half.long + 0.8, y > 0, y < 0.03, z > half.wide, z < half.wide + 0.8]).toEqual([true, true, true, true, true, true]);
-    const body = corners.filter(({ shade }) => !shade);
-    expect(Math.max(...body.map(({ x }) => x))).toBeCloseTo(half.long, 1);
-    expect(Math.max(...body.map(({ z }) => z))).toBeCloseTo(half.wide, 1);
-    expect(Math.min(...body.map(({ y }) => y)), 'stands on the road').toBeCloseTo(0);
+  it.each([[cars, CAR], [buses, BUS]] as const)('%#: stands on the road, and nothing reaches out of its size', (mesh, half) => {
+    const { position } = mesh.geometry.attributes;
+    const corners = Array.from({ length: position!.count }, (_, i) => new Vector3().fromBufferAttribute(position!, i));
+    expect(Math.max(...corners.map(({ x }) => Math.abs(x)))).toBeCloseTo(half.long, 1);
+    expect(Math.max(...corners.map(({ z }) => Math.abs(z)))).toBeCloseTo(half.wide, 1);
+    expect(Math.min(...corners.map(({ y }) => y))).toBeCloseTo(0);
   });
 
-  it('is drawn after the road, which its patch darkens, and after nothing that lies over it', () => {
-    for (const mesh of [cars, buses]) expect([mesh.renderOrder > ROAD_ORDER, mesh.renderOrder < -0.3]).toEqual([true, true]);
+  it('each one throws its own shadow, after the road, which that darkens, and before what stands on it', () => {
+    update('12:00:00', 7);
+    const shades = group.getObjectByName('traffic-shades') as InstancedMesh;
+    const there = [cars, buses].flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => Array.from(mesh.instanceMatrix.array.slice(i * 16, i * 16 + 16)))).filter(([a, , c]) => Math.hypot(a!, c!) > 0);
+    const shaded = Array.from({ length: shades.count }, (_, i) => Array.from(shades.instanceMatrix.array.slice(i * 16, i * 16 + 16)));
+    const sorted = (list: number[][]): string[] => list.map((place) => place.map((v) => v.toFixed(3)).join()).sort();
+    expect(sorted(shaded)).toEqual(sorted(there));
+    expect(shaded.length).toBeGreaterThan(30);
+    for (const mesh of [cars, buses]) expect([shades.renderOrder > ROAD_ORDER, mesh.renderOrder > shades.renderOrder, mesh.renderOrder < -0.3]).toEqual([true, true, true]);
   });
 
   it('is not there where people ask for less motion', () => {

@@ -8,6 +8,7 @@ import { meshPart, type MeshPart } from '../scene/meshPart';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { cutawayActive, DOWNSTAIRS, drawnOn, outdoorsActive } from '../scene/cutaway';
 import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, PSD_Z, SECURITY_CHECKS, STREET_Y, type Track } from '../scene/layout';
+import { PeopleShades } from '../scene/thrown';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, programsReady, startPrograms } from '../scene/warmUp';
 import { isClosed, rebuilt } from '../state/simTime';
@@ -38,20 +39,27 @@ const REBUCKET_M = 0.5;
 /** Golden angle: spreads the concourse figures' facing evenly round the circle. */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
+/** Of the dark under their shoes; as they stand, those of the figures are near enough to these. */
+const STANDING = { pose: new Float32Array(14), joints: { hip: 0.86, knee: 0.46, shoulder: 1.33, elbow: 1.07 } } as const;
+
 interface CrowdGroup {
   name: string;
   y: number;
   slots: Float32Array;
   look: CrowdLook;
+  shades: PeopleShades;
   /** Platform side whose waiting count sets the figure count and ring colour; none for the static figures, who go when the station closes. */
   track?: Track;
   /** Height of each figure over `y`, on the street: drawn with it only. */
   street?: number[];
 }
 
+/** Of their shadows the maps of the light have the rest. */
+const shadesFor = (slots: Float32Array): PeopleShades => new PeopleShades('shades', slots.length / 2, false);
+
 function platformGroup(track: Track, variants: number): CrowdGroup {
   const slots = crowdSlots(track);
-  return { name: `crowd-${track}`, y: PLATFORM_Y, slots, look: crowdLook(track, variants, slots), track };
+  return { name: `crowd-${track}`, y: PLATFORM_Y, slots, look: crowdLook(track, variants, slots), shades: shadesFor(slots), track };
 }
 
 function concourseGroup(variants: number): CrowdGroup {
@@ -66,7 +74,8 @@ function concourseGroup(variants: number): CrowdGroup {
     // As tall as they were made: `inDark` goes by the height.
     look.scale[CONCOURSE_CROWD + i] = 1;
   });
-  return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: Float32Array.from([...slots, ...atChecks.flatMap(({ x, z }) => [x, z])]), look };
+  const all = Float32Array.from([...slots, ...atChecks.flatMap(({ x, z }) => [x, z])]);
+  return { name: 'crowd-concourse', y: CONCOURSE_Y, slots: all, look, shades: shadesFor(all) };
 }
 
 function entranceGroup(variants: number): CrowdGroup {
@@ -78,6 +87,7 @@ function entranceGroup(variants: number): CrowdGroup {
     y: STREET_Y,
     slots,
     look,
+    shades: shadesFor(slots),
     street: ENTRANCE_PEOPLE.map((p) => p.position[1] - STREET_Y),
   };
 }
@@ -120,7 +130,7 @@ interface FiguresProps {
 }
 
 function Figures({ group, parts, rim, ink, since }: FiguresProps) {
-  const { y, slots, look, track, street } = group;
+  const { y, slots, look, shades, track, street } = group;
   const max = slots.length / 2;
   const store = useStationStore();
   const selection = useSelectionStore();
@@ -207,12 +217,16 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
         // After the glass of the screen doors, which is behind them; from the track it is in front of them.
         mesh.renderOrder = Math.abs(camera.position.z) < PSD_Z[2] ? 1 : -1;
       }
+      shades.come(stay, there);
     }
     if (next === change.current && camera.position.distanceTo(lastEye.current) < REBUCKET_M) return;
     change.current = next;
     lastEye.current.copy(camera.position);
     if (rims.current) rims.current.count = stay;
     if (inks.current) inks.current.count = stay;
+    shades.mesh.count = 0;
+    for (const place of placed.slice(0, drawn)) shades.add(place.elements, STANDING.pose, STANDING.joints);
+    shades.come(stay, there);
     const filled = new Array<number>(meshes.current.length).fill(0);
     const eye = camera.position;
     for (let i = 0; i < drawn; i++) {
@@ -254,6 +268,7 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
           />
         )),
       )}
+      <primitive object={shades.mesh} />
       {track === undefined ? null : (
         <>
           <instancedMesh ref={rims} args={[rim, rimMaterial, max]} raycast={noRaycast} frustumCulled={false} />
@@ -316,19 +331,25 @@ export function Crowd({ figures, covered }: { figures: Record<CrowdId, Object3D[
     };
   }, [get]);
   useEffect(() => () => faint?.flat().forEach(({ material }) => material.dispose()), [faint]);
-  useFrame(() => {
-    if (!faint) return;
-    const come = Math.min(1, Math.max(0, performance.now() - since.current) / COME_MS);
-    root.current!.visible = come > 0;
-    for (const { material } of [...faint.flat(), ...guard]) material.opacity = come;
-    if (come === 1) setFaint(null);
-  });
-  const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
-  const ink = useMemo(() => new RingGeometry(0.34, 0.38, 16), []);
   const groups = useMemo(
     () => [...TRACKS.map((t) => platformGroup(t, parts.length)), concourseGroup(parts.length), entranceGroup(parts.length)],
     [parts.length],
   );
+  useEffect(
+    () => () => {
+      for (const { shades: { mesh } } of groups) for (const made of [mesh.geometry, mesh.material as Material, mesh]) made.dispose();
+    },
+    [groups],
+  );
+  useFrame(() => {
+    if (!faint) return;
+    const come = Math.min(1, Math.max(0, performance.now() - since.current) / COME_MS);
+    root.current!.visible = come > 0;
+    for (const { material } of [...faint.flat(), ...guard, ...groups.map(({ shades }) => shades.mesh as { material: Material })]) material.opacity = come;
+    if (come === 1) setFaint(null);
+  });
+  const rim = useMemo(() => new RingGeometry(0.26, 0.34, 16), []);
+  const ink = useMemo(() => new RingGeometry(0.34, 0.38, 16), []);
   useEffect(
     () => () => {
       rim.dispose();

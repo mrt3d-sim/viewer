@@ -157,7 +157,7 @@ export function TestHooks(props: Props) {
       streets: () => ({
         finished: scene.getObjectByName('world')?.visible ?? false,
         plain: ['SHELL-street', 'SHELL-road'].every((name) => scene.getObjectByName(name)?.visible),
-        people: (scene.getObjectByName('patch') as InstancedMesh | undefined)?.count ?? 0,
+        people: (scene.getObjectByName('people-shades') as InstancedMesh | undefined)?.count ?? 0,
       }),
       sun: () => scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight,
       casts: (at: Vec3) => hooks.sun().shadow.getFrustum().containsPoint(new Vector3(...at)),

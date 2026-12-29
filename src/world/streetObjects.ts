@@ -2,7 +2,6 @@ import { BackSide, Color, DoubleSide, Group, InstancedMesh, MathUtils, MeshBasic
 import { mulberry32 } from '../crowd/mulberry32';
 import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
-import { SUN_CENTRES } from '../scene/Lighting';
 import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { comeIn, nextFrame } from '../scene/warmUp';
 import { busStation } from './busStation';
@@ -19,6 +18,8 @@ import type { Street } from './worldGeometry';
 const LAMP_COLOR = '#FFC37A';
 const LANTERN_COLOR = '#FFD9A6';
 const POOL_LIFT = 0.03;
+/** Where one comes near to the trees, x and z: Entrance A, Entrance B, between D and E. */
+const NEAR_BY = [[-155, -22], [31, -37], [-44, 22]] as const;
 /** Where people ask for less motion the water stands still: a moment of it, not an empty basin. */
 const STILL_S = 4;
 
@@ -67,7 +68,7 @@ function instanced(name: string, geometry: BufferGeometry, material: Material, p
     mesh.setMatrixAt(i, place);
     if (tint) mesh.setColorAt(i, tint(i));
   });
-  mesh.castShadow = true;
+  mesh.castShadow = mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
   return mesh;
 }
@@ -134,8 +135,8 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const stand = (list: number[][], low: number, high: number): Matrix4[] =>
     list.map(([x, z]) => placing(x! / 10, groundAt(x! / 10, z! / 10) - 0.05, z! / 10, rand() * 360, low + rand() * (high - low)));
   const shade = (): Color => new Color().setScalar(0.85 + rand() * 0.3);
-  // Farther trees throw no shadow and need fewer leaves.
-  const byEntrance = ([x, z]: number[]): boolean => Math.min(...SUN_CENTRES.map((at) => Math.hypot(x! / 10 - at[0], z! / 10 - at[2]))) < 110;
+  // Farther trees need fewer leaves.
+  const byEntrance = ([x, z]: number[]): boolean => Math.min(...NEAR_BY.map((at) => Math.hypot(x! / 10 - at[0], z! / 10 - at[1]))) < 110;
   const trees = tuples(street.trees, 2);
   const [near, far] = [trees.filter(byEntrance), trees.filter((t) => !byEntrance(t))];
 
@@ -165,9 +166,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     await next();
     solids.push(make());
   }
-  for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
   await next();
-  // Their patches darken the road, so theirs stays mixed with it.
   const moving = solidMaterial(lit, true);
   const vehicles = traffic(moving);
   const group = new Group();
@@ -175,6 +174,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   group.add(...solids, ...vehicles.meshes, pond.mesh, panes, pond.jets, glow, cover);
   for (const mesh of solids) mesh.renderOrder = -0.4;
   pond.mesh.renderOrder = -0.3;
+  pond.mesh.receiveShadow = true;
   pond.jets.renderOrder = -0.2;
   panes.renderOrder = -0.1;
   glow.renderOrder = 0.1;
@@ -186,8 +186,8 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     group,
     night: lit,
     setOpacity(opacity) {
-      for (const own of [material, pond.mesh.material]) comeIn(own, opacity);
-      moving.opacity = opacity;
+      for (const own of [material, moving, pond.mesh.material]) comeIn(own, opacity);
+      vehicles.shade.opacity = opacity;
       pane.opacity = opacity * PANE;
       for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
     },

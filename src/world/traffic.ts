@@ -1,5 +1,6 @@
 import { BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, Float32BufferAttribute, InstancedMesh, MathUtils, Matrix4, Vector3, type Material } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
+import { ThingShades, type Caster } from '../scene/thrown';
 import { ARCHES } from './busStation';
 import { ISLAND } from './fountain';
 import { SHINE, Solid, type Shine } from './solid';
@@ -14,6 +15,12 @@ const TAIL = '#D0261A';
 /** Half a length and half a width, in metres. */
 export const CAR = { long: 2.15, wide: 0.86 } as const;
 export const BUS = { long: 6, wide: 1.25 } as const;
+
+/** What of them throws a shadow: the body of a car, and over it the cabin. */
+const CASTERS = {
+  car: { low: [0, 2.1, 0.84, 0.95], high: [-0.3, 1.5, 0.7, 1.66], under: 0.2 },
+  bus: { low: [0, 6, 1.25, 3.05], under: 0.28 },
+} as const satisfies Record<string, Caster>;
 
 function wheels(s: Solid, at: readonly number[], radius: number, wide: number): Solid {
   for (const x of at) {
@@ -79,14 +86,14 @@ function hull(s: Solid): Solid {
 /** Its body takes the tint; the front looks to +x. */
 export function car(): Solid {
   const { long, wide } = CAR;
-  const s = new Solid().shade(long + 0.45, wide + 0.5).box([-long + 0.25, 0.1, -wide + 0.14], [long - 0.25, 0.36, wide - 0.14], TYRE);
+  const s = new Solid().box([-long + 0.25, 0.1, -wide + 0.14], [long - 0.25, 0.36, wide - 0.14], TYRE);
   return wheels(hull(s), [-1.3, 1.35], 0.32, wide + 0.015);
 }
 
 /** A plain city bus: grey, with a band of windows and no name. */
 export function bus(): Solid {
   const { long, wide } = BUS;
-  const s = new Solid().shade(long + 0.45, wide + 0.5)
+  const s = new Solid()
     .box([-long, 0.32, -wide], [long, 1.35, wide], PAINT, SHINE.gloss)
     .box([-long + 0.03, 1.35, -wide + 0.03], [long - 0.03, 2.55, wide - 0.03], GLASS, SHINE.pane)
     .box([-long, 2.55, -wide], [long, 3, wide], PAINT, SHINE.gloss)
@@ -200,6 +207,8 @@ export class Turns {
 
 export interface Traffic {
   meshes: InstancedMesh[];
+  /** Of their shadows. */
+  shade: Material;
   /** Where everybody is `seconds` after the start; null: nobody is there. `open`: cars may come, else those on the road drive out; `atOnce`: the clock has jumped, nobody saw them drive. Whether a car is on the road. */
   move(seconds: number | null, open?: boolean, atOnce?: boolean): boolean;
 }
@@ -245,7 +254,7 @@ interface Flow {
 }
 
 /**
- * Cars and buses in the streets: decoration, not data (`assumption`). Two draws. Everybody's place is a formula of the time, so nothing is kept from
+ * Cars and buses in the streets: decoration, not data (`assumption`). Two draws, and one for their shadows. Everybody's place is a formula of the time, so nothing is kept from
  * frame to frame. A bus stops behind the arch of the bus station that lies farthest ahead.
  */
 export function traffic(material: Material): Traffic {
@@ -254,12 +263,14 @@ export function traffic(material: Material): Traffic {
     const mesh = new InstancedMesh(shape.geometry(), material, count);
     mesh.name = name;
     for (let i = 0; i < count; i++) mesh.setColorAt(i, new Color(tint()));
-    // They move, and a sphere round all of them would be the whole street. After the road, which their patches darken.
+    // They move, and a sphere round all of them would be the whole street.
     mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
     mesh.renderOrder = -0.32;
     return mesh;
   };
   const meshes = [made('cars', car(), CARS, () => TINTS[Math.floor(rand() * TINTS.length)]!), made('buses', bus(), BUSES, () => '#C4C6C6')] as const;
+  const shades = new ThingShades('traffic-shades', CARS + BUSES);
   const flow = (mesh: InstancedMesh, first: number, count: number, curve: CatmullRomCurve3, speed: number, stopX?: number): Flow => {
     const length = curve.getLength();
     const stop = stopX === undefined ? undefined : metresTo(stopX, curve, length);
@@ -278,10 +289,13 @@ export function traffic(material: Material): Traffic {
   });
   const [at, along, place] = [new Vector3(), new Vector3(), new Matrix4()];
   return {
-    meshes: [...meshes],
+    meshes: [...meshes, shades.mesh],
+    shade: shades.mesh.material as Material,
     move(seconds, open = true, atOnce = false) {
       let cars = false;
       for (const mesh of meshes) mesh.visible = seconds !== null;
+      shades.mesh.count = 0;
+      shades.mesh.visible = false;
       if (seconds === null) return cars;
       for (const { mesh, first, curve, length, speed, stop, takes, ahead, turns } of flows) {
         ahead.forEach((start, i) => {
@@ -298,10 +312,12 @@ export function traffic(material: Material): Traffic {
           const turn = -Math.atan2(along.z, along.x);
           const size = Math.min(1, gone / FADE_M, (length - gone) / FADE_M);
           mesh.setMatrixAt(first + i, place.makeRotationY(turn).scale(along.setScalar(size)).setPosition(at.x, groundAt(at.x, at.z), at.z));
+          if (size > 0) shades.add(place.elements, mesh === meshes[0] ? CASTERS.car : CASTERS.bus);
         });
         mesh.instanceMatrix.needsUpdate = true;
       }
       meshes[0].visible = cars;
+      shades.send();
       return cars;
     },
   };

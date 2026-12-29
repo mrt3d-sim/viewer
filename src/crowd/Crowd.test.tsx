@@ -168,6 +168,25 @@ describe('a platform whose count changes', () => {
     for (const copy of copies) expect(free.mock.contexts).toContain(copy);
   });
 
+  it('everybody has the dark under the shoes, and it comes and goes with them', async () => {
+    const store = createStationStore();
+    store.receive(count(10));
+    await mountCrowd(true, store);
+    const dark = (): number[] => {
+      const shades = root!.state.scene.getObjectByName('crowd-1')!.getObjectByName('shades') as InstancedMesh;
+      return Array.from({ length: shades.count }, (_, i) => 1 - shades.geometry.getAttribute('more').getW(i));
+    };
+    await act(async () => programs.ready());
+    await at(5000);
+    expect(dark()).toEqual(new Array(10).fill(1));
+    store.receive(count(12));
+    await at(6000);
+    await at(6000 + CHANGE_MS / 4);
+    expect(dark()).toEqual([...new Array(10).fill(1), 0.25, 0.25]);
+    await at(6000 + CHANGE_MS);
+    expect(dark()).toEqual(new Array(12).fill(1));
+  });
+
   it('nobody stands in anybody: on two platforms as full as can be, beside a wheelchair, and while some come and others go', async () => {
     const matrix = new Matrix4();
     const at3 = new Vector3();
@@ -175,7 +194,7 @@ describe('a platform whose count changes', () => {
     const people = (): Vector3[] => [
       ...WHEELCHAIRS.map(({ position }) => new Vector3(...position)),
       ...(root!.state.scene.getObjectByName('crowd')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
-        .filter((mesh) => mesh.visible && mesh.geometry.type !== 'RingGeometry')
+        .filter((mesh) => mesh.visible && mesh.name !== 'shades' && mesh.geometry.type !== 'RingGeometry')
         .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), at3.setFromMatrixPosition(matrix).clone()))),
     ].filter(({ y }) => y === PLATFORM_Y);
     const least = (all: Vector3[]): number => Math.sqrt(all.reduce((nearest, a, i) => all.slice(0, i).reduce((d, b) => Math.min(d, a.distanceToSquared(b)), nearest), Infinity));
@@ -229,6 +248,7 @@ it('at each security check stand a guard in clothes of his own and three others,
   const matrix = new Matrix4();
   const atChecks = (): { at: Vector3; tall: number; dark: boolean }[] =>
     (root!.state.scene.getObjectByName('crowd-concourse')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
+      .filter(({ name }) => name !== 'shades')
       .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), { at: new Vector3().setFromMatrixPosition(matrix), tall: matrix.getMaxScaleOnAxis(), dark: mesh.material !== own })))
       .filter(({ at }) => SECURITY_RECTS.some((r) => inRect(r, at.x, at.z)));
   await at(1000);

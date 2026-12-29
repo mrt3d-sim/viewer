@@ -8,8 +8,8 @@ import { directionOf } from '../cinema/way';
 import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y, UNDER_ROAD } from '../scene/Ground';
 import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect, type Vec3 } from '../scene/layout';
-import { SHADOW_EXTENT, SUN_CENTRES, SUN_DISTANCE } from '../scene/Lighting';
 import { skyUniforms } from '../scene/skyLook';
+import { MIDDLE, SUN_DISTANCE, SUN_MAPS } from '../scene/sunMaps';
 import { lightFrom, minuteOf } from '../scene/timeOfDay';
 import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
@@ -128,7 +128,10 @@ describe('what stands in the streets', () => {
   });
 
   it('at no hour does the sun get into the passages of the station but through their stairwells and lifts', () => {
-    const map = new OrthographicCamera(-SHADOW_EXTENT, SHADOW_EXTENT, SHADOW_EXTENT, -SHADOW_EXTENT, 1, 2 * SUN_DISTANCE);
+    // The widest one has all of the streets; the finer ones only show the same sharper.
+    const [{ half }] = SUN_MAPS;
+    const map = new OrthographicCamera(-half, half, half, -half, 1, 2 * SUN_DISTANCE);
+    const centre = MIDDLE.clone().setY(MIDDLE.y - GROUND_Y);
     const drawn = (p: Vector3): boolean => p.clone().project(map).toArray().every((v) => Math.abs(v) < 1);
     expect(mesh('cover').castShadow).toBe(true);
     const level = mesh('cover').geometry.attributes['position']!.getY(0);
@@ -136,7 +139,6 @@ describe('what stands in the streets', () => {
     for (const { x: [x0, x1], z: [z0, z1] } of Object.values(PASSAGES).flat()) {
       for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) for (const up of [0.1, 3]) {
         const from = new Vector3(x, CONCOURSE_Y - GROUND_Y + up, z);
-        const centre = SUN_CENTRES.map(([cx, cy, cz]) => new Vector3(cx, cy - GROUND_Y, cz)).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))[0]!;
         for (let step = 0; step < 288; step++) {
           // Half of the hours in June, when it comes from the north, half in December.
           const minute = step * 5;
@@ -167,7 +169,7 @@ describe('what stands in the streets', () => {
     expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
-    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(14);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(15);
     expect(drawn(phone.group)).toBeLessThan(173_000);
     expect(drawn(objects.group)).toBeLessThan(260_000);
     expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);
@@ -382,14 +384,14 @@ describe('the clock', () => {
     expect(shader.uniforms['skyHorizon'], 'the one of the dome').toBe(skyUniforms.skyHorizon);
   });
 
-  it('once whole, only glass, light, falling water and the patches under the traffic are mixed with what is behind them', () => {
+  it('once whole, only glass, light, falling water and the shadows of the traffic are mixed with what is behind them', () => {
     const mixed = (opacity: number): string[] => {
       objects.setOpacity(opacity);
       const seen = objects.group.children.filter((m) => ((m as Mesh).material as Material).transparent && ((m as Mesh).material as Material).blending !== NoBlending) as Mesh<BufferGeometry, ShaderMaterial>[];
       return seen.map(({ name, material }) => name || (material.isShaderMaterial ? 'light or water' : `glass ${material.opacity}`)).sort();
     };
     expect(mixed(0.5)).toHaveLength(objects.group.children.length - 1);
-    expect(mixed(1)).toEqual(['buses', 'cars', 'glass 0.3', 'light or water', 'light or water']);
+    expect(mixed(1)).toEqual(['glass 0.3', 'light or water', 'light or water', 'traffic-shades']);
   });
 
   it('lights the lamps at night', () => {

@@ -2,13 +2,14 @@ import { Color, DynamicDrawUsage, Frustum, Group, InstancedMesh, MathUtils, Matr
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import { mulberry32 } from '../crowd/mulberry32';
 import { meshPart } from '../scene/meshPart';
+import { PeopleShades, sendUsed, ThingShades, type Caster } from '../scene/thrown';
 import { comeIn, nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
-import { Bodies, canWalk, sendUsed, type Dress } from './figures';
+import { Bodies, canWalk, type Dress } from './figures';
 import { ISLAND, ISLAND_Y, POND } from './fountain';
 import { BICYCLE, boarding, CAMERA, cycle, cycling, GLIDE_M, kneeling, lookUp, photographing, POSE_SIZE, posing, riding, RUN, SHORT_STEPS, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
-import { barrier, bicycle, board, camera, cone, motorcycle, skate } from './rides';
-import { Solid, solidMaterial } from './solid';
+import { barrier, bicycle, board, camera, CASTERS, cone, motorcycle, skate } from './rides';
+import { solidMaterial, type Solid } from './solid';
 import { groundAt } from './thamrin';
 import { lane, Turns, type Across } from './traffic';
 
@@ -381,8 +382,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   const persons = [...who.walking, ...who.standing, ...who.motorcycles].flatMap(({ person }) => person ?? []);
   const bodies = parts.map((lods, i) => lods.map((part) => new Bodies(CROWD_IDS[i]!, part, Math.max(1, persons.filter(({ figure }) => figure === i).length), come)));
   const material = solidMaterial(night);
-  // Of what has a patch under it, which darkens the road.
-  const mixed = solidMaterial(night, true);
+  const painted = solidMaterial(night, true);
   const having = (thing: Thing): number => [...who.walking, ...who.standing, ...who.motorcycles].filter((p) => p.thing === thing).length;
   const thing = (name: string, shape: Solid, most: number, of: Material = material): InstancedMesh => {
     const mesh = new InstancedMesh(shape.geometry(), of, most);
@@ -391,28 +391,24 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
     // A tint on each: without one they would need a shader of their own.
     for (let i = 0; i < most; i++) mesh.setColorAt(i, PLAIN);
     mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
     mesh.count = 0;
     return mesh;
   };
-  const things: Record<Thing | 'patch', InstancedMesh> = {
-    patch: thing('patch', new Solid().shade(0.42, 0.34), persons.length),
-    bicycle: thing('bicycle', bicycle(), having('bicycle'), mixed),
-    motorcycle: thing('motorcycle', motorcycle(), having('motorcycle'), mixed),
+  const things: Record<Thing, InstancedMesh> = {
+    bicycle: thing('bicycle', bicycle(), having('bicycle'), painted),
+    motorcycle: thing('motorcycle', motorcycle(), having('motorcycle'), painted),
     board: thing('board', board(), having('board')),
     skates: thing('skates', skate(), 2 * having('skates')),
     camera: thing('camera', camera(), having('camera')),
     cone: thing('cone', cone(), having('cone')),
     barrier: thing('barrier', barrier(), having('barrier')),
   };
-  const meshes = [...Object.values(things), ...bodies.flat().map(({ mesh }) => mesh)];
-  for (const mesh of meshes) {
-    // With the cars: after the road, which their patches darken.
-    mesh.renderOrder = -0.32;
-    mesh.raycast = () => {};
-  }
-  // It would hide the soles that stand in it.
-  things.patch.material = Object.assign(solidMaterial(night), { depthWrite: false });
-  things.patch.renderOrder = -0.33;
+  const shades = [new PeopleShades('people-shades', persons.length), new ThingShades('ride-shades', (Object.keys(CASTERS) as Thing[]).reduce((sum, kind) => sum + having(kind), 0))] as const;
+  const [ofPeople, ofThings] = shades;
+  const meshes = [...Object.values(things), ...bodies.flat().map(({ mesh }) => mesh), ...shades.map(({ mesh }) => mesh)];
+  for (const mesh of meshes) mesh.raycast = () => {};
+  for (const mesh of [...Object.values(things), ...bodies.flat().map((body) => body.mesh)]) mesh.renderOrder = -0.32;
   group.add(...meshes);
 
   const presence = new Presence(who);
@@ -424,10 +420,13 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   };
   const farOff = ({ x, y, z }: Spot): number => Math.hypot(x - eye.x, y + HIGH_M - eye.y, z - eye.z);
   /** `ahead` and `up`: metres from the spot. The front of a thing is +x, that of a figure +z. */
-  const put = (kind: Thing | 'patch', { x, y, z, dx, dz }: Spot, size: number, tint: Color, ahead = 0, up = 0, left = 0): void => {
+  const put = (kind: Thing, { x, y, z, dx, dz }: Spot, size: number, tint: Color, ahead = 0, up = 0, left = 0): void => {
     const mesh = things[kind];
     const n = mesh.count++;
-    mesh.instanceMatrix.array.set([dx * size, 0, dz * size, 0, 0, size, 0, 0, -dz * size, 0, dx * size, 0, x + dx * ahead + dz * left, y + up, z + dz * ahead - dx * left, 1], n * 16);
+    const place = [dx * size, 0, dz * size, 0, 0, size, 0, 0, -dz * size, 0, dx * size, 0, x + dx * ahead + dz * left, y + up, z + dz * ahead - dx * left, 1];
+    mesh.instanceMatrix.array.set(place, n * 16);
+    const caster: Caster | undefined = (CASTERS as Partial<Record<Thing, Caster>>)[kind];
+    if (caster) ofThings.add(place, caster);
     tint.toArray(mesh.instanceColor!.array, n * 3);
   };
   const draw = ({ person, thing: with_, tint }: Placed, at: Spot, phase: number, size: number): void => {
@@ -439,16 +438,17 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
     const tall = person.size * size;
     lookUp(poses, phase, row);
     const [up, side] = [row[12]! * tall, row[13]! * tall];
-    const shift = with_ === 'bicycle' ? BICYCLE.seat[0] * tall : 0;
+    const ahead = with_ === 'bicycle' ? BICYCLE.seat[0] : 0;
     const { x, y, z, dx, dz } = at;
     const body = bodies[figure]![farOff(at) < NEAR_M[light ? 1 : 0] ? 0 : 1]!;
     const { matrix: out, at: n } = body.add(row, dress);
-    out.set([dz * tall, 0, -dx * tall, 0, 0, tall, 0, 0, dx * tall, 0, dz * tall, 0, x + dz * side + dx * shift, y + up, z - dx * side + dz * shift, 1], n);
+    const facing = [dz * tall, 0, -dx * tall, 0, 0, tall, 0, 0, dx * tall, 0, dz * tall, 0];
+    out.set([...facing, x + dz * side + dx * ahead * tall, y + up, z - dx * side + dz * ahead * tall, 1], n);
+    ofPeople.add([...facing, x, y, z, 1], row, joints[figure]!, ahead);
     if (with_ === 'bicycle' || with_ === 'motorcycle') {
       put(with_, at, size, tint);
       return;
     }
-    put('patch', at, tall, PLAIN);
     if (with_ === 'board') put('board', at, size, tint, 0.05 * tall);
     const { hip, knee, shoulder } = joints[figure]!;
     if (with_ === 'camera') put('camera', at, tall, PLAIN, (CAMERA.ahead + 0.05) * tall, (shoulder + CAMERA.over) * tall + up);
@@ -466,9 +466,9 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       return presence.busy;
     },
     setOpacity(opacity) {
-      come.value = mixed.opacity = (things.patch.material as Material).opacity = opacity;
-      comeIn(material, opacity);
-      for (const { mesh } of bodies.flat()) comeIn(mesh.material as Material, opacity);
+      come.value = opacity;
+      for (const { mesh } of shades) (mesh.material as Material).opacity = opacity;
+      for (const own of [material, painted, ...bodies.flat().map(({ mesh }) => mesh.material as Material)]) comeIn(own, opacity);
     },
     move(seconds, now, cars, view) {
       view.updateMatrixWorld();
@@ -488,7 +488,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
         if (presence.standing[i] && inView(stander.at)) draw(stander, stander.at, 0, presence.standing[i]!);
       });
       for (const mesh of Object.values(things)) sendUsed(mesh, mesh.instanceColor!);
-      for (const body of bodies.flat()) body.send();
+      for (const filled of [...bodies.flat(), ...shades]) filled.send();
     },
     dispose() {
       for (const mesh of meshes) {

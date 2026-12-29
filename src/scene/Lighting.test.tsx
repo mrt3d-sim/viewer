@@ -18,7 +18,7 @@ async function mount(...things: THREE.Object3D[]) {
   const store = createStationStore();
   let r3f!: ReturnType<ReturnType<typeof root.render>['getState']>;
   await act(async () => {
-    r3f = root.render(<StoreProvider store={store}><Lighting />{things.map((o) => <primitive key={o.uuid} object={o} />)}</StoreProvider>).getState();
+    r3f = root.render(<StoreProvider store={store}><Lighting phone={false} />{things.map((o) => <primitive key={o.uuid} object={o} />)}</StoreProvider>).getState();
   });
   return { gl, root, store, scene: r3f.scene, camera: r3f.camera, frame: () => act(() => r3f.advance(0)) };
 }

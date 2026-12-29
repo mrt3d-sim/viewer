@@ -1,6 +1,7 @@
-import { BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, MeshStandardMaterial, Vector3, type BufferAttribute, type InterleavedBuffer, type IUniform } from 'three';
+import { BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, MeshStandardMaterial, Vector3, type BufferAttribute, type IUniform } from 'three';
 import type { CrowdId } from '../assets/manifest';
 import type { MeshPart } from '../scene/meshPart';
+import { sendUsed } from '../scene/thrown';
 import type { Joints } from './gait';
 
 /** What a person of the street wears. `style`: with shorts, or with a vest over the shirt. `helmet`: 0 for none, else one of `HELMETS`. */
@@ -201,16 +202,6 @@ export function jointsOf(geometry: BufferGeometry): Joints {
 /** Files of before have no parts, and neither have the shapes that stand in for them: nobody walks then. */
 export const canWalk = ({ geometry }: MeshPart): boolean => geometry.hasAttribute(PARTS);
 
-/** To the graphics chip goes what this frame has filled, not the room for everybody. */
-export function sendUsed(mesh: InstancedMesh, own: BufferAttribute | InterleavedBuffer): void {
-  mesh.visible = mesh.count > 0;
-  for (const buffer of [mesh.instanceMatrix, own]) {
-    buffer.clearUpdateRanges();
-    buffer.addUpdateRange(0, (mesh.count * buffer.array.length) / buffer.count);
-    buffer.needsUpdate = true;
-  }
-}
-
 /** Everybody with the same body, near ones or far ones. Filled anew for each frame. */
 export class Bodies {
   readonly mesh: InstancedMesh;
@@ -228,6 +219,7 @@ export class Bodies {
     this.mesh.name = `walk-${id}`;
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false;
+    this.mesh.receiveShadow = true;
     this.mesh.count = 0;
   }
 
