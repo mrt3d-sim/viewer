@@ -9,6 +9,7 @@ import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { setShellView } from './cutaway';
 import { CONCOURSE_Y, PLATFORM_HEIGHT, SIDE_EXIT_RECT } from './layout';
+import { fineness, NEAR_M, type NearKind } from './nearAndFar';
 import { outlineRegistry } from './picking';
 import { createPlaceholderAssets } from './Placeholders';
 import { shadowWatch } from './shadowWatch';
@@ -100,12 +101,12 @@ it('draws each car, door, gate, lift and ticket machine once at any distance, cl
   const box = new Box3();
   const { x: [west, east], z: [north, south] } = SIDE_EXIT_RECT;
   /** For afar and for close by; each has one place, so it is drawn with the one or the other. `over`: of the side exit the bus gates, which are far away, are a part. */
-  const things: Record<string, { of: readonly Object3D[]; metres: number; over?: Vector3 }> = {
-    lift: { of: outlineRegistry.get('facility:LFT-1')!, metres: 5 },
-    'lift to the street': { of: outlineRegistry.get('facility:LFT-2')!, metres: 5 },
-    'gate line': { of: outlineRegistry.get('facility:GATE-1')!, metres: 4 },
-    'side exit': { of: named('plain-gates').children, metres: 4, over: new Vector3((west + east) / 2, CONCOURSE_Y + 1, (north + south) / 2) },
-    car: { of: [1, 7].map((i) => named('consist-TS-01').children[i]!), metres: 10 },
+  const things: Record<string, { of: readonly Object3D[]; kind: NearKind; over?: Vector3 }> = {
+    lift: { of: outlineRegistry.get('facility:LFT-1')!, kind: 'lift' },
+    'lift to the street': { of: outlineRegistry.get('facility:LFT-2')!, kind: 'lift' },
+    'gate line': { of: outlineRegistry.get('facility:GATE-1')!, kind: 'gate' },
+    'side exit': { of: named('plain-gates').children, kind: 'gate', over: new Vector3((west + east) / 2, CONCOURSE_Y + 1, (north + south) / 2) },
+    car: { of: [1, 7].map((i) => named('consist-TS-01').children[i]!), kind: 'car' },
   };
   const changed = shadowWatch();
   const from = (eye: Vector3): void => {
@@ -120,10 +121,11 @@ it('draws each car, door, gate, lift and ticket machine once at any distance, cl
   from(sky);
   changed(scene, [-Infinity, Infinity]);
   const afar = { doors: doors(), machines: machines() };
-  for (const [name, { of, metres, over }] of Object.entries(things)) {
+  for (const [name, { of, kind, over }] of Object.entries(things)) {
     expect(of, name).toHaveLength(2);
+    const metres = NEAR_M[kind] * fineness(root.state);
     const top = over ?? box.setFromObject(of[0]!).getCenter(new Vector3()).setY(box.max.y);
-    for (const [away, close] of [[metres - 0.5, true], [metres * 1.4, false], [40, false]] as const) {
+    for (const [away, close] of [[metres * 0.9, true], [metres * 1.4, false], [40, false]] as const) {
       from(new Vector3(top.x, top.y + away, top.z));
       const [far, near] = of.map(parts) as [{ afar: number; close: number }, { afar: number; close: number }];
       expect([far.afar > 0, far.close, near.afar, near.close > 0], `${name} from ${away} m`).toEqual([!close, 0, 0, close]);

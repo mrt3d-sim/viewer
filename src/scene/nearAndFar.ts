@@ -10,7 +10,7 @@ export const SHADOW_LAYER = 12;
  * As near (m) the model for close by is drawn, in a picture of MEASURED: farther off its fine lines flicker much more than the model for afar when somebody
  * turns, and a change shows less (docs/notes.md).
  */
-export const NEAR_M = { door: 4, gate: 5, tvm: 6, lift: 6, car: 12 } as const;
+export const NEAR_M = { door: 4, gate: 5, tvm: 6, lift: 10, car: 12 } as const;
 export type NearKind = keyof typeof NEAR_M;
 /** Never from farther off, however fine the picture is. */
 export const MOST_M = 25;
