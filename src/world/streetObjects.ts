@@ -4,7 +4,7 @@ import { groundGeometry } from '../scene/Ground';
 import { ENTRANCES } from '../scene/layout';
 import { SUN_CENTRES } from '../scene/Lighting';
 import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
-import { nextFrame } from '../scene/warmUp';
+import { comeIn, nextFrame } from '../scene/warmUp';
 import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
 import { flowers, island, ISLAND_Y, POND, water } from './fountain';
@@ -167,7 +167,9 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   }
   for (const mesh of solids.slice(4)) if (mesh.name !== 'palms') mesh.castShadow = false;
   await next();
-  const vehicles = traffic(material);
+  // Their patches darken the road, so theirs stays mixed with it.
+  const moving = solidMaterial(lit);
+  const vehicles = traffic(moving);
   const group = new Group();
   group.name = 'street-objects';
   group.add(...solids, ...vehicles.meshes, pond.mesh, panes, pond.jets, glow, cover);
@@ -184,7 +186,8 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     group,
     night: lit,
     setOpacity(opacity) {
-      material.opacity = pond.mesh.material.opacity = opacity;
+      for (const own of [material, pond.mesh.material]) comeIn(own, opacity);
+      moving.opacity = opacity;
       pane.opacity = opacity * PANE;
       for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
     },

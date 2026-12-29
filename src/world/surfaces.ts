@@ -1,5 +1,7 @@
-import { MeshLambertMaterial, type Texture } from 'three';
+import { Color, MeshLambertMaterial, type Texture } from 'three';
 import { grainMap, SLABS } from '../scene/grain';
+import { GROUND_COLOR } from '../scene/Ground';
+import { endInSky } from '../scene/skyLook';
 import { SHEEN } from './solid';
 
 /** What lies flat in the street, kept in the alpha of its colour as in `solid.ts`: a colour may change, its pattern stays. `plain`: paint, kerbs, soil and grass. */
@@ -34,10 +36,19 @@ export function groundMaterial(fade: Texture): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['grain'] = { value: grainMap() };
+    shader.uniforms['plain'] = { value: new Color(GROUND_COLOR) };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec2 vAt;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = uv;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>${PATTERNS}`)
-      .replace('#include <color_fragment>', `diffuseColor.rgb = surface(int(vColor.a + 0.5) - 1, vColor.rgb);\n${SHEEN}`);
+      .replace('#include <common>', `#include <common>\nuniform vec3 plain;${PATTERNS}`)
+      .replace('#include <color_fragment>', `diffuseColor.rgb = surface(int(vColor.a + 0.5) - 1, vColor.rgb);\n${SHEEN}`)
+      .replace(
+        '#include <alphamap_fragment>',
+        `// As if one saw the plain ground through it, which turns into the sky itself.
+        float cover = texture2D(alphaMap, vAlphaMapUv).g;
+        diffuseColor.rgb = mix(plain, diffuseColor.rgb, 1.0 / (2.0 - cover));
+        diffuseColor.a *= cover * (2.0 - cover);`,
+      );
   };
+  endInSky(material);
   return material;
 }

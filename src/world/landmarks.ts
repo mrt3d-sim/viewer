@@ -1,4 +1,5 @@
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShapeUtils, type BufferGeometry, type Texture, type Vector2 } from 'three';
+import { endInSky } from '../scene/skyLook';
 import data from './landmarks.json';
 import { Builder, corners } from './worldGeometry';
 
@@ -89,7 +90,7 @@ const SHOP = { glass: '#6B7A80', open: [0.86, 0.8] } as const;
 const ROOF = '#8B8A85';
 const BLANK = [0, 0] as const;
 
-/** `clear`: how much of a building at a place is to be seen, 0 … 1: they turn clear towards the edge. */
+/** `clear`: how much of a building at a place is to be seen, 0 … 1: towards the edge they turn into the sky. */
 export function landmarkGeometry(clear: (x: number, z: number) => number, parts = LANDMARK_PARTS): BufferGeometry {
   const b = new Builder();
   const pane: number[] = [];
@@ -177,6 +178,7 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * vGlass.a);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= pane * vGlass.a;');
   };
+  endInSky(material);
   const mesh = new Mesh(landmarkGeometry(clear), material);
   mesh.name = 'landmarks';
   mesh.renderOrder = -0.5;

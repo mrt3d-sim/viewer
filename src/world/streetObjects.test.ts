@@ -1,4 +1,4 @@
-import { DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, Raycaster, ShaderLib, Vector3, type ShaderMaterial, type BufferGeometry, type Intersection, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, NoBlending, OrthographicCamera, Raycaster, ShaderLib, Vector3, type ShaderMaterial, type BufferGeometry, type Intersection, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { flightPath } from '../camera/flight';
 import { ROTATE_STEP, rotatePose, turnPose } from '../camera/nudge';
@@ -381,6 +381,16 @@ describe('the clock', () => {
       const sky = skyAt(minuteOf(time)!);
       expect([shader.uniforms['zenith']!.value, shader.uniforms['horizon']!.value], time).toEqual([sky.zenith, sky.horizon]);
     }
+  });
+
+  it('once whole, only glass, light, falling water and the patches under the traffic are mixed with what is behind them', () => {
+    const mixed = (opacity: number): string[] => {
+      objects.setOpacity(opacity);
+      const seen = objects.group.children.filter((m) => ((m as Mesh).material as Material).transparent && ((m as Mesh).material as Material).blending !== NoBlending) as Mesh<BufferGeometry, ShaderMaterial>[];
+      return seen.map(({ name, material }) => name || (material.isShaderMaterial ? 'light or water' : `glass ${material.opacity}`)).sort();
+    };
+    expect(mixed(0.5)).toHaveLength(objects.group.children.length - 1);
+    expect(mixed(1)).toEqual(['buses', 'cars', 'glass 0.3', 'light or water', 'light or water']);
   });
 
   it('lights the lamps at night', () => {

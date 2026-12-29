@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { OutlineEffect, ToneMappingMode } from 'postprocessing';
-import { PerspectiveCamera, Scene, type ShaderMaterial } from 'three';
-import { cutWithFloor, OUTLINE_COLOR, OUTLINE_HIDDEN_COLOR, outlinedKeys, toneMappingFor } from './SelectionOutline';
+import { OutlineEffect, ToneMappingMode, type EffectComposer } from 'postprocessing';
+import { HalfFloatType, PerspectiveCamera, RGBFormat, Scene, ShaderChunk, ShaderLib, UnsignedInt101111Type, WebGLRenderTarget, type ShaderMaterial } from 'three';
+import { cutWithFloor, OUTLINE_COLOR, OUTLINE_HIDDEN_COLOR, outlinedKeys, slimBuffer, toneMappingFor } from './SelectionOutline';
 
 describe('SelectionOutline', () => {
   it('draws occluded edges clearly dimmer than visible ones', () => {
@@ -22,6 +22,21 @@ describe('SelectionOutline', () => {
     expect(mask.clipping).toBe(true);
     expect(mask.vertexShader).toContain('clipping_planes_vertex');
     expect(mask.fragmentShader).toContain('clipping_planes_fragment');
+  });
+
+  it.each([
+    ['takes 4 bytes for a colour', [8, 4], UnsignedInt101111Type],
+    ['stays with half floats where the graphics chip cannot draw into those', null, HalfFloatType],
+    ['or not with as many samples', [2], HalfFloatType],
+  ] as const)('the picture of the scene leaves its depth behind and %s', (_, samples, type) => {
+    const inputBuffer = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    slimBuffer({ inputBuffer, getRenderer: () => ({ getContext: () => ({ getInternalformatParameter: () => samples }) }) } as unknown as EffectComposer);
+    expect([inputBuffer.resolveDepthBuffer, inputBuffer.texture.type, inputBuffer.texture.format === RGBFormat]).toEqual([false, type, type !== HalfFloatType]);
+  });
+
+  it('hides the steps of those 4 bytes under a grain in every material', () => {
+    expect(ShaderChunk.premultiplied_alpha_fragment).toContain('gl_FragCoord');
+    for (const kind of ['basic', 'lambert', 'physical'] as const) expect(ShaderLib[kind].fragmentShader, kind).toContain('#include <premultiplied_alpha_fragment>');
   });
 
   it('maps tones with Khronos Neutral in light and ACES in dark (decision 161)', () => {

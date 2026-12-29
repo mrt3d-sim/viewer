@@ -2,7 +2,7 @@ import { Color, DynamicDrawUsage, Frustum, Group, InstancedMesh, MathUtils, Matr
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import { mulberry32 } from '../crowd/mulberry32';
 import { meshPart } from '../scene/meshPart';
-import { nextFrame } from '../scene/warmUp';
+import { comeIn, nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
 import { Bodies, canWalk, sendUsed, type Dress } from './figures';
 import { ISLAND, ISLAND_Y, POND } from './fountain';
@@ -381,9 +381,11 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   const persons = [...who.walking, ...who.standing, ...who.motorcycles].flatMap(({ person }) => person ?? []);
   const bodies = parts.map((lods, i) => lods.map((part) => new Bodies(CROWD_IDS[i]!, part, Math.max(1, persons.filter(({ figure }) => figure === i).length), come)));
   const material = solidMaterial(night);
+  // Of what has a patch under it, which darkens the road.
+  const mixed = solidMaterial(night);
   const having = (thing: Thing): number => [...who.walking, ...who.standing, ...who.motorcycles].filter((p) => p.thing === thing).length;
-  const thing = (name: string, shape: Solid, most: number): InstancedMesh => {
-    const mesh = new InstancedMesh(shape.geometry(), material, most);
+  const thing = (name: string, shape: Solid, most: number, of: Material = material): InstancedMesh => {
+    const mesh = new InstancedMesh(shape.geometry(), of, most);
     mesh.name = name;
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     // A tint on each: without one they would need a shader of their own.
@@ -394,8 +396,8 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   };
   const things: Record<Thing | 'patch', InstancedMesh> = {
     patch: thing('patch', new Solid().shade(0.42, 0.34), persons.length),
-    bicycle: thing('bicycle', bicycle(), having('bicycle')),
-    motorcycle: thing('motorcycle', motorcycle(), having('motorcycle')),
+    bicycle: thing('bicycle', bicycle(), having('bicycle'), mixed),
+    motorcycle: thing('motorcycle', motorcycle(), having('motorcycle'), mixed),
     board: thing('board', board(), having('board')),
     skates: thing('skates', skate(), 2 * having('skates')),
     camera: thing('camera', camera(), having('camera')),
@@ -464,7 +466,9 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       return presence.busy;
     },
     setOpacity(opacity) {
-      come.value = material.opacity = (things.patch.material as Material).opacity = opacity;
+      come.value = mixed.opacity = (things.patch.material as Material).opacity = opacity;
+      comeIn(material, opacity);
+      for (const { mesh } of bodies.flat()) comeIn(mesh.material as Material, opacity);
     },
     move(seconds, now, cars, view) {
       view.updateMatrixWorld();

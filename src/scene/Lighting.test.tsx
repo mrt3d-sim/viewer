@@ -6,7 +6,8 @@ import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { setOutdoors, setShellView } from './cutaway';
-import { HAZE, Lighting } from './Lighting';
+import { HAZE, INTERIOR_BG, Lighting } from './Lighting';
+import { skyUniforms } from './skyLook';
 
 async function mount(...things: THREE.Object3D[]) {
   vi.spyOn(THREE.PMREMGenerator.prototype, 'fromScene').mockReturnValue({ texture: new THREE.Texture(), dispose() {} } as never);
@@ -51,10 +52,10 @@ it('the haze is there before the first picture, and has a strength only over the
   expect(strength()).toBe(HAZE);
   const dome = scene.getObjectByProperty('renderOrder', -1) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   const noon = fog.color.getHex();
-  expect(noon).toBe(dome.material.uniforms['horizon']!.value.getHex());
+  expect(noon).toBe(dome.material.uniforms['skyHorizon']!.value.getHex());
   store.receive(makeSnapshot(101, { sim_time: '18:05:00' }));
   expect(strength()).toBe(HAZE);
-  expect(fog.color.getHex()).toBe(dome.material.uniforms['horizon']!.value.getHex());
+  expect(fog.color.getHex()).toBe(dome.material.uniforms['skyHorizon']!.value.getHex());
   expect(fog.color.getHex()).not.toBe(noon);
   setOutdoors(false);
   expect(strength(), 'in the station').toBe(0);
@@ -62,5 +63,19 @@ it('the haze is there before the first picture, and has a strength only over the
   expect(strength(), 'on "Semua"').toBe(0);
   setShellView('solid');
   expect(scene.fog, 'never another one: that would build every shader again').toBe(fog);
+  act(() => root.unmount());
+});
+
+it('without a clock there is no sky, and the streets end in the plain background: at the start, and on the way back from a recording', async () => {
+  const { root, store, frame } = await mount();
+  const plain = new THREE.Color(INTERIOR_BG).getHexString();
+  const ends = (): string[] => (frame(), Object.values(skyUniforms).map(({ value }) => value.getHexString()));
+  setOutdoors(true);
+  expect(ends()).toEqual([plain, plain]);
+  store.receive(makeSnapshot(100, { sim_time: '20:00:00' }));
+  expect(ends()).not.toContain(plain);
+  store.restart(null);
+  expect(ends()).toEqual([plain, plain]);
+  setOutdoors(false);
   act(() => root.unmount());
 });

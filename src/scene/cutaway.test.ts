@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { glowOn } from '../alerts/OutageMarkers';
 import { PRESETS } from '../camera/presets';
 import type { SelectionTarget } from '../selection/selection';
-import { createCutaway, cutPlane, drawnOn, inView, setOutdoors, setShellView, useShellCutaway, withoutGhosts, type ShellView } from './cutaway';
+import { createCutaway, cutPlane, DOWNSTAIRS, drawnOn, inView, setOutdoors, setShellView, useShellCutaway, withoutGhosts, type ShellView } from './cutaway';
 import { FACILITY_BOXES, FACILITY_LAYOUT, PLATFORM_HALVES, RAIL_Y, TRACK_Z, type HitBox, type Vec3 } from './layout';
 import { PlaceholderShell } from './Placeholders';
 import { blockerHits, blockerRoots, choosePick, registerPick } from './picking';
@@ -367,13 +367,29 @@ describe('one floor under a cut (VIEW-21)', () => {
     expect(seen('street')).toEqual([]);
   });
 
-  it('leaves out the platform under the street, but not the concourse, which the stairs show', () => {
+  it('leaves out what lies under the street, but for what the stairs and lifts show', () => {
     const drawn = (view: ShellView) => {
       setShellView(view);
-      return ([['platform'], ['concourse'], ['platform', 'concourse']] as const).map((floors) => drawnOn(floors));
+      return ([['platform'], ['concourse'], ['platform', 'concourse'], DOWNSTAIRS] as const).map((floors) => drawnOn(floors));
     };
-    expect(drawn('street')).toEqual([false, true, true]);
-    expect(drawn('solid')).toEqual([true, true, true]);
+    expect(drawn('street')).toEqual([false, false, false, true]);
+    expect(drawn('solid')).toEqual([true, true, true, true]);
+    expect(drawn('concourse'), 'its people and gates').toEqual([false, true, true, true]);
+    const shell = makeShell();
+    const cutaway = cutawayOf(shell.root);
+    cutaway.set('street');
+    const seen = visible(shell);
+    expect(seen).toEqual(expect.arrayContaining(['SHELL-passage-walls', 'SHELL-wells', 'SHELL-concourse-floor', 'SHELL-street']));
+    expect(seen.filter((name) => /platform|trackbed|kiosks|concourse-walls|baffles/.test(name))).toEqual([]);
+    cutaway.set('solid');
+    expectSolid(shell);
+  });
+
+  it('keeps every part of the station that one can see from the street', () => {
+    const names = ['concourse-ceiling', 'concourse-floor', 'glass', 'led-strips', 'passage-ceiling', 'passage-floor', 'passage-walls', 'stairs', 'steel', 'tactile', 'wells', 'pavement', 'plinths', 'canopies', 'entrance-A', 'entrance-B', 'street'];
+    const root = new Group().add(...names.map((name) => Object.assign(new Mesh(new BoxGeometry(), new MeshStandardMaterial()), { name: `SHELL-${name}` })));
+    cutawayOf(root).set('street');
+    expect(names.filter((name) => !root.getObjectByName(`SHELL-${name}`)!.visible)).toEqual([]);
   });
 
   it('closes the stairs it cuts, over their full width and no farther', () => {

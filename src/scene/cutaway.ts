@@ -22,7 +22,29 @@ const ROOF = [
   'SHELL-passage-ceiling',
   'SHELL-street',
 ];
-const HIDDEN: Record<OpenView, ReadonlySet<string>> = {
+const HIDDEN: Record<OpenView | 'street', ReadonlySet<string>> = {
+  // Behind walls or too far in for anybody over the street, also for one who looks down its stairs and lifts: nothing of it is ever in that picture.
+  street: new Set([
+    'SHELL-baffles',
+    'SHELL-concourse-walls',
+    'SHELL-concourse-columns',
+    'SHELL-kiosks',
+    'SHELL-floor-bands',
+    'SHELL-staff-door-1',
+    'SHELL-staff-door-2',
+    'SHELL-staff-door-3',
+    'SHELL-staff-door-4',
+    'SHELL-platform-ceiling',
+    'SHELL-platform-floor',
+    'SHELL-platform-walls',
+    'SHELL-platform-columns',
+    'SHELL-column-heads',
+    'SHELL-psd-rail-1',
+    'SHELL-psd-rail-2',
+    'SHELL-rails',
+    'SHELL-trackbed-1',
+    'SHELL-trackbed-2',
+  ]),
   all: new Set(ROOF),
   concourse: new Set([
     ...ROOF,
@@ -68,8 +90,8 @@ const FAINT: Record<OpenView, ReadonlySet<string>> = {
   platform: new Set(['SHELL-platform-walls']),
 };
 const NONE: ReadonlySet<string> = new Set();
-const setFor = (sets: Record<OpenView, ReadonlySet<string>>, view: ShellView) => (view === 'solid' || view === 'street' ? NONE : sets[view]);
-const inAny = (sets: Record<OpenView, ReadonlySet<string>>, name: string) => Object.values(sets).some((names) => names.has(name));
+const setFor = (sets: Partial<Record<ShellView, ReadonlySet<string>>>, view: ShellView) => sets[view] ?? NONE;
+const inAny = (sets: Partial<Record<ShellView, ReadonlySet<string>>>, name: string) => Object.values(sets).some((names) => names.has(name));
 
 /** Over each floor's trains, figures and signs (research floors.md), and right over the closed ends of its columns. */
 const CUT_Y = { concourse: 11.15, platform: 3.45 };
@@ -117,16 +139,18 @@ export function cutawayActive(): boolean {
   return shellView !== 'solid' && shellView !== 'street';
 }
 
-/** Something on these floors is drawn. A cut hides the other floors; the street hides the platform, because its openings show the concourse only. */
+/** What one sees of the concourse from the street, down its stairs and lifts. */
+export const DOWNSTAIRS: readonly Level[] = ['concourse', 'street'];
+
+/** Something on these floors is drawn. A cut hides the other floors, and the street hides all under it but `DOWNSTAIRS`. */
 export function drawnOn(floors: readonly Level[]): boolean {
-  if (shellView === 'street') return floors.some((f) => f !== 'platform');
+  if (shellView === 'street') return floors.includes('street');
   return cutOf(shellView) === undefined || floors.some((f) => f === shellView);
 }
 
 /** Its popup points at it and it has an outline. */
 export function inView(target: SelectionTarget): boolean {
-  const floors = floorsOf(target);
-  return drawnOn(floors) && (shellView !== 'street' || floors.includes('street'));
+  return drawnOn(floorsOf(target));
 }
 
 /** The part of a ray that the cut leaves, as distances along it. */

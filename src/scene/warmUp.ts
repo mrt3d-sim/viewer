@@ -1,12 +1,21 @@
-import { DataTexture, DoubleSide, FrontSide, Group, HalfFloatType, InstancedMesh, Mesh, MeshBasicMaterial, PlaneGeometry, WebGLRenderTarget, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
+import { DataTexture, DoubleSide, FrontSide, Group, HalfFloatType, InstancedMesh, Mesh, MeshBasicMaterial, NoBlending, NormalBlending, PlaneGeometry, WebGLRenderTarget, type Camera, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from 'three';
 import { meshPart } from './meshPart';
 
 /** What comes after the first picture comes in softly. DESIGN `--dur-slow` is for the page; a street or people need longer (assumption, by eye). */
 export const COME_MS = 600;
 
+/**
+ * How far something has come in, for a material with `transparent: true` that is opaque in itself. Once it is there it is no longer mixed with what is behind it, and then
+ * what it hides costs nothing: that took 3 to 4 ms of a frame on the street (M1, resolution 2). Only the mixing changes, because `transparent` would take another program.
+ */
+export function comeIn(material: Material, opacity: number): void {
+  material.opacity = opacity;
+  material.blending = opacity < 1 ? NormalBlending : NoBlending;
+}
+
 export const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-/** The scene is drawn into the effect composer's half-float buffers; a program for the screen would be another one. */
+/** The scene is drawn into a buffer of the effect composer, in linear light; a program for the screen would be another one. */
 let target: WebGLRenderTarget | null = null;
 
 /** Starts the shader programs of everything under `object`, shown or hidden. The browser compiles them beside the page. */

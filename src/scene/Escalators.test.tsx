@@ -77,7 +77,7 @@ function mount(
   const { result, unmount } = renderHook(() => Escalators({ platform, concourse, anchors }), {
     wrapper: ({ children }) => <StoreProvider store={store}>{children}</StoreProvider>,
   });
-  const placed = (result.current.props as { children: ReactElement<{ object: Object3D }>[] }).children.find((c) => c.key === id);
+  const placed = (result.current.props as { children: ReactElement<{ children: ReactElement<{ object: Object3D }> }>[] }).children.find((c) => c.key === id)?.props.children;
   return Object.assign(() => escalatorSteps.get(id)?.phase ?? NaN, {
     rail: () => escalatorSteps.get(id)?.rail ?? NaN,
     step: (k: number) => (placed?.props.object.getObjectByName('escalator-steps-instanced') as InstancedMesh).getMatrixAt(k, new Matrix4()),

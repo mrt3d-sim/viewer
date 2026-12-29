@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react';
-import { BufferGeometry, Group } from 'three';
+import { BufferGeometry, Group, NoBlending, type Material, type Mesh } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Snapshot } from '../contracts/types';
 import { buildingNames, otherNames, storedSwitch } from '../hud/stored';
@@ -13,8 +13,8 @@ import { makeSnapshot } from '../state/testMessages';
 import { LABELS, type Label } from './labelPlaces';
 import { PIECES, World, type WorldProps } from './World';
 
-vi.mock('../scene/warmUp', () => ({
-  COME_MS: 600,
+vi.mock('../scene/warmUp', async (original) => ({
+  ...(await original<typeof import('../scene/warmUp')>()),
   nextFrame: () => Promise.resolve(void asked.frames++),
   startPrograms() {},
   programsReady: () => Promise.resolve(),
@@ -229,6 +229,14 @@ it('on the way from a recording to real time the road stays as it was until the 
   store.receive(makeSnapshot(101, { sim_time: '12:00:00', clock: { ...makeSnapshot().clock, mode: 'realtime', day_type: 'weekday' } }));
   drawn('street', true);
   expect(asked.open).toBe(true);
+});
+
+it('once whole, roads, blocks and named buildings end in the sky and are no longer mixed with what is behind them', async () => {
+  await mountWorld();
+  await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000 });
+  const meshes = root!.state.scene.getObjectByName('world')!.getObjectsByProperty('isMesh', true) as Mesh<BufferGeometry, Material>[];
+  const ending = meshes.map((mesh) => mesh.material).filter((material) => material.customProgramCacheKey().includes('ends in the sky'));
+  expect(ending.map((material) => material.blending)).toEqual([NoBlending, NoBlending, NoBlending]);
 });
 
 it('names the seven best known from the start; the others have a switch of their own', async () => {

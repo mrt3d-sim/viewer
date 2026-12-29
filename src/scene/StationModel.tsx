@@ -26,8 +26,8 @@ import { Pickable } from './Pickable';
 import { PlatformVolumes } from './PlatformVolumes';
 import { PickGeometry } from './PickGeometry';
 import { blockerRoots, OUTLINE_PROXY_LAYER, registerOutline } from './picking';
-import { drawnOn, useShellCutaway } from './cutaway';
-import type { Level } from './floors';
+import { DOWNSTAIRS, drawnOn, useShellCutaway } from './cutaway';
+import { floorsOf, type Level } from './floors';
 import { PlaceholderShell } from './Placeholders';
 import { Psd } from './Psd';
 import { SecurityChecks } from './SecurityChecks';
@@ -126,7 +126,9 @@ function Lifts({ platform, street, anchors }: { platform: Object3D; street: Obje
   return (
     <group name="lifts">
       {placed.map(({ id, object }) => (
-        <primitive key={id} object={object} />
+        <OnFloor key={id} floors={floorsOf({ kind: 'facility', id })}>
+          <primitive object={object} />
+        </OnFloor>
       ))}
     </group>
   );
@@ -175,10 +177,14 @@ export function StationModel({ assets, covered }: { assets: StationAssets; cover
       <OnFloor floors={CONCOURSE}>
         <Gates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
         <Blocker>
-          <PlainGates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
           <SecurityChecks cabinet={props['ticket-gate']} covered={covered} />
           {/* With the furniture, after the first picture. */}
           {props['waste-bin'] ? <SortedBins cabinet={props['ticket-gate']} /> : null}
+        </Blocker>
+      </OnFloor>
+      <OnFloor floors={DOWNSTAIRS}>
+        <Blocker>
+          <PlainGates cabinet={props['ticket-gate']} wide={props['ticket-gate-wide']} />
         </Blocker>
       </OnFloor>
       <Escalators platform={props.escalator} concourse={props['escalator-concourse']} anchors={anchors} />
