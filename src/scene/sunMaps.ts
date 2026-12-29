@@ -1,4 +1,4 @@
-import { ShaderChunk, Vector3, type Camera, type DirectionalLight } from 'three';
+import { Matrix4, ShaderChunk, Vector3, type Camera, type DirectionalLight } from 'three';
 import { STREET_Y } from './layout';
 
 /** From the middle of the streets to the light that throws the shadows: all of them and their towers lie before it, however low it stands. */
@@ -67,8 +67,10 @@ export const biasOf = (half: number, texels: number): { bias: number; normalBias
   return { bias: (-0.5 * texel) / (2 * SUN_DISTANCE), normalBias: 2 * texel };
 };
 
-/** Of a map nobody needs now: every place lies beside it. */
-export const setAside = (light: DirectionalLight): void => void light.shadow.matrix.set(0, 0, 0, 9, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1);
+const ASIDE = new Matrix4().set(0, 0, 0, 9, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1);
+/** Of a map nobody needs now: every place lies beside it, until it is drawn again. */
+export const setAside = (light: DirectionalLight): void => void light.shadow.matrix.copy(ASIDE);
+export const isAside = (light: DirectionalLight): boolean => light.shadow.matrix.equals(ASIDE);
 
 const LOOK_UP = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
 const MAP = 'NUM_DIR_LIGHT_SHADOWS - 1 - UNROLLED_LOOP_INDEX';
