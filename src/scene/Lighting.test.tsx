@@ -51,10 +51,10 @@ it('the haze is there before the first picture, and has a strength only over the
   expect(strength()).toBe(HAZE);
   const dome = scene.getObjectByProperty('renderOrder', -1) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   const noon = fog.color.getHex();
-  expect(noon).toBe(dome.material.uniforms['horizon']!.value.getHex());
+  expect(noon).toBe(dome.material.uniforms['skyHorizon']!.value.getHex());
   store.receive(makeSnapshot(101, { sim_time: '18:05:00' }));
   expect(strength()).toBe(HAZE);
-  expect(fog.color.getHex()).toBe(dome.material.uniforms['horizon']!.value.getHex());
+  expect(fog.color.getHex()).toBe(dome.material.uniforms['skyHorizon']!.value.getHex());
   expect(fog.color.getHex()).not.toBe(noon);
   setOutdoors(false);
   expect(strength(), 'in the station').toBe(0);

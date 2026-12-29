@@ -24,6 +24,7 @@ import { CONCOURSE_Y, PLATFORM_HEIGHT, RAIL_Y, STREET_Y, type Vec3 } from './lay
 import { themeMix } from './themeFade';
 import { MATERIAL_TOKENS } from './Placeholders';
 import { shadowWatch } from './shadowWatch';
+import { SKY, skyUniforms } from './skyLook';
 import { minuteOf, skyAt, type Sky } from './timeOfDay';
 
 /** Shadow light covers the platform (x ±75, z ±12) with a 2048 map (DESIGN "Lighting"). */
@@ -57,17 +58,18 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const skyFragment = /* glsl */ `
-uniform vec3 zenith;
-uniform vec3 horizon;
+${SKY}
 uniform vec3 tint;
 uniform float tintAmount;
 uniform float lift;
 varying vec3 vDir;
 void main() {
+  vec3 way = normalize(vDir);
   // lift 1 (cutaway): the overview looks down, so the gradient spans the lower half too instead of a flat horizon.
-  float h = clamp(mix(vDir.y, 0.5 + 0.5 * vDir.y, lift), 0.0, 1.0);
-  gl_FragColor = vec4(mix(mix(horizon, zenith, pow(h, 0.4)), tint, tintAmount), 1.0);
+  way.y = mix(way.y, 0.5 + 0.5 * way.y, lift);
+  gl_FragColor = vec4(mix(skyLook(way), tint, tintAmount), 1.0);
   #include <colorspace_fragment>
+  #include <premultiplied_alpha_fragment>
 }`;
 
 /** Each baked or glowing material's own value, so dimming scales from it and never compounds. */
@@ -109,8 +111,7 @@ export function Lighting() {
       geometry: new SphereGeometry(SKY_RADIUS, 32, 16),
       material: new ShaderMaterial({
         uniforms: {
-          zenith: { value: new Color() },
-          horizon: { value: new Color() },
+          ...skyUniforms,
           tint: { value: new Color(TOKENS.dark.bg) },
           tintAmount: { value: 0 },
           lift: { value: 0 },
@@ -214,8 +215,8 @@ export function Lighting() {
       scene.environmentIntensity = ENV_INTENSITY;
     }
     if (s) {
-      sky.material.uniforms['zenith']!.value.copy(s.zenith);
-      sky.material.uniforms['horizon']!.value.copy(s.horizon);
+      skyUniforms.skyZenith.value.copy(s.zenith);
+      skyUniforms.skyHorizon.value.copy(s.horizon);
       fog.color.copy(s.horizon);
     }
     light.target.updateMatrixWorld();

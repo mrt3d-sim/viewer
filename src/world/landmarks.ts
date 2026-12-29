@@ -1,4 +1,5 @@
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShapeUtils, type BufferGeometry, type Texture, type Vector2 } from 'three';
+import { endInSky } from '../scene/skyLook';
 import data from './landmarks.json';
 import { Builder, corners } from './worldGeometry';
 
@@ -177,6 +178,7 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * vGlass.a);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= pane * vGlass.a;');
   };
+  endInSky(material);
   const mesh = new Mesh(landmarkGeometry(clear), material);
   mesh.name = 'landmarks';
   mesh.renderOrder = -0.5;

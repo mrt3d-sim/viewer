@@ -9,9 +9,10 @@ import { outdoorsActive } from '../scene/cutaway';
 import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { shown as isDrawn } from '../scene/pickPoint';
+import { endInSky } from '../scene/skyLook';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
-import { COME_MS, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
+import { COME_MS, comeIn, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
 import { useStationStore } from '../state/StoreProvider';
 import { buildingNames, otherNames } from '../hud/stored';
 import { roadNow } from './carFree';
@@ -98,6 +99,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const objects = await createStreetObjects(street, light, next);
   const paint = groundMaterial(fade);
   const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
+  endInSky(walls);
   return {
     flat,
     blocks,
@@ -106,7 +108,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
     landmarks,
     objects: objects.group,
     setOpacity(opacity: number): void {
-      paint.opacity = walls.opacity = landmarks.material.opacity = opacity;
+      for (const material of [paint, walls, landmarks.material]) comeIn(material, opacity);
       objects.setOpacity(opacity);
     },
     night: objects.night,

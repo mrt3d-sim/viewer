@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from 'react';
-import { DataTexture, LinearFilter, Path, Shape, ShapeGeometry, Vector2, type WebGLProgramParametersWithUniforms } from 'three';
+import { DataTexture, LinearFilter, MeshStandardMaterial, NoBlending, Path, Shape, ShapeGeometry, Vector2, type WebGLProgramParametersWithUniforms } from 'three';
 import { facilityRect, STREET_Y, WELLS, type Rect } from './layout';
+import { endInSky } from './skyLook';
 
 /** Under the pavement and the road, whose edges stand on it like kerbs. */
 export const GROUND_Y = STREET_Y - 0.8;
+export const GROUND_COLOR = '#6F716C';
 /** The middle of the street model, how far the ground goes from there, and the share of that where it starts to fade into the horizon (assumption, by eye). */
 const CENTRE = { x: -86, z: -20 };
 const REACH_M = 700;
@@ -75,17 +77,23 @@ export function darkUnderRoad(shader: WebGLProgramParametersWithUniforms): void 
  * under the station. Named like the street of the shell: the cutaway hides it with that. The streets of `src/world` lie on it.
  */
 export function Ground() {
-  const { geometry, fade } = useMemo(() => ({ geometry: groundGeometry(), fade: fadeMap() }), []);
+  const { geometry, fade, material } = useMemo(() => {
+    const fade = fadeMap();
+    // `transparent` keeps the alpha for the way it ends; nothing shows through it.
+    const material = new MeshStandardMaterial({ color: GROUND_COLOR, roughness: 0.95, alphaMap: fade, transparent: true, blending: NoBlending });
+    material.onBeforeCompile = darkUnderRoad;
+    endInSky(material);
+    return { geometry: groundGeometry(), fade, material };
+  }, []);
   useEffect(
     () => () => {
       geometry.dispose();
       fade.dispose();
+      material.dispose();
     },
-    [geometry, fade],
+    [geometry, fade, material],
   );
   return (
-    <mesh name="SHELL-street" geometry={geometry} position={[0, GROUND_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2} receiveShadow>
-      <meshStandardMaterial color="#6F716C" roughness={0.95} alphaMap={fade} transparent onBeforeCompile={darkUnderRoad} />
-    </mesh>
+    <mesh name="SHELL-street" geometry={geometry} material={material} position={[0, GROUND_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={-2} receiveShadow />
   );
 }

@@ -13,8 +13,8 @@ import { makeSnapshot } from '../state/testMessages';
 import { LABELS, type Label } from './labelPlaces';
 import { PIECES, World, type WorldProps } from './World';
 
-vi.mock('../scene/warmUp', () => ({
-  COME_MS: 600,
+vi.mock('../scene/warmUp', async (original) => ({
+  ...(await original<typeof import('../scene/warmUp')>()),
   nextFrame: () => Promise.resolve(void asked.frames++),
   startPrograms() {},
   programsReady: () => Promise.resolve(),
