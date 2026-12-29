@@ -1,6 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, ShapeUtils, Vector2 } from 'three';
 import { ISLAND } from './fountain';
 import { TACTILE } from './furniture';
+import { PLATES } from './entranceHouses';
 import { guideStrip, TILE_M } from './guideStrip';
 import { SURFACE, type Surface } from './surfaces';
 import { box, PAVEMENT_Y, thamrinFlats } from './thamrin';
@@ -130,6 +131,6 @@ export function flatGeometry(street: Street): BufferGeometry {
   for (const bar of paint(street)) lay(PAINT, SURFACE.paint, [bar], () => 0);
   for (const { color, surface = SURFACE.plain, rings, y } of thamrinFlats()) lay(color, surface, rings, y);
   // Its tiles begin at its own edge: less than one of them off the measure of the ground, which goes for all else.
-  for (const piece of guideStrip()) lay(TACTILE, SURFACE.tactile, [box(piece)], () => PAVEMENT_Y, [MathUtils.euclideanModulo(piece.x[0], TILE_M), MathUtils.euclideanModulo(-piece.z[1], TILE_M)]);
+  for (const piece of [...PLATES, ...guideStrip()]) lay(TACTILE, SURFACE.tactile, [box(piece)], () => PAVEMENT_Y, [MathUtils.euclideanModulo(piece.x[0], TILE_M), MathUtils.euclideanModulo(-piece.z[1], TILE_M)]);
   return b.build(4);
 }
