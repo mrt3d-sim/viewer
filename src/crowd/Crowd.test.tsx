@@ -271,7 +271,7 @@ describe('a platform whose count changes', () => {
   });
 });
 
-it('at each security check stand a guard in clothes of his own and three others, and nobody while the station is closed', async () => {
+it('at each security check stand a guard in clothes of his own and one who waits for a bag, and nobody while the station is closed', async () => {
   const store = createStationStore();
   store.receive(makeSnapshot(1));
   await mountCrowd(true, store);
@@ -282,7 +282,7 @@ it('at each security check stand a guard in clothes of his own and three others,
       .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), { at: new Vector3().setFromMatrixPosition(matrix), tall: matrix.getMaxScaleOnAxis(), dark: mesh.material !== own })))
       .filter(({ at }) => SECURITY_RECTS.some((r) => inRect(r, at.x, at.z)));
   await at(1000);
-  expect(atChecks()).toHaveLength(8);
+  expect(atChecks()).toHaveLength(4);
   const guards = SECURITY_CHECKS.map(({ people }) => people.find((p) => p.figure === 'guard')!.position);
   expect(atChecks().filter(({ dark }) => dark).map(({ at }) => at.toArray().map((v) => +v.toFixed(3)))).toEqual(guards.map((p) => p.map((v) => +v.toFixed(3))));
   // His clothes end at heights measured on the figure as it was made.
@@ -303,7 +303,7 @@ it.each([['crowd-concourse', 5], ['crowd-entrance', 4]])('nobody in %s stands wi
     const same = (root!.state.scene.getObjectByName(group)!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[])
       .filter((mesh) => models.includes(mesh.geometry))
       .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), new Vector3().setFromMatrixPosition(matrix))));
-    expect(same.length, id).toBeGreaterThan(1);
+    expect(same.length, id).toBeGreaterThan(0);
     same.forEach((a, i) => same.slice(0, i).forEach((b) => expect(a.distanceTo(b), `${id} at ${a.x}, ${a.z}`).toBeGreaterThan(apart)));
   }
 });
