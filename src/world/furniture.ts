@@ -1,6 +1,6 @@
 import { Color, MathUtils, Vector3, type Matrix4 } from 'three';
 import type { Rect } from '../scene/layout';
-import { placing, SHINE, Solid, uneven, type P3, type Shine } from './solid';
+import { placing, SHINE, Solid, tone, uneven, type P3, type Shine } from './solid';
 
 /** Plain things of a street, of no maker and no operator: no name, no logo, no colours of one (batch A7). Metres; the front looks to +x. */
 const STEEL = '#8C9196';
@@ -32,15 +32,14 @@ export interface Box extends Rect {
   top: number;
 }
 
-/** Up to 6 % lighter or darker. */
-const toned = (color: string, n: number): string => `#${new Color(color).multiplyScalar(1 + 0.12 * uneven(n, 9)).getHexString()}`;
+const toned = (color: string, n: number): string => `#${new Color(color).multiplyScalar(tone(n)).getHexString()}`;
 
 /** A tall lamp with one arm over the road. */
 export function roadLamp(): Solid {
   return new Solid()
-    .tube([0, 0, 0], [0, 1, 0], 0.17, 0.15, 8, STEEL)
-    .tube([0, 1, 0], [0, 9, 0], 0.11, 0.07, 8, STEEL)
-    .tube([0, 8.8, 0], [2.1, 9.4, 0], 0.055, 0.045, 6, STEEL)
+    .tube([0, 0, 0], [0, 1, 0], 0.17, 0.15, 8, STEEL, SHINE.steel)
+    .tube([0, 1, 0], [0, 9, 0], 0.11, 0.07, 8, STEEL, SHINE.steel)
+    .tube([0, 8.8, 0], [2.1, 9.4, 0], 0.055, 0.045, 6, STEEL, SHINE.steel)
     .box([1.8, 9.36, -0.17], [2.9, 9.46, 0.17], STEEL)
     .box([1.88, 9.33, -0.13], [2.82, 9.36, 0.13], WARM, SHINE.night);
 }
@@ -48,9 +47,9 @@ export function roadLamp(): Solid {
 /** A lamp for people on foot: a flat round head on a fork. */
 export function lantern(): Solid {
   return new Solid()
-    .tube([0, 0, 0], [0, 3.1, 0], 0.075, 0.05, 8, DARK)
-    .tube([0, 3.1, 0], [-0.3, 3.75, 0], 0.03, 0.03, 5, DARK)
-    .tube([0, 3.1, 0], [0.3, 3.75, 0], 0.03, 0.03, 5, DARK)
+    .tube([0, 0, 0], [0, 3.1, 0], 0.075, 0.05, 8, DARK, SHINE.steel)
+    .tube([0, 3.1, 0], [-0.3, 3.75, 0], 0.03, 0.03, 5, DARK, SHINE.steel)
+    .tube([0, 3.1, 0], [0.3, 3.75, 0], 0.03, 0.03, 5, DARK, SHINE.steel)
     .tube([0, 3.72, 0], [0, 3.8, 0], 0.36, 0.36, 18, WARM, SHINE.night)
     .tube([0, 3.8, 0], [0, 3.88, 0], 0.48, 0.42, 18, DARK);
 }
@@ -69,14 +68,14 @@ function lights(x: number, top: number, radius: number, ...lit: [color: string, 
 
 /** For people on foot: red above, green below. They ask for green with a button, and nobody walks in the model: it is always red (owner, 681). */
 export function walkSignal(): Solid {
-  return new Solid().tube([0, 0, 0], [0, 3, 0], 0.06, 0.05, 8, STEEL).put(lights(0.16, 2.95, 0.12, [RED, SHINE.on], [GREEN, SHINE.out]), [0, 0, 0]);
+  return new Solid().tube([0, 0, 0], [0, 3, 0], 0.06, 0.05, 8, STEEL, SHINE.steel).put(lights(0.16, 2.95, 0.12, [RED, SHINE.on], [GREEN, SHINE.out]), [0, 0, 0]);
 }
 
 /** For cars: on an arm over the road, which goes to -z. Always green, see `walkSignal`. */
 export function carSignal(): Solid {
   return new Solid()
-    .tube([0, 0, 0], [0, 5.9, 0], 0.11, 0.08, 8, STEEL)
-    .tube([0, 5.7, 0], [0, 6, -4.4], 0.06, 0.05, 6, STEEL)
+    .tube([0, 0, 0], [0, 5.9, 0], 0.11, 0.08, 8, STEEL, SHINE.steel)
+    .tube([0, 5.7, 0], [0, 6, -4.4], 0.06, 0.05, 6, STEEL, SHINE.steel)
     .put(lights(0.05, 6.3, 0.15, [RED, SHINE.out], [GREEN, SHINE.on]), [0, 0, -4.4])
     .put(lights(0.16, 3.6, 0.13, [RED, SHINE.out], [GREEN, SHINE.on]), [0, 0, 0]);
 }
@@ -98,7 +97,7 @@ export function shelter(): { solid: Solid; glass: Solid } {
   const glass = new Solid();
   const half = 3.2;
   const { x: [x0, x1], y: [low, high], z: [z0, z1] } = SHELTER_ROOF;
-  for (const x of [-half, -half / 3, half / 3, half]) solid.box([x - 0.05, 0, -0.75], [x + 0.05, 2.62, -0.65], DARK);
+  for (const x of [-half, -half / 3, half / 3, half]) solid.box([x - 0.05, 0, -0.75], [x + 0.05, 2.62, -0.65], DARK, SHINE.steel);
   solid
     .block([[x0, 2.74, z1], [x1, 2.74, z1], [x1, high, z0], [x0, high, z0]], low, ROOF)
     .quad([x0, low, z0], [x1, low, z0], [x1, low, z1], [x0, low, z1], ROOF)
@@ -108,7 +107,7 @@ export function shelter(): { solid: Solid; glass: Solid } {
   solid.box([half - 0.06, 0.25, -0.6], [half + 0.06, 2.1, 0.5], DARK).box([half - 0.075, 0.45, -0.5], [half + 0.075, 1.95, 0.4], '#E9EAE6');
   // The sign for a bus stop, which looks along the road: a bus, as on any road sign, on a dark ground.
   const sign = (z0: number, y0: number, z1: number, y1: number, color: string, out: number): Solid => solid.box([-half - 1.2 - out, 2.3 + y0, 0.55 + z0], [-half - 1.2 + out, 2.3 + y1, 0.55 + z1], color);
-  solid.tube([-half - 1.2, 0, 0.55], [-half - 1.2, 2.95, 0.55], 0.04, 0.04, 6, STEEL);
+  solid.tube([-half - 1.2, 0, 0.55], [-half - 1.2, 2.95, 0.55], 0.04, 0.04, 6, STEEL, SHINE.steel);
   sign(-0.33, 0, 0.33, 0.62, DARK, 0.045);
   sign(-0.24, 0.16, 0.24, 0.5, '#F2F3F1', 0.05);
   sign(-0.2, 0.3, 0.2, 0.43, DARK, 0.053);

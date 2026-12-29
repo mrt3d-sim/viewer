@@ -1,4 +1,4 @@
-import { Color, MeshLambertMaterial, type Texture } from 'three';
+import { Color, MeshLambertMaterial, type Texture, type Vector3 } from 'three';
 import { grainMap, SLABS } from '../scene/grain';
 import { GROUND_COLOR } from '../scene/Ground';
 import { endInSky } from '../scene/skyLook';
@@ -21,6 +21,7 @@ export const HOLES = [{ x: -171.5, z: -15.6, r: 0.36 }, { x: -96, z: 14.85, r: 0
 const PATTERNS = /* glsl */ `
   uniform sampler2D grain;
   uniform sampler2D lanes;
+  uniform vec3 wheel;
   varying vec2 vAt;
   ${SLABS}
   const vec3 TAR = vec3(0.026, 0.027, 0.029);
@@ -39,7 +40,7 @@ const PATTERNS = /* glsl */ `
   /** On the ground here, the way to the sun. */
   vec2 toSun() { return normalize(vec2(skySun.x, -skySun.z) + 1e-4); }
 
-  /** One slab in thirty has had enough: broken across, sunken a little, or without a corner. within: metres from its middle, which: 0 … 1, its number. */
+  /** One slab in 25 has had enough: broken across, sunken a little, or without a corner. within: metres from its middle, which: 0 … 1, its number. */
   float damaged(vec2 within, float which, float bits, float px) {
     vec2 half_ = vec2(0.4, 0.2);
     if (which < 0.012) {
@@ -59,14 +60,14 @@ const PATTERNS = /* glsl */ `
     return 1.0;
   }
 
-  /** x: how much wheels roll here, y: how much drips between them. */
-  vec2 wheels() {
+  /** x: how much wheels roll here, y: how much drips between them, z: 1 in the lane of the buses, which is of concrete. */
+  vec3 wheels() {
     vec4 at = texture2D(lanes, vec2((vAt.x - ${LANES_X.from.toFixed(1)}) / ${(LANES_X.to - LANES_X.from).toFixed(1)}, vAt.y > 0.0 ? 0.25 : 0.75));
     vec3 off = abs(at.xyz + vAt.y) * at.w;
-    vec3 roll = off - vec3(1.02, 0.72, 0.72);
+    vec3 roll = off - wheel;
     roll = exp(-roll * roll / 0.045);
     vec3 drip = exp(-off * off / 0.1);
-    return vec2(max(roll.x, max(roll.y, roll.z)), max(drip.x, max(drip.y, drip.z)));
+    return vec3(max(roll.x, max(roll.y, roll.z)), max(drip.x, max(drip.y, drip.z)), step(off.x, 2.0));
   }
 
   vec3 surface(int kind, vec3 color) {
@@ -92,7 +93,7 @@ const PATTERNS = /* glsl */ `
       if (px < 0.03) tone *= mix(1.0, damaged((fract(cell) - 0.5) * vec2(0.8, 0.4), which, bits, px), clamp(2.0 - px / 0.015, 0.0, 1.0));
       // Spilt drinks: an edge, darker at the rim. Chewing gum, trodden flat.
       float spill = mid + 0.4 * soft + 0.5 * bits - 0.125;
-      tone *= 1.0 - 0.15 * smoothstep(0.0, 0.012, spill) - 0.07 * smoothstep(0.02, 0.0, abs(spill - 0.012));
+      tone *= 1.0 - 0.15 * smoothstep(0.0, 0.012, spill) - 0.07 * (1.0 - smoothstep(0.0, 0.02, abs(spill - 0.012)));
       vec2 spot = vAt / 0.47;
       if (px < 0.05 && anyOf(floor(spot)) > 0.36) {
         vec2 at = vec2(0.5) + 0.3 * vec2(anyOf(floor(spot) + 7.0), anyOf(floor(spot) + 3.0));
@@ -117,10 +118,10 @@ const PATTERNS = /* glsl */ `
 
     if (kind == ${SURFACE.worn}) return mix(color * (1.0 + 0.3 * fine + 0.3 * speck), vec3(0.05), 0.62 * smoothstep(0.02, 0.1, 0.5 * mid + 0.55 * bits + 0.4 * fine));
 
-    vec2 rolled = wheels();
+    vec3 rolled = wheels();
     if (kind == ${SURFACE.paint}) {
       float gone = smoothstep(0.05, 0.12, 0.45 * mid + 0.6 * bits + 0.25 * fine + 0.1 * rolled.x);
-      return mix(color * (0.92 + 0.2 * fine - 0.1 * rolled.x), vec3(0.052, 0.054, 0.06), 0.85 * gone);
+      return mix(color * (0.92 + 0.2 * fine - 0.1 * rolled.x), mix(vec3(0.052, 0.054, 0.06), vec3(0.258, 0.254, 0.23), rolled.z), 0.85 * gone);
     }
 
     // Oil has dripped in rows of spots, some of them ran together; most of it where they stand and wait.
@@ -165,12 +166,13 @@ const PATTERNS = /* glsl */ `
     return mix(color * tone, TAR, 0.7 * crack);
   }`;
 
-/** For the roads, the pavements and the paint on them, one over the other at one height: the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in. `lanes`: `laneMap`. */
-export function groundMaterial(fade: Texture, lanes: Texture): MeshLambertMaterial {
+/** For the roads, the pavements and the paint on them, one over the other at one height: the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in. `lanes` and `wheel`: see `laneMap.ts`. */
+export function groundMaterial(fade: Texture, lanes: Texture, wheel: Vector3): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ vertexColors: true, alphaMap: fade, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['grain'] = { value: grainMap() };
     shader.uniforms['lanes'] = { value: lanes };
+    shader.uniforms['wheel'] = { value: wheel };
     shader.uniforms['plain'] = { value: new Color(GROUND_COLOR) };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec2 vAt;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = uv;');
     shader.fragmentShader = shader.fragmentShader
