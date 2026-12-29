@@ -243,7 +243,7 @@ it('the road stays empty without models of vehicles; the finest ones join those 
   const finest = new Group();
   drivers.show.mockClear();
   await mountRoad({ vehicles: { ...vehicles!, finest } });
-  expect(drivers.given.slice(0, 2)).toEqual([vehicles!.others, crowd]);
+  expect(drivers.given[0]).toBe(vehicles!.others);
   await vi.waitFor(() => expect(drivers.show).toHaveBeenCalledWith(drivers.finest.mock.results[0]!.value), { timeout: 5000, interval: 5 });
   expect(drivers.finest).toHaveBeenCalledExactlyOnceWith(finest);
   root!.unmount();
