@@ -48,6 +48,9 @@ interface Run extends StepPath {
   last: Matrix4;
   state: StepState;
   drawn: number;
+  /** So many times a step has come to where the next one was, and whether they have moved since then. */
+  turn: number;
+  goes: boolean;
   /** This escalator's own clones of the handrail base-colour maps: their U offset scrolls with the steps. */
   rails: Texture[];
   /** The cloned handrail materials holding `rails`, disposed with them. */
@@ -74,12 +77,20 @@ function writeRun(r: Run): void {
   r.mesh.instanceMatrix.needsUpdate = true;
 }
 
-function advanceRun(r: Run, deltaS: number, running: boolean): void {
-  if (!running) return;
-  r.state.phase = (r.state.phase + STEP_SPEED_MPS * deltaS) % r.pitch;
-  if (r.state.phase !== r.drawn) writeRun(r);
+/**
+ * They go by the clock, as those do who stand on them (`crowd/walk.ts`), and stop and start only when each is where another one was: so they are in step with each other again after an outage.
+ * `seconds`: null for people who ask for less motion.
+ */
+function moveRun(r: Run, seconds: number | null, running: boolean): void {
+  const gone = (seconds ?? 0) * STEP_SPEED_MPS;
+  const turn = Math.floor(gone / r.pitch);
+  if (turn !== r.turn) [r.turn, r.goes] = [turn, running];
+  const phase = r.goes && seconds !== null ? gone % r.pitch : 0;
+  if (phase === r.drawn) return;
   // U grows along the rail in the +X riding direction; a smaller offset moves the pattern that way (all run up).
-  r.state.rail = (r.state.rail - STEP_SPEED_MPS * r.uPerMetre * deltaS) % 1;
+  r.state.rail = (r.state.rail - ((phase - r.state.phase + r.pitch) % r.pitch) * r.uPerMetre) % 1;
+  r.state.phase = phase;
+  writeRun(r);
   for (const map of r.rails) map.offset.x = r.state.rail;
 }
 
@@ -151,6 +162,8 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
       last: step.matrix,
       state: { phase: 0, rail: 0 },
       drawn: NaN,
+      turn: NaN,
+      goes: false,
       ...ownRails(object, name),
     };
     writeRun(run);
@@ -190,7 +203,7 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
     [kinds],
   );
 
-  useFrame((_, delta) => {
+  useFrame(() => {
     const seen = outages.current;
     const version = store.getVersion();
     if (version !== seen.version) {
@@ -198,7 +211,8 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
       seen.version = version;
       seen.ids = station ? outOfService(station.snapshot) : new Set();
     }
-    for (const { runs } of kinds) for (const r of runs) advanceRun(r, delta, !reduced.current && !seen.ids.has(r.id));
+    const seconds = reduced.current ? null : performance.now() / 1000;
+    for (const { runs } of kinds) for (const r of runs) moveRun(r, seconds, !seen.ids.has(r.id));
   });
 
   useEffect(() => {

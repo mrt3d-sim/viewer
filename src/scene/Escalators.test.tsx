@@ -67,7 +67,7 @@ function mount(
   status: FacilityState['status'],
   id: 'ESC-P2' | 'ESC-C3' = 'ESC-P2',
   { props, anchors } = createPlaceholderAssets(),
-): (() => number) & { rail(): number; step(k: number): Matrix4; unmount(): void } {
+): (() => number) & { rail(): number; step(k: number): Matrix4; become(status: FacilityState['status']): void; unmount(): void } {
   const store = createStationStore();
   store.receive(makeSnapshot(1, { facilities: [{ id, status }] }));
   // Like GLTFLoader's gltf.scene: an unnamed group above the node named after the prop.
@@ -81,6 +81,7 @@ function mount(
   return Object.assign(() => escalatorSteps.get(id)?.phase ?? NaN, {
     rail: () => escalatorSteps.get(id)?.rail ?? NaN,
     step: (k: number) => (placed?.props.object.getObjectByName('escalator-steps-instanced') as InstancedMesh).getMatrixAt(k, new Matrix4()),
+    become: (next: FacilityState['status']) => store.receive(makeSnapshot(store.getVersion() + 2, { facilities: [{ id, status: next }] })),
     unmount,
   });
 }
@@ -171,12 +172,23 @@ describe('placeSteps on a turned escalator', () => {
 });
 
 describe('Escalators steps', () => {
-  it('advance while in service with normal motion, the handrail U with them', () => {
+  /** A picture at this second of the clock. Every 0.8 s a step is where another one was. */
+  const at = (seconds: number): void => {
+    vi.spyOn(performance, 'now').mockReturnValue(seconds * 1000);
+    loop.frame({}, 0);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('go by the clock while in service, the handrail U with them', () => {
     const phase = mount('in_service');
-    loop.frame({}, 0.1);
+    at(80.02);
+    expect(phase()).toBeCloseTo(0.01);
+    at(80.1);
     expect(phase()).toBeCloseTo(0.05);
     // 0.5 m/s × 4 U per metre × 0.1 s, toward −U so the pattern rides +X.
     expect(phase.rail()).toBeCloseTo(-0.2);
+    at(80.9);
+    expect(phase()).toBeCloseTo(0.05);
   });
 
   it('ride round the bends unturned, one pitch apart, to where the template step is', () => {
@@ -187,7 +199,7 @@ describe('Escalators steps', () => {
         step(k).elements.forEach((v, i) => expect(v).toBeCloseTo(elements[i] ?? NaN));
       });
     expectAt([0, 0], [0.4, 0], [0.8, 0], [1.12, 0.24], [1.44, 0.48]);
-    loop.frame({}, 0.4);
+    at(80.4);
     expectAt([0.2, 0], [0.6, 0], [0.96, 0.12], [1.28, 0.36], [1.6, 0.6]);
   });
 
@@ -223,37 +235,46 @@ describe('Escalators steps', () => {
   it('stand still while in service under reduced motion', () => {
     reduced = true;
     const phase = mount('in_service');
-    loop.frame({}, 1);
+    at(80.3);
     expect(phase()).toBe(0);
     expect(phase.rail()).toBe(0);
   });
 
-  it('stand still while out of service', () => {
-    const phase = mount('out_of_service');
-    loop.frame({}, 1);
+  it.each(['ESC-P2', 'ESC-C3'] as const)('stand still while out of service: %s', (id) => {
+    const phase = mount('out_of_service', id);
+    at(80.3);
     expect(phase()).toBe(0);
     expect(phase.rail()).toBe(0);
-  });
-
-  it('stand still on a concourse escalator out of service, like ESC-P', () => {
-    const stopped = mount('out_of_service', 'ESC-C3');
-    loop.frame({}, 1);
-    expect(stopped()).toBe(0);
   });
 
   it('advance on a concourse escalator in service', () => {
     const phase = mount('in_service', 'ESC-C3');
-    loop.frame({}, 1);
+    at(80.2);
     expect(phase()).toBeCloseTo(0.1);
+  });
+
+  it('stop and start where a step is where another one was, in step with the clock', () => {
+    const phase = mount('in_service');
+    at(80.3);
+    phase.become('out_of_service');
+    at(80.5);
+    expect(phase(), 'on to the end of its way').toBeCloseTo(0.25);
+    at(80.9);
+    expect(phase()).toBe(0);
+    phase.become('in_service');
+    at(81.1);
+    expect(phase()).toBe(0);
+    at(81.7);
+    expect(phase()).toBeCloseTo(0.05);
   });
 
   it('follow a change of the reduced-motion setting', () => {
     const phase = mount('in_service');
     setReduced(true);
-    loop.frame({}, 1);
+    at(80.2);
     expect(phase()).toBe(0);
     setReduced(false);
-    loop.frame({}, 1);
+    at(80.2);
     expect(phase()).toBeCloseTo(0.1);
   });
 });
