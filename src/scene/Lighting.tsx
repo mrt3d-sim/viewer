@@ -41,6 +41,8 @@ const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: num
   platform: [RAIL_Y - 1, CONCOURSE_Y - 0.1],
   concourse: [PLATFORM_HEIGHT, STREET_Y],
 };
+/** What moves deeper than that does not have the maps of the sun drawn again, which does not get there. */
+const OUTDOORS = [CONCOURSE_Y, Infinity] as const;
 /** On the way down to a passage the light from all sides turns from that of the hour into that of the station, between these heights of the eye: the lamps win down there, and nothing jumps at the door of the hall. */
 const DOWN = [STREET_Y - 6, STREET_Y + 0.4] as const;
 const SKY_RADIUS = 1500;
@@ -119,8 +121,8 @@ export function Lighting({ phone }: { phone: boolean }) {
   /** Towards the sun. */
   const from = useMemo(() => new Vector3(), []);
   const reduced = useReducedMotion();
-  /** The heights in the shadow map; the sun's has all. */
-  const casting = useRef<readonly [low: number, high: number] | null>(null);
+  /** The heights whose things throw shadows. */
+  const casting = useRef<readonly [low: number, high: number]>(OUTDOORS);
   const sky = useMemo(() => {
     const uniforms = { tint: { value: new Color(TOKENS.dark.bg) }, tintAmount: { value: 0 }, lift: { value: 0 } };
     withSky(uniforms);
@@ -242,8 +244,8 @@ export function Lighting({ phone }: { phone: boolean }) {
       }
       light.target.updateMatrixWorld();
       shadow.camera.updateProjectionMatrix();
-      casting.current = outdoors ? null : CASTING[level];
-      if (casting.current) castBetween(light, ...casting.current);
+      casting.current = outdoors ? OUTDOORS : CASTING[level];
+      if (!outdoors) castBetween(light, ...casting.current);
       for (const l of sunny ? suns.current : [light]) l!.shadow.needsUpdate = true;
     }
     if (applied.current.sky) for (const [i, map] of SUN_MAPS.entries()) if (placeSun(suns.current[i]!, map, from, camera)) suns.current[i]!.shadow.needsUpdate = true;

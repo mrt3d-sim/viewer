@@ -302,7 +302,7 @@
   "world.credit": "© OpenStreetMap contributors",
   "world.names": "Nama gedung",
   "world.names.others": "Nama gedung lain",
-  "world.traffic": "Mobil, sepeda motor, bus, dan orang di jalan hanya hiasan, bukan data.",
+  "world.traffic": "Mobil, sepeda motor, bus, orang di jalan, burung, dan pesawat hanya hiasan, bukan data.",
   "world.source": "Letak lampu, lampu lalu lintas, dan sebagian pohon adalah perkiraan. Jalan, blok gedung, pohon, dan halte di sekitar stasiun disederhanakan dari data peta",
   "tour.open": "Buka tur",
   "tour.step": "Langkah {n} dari {of}",

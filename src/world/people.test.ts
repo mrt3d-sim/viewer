@@ -1,7 +1,8 @@
-import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshStandardMaterial, OrthographicCamera, Uint8BufferAttribute, Vector3, type Object3D } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, Group, InstancedMesh, Mesh, MeshStandardMaterial, OrthographicCamera, Uint8BufferAttribute, Vector3, type InterleavedBufferAttribute, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { closest } from '../assets/closeUp';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
+import { thrownBy } from '../scene/thrown';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
 import { SKIN } from './figures';
 import { RUN, SHORT_STEPS, stepping, WALK, type Joints } from './gait';
@@ -317,6 +318,13 @@ describe('the drawing', () => {
     expect(['bicycle', 'board', 'camera', 'cone', 'barrier', 'motorcycle'].map((name) => drawn(made.group, new RegExp(`^${name}$`)))).toEqual(['bicycle', 'board', 'camera', 'cone', 'barrier', 'motorcycle'].map(having));
     expect(drawn(made.group, /^skates$/)).toBe(2 * having('skates'));
     expect(drawn(made.group, /^people-shades$/)).toBe(drawn(made.group, /^walk-/));
+    // Its shadow walks as each one does.
+    const legs = (name: RegExp): string[] =>
+      (made.group.children as InstancedMesh[]).filter((mesh) => name.test(mesh.name)).flatMap((mesh) => {
+        const { array, stride } = (mesh.geometry.getAttribute('legs') as InterleavedBufferAttribute).data;
+        return Array.from({ length: mesh.count }, (_, i) => Array.from(array.slice(i * stride, i * stride + 4)).join());
+      }).sort();
+    expect(legs(/^people-shades$/)).toEqual(legs(/^walk-/));
     expect(drawn(made.group, /^ride-shades$/)).toBe(['bicycle', 'board', 'cone', 'barrier'].reduce((sum, kind) => sum + having(kind), 0));
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
@@ -356,6 +364,27 @@ describe('the drawing', () => {
     made.move(500, road(450, { jump: true }), false, camera);
     expect(drawn(made.group, /./)).toBe(0);
     expect(made.busy, 'but it counts').toBe(true);
+    made.dispose();
+  });
+
+  it('whoever is just out of the picture still throws a shadow into it', async () => {
+    const made = (await people(figures(true), { value: 0 }, false, now))!;
+    const from = thrownBy.from.value.clone();
+    // Low in the north: the shadow of 1.8 m is 6 m long.
+    thrownBy.from.value.set(0.96, 0.28, 0);
+    made.move(500, road(450, { jump: true }), false, above());
+    const shades = made.group.getObjectByName('people-shades') as InstancedMesh;
+    const places = (): [number, number][] => Array.from({ length: shades.count }, (_, i) => [shades.instanceMatrix.array[i * 16 + 12]!, shades.instanceMatrix.array[i * 16 + 14]!]);
+    const [x, z] = places()[0]!;
+    const seen = (to: number): boolean => {
+      const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 400);
+      camera.position.set(x + to, 200, z);
+      camera.lookAt(x + to, 0, z);
+      made.move(500, road(450), false, camera);
+      return places().some(([a, b]) => Math.hypot(a - x, b - z) < 0.01);
+    };
+    expect([seen(-6.5), seen(-2), seen(4.5)], 'the tip of the shadow, its middle, the other side').toEqual([true, true, false]);
+    thrownBy.from.value.copy(from);
     made.dispose();
   });
 
