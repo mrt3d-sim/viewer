@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
-import { ASSET_IDS, CROWD_IDS, LATE_IDS, parseManifest } from './manifest';
+import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, parseManifest } from './manifest';
 import { createStationFiles } from './stationFiles';
 import { lateUrls, useStationAssets } from './useStationAssets';
 
@@ -16,7 +16,7 @@ const scene = () =>
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.wall-white@concourse' }), { userData: { lightMap: 'l' } })),
   );
 vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: scene() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
-vi.mock('../scene/warmUp', () => ({ prepare: async () => undefined }));
+vi.mock('../scene/warmUp', () => ({ prepare: async () => undefined, uploadTextures: async () => undefined }));
 vi.mock('./anchors', () => ({ readAnchors: () => ({}) }));
 
 const raw = {
@@ -29,14 +29,16 @@ const raw = {
 };
 const names = (phone: boolean) => lateUrls(parseManifest(raw, '/a', phone)!).map((url) => url.slice(3));
 const far = CROWD_IDS.flatMap((id) => [`${id}.lod1.glb`, `${id}.lod2.glb`]);
+const ONCE_LOADED = ['ratangga-head', 'ratangga-middle', 'psd-panel', 'ticket-gate', 'ticket-gate-wide', 'lift', 'lift-street'] as const;
 
 describe('lateUrls', () => {
-  it('brings people from afar before the light, then furniture and people from close by', () => {
-    expect(names(false)).toEqual([...far, 'l.ktx2', ...LATE_IDS.map((id) => `${id}.lod0.glb`), ...CROWD_IDS.map((id) => `${id}.lod0.glb`)]);
+  it('brings people from afar before the light, then furniture, then trains, machines and people from close by', () => {
+    const furniture = LATE_IDS.map((id) => `${id}.lod${id === 'tvm' ? 1 : 0}.glb`);
+    expect(names(false)).toEqual([...far, 'l.ktx2', ...furniture, ...ONCE_LOADED.map((id) => `${id}.lod0.glb`), 'tvm.lod0.glb', ...CROWD_IDS.map((id) => `${id}.lod0.glb`)]);
   });
 
   it('has no LOD 0 on a phone', () => {
-    expect(names(true)).toEqual([...far, 'l.ktx2', ...LATE_IDS.map((id) => `${id}.lod1.glb`)]);
+    expect(names(true)).toEqual([...far, 'l.ktx2', ...LATE_IDS.map((id) => `${id}.lod1.glb`), ...ONCE_LOADED.slice(0, 3).map((id) => `${id}.lod1.glb`)]);
   });
 });
 
@@ -82,5 +84,37 @@ describe('useStationAssets', () => {
     files.stop();
     for (let i = 0; i < 5; i++) await answerAll();
     expect(asked.slice(before)).toEqual([]);
+  });
+
+  it('the first view waits for no late file; then the models for close by come, throw no shadow of their own, and the glass of the screen doors is clear in them too', async () => {
+    const m = parseManifest(raw, '/a', false)!;
+    const first: string[] = FIRST_IDS.map((id) => m.urls[id]);
+    let release = (): void => undefined;
+    const late = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('manifest.json')) return new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json' } });
+      if (!first.includes(url)) await late;
+      return new Response(new Uint8Array([1]));
+    });
+    const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    const files = createStationFiles('/a', false);
+    const loading = { until: 'first', onStep: () => undefined, opened: Promise.resolve(), retry: { current: () => undefined } } as const;
+    const { result, unmount } = renderHook(() => useStationAssets(files, loading));
+    await settle();
+    expect(result.current).toMatchObject({ status: 'ready', assets: { near: {}, whole: false } });
+    release();
+    await settle();
+    const { near, props, whole } = result.current.assets!;
+    expect(whole).toBe(true);
+    expect(Object.keys(near)).toEqual([...ONCE_LOADED, 'tvm']);
+    const shadows = (root: Object3D) => root.children.map(({ castShadow, receiveShadow }) => [castShadow, receiveShadow]);
+    for (const id of ONCE_LOADED) {
+      expect(shadows(near[id]!), id).toEqual(Array(3).fill([false, true]));
+      expect(shadows(props[id]), id).toEqual(Array(3).fill([true, true]));
+    }
+    const clear = Object.entries(near).filter(([, root]) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material.opacity === MATERIAL_TOKENS.glass.opacity);
+    expect(clear.map(([id]) => id)).toEqual(['psd-panel']);
+    unmount();
+    files.stop();
   });
 });

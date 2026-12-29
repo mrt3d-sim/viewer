@@ -4,12 +4,12 @@ import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, ty
 import { polishFloors } from '../scene/FloorMirror';
 import { wearWalls } from '../scene/usedWalls';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
-import { prepare } from '../scene/warmUp';
+import { prepare, uploadTextures } from '../scene/warmUp';
 import { readAnchors, type Anchors } from './anchors';
 import { closest } from './closeUp';
 import { applyLightmaps, setLightmaps } from './lightmap';
 import { createGltfLoader, parseLightmap } from './loaders';
-import { CROWD_IDS, FIRST_IDS, LATE_IDS, type CloseId, type CrowdId, type FirstId, type LateId, type StationManifest } from './manifest';
+import { CROWD_IDS, FIRST_IDS, LATE_IDS, type CloseId, type CrowdId, type FirstId, type LateId, type NearId, type StationManifest } from './manifest';
 import { STALL_MS, type StationFiles } from './stationFiles';
 
 type FirstPropId = Exclude<FirstId, 'shell' | 'signage'>;
@@ -22,6 +22,8 @@ export interface StationAssets {
   signage: Object3D | null;
   /** Prototypes in the prop placement convention; place clones (shared geometry/materials). The late ones come one by one. */
   props: Record<FirstPropId, Object3D> & Partial<Record<LateId, Object3D>>;
+  /** Of some props the models for close by (scene/nearAndFar.ts): `props` has those for afar. They come one by one. */
+  near: Partial<Record<NearId, Object3D>>;
   /** Per crowd figure, its LOD 0, 1, 2 roots (one mesh each, in the prop convention); null until they are here. */
   crowd: Record<CrowdId, Object3D[]> | null;
   /** The shell shows its baked lightmaps, no longer the even light that stands in for them. */
@@ -99,12 +101,13 @@ const CLOSE_CHECK_MS = 250;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Order of the late files: people from afar (they stand at the entrance too), the light of the rooms, furniture, people from close by. */
+/** Order of the late files: people from afar (they stand at the entrance too), the light of the rooms, furniture, then trains and machines and people from close by. */
 function lateSteps(m: StationManifest): string[][] {
   return [
     CROWD_IDS.flatMap((id) => m.crowdUrls[id].slice(1)),
     Object.values(m.lightmapUrls),
     LATE_IDS.map((id) => m.urls[id]),
+    Object.values(m.nearUrls),
     CROWD_IDS.filter((id) => !m.closeUrls[id]).map((id) => m.crowdUrls[id][0]!),
   ];
 }
@@ -173,7 +176,7 @@ export function useStationAssets(
         if (street) setShadows(street, true, true);
         setShadows(signage, false, false);
         for (const p of Object.values(props)) setShadows(p, true, true);
-        return { first: { mode: 'manifest', shell, signage, props, crowd: null, lit: false, whole: false, anchors: readAnchors(shell) }, lit };
+        return { first: { mode: 'manifest', shell, signage, props, near: {}, crowd: null, lit: false, whole: false, anchors: readAnchors(shell) }, lit };
       } finally {
         off();
       }
@@ -222,6 +225,18 @@ export function useStationAssets(
         if (cancelled) return;
         props = { ...props, [id]: root };
         show({ props });
+      }
+
+      let closeBy = first.near;
+      for (const [id, url] of Object.entries(m.nearUrls)) {
+        const root = await parse(url);
+        await uploadTextures(gl, [root]);
+        if (cancelled) return;
+        if (id === 'psd-panel') clearGlass(root);
+        // The model for afar throws the shadow at any distance.
+        setShadows(root, false, true);
+        closeBy = { ...closeBy, [id]: root };
+        show({ near: closeBy });
       }
 
       const near = await Promise.all(CROWD_IDS.filter((id) => !m.closeUrls[id]).map(async (id) => [id, await parse(m.crowdUrls[id][0]!)] as const));
