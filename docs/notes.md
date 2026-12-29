@@ -413,8 +413,8 @@ on a stopped clock, so the motion is even however busy the machine is. The files
   are 9 s at 25 fps that loop, in real time: beside the rails a train pulls in, then its doors open on the platform.
   `hero-<theme>.png` (1920×1080) is the first frame of the clips. Also `view-light.png`, the platform cut open (3200×1892).
 - The files that are there now do not come from this script but from two outside the repos, with the cameras of
-  this one. They are from 2026-12-29 and show the clear glass of batch A8.2; only `entrance-dusk.png` and the landing page's four times of day
-  are from the day before (batch A8.1), because the station's glass can hardly be made out in them. Those in `docs/media` play the peak-hour recording
+  this one. They are from 2026-12-29 and show the clear glass of batch A8.2; only `entrance-dusk.png`, the landing page's four times of day
+  and the two street pictures of the sign-in page are from the day before (batch A8.1), because the station's glass can hardly be made out in them. Those in `docs/media` play the peak-hour recording
   that both apps ship (`?replay=`), and their arriving train is seen from beside the rails; those of the landing page play the afternoon below,
   with the doors at normal speed. `entrance-dusk.png` and the landing page's four times of day show other hours: the morning recording with its clock moved. Where the street shows, "© OpenStreetMap contributors" stands in the picture or beside it.
   A clip starts at the earliest when the floors have their reflection (about 4 s after the first picture), or it would fade in on film; after a flight to another floor it always comes in within 0.6 s. The colour table of a GIF is made with small things counted as much as the whole picture: the people in `train.gif` and `tour.gif`, or their skin turns yellow, and in `demo-light.gif` the charts of the dashboard, or both tracks get one colour.
