@@ -1,6 +1,6 @@
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Camera, type Group, type Object3D } from 'three';
+import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, type Camera, type Group, type Object3D } from 'three';
 import type { CrowdId } from '../assets/manifest';
 import type { Snapshot } from '../contracts/types';
 import { mulberry32 } from '../crowd/mulberry32';
@@ -9,7 +9,6 @@ import { outdoorsActive } from '../scene/cutaway';
 import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { shown as isDrawn } from '../scene/pickPoint';
-import { endInSky, MIRRORED } from '../scene/skyLook';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, comeIn, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
@@ -19,58 +18,29 @@ import { roadNow } from './carFree';
 import type { Flyers } from './flyers';
 import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
+import { laneMap, WHEELS } from './laneMap';
 import type { People } from './people';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { groundMaterial } from './surfaces';
-import { blockGeometry, flatGeometry, ROAD_ORDER } from './worldGeometry';
+import { flatGeometry, ROAD_ORDER } from './worldGeometry';
 
-/** Windows in each direction of the night picture, and pixels of one. */
+/** Which windows are lit at night: 16 storeys of 16 that repeat, each of one colour. Their shape comes from the shader of the buildings. */
 const WINDOWS = 16;
-const PX = 16;
-/** Which pixels of a window are glass: two panes with a bar between them. */
-const glass = (x: number, y: number): boolean => y > 4 && y < 13 && x > 1 && x < 14 && x !== 8;
-
-/** Repeats, with sharp edges from near by. */
-function tiled(data: Uint8Array, size: number): DataTexture {
-  const map = new DataTexture(data, size, size);
+function windowMap(): DataTexture {
+  const rand = mulberry32(17);
+  const data = Array.from({ length: WINDOWS * WINDOWS }, () => {
+    if (rand() > 0.22) return [0, 0, 0, 255];
+    const [warm, power] = [rand(), 0.42 + rand() * 0.5];
+    return [255 * power, (206 + warm * 34) * power, (140 + warm * 95) * power, 255];
+  });
+  const map = new DataTexture(new Uint8Array(data.flat()), WINDOWS, WINDOWS);
   map.wrapS = map.wrapT = RepeatWrapping;
   map.minFilter = LinearMipmapLinearFilter;
   map.generateMipmaps = true;
-  map.needsUpdate = true;
-  return map;
-}
-
-/** One window of one storey by day: its glass a little darker than the wall, and a faint line at the floor. */
-function storeyMap(): DataTexture {
-  const data = new Uint8Array(PX * PX * 4).fill(255);
-  for (let i = 0; i < PX * PX; i++) {
-    const [x, y] = [i % PX, Math.floor(i / PX)];
-    if (glass(x, y)) data.set([184, 196, 206], i * 4);
-    else if (y < 2) data.fill(205, i * 4, i * 4 + 3);
-  }
-  return tiled(data, PX);
-}
-
-/** The same windows at night, some of them lit; the first of the first storey is dark, which is where the roofs look it up. */
-function windowMap(): DataTexture {
-  const rand = mulberry32(17);
-  const size = WINDOWS * PX;
-  const data = new Uint8Array(size * size * 4).fill(255);
-  for (let i = 0; i < size * size; i++) data.fill(0, i * 4, i * 4 + 3);
-  for (let n = 1; n < WINDOWS * WINDOWS; n++) {
-    if (rand() > 0.24) continue;
-    const warm = rand();
-    const power = 0.3 + rand() * 0.6;
-    const colour = [255, 206 + warm * 34, 140 + warm * 95].map((c) => c * power);
-    for (let i = 0; i < PX * PX; i++) {
-      const [x, y] = [i % PX, Math.floor(i / PX)];
-      if (glass(x, y)) data.set(colour, ((Math.floor(n / WINDOWS) * PX + y) * size + (n % WINDOWS) * PX + x) * 4);
-    }
-  }
-  const map = tiled(data, size);
   map.repeat.setScalar(1 / WINDOWS);
   map.colorSpace = SRGBColorSpace;
+  map.needsUpdate = true;
   return map;
 }
 
@@ -86,37 +56,25 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
     return turn();
   };
   const fade = fadeMap();
-  const storey = storeyMap();
   const windows = windowMap();
   // For the shaders, which ask for it when they are built: its worker begins now.
   grainMap();
   await next();
   const flat = flatGeometry(street);
   await next();
-  const blocks = blockGeometry(street, groundFade);
+  const lanes = laneMap();
   await next();
-  const landmarks = makeLandmarks(windows, groundFade);
+  const landmarks = makeLandmarks(windows, groundFade, street);
   await next();
   const objects = await createStreetObjects(street, light, next);
-  const paint = groundMaterial(fade);
-  const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
-  walls.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${MIRRORED}`)
-      // The glass of `storeyMap` is what is darker than its wall.
-      .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 inGlass = 0.8 * (1.0 - smoothstep(0.62, 0.95, sampledDiffuseColor.r)) * mirrored(normalize(vViewPosition), normalize(vNormal), 0.24);\ndiffuseColor.rgb *= 1.0 - inGlass.a;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += inGlass.rgb;');
-  };
-  endInSky(walls);
+  const paint = groundMaterial(fade, lanes, WHEELS);
   return {
     flat,
-    blocks,
     paint,
-    walls,
     landmarks,
     objects: objects.group,
     setOpacity(opacity: number): void {
-      for (const material of [paint, walls, landmarks.material]) comeIn(material, opacity);
+      for (const material of [paint, landmarks.material]) comeIn(material, opacity);
       objects.setOpacity(opacity);
     },
     night: objects.night,
@@ -126,10 +84,10 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
       // The road belongs to cars or to people: who comes waits until the others have gone.
       const cars = objects.update(now?.sim_time, seconds, !road.closed && (road.jump || !people?.busy), road.jump);
       people?.move(seconds, road, cars, camera);
-      walls.emissiveIntensity = landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
+      landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
     },
     dispose(): void {
-      for (const part of [fade, storey, windows, flat, blocks, landmarks.geometry, landmarks.material, objects, paint, walls]) part.dispose();
+      for (const part of [fade, windows, lanes, flat, landmarks.geometry, landmarks.material, objects, paint]) part.dispose();
     },
   };
 }
@@ -314,7 +272,6 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
       {parts ? (
         <>
           <mesh geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
-          <mesh geometry={parts.blocks} material={parts.walls} renderOrder={-0.5} castShadow receiveShadow />
           <primitive object={parts.landmarks} />
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />

@@ -1,6 +1,6 @@
-import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, ShapeUtils, Vector2 } from 'three';
 import { ISLAND } from './fountain';
-import { guideStrip } from './guideStrip';
+import { guideStrip, TILE_M } from './guideStrip';
 import { SURFACE, type Surface } from './surfaces';
 import { box, PAVEMENT_Y, thamrinFlats } from './thamrin';
 
@@ -33,18 +33,11 @@ export const ROAD_ORDER = -0.35;
 /** Painted in this order, all at one height. */
 const FLAT = {
   paving: ['#55534E', SURFACE.slabs],
-  green: ['#4A6340', SURFACE.plain],
+  green: ['#4A6340', SURFACE.grass],
   road: ['#3C3D40', SURFACE.asphalt],
   busway: ['#8B8A84', SURFACE.concrete],
   water: ['#4F7486', SURFACE.plain],
 } as const;
-const WALL = new Color('#9C9D9E');
-/** The ground floor, which is darker: its height and shade. */
-const FOOT_M = 4;
-const FOOT_SHADE = 0.6;
-const STOREY_M = 4;
-/** A window's share of a wall. */
-const BAY_M = 3.5;
 
 /** As x and −z, like the shapes of the ground. */
 export function corners(ring: Ring): Vector2[] {
@@ -88,7 +81,7 @@ export class Builder {
 
 const UP = [0, 1, 0] as const;
 const PAINT = '#DEDCD2';
-const TACTILE = '#E3BC55';
+const TACTILE = '#CDA648';
 const CROSSING_M = 4;
 /** On the road round the pond, as distances from the middle of the island: the outer edge of the concrete lane for buses, and the lines between the others (`assumption`). */
 const BUS_RING = 57;
@@ -125,51 +118,18 @@ function paint(street: Street): Vector2[][] {
 /** Roads, pavements, green, water and the paint on the roads: texture coordinates in metres, as the ground has them. */
 export function flatGeometry(street: Street): BufferGeometry {
   const b = new Builder();
-  const lay = (colour: string, surface: Surface, [outline, ...holes]: Vector2[][], y: (x: number) => number): void => {
+  const lay = (colour: string, surface: Surface, [outline, ...holes]: Vector2[][], y: (x: number) => number, from: readonly [number, number] = [0, 0]): void => {
     const c = [...new Color(colour).toArray(), 1 + surface];
     const first = b.position.length / 3;
-    for (const p of [outline!, ...holes].flat()) b.vertex(p, y(p.x), UP, c, p.x, p.y);
+    for (const p of [outline!, ...holes].flat()) b.vertex(p, y(p.x), UP, c, p.x - from[0], p.y - from[1]);
     for (const [i, j, k] of ShapeUtils.triangulateShape(outline!, holes) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
   };
   for (const [layer, [colour, surface]] of Object.entries(FLAT) as [keyof typeof FLAT, readonly [string, Surface]][]) for (const rings of street[layer]) lay(colour, surface, rings.map(corners), () => 0);
   const ring = (r: number): Vector2[] => Array.from({ length: 96 }, (_, i) => new Vector2(r, 0).rotateAround(new Vector2(), (i / 48) * Math.PI).add(new Vector2(ISLAND.x, -ISLAND.z)));
   lay(...FLAT.busway, [ring(BUS_RING), ring(ISLAND.r - 1)], () => 0);
-  for (const bar of paint(street)) lay(PAINT, SURFACE.plain, [bar], () => 0);
+  for (const bar of paint(street)) lay(PAINT, SURFACE.paint, [bar], () => 0);
   for (const { color, surface = SURFACE.plain, rings, y } of thamrinFlats()) lay(color, surface, rings, y);
-  for (const piece of guideStrip()) lay(TACTILE, SURFACE.plain, [box(piece)], () => PAVEMENT_Y);
-  return b.build(4);
-}
-
-/** `clear`: how much of a block at a place is to be seen, 0 … 1: towards the edge they turn into the sky. */
-export function blockGeometry(street: Street, clear: (x: number, z: number) => number): BufferGeometry {
-  const b = new Builder();
-  street.blocks.forEach(([height, ...ring], n) => {
-    const outline = corners(ring);
-    if (ShapeUtils.isClockWise(outline)) outline.reverse();
-    // No two neighbours the same.
-    const tint = WALL.clone().multiplyScalar(0.92 + ((n * 0.618) % 1) * 0.16);
-    const alpha = clear(outline[0]!.x, -outline[0]!.y);
-    const shade = (k: number): number[] => [tint.r * k, tint.g * k, tint.b * k, alpha];
-    const bands = [
-      [0, FOOT_M, shade(FOOT_SHADE), shade(FOOT_SHADE)],
-      [FOOT_M, height!, shade(0.85), shade(1)],
-    ] as const;
-    outline.forEach((from, i) => {
-      const to = outline[(i + 1) % outline.length]!;
-      const length = from.distanceTo(to);
-      const out = [(to.y - from.y) / length, 0, (to.x - from.x) / length] as const;
-      for (const [low, high, dark, light] of bands) {
-        const u = Math.round(length / BAY_M);
-        const v = b.vertex(from, low, out, dark, 0, low / STOREY_M);
-        b.vertex(to, low, out, dark, u, low / STOREY_M);
-        b.vertex(to, high, out, light, u, high / STOREY_M);
-        b.vertex(from, high, out, light, 0, high / STOREY_M);
-        b.index.push(v, v + 1, v + 2, v, v + 2, v + 3);
-      }
-    });
-    const first = b.position.length / 3;
-    for (const p of outline) b.vertex(p, height!, UP, shade(1.05), 0, 0.5);
-    for (const [i, j, k] of ShapeUtils.triangulateShape(outline, []) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
-  });
+  // Its tiles begin at its own edge: less than one of them off the measure of the ground, which goes for all else.
+  for (const piece of guideStrip()) lay(TACTILE, SURFACE.tactile, [box(piece)], () => PAVEMENT_Y, [MathUtils.euclideanModulo(piece.x[0], TILE_M), MathUtils.euclideanModulo(-piece.z[1], TILE_M)]);
   return b.build(4);
 }

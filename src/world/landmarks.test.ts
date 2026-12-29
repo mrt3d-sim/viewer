@@ -3,7 +3,7 @@ import { ShaderLib, ShapeUtils, Texture, Vector3, type WebGLProgramParametersWit
 import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import data from './landmarks.json';
-import { LANDMARK_PARTS, landmarkGeometry, landmarks, type LandmarkId } from './landmarks';
+import { LANDMARK_PARTS, landmarkGeometry, landmarks, plainParts, type LandmarkId } from './landmarks';
 import street from './street.json';
 import { ROAD, WALKS } from './thamrin';
 import { corners } from './worldGeometry';
@@ -63,12 +63,18 @@ describe('the named buildings', () => {
 
   it('stay light enough for a phone', () => {
     expect(landmarkGeometry(() => 1).index!.count / 3).toBeLessThan(3000);
+    expect(landmarkGeometry(() => 1, plainParts(street)).index!.count / 3).toBeLessThan(7000);
+  });
+
+  it('are drawn together with the plain houses between them', () => {
+    const triangles = (parts: Parameters<typeof landmarkGeometry>[1]): number => landmarkGeometry(() => 1, parts).index!.count;
+    expect(landmarks(new Texture(), () => 1, street).geometry.index!.count).toBe(triangles(LANDMARK_PARTS) + triangles(plainParts(street)));
   });
 
   it('get their windows in the shader, where three has the places for them', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
-    landmarks(new Texture(), () => 1).material.onBeforeCompile(shader, {} as WebGLRenderer);
-    for (const line of ['attribute vec4 glass;', 'vGlass = glass;']) expect(shader.vertexShader).toContain(line);
-    for (const line of ['varying vec4 vGlass;', 'float pane = ', 'roughnessFactor = mix(', 'vec4 inGlass = pane * vGlass.a * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane']) expect(shader.fragmentShader).toContain(line);
+    landmarks(new Texture(), () => 1, street).material.onBeforeCompile(shader, {} as WebGLRenderer);
+    for (const line of ['attribute vec4 glass;', 'attribute vec4 open;', 'vGlass = glass;', 'vOnWall = ']) expect(shader.vertexShader).toContain(line);
+    for (const line of ['varying vec4 vGlass;', 'float pane = ', 'weathered() *', 'roughnessFactor = mix(', 'vec4 inGlass = pane * vGlass.a * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane']) expect(shader.fragmentShader).toContain(line);
   });
 });

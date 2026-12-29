@@ -231,14 +231,14 @@ it('on the way from a recording to real time the road stays as it was until the 
   expect(asked.open).toBe(true);
 });
 
-it('once whole, roads, blocks and named buildings end in the sky and are no longer mixed with what is behind them', async () => {
+it('once whole, roads and buildings end in the sky and are no longer mixed with what is behind them', async () => {
   await mountWorld();
   await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000 });
   const meshes = root!.state.scene.getObjectByName('world')!.getObjectsByProperty('isMesh', true) as Mesh<BufferGeometry, Material>[];
   // The plane comes from afar, out of the haze, and is always mixed with it.
   const ending = meshes.filter(({ material, parent }) => parent?.name !== 'flyers' && material.customProgramCacheKey().includes('ends in the sky'));
-  expect(ending.map((mesh) => mesh.material.blending)).toEqual([NoBlending, NoBlending, NoBlending]);
-  expect(ending.map((mesh) => [mesh.castShadow, mesh.receiveShadow]), 'the buildings throw a shadow, and everything takes one').toEqual([[false, true], [true, true], [true, true]]);
+  expect(ending.map((mesh) => mesh.material.blending)).toEqual([NoBlending, NoBlending]);
+  expect(ending.map((mesh) => [mesh.castShadow, mesh.receiveShadow]), 'the buildings throw a shadow, and everything takes one').toEqual([[false, true], [true, true]]);
 });
 
 it('names the seven best known from the start; the others have a switch of their own', async () => {

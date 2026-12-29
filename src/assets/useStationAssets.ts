@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { polishFloors } from '../scene/FloorMirror';
+import { wearWalls } from '../scene/usedWalls';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { prepare } from '../scene/warmUp';
 import { readAnchors, type Anchors } from './anchors';
@@ -164,6 +165,7 @@ export function useStationAssets(
         const { shell, signage, ...props } = Object.fromEntries(await Promise.all(scenes)) as unknown as Record<FirstId, Object3D>;
         const lit = applyLightmaps(shell, get().scene.environment);
         polishFloors(lit);
+        wearWalls(lit);
         for (const root of [shell, props['psd-panel'], props.escalator, props['escalator-concourse']]) clearGlass(root);
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.

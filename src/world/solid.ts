@@ -123,13 +123,30 @@ const PUNCHED = /* glsl */ `
 
 /** Leaves, light and dark, in larger clumps. One slanted way to lay the noise on serves the top and all sides. */
 const LEAFY = /* glsl */ `
-  uniform sampler2D grain;
-  varying vec3 vPlace;
   float leafy() {
     vec2 at = vec2(vPlace.x + 0.71 * vPlace.z, vPlace.y + 0.71 * vPlace.z);
     float leaf = texture2D(grain, at / 2.3).b - 0.5;
     float clump = texture2D(grain, at / 11.0).g - 0.5;
     return 1.0 + 1.25 * leaf + 1.3 * clump;
+  }`;
+
+/**
+ * What the street leaves on a thing that stands there: its dust up to the knee, on what lies flat too, and dark runs where the rain comes down. Strengths by eye (`assumption`).
+ * `much`: 1 for stone and steel, less for paint that is washed. `level`: 1 on a face that looks up, 0 on a wall, -1 under a roof.
+ */
+const WORN = /* glsl */ `
+  uniform sampler2D grain;
+  varying vec3 vPlace;
+  vec3 worn(vec3 color, float much, float level) {
+    float flat_ = smoothstep(0.7, 0.95, level);
+    // On a roof larger and turned, or one sees from above how the noise comes round again.
+    vec2 at = abs(level) > 0.7 ? mat2(0.29, 0.11, -0.11, 0.29) * vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
+    float spots = texture2D(grain, at / 3.7).g - 0.5;
+    float fine = texture2D(grain, vec2(vPlace.x + 0.7 * vPlace.y, vPlace.z + 0.7 * vPlace.y) / 1.9).r - 0.5;
+    float runs = 3.0 * (textureLod(grain, vec2(at.x * 0.13, at.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
+    float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
+    color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
+    return mix(color, color * 0.55 + vec3(0.035, 0.029, 0.021), 0.6 * much * foot);
   }`;
 
 /**
@@ -155,7 +172,7 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
     // The tint of a car is that of its paint: its lamps stay as bright as they are. A plant has it on its leaves.
     shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec3 vPlace;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;').replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.gloss}.5) vColor = color;\n#endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${LEAFY}${vehicle ? SKY + MIRRORED : ''}`)
+      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${WORN}${LEAFY}${vehicle ? SKY + MIRRORED : ''}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -164,6 +181,7 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
         else if (lamp >= ${SHINE.leaf}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
         else if (lamp == ${SHINE.out} || lamp == ${SHINE.on}) diffuseColor.rgb *= 0.12;
+        else if (lamp == ${SHINE.no} || lamp == ${SHINE.gloss}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp == ${SHINE.no} ? 1.0 : 0.4, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
         ${vehicle ? VEHICLE : ''}
         diffuseColor.a = opacity;
         ${SHEEN}`,
