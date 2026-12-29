@@ -133,13 +133,13 @@ const ALWAYS: readonly Round[] = [
   ...WHEELCHAIRS.filter(({ position: [, y] }) => y === PLATFORM_Y).map(({ position: [x, , z] }) => ({ x, z, r: 0.85 })),
 ];
 
-/** The places at each door of a train that stands at a track, without those where there is no room or where somebody would stand before an eye. */
+/** The places at each door of a train that stands at a track, without those where there is no room or where somebody would stand before an eye; none at a door right beside one. */
 function placesIn(track: Track): Spot[][] {
   const solid = new Obstacles(trainObstacles(track));
   const [middle, views] = [TRACK_Z[track], [PRESETS['train-1'], PRESETS['train-2']]];
   return DOORS.map((door) =>
     INSIDE.map(([along, across]): Spot => [door + along, middle + Math.sign(middle) * across]).filter(
-      ([x, z]) => !solid.inTheWay(x, PLATFORM_Y, z) && views.every(({ eye, target }) => !eyeBlocks(eye, target, x, z)),
+      ([x, z]) => ALWAYS.every((eye) => Math.hypot(eye.x - door, eye.z - Math.sign(middle) * DOOR_Z) > eye.r) && !solid.inTheWay(x, PLATFORM_Y, z) && views.every(({ eye, target }) => !eyeBlocks(eye, target, x, z)),
     ),
   );
 }
@@ -158,12 +158,12 @@ const before = ({ foot: [x, , z], way: [ux, uz] }: Flight, up: boolean, left: nu
 /** From this height of a stair on one is hidden from an eye on the platform: by the walls beside it, or by the ceiling before its opening. */
 export function hiddenFrom([ex, ey, ez]: P3, group: 0 | 1 | 2, { foot: [foot], way: [ux], long, rise }: Flight): number {
   const [front, edge, half] = [STAIR_GROUPS[group]!.x[ux > 0 ? 0 : 1], VOIDS[group]!.x[ux > 0 ? 0 : 1], STAIR_GROUPS[group]!.z[1]];
-  // From beside the stair, and from behind it, one does not look in.
-  if ((front - ex) * ux <= 0) return 0.9;
+  // From beside the stair one does not look in; from its opening one sees all of it.
+  if ((front - ex) * ux <= 0) return Math.abs(ez) > half ? 0.9 : TOP;
   for (let far = 2; far < long; far += 0.5) {
     const [x, y] = [foot + ux * far, (rise * far) / long];
     const at = (from: number, to: number, plane: number): number => from + ((to - from) * (plane - ex)) / (x - ex);
-    const beside = [-1, 1].every((z) => Math.abs(at(ez, z, front)) > half);
+    const beside = [-1.5, 1.5].every((z) => Math.abs(at(ez, z, front)) > half);
     if (beside || ((x - edge) * ux > 0 && at(ey, y, edge) > PLATFORM_HEIGHT)) return Math.min(y, TOP);
   }
   return TOP;
@@ -253,7 +253,7 @@ export class PlatformLife {
         const { walk, start, fades } = goer;
         const [k, last] = [n - start, rowsIn(walk)];
         const z = (row: number): number => walk.rows[Math.min(last, Math.max(0, row)) * ROW + 2]! * Math.sign(TRACK_Z[track]);
-        if (fades || k >= last || z(k) > PLATFORM_EDGE === z(last) > PLATFORM_EDGE || k < -PHONE) return [goer];
+        if (fades || k >= last || z(k) > PLATFORM_EDGE === z(last) > PLATFORM_EDGE) return [goer];
         const at = Math.max(0, k) * ROW;
         const [x, , here, dx, dz] = walk.rows.subarray(at, at + ROW) as unknown as [number, number, number, number, number];
         this.faded++;
@@ -371,8 +371,9 @@ export class PlatformLife {
     const taken = new Set([...stands, ...this.going.flatMap(({ waits }) => (waits?.track === track ? [waits.place] : []))]);
     const all = Array.from({ length: this.places[track].length / 2 }, (_, place) => place).filter((place) => !taken.has(place));
     const free = all.filter((place) => !shut.has(place));
+    const open = DOWN.filter(({ id }) => !now.out.has(id));
     const yaw = (place: number): number => this.looks[track].yaw[place]!;
-    if (side.tries >= TRIES || !free.length) {
+    if (side.tries >= TRIES || !free.length || !open.length) {
       side.tries = 0;
       this.faded++;
       const softly = all.slice(0, TRIES).map((place): Goer => ({ who: this.one(track, place), walk: still(this.spot(track, place), yaw(place), FADE), start: n, waits: { track, place }, fades: 1 }));
@@ -384,8 +385,8 @@ export class PlatformLife {
     const place = free[side.turn++ % Math.min(CHOICE, free.length)]!;
     const home = this.spot(track, place);
     // First the nearest stair, and on it the lane on his side of it: long ways, and those that cross at a foot, are in everybody's way.
-    const [round, stairs] = [Math.floor((4 * side.tries) / QUICK) % 4, nearestOf(DOWN, ({ id }) => Math.abs(flightOf(id).foot[0] - home[0]))];
-    const { leg, from } = nearestOf([0, 1].map((lane) => this.down(stairs[round >> 1]!, lane, now)), (one) => Math.abs(one.from[1] - home[1]))[round & 1]!;
+    const [round, stairs] = [Math.floor((4 * side.tries) / QUICK) % 4, nearestOf(open, ({ id }) => Math.abs(flightOf(id).foot[0] - home[0]))];
+    const { leg, from } = nearestOf([0, 1].map((lane) => this.down(stairs[(round >> 1) % stairs.length]!, lane, now)), (one) => Math.abs(one.from[1] - home[1]))[round & 1]!;
     // Looked for from his place: if others close it in, that is soon known.
     const found = this.find(home, from);
     if (!found) {
@@ -458,7 +459,7 @@ export class PlatformLife {
   /** Somebody comes down one stair and goes up at another place. True when he has found a way. */
   private along(n: number, now: PlatformNow): boolean {
     const [a, b] = [Math.floor(this.rand() * 3), Math.floor(this.rand() * 3)];
-    if (a === b || now.out.has(UP[b]!.id)) return false;
+    if (a === b || now.out.has(DOWN[a]!.id) || now.out.has(UP[b]!.id)) return false;
     const lane = Math.floor(this.rand() * 2);
     const [down, up] = [this.down(DOWN[a]!, lane, now), this.up(UP[b]!, lane)];
     const found = this.find(down.from, up.to);

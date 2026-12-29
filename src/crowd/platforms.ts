@@ -16,6 +16,8 @@ const TRACKS: readonly Track[] = [1, 2];
 const [ALONG_S, TAKES_S] = [12, 120];
 /** So long without a picture, and nobody saw what happened meanwhile. */
 const GAP_S = 2;
+/** So many minutes of the simulation from one picture to the next are more than people can walk after: messages were missing, or the clock was set on a little. */
+const SKIP_MIN = 0.25;
 /** So many looks for a way in a second at least, however seldom a picture comes: nobody may be missing for long. */
 const LOOKS = 10;
 /** Whoever is under way when the clock begins to run faster than people walk is gone in this time. */
@@ -36,6 +38,7 @@ export class Platforms {
   top = WHOLE;
   private live = false;
   private last = NaN;
+  private minute = NaN;
   private counts: Record<Track, number> = { 1: 0, 2: 0 };
   /** The second of the last change of these. */
   private since = NaN;
@@ -52,6 +55,8 @@ export class Platforms {
     const now = seconds ?? NaN;
     const passed = now - this.last;
     this.last = now;
+    const skips = jump || Math.abs(minute - this.minute) > SKIP_MIN;
+    this.minute = minute;
     const counts = { 1: 0, 2: 0 };
     for (const platform of platforms) {
       const track = asTrack(platform.track);
@@ -83,7 +88,7 @@ export class Platforms {
       this.live = true;
       this.there = 1;
       this.place(standing);
-    } else if (jump || !(passed < GAP_S)) this.place({ 1: IN_ROW, 2: IN_ROW });
+    } else if (skips || !(passed < GAP_S)) this.place({ 1: IN_ROW, 2: IN_ROW });
     const [trains, every] = [{ 1: trainAt(1), 2: trainAt(2) }, ALONG_S / shareOf(minute, TAKES_S, this.light)];
     for (let i = 0; i < (passed < GAP_S ? Math.max(1, passed * LOOKS) : 1); i++) this.life.update(now, { counts, trains, out, every, eye: [eye.x, eye.y, eye.z], top: this.top });
     this.tell();

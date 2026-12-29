@@ -1,6 +1,6 @@
 import type { Snapshot } from '../contracts/types';
 import { minuteOf } from '../scene/timeOfDay';
-import { rebuilt, unixTime, WIB_S } from '../state/simTime';
+import { rebuilt, seconds, unixTime, WIB_S } from '../state/simTime';
 
 /**
  * Every Sunday Jalan Sudirman-Thamrin with the roundabout is closed to cars and motorcycles; the buses go on. In minutes of the day.
@@ -31,7 +31,7 @@ export function roadNow(s: Pick<Snapshot, 'sim_time' | 'emitted_at' | 'clock'> |
   if (!s) return { closed: false, minute: 720, fast: false, jump: true };
   return {
     closed: carFreeAt(s),
-    minute: minuteOf(s.sim_time)!,
+    minute: seconds(s.sim_time) / 60,
     fast: s.clock.multiplier > 1,
     jump: !before || (before !== s && (rebuilt(before, s) || before.clock.mode !== s.clock.mode || before.clock.day_type !== s.clock.day_type)),
   };

@@ -56,6 +56,9 @@ interface Seen {
   /** The place his habits come from, and how far he holds up his phone. */
   home: string;
   phone: number;
+  /** Whose body it is, and the tint over his shirt. */
+  body: string;
+  shirt: string;
 }
 const homeOf = (x: number, z: number): string => `${Math.fround(x)} ${Math.fround(z)}`;
 const seen = ({ group }: Walkers): Seen[] =>
@@ -66,7 +69,7 @@ const seen = ({ group }: Walkers): Seen[] =>
         const at = new Matrix4().fromArray(mesh.instanceMatrix.array, i * 16).elements;
         const [x, y, z] = at.slice(12) as V3;
         const [own, body, tint] = ['own', 'body', 'tint'].map((name) => mesh.geometry.getAttribute(name) as InterleavedBufferAttribute) as [InterleavedBufferAttribute, InterleavedBufferAttribute, InterleavedBufferAttribute];
-        return { x, y, z, dx: at[8]!, dz: at[10]!, leans: body.getX(i), walks: own.getX(i), there: own.getW(i), home: homeOf(own.getY(i), own.getZ(i)), phone: tint.getW(i) };
+        return { x, y, z, dx: at[8]!, dz: at[10]!, leans: body.getX(i), walks: own.getX(i), there: own.getW(i), home: homeOf(own.getY(i), own.getZ(i)), phone: tint.getW(i), body: mesh.name.slice('walking-'.length), shirt: [tint.getX(i), tint.getY(i), tint.getZ(i)].join(' ') };
       }),
     );
 
@@ -237,7 +240,7 @@ describe('those who come to a platform and get on a train', async () => {
     const { order, many } = standing[1];
     const stand = order.slice(0, many ?? 0).map((at) => {
       const [x, z, yaw, tall] = [slots[at * 2]!, slots[at * 2 + 1]!, look.yaw[at]!, look.scale[at]!];
-      return { x, y: 0, z, dx: Math.sin(yaw) * tall, dz: Math.cos(yaw) * tall, leans: 0, walks: 0, there: 1, home: homeOf(x, z), phone: 1, stands: true };
+      return { x, y: 0, z, dx: Math.sin(yaw) * tall, dz: Math.cos(yaw) * tall, leans: 0, walks: 0, there: 1, home: homeOf(x, z), phone: 1, body: CROWD_IDS[look.variant[at]!]!, shirt: '1 1 1', stands: true };
     });
     return [...stand, ...seen(made).filter(({ y, there }) => y < CUT_M - 0.4 && there > 0).map((one) => ({ ...one, stands: false }))];
   };
@@ -252,19 +255,23 @@ describe('those who come to a platform and get on a train', async () => {
         const before = everybody();
         made.move(t, RUSH, false, NONE, ALL, 1, people(many));
         const after = everybody();
+        expect(after.filter(({ stands, walks, phone }) => !stands && walks > 0.99 && phone > 0), 'who walks has put his phone away').toEqual([]);
         for (const [from, to, what] of [[before, after, 'vanishes'], [after, before, 'appears']] as const) {
           for (const one of from) {
             const near = to.filter(({ home }) => home === one.home);
             const same = near.sort((a, b) => Math.hypot(a.x - one.x, a.z - one.z) - Math.hypot(b.x - one.x, b.z - one.z))[0];
             // On a stair, where he fades; and in the train, whose doors have shut.
-            if (!same) expect(one.y > 3.8 || Math.abs(one.z) > PLATFORM_EDGE, `${what} at ${one.x} ${one.y} ${one.z}`).toBe(true);
-            else {
+            if (!same) {
+              expect(one.y > 3.8 || Math.abs(one.z) > PLATFORM_EDGE, `${what} at ${one.x} ${one.y} ${one.z}`).toBe(true);
+              if (one.y > 3.8) expect(one.there, `${what} softly`).toBeLessThan(0.2);
+            } else {
               far.push(Math.hypot(same.x - one.x, same.y - one.y, same.z - one.z));
               if (one.stands === same.stands || what === 'appears') continue;
               changes++;
               const [walks, waits] = one.stands ? [same, one] : [one, same];
               expect(walks.walks).toBeCloseTo(0, 6);
               expect(walks.phone).toBeGreaterThan(0.85);
+              expect([walks.body, walks.shirt]).toEqual([waits.body, waits.shirt]);
               turned.push(Math.hypot(walks.dx - waits.dx, walks.dz - waits.dz));
             }
           }
@@ -301,5 +308,39 @@ describe('those who come to a platform and get on a train', async () => {
     made.move((t += 0.1), RUSH, false, NONE, inside, 1, people(6));
     const gone = seen(made).map(({ x }) => x);
     expect(gone.filter((x) => stood.some((before) => Math.abs(before + 3 - x) < 0.01)).length).toBeGreaterThan(5);
+  });
+
+  it('while no train is there they take an escalator, stand on it, and climb it once it has stopped', () => {
+    const riding = (): Seen[] => seen(made).filter(({ x, y, z }) => (['ESC-P1', 'ESC-P2'] as const).some((id) => inRect(facilityRect(id), x, z)) && y > 1.5 && y < 6);
+    for (const until = t + 60; t < until && riding().length < 2; t += 0.1) made.move(t, RUSH, false, NONE, ALL, 1, people(0));
+    expect(riding().length).toBeGreaterThan(1);
+    expect(riding().every(({ walks }) => walks === 0)).toBe(true);
+    for (const until = t + 0.5; t < until; t += 0.1) made.move(t, RUSH, false, new Set<FacilityId>(['ESC-P1', 'ESC-P2']), ALL, 1, people(0));
+    expect(riding().length).toBeGreaterThan(1);
+    expect(riding().every(({ walks }) => walks === 1)).toBe(true);
+  });
+
+  it('seen from the platform too they come in softly on the stairs', () => {
+    const camera = lookFrom([-41.4, 1.7, -3.3], [0, 1.5, 0]);
+    camera.fov = 150;
+    camera.updateProjectionMatrix();
+    const [known, first] = [new Set<string>(), [] as number[]];
+    // Whoever is on the stairs already is seen in the first two seconds.
+    for (const [begins, until] = [t, t + 15]; t < until; t += 0.1) {
+      made.move(t, RUSH, false, NONE, camera, 1, people(30));
+      for (const { home, y, there } of seen(made)) {
+        if (!known.has(home) && y > 1 && t > begins + 2) first.push(there);
+        known.add(home);
+      }
+    }
+    expect(first.length).toBeGreaterThan(10);
+    expect(Math.max(...first)).toBeLessThan(0.2);
+  });
+
+  it('there is room to draw all who can be under way at once, and at the end the platform is as nobody had walked there', () => {
+    for (const mesh of made.group.children as InstancedMesh[]) expect(mesh.instanceMatrix.count, mesh.name).toBeGreaterThanOrEqual(mesh.name === 'walkers-shades' ? 600 : 150);
+    expect(standing[1].many).not.toBeNull();
+    made.dispose();
+    expect(standing[1].many).toBeNull();
   });
 });
