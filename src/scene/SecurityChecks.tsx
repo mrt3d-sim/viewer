@@ -18,6 +18,7 @@ const { near: NEAR, far: FAR, y: BELT_Y, wide: BELT } = SECURITY.belt;
 const [TUNNEL, TUNNEL_Y] = [0.32, 1.15];
 const { way: WAY, edge: EDGE, deep: DEEP, high: HIGH, beam: BEAM } = SECURITY.detector;
 const { pitch: POST_PITCH, high: POST, many: MANY } = SECURITY.posts;
+const SCREEN = SECURITY.screen;
 
 const outline = (points: readonly (readonly [number, number])[]): Vector2[] => points.map(([z, y]) => new Vector2(z, y));
 /** An outline across the way, `deep` along it. Its edges are blunted, so that they catch the light. */
@@ -67,7 +68,7 @@ function detector(add: Add, steel: Mesh, dark: Mesh): void {
 function screen(add: Add, steel: Mesh, dark: Mesh): void {
   add(dark, tube([0, 0, 0], [0, 0.02, 0], 0.17));
   add(steel, tube([0, 0.02, 0], [0, 1.5, -0.03], 0.022));
-  add(dark, box([-0.25, 1.46, -0.025], [0.25, 1.79, 0.02]));
+  add(dark, box([-SCREEN.wide, SCREEN.low, -0.025], [SCREEN.wide, SCREEN.high, 0.02]));
 }
 
 function line(add: Add, steel: Mesh, dark: Mesh, posts: number): void {

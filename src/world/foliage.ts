@@ -87,6 +87,8 @@ const CROWNS: readonly (readonly (readonly [at: P3, r: number, flat: number])[])
     [[-0.1, 7.15, -0.1], 0.85, 0.4],
   ],
 ];
+/** How thick the trunk of a tree is at its foot, and that of a palm. */
+const TRUNK = { tree: 0.25, palm: 0.18 } as const;
 const BARK = '#5F564B';
 const DARK_LEAF = new Color('#1C2713');
 
@@ -95,7 +97,7 @@ export function leafyTree(kind: 0 | 1, count: number, size: number): BufferGeome
   const rand = mulberry32(7 + kind);
   const lumps = CROWNS[kind]!;
   const top = kind ? 6.9 : 3.5;
-  const s = new Plant().wood([0, 0, 0], [0.01, 0.45, 0.01], 0.25, 0.17, 8, BARK).wood([0.01, 0.45, 0.01], [0.05, top, 0.05], 0.17, kind ? 0.05 : 0.12, 8, BARK);
+  const s = new Plant().wood([0, 0, 0], [0.01, 0.45, 0.01], TRUNK.tree, 0.17, 8, BARK).wood([0.01, 0.45, 0.01], [0.05, top, 0.05], 0.17, kind ? 0.05 : 0.12, 8, BARK);
   for (const [[x, y, z]] of kind ? lumps : lumps.slice(1, 6)) s.wood([0.04, kind ? y - 0.35 : 2.5 + rand() * 0.8, 0.04], [x * 0.75, y - (kind ? 0.05 : 0.3), z * 0.75], kind ? 0.05 : 0.085, 0.03, 5, BARK);
   const area = lumps.reduce((sum, [, r]) => sum + r * r, 0);
   const middle = new Vector3(0, kind ? 5 : 5.2, 0);
@@ -130,17 +132,17 @@ export function leafyTree(kind: 0 | 1, count: number, size: number): BufferGeome
 /** What is solid of each kind of tree, and of a palm last: how thick its trunk is, and round its crown the radius and the heights from … to. The outermost leaves give way. */
 export const PLANT_FORMS: readonly { trunk: number; crown: readonly [r: number, low: number, high: number] }[] = [
   ...CROWNS.map((lumps) => ({
-    trunk: 0.25,
+    trunk: TRUNK.tree,
     crown: [0.85 * Math.max(...lumps.map(([[x, , z], r]) => Math.hypot(x, z) + r)), Math.min(...lumps.map(([[, y], r, flat]) => y - r * flat)), Math.max(...lumps.map(([[, y], r, flat]) => y + r * flat))] as const,
   })),
-  { trunk: 0.18, crown: [2.2, 6.4, 9.2] },
+  { trunk: TRUNK.palm, crown: [2.2, 6.4, 9.2] },
 ];
 
 /** A palm, about 9 m high, with two rows of leaflets on each frond. */
 export function palm(): BufferGeometry {
   const s = new Plant();
   const bend = (y: number): P3 => [0.0072 * y * y, y, 0];
-  for (let i = 0; i < 4; i++) s.wood(bend(i * 1.9), bend((i + 1) * 1.9), 0.18 - i * 0.016, 0.164 - i * 0.016, 8, i % 2 ? '#83776A' : '#8B7F70');
+  for (let i = 0; i < 4; i++) s.wood(bend(i * 1.9), bend((i + 1) * 1.9), TRUNK.palm - i * 0.016, TRUNK.palm - (i + 1) * 0.016, 8, i % 2 ? '#83776A' : '#8B7F70');
   const [hx, hy] = bend(7.6);
   s.wood([hx, hy, 0], [hx + 0.02, hy + 0.7, 0], 0.1, 0.05, 6, '#6C7F45');
   const rand = mulberry32(3);

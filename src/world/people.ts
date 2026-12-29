@@ -407,7 +407,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   };
   const shades = [new PeopleShades('people-shades', persons.length), new ThingShades('ride-shades', (Object.keys(CASTERS) as Thing[]).reduce((sum, kind) => sum + having(kind), 0))] as const;
   const [ofPeople, ofThings] = shades;
-  const smoke = new Exhaust('motorcycles-smoke', Math.max(1, who.motorcycles.length), { at: [-0.95, 0.36, 0.17], share: 0.8, thick: 0.62, pale: 1.05, life: 1.7 });
+  const smoke = new Exhaust('motorcycles-smoke', Math.max(1, who.motorcycles.length), { at: [-0.95, 0.36, 0.17], share: 0.8, thick: 0.62, pale: 0.6, life: 1.7 });
   const meshes = [...Object.values(things), ...bodies.flat().map(({ mesh }) => mesh), ...shades.map(({ mesh }) => mesh)];
   for (const mesh of meshes) mesh.raycast = () => {};
   for (const mesh of [...Object.values(things), ...bodies.flat().map((body) => body.mesh)]) mesh.renderOrder = -0.32;
@@ -488,7 +488,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       presence.update(seconds, now, cars, (at) => inView(at) && farOff(at) < UNSEEN_M);
       for (const mesh of meshes) mesh.count = 0;
       if (seconds !== null) who.motorcycles.forEach((mover, i) => presence.motorcycles[i] && smoke.follow(i, seconds, (then) => markOf(mover, then, FADE_M.motorcycles, behind)));
-      smoke.show(seconds);
+      smoke.show(now.jump && !presence.motorcycles.some(Boolean) ? null : seconds);
       for (const [list, there, fade] of [[who.walking, presence.walking, FADE_M.people], [who.motorcycles, presence.motorcycles, FADE_M.motorcycles]] as const) {
         list.forEach((mover, i) => {
           if (!there[i]) return;

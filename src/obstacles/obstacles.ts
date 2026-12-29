@@ -18,12 +18,21 @@ export interface Obstacle {
   high: Height;
 }
 
-/** Somebody with shoes on: half as wide as this, and so tall. */
-export const PERSON = { r: 0.25, tall: 1.85 } as const;
+/** Somebody who stands or walks. Who is in `passing` himself names that as `self`: he is not in his own way. */
+export interface Body {
+  /** Half as wide as this. */
+  r: number;
+  tall: number;
+  self?: Obstacle;
+}
+/** With shoes on. */
+export const PERSON: Body = { r: 0.25, tall: 1.85 };
 /** One steps up as high as this, a stair or a kerb, and down a little more. */
 export const CLIMB_M = 0.2;
 const DOWN_M = 0.25;
 
+/** Whatever moves counts as no thinner than this, a line of sight too: it goes on by half of its width at most, so it never jumps over a wall. */
+const THIN_M = 0.05;
 /** Two pieces of a floor meet: nobody falls through the joint. */
 const JOINT_M = 0.01;
 const EDGE_M = 1e-3;
@@ -130,10 +139,10 @@ export class Obstacles {
     return this;
   }
 
-  /** What may be within `r` of a place, some of it twice. */
-  private each(x: number, z: number, r: number, look: (one: Obstacle) => void): void {
+  /** What may be within `r` of a place, some of it twice, but not `self`. */
+  private each(x: number, z: number, r: number, look: (one: Obstacle) => void, self?: Obstacle): void {
     const near = (list: readonly Entry[]): void => {
-      for (const { one, x0, x1, z0, z1 } of list) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r && !this.open.has(one.name)) look(one);
+      for (const { one, x0, x1, z0, z1 } of list) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r && one !== self && !this.open.has(one.name)) look(one);
     };
     for (const { size, fields } of this.maps) {
       for (let i = Math.floor((x - r) / size); i <= (x + r) / size; i++) {
@@ -148,19 +157,19 @@ export class Obstacles {
   }
 
   /** The way out of whatever reaches deepest into a round space of radius `r` between two heights, and how far; null where nothing does. */
-  private touches(x: number, z: number, r: number, from: number, to: number): { one: Obstacle; deep: number; outX: number; outZ: number } | null {
+  private touches(x: number, z: number, r: number, from: number, to: number, self?: Obstacle): { one: Obstacle; deep: number; outX: number; outZ: number } | null {
     let most: { one: Obstacle; deep: number; outX: number; outZ: number } | null = null;
     this.each(x, z, r, (one) => {
       const [far, outX, outZ] = gap(one, x, z);
       if (far >= r || (most && r - far <= most.deep)) return;
       if (fills(one, x, z, r, from, to, far, outX, outZ)) most = { one, deep: r - far, outX, outZ };
-    });
+    }, self);
     return most;
   }
 
   /** What is in the way of somebody who stands at a height; null where there is room. */
-  inTheWay(x: number, y: number, z: number, { r, tall }: { r: number; tall: number } = PERSON): Obstacle | null {
-    return this.touches(x, z, r, y + CLIMB_M, y + tall)?.one ?? null;
+  inTheWay(x: number, y: number, z: number, { r, tall, self }: Body = PERSON): Obstacle | null {
+    return this.touches(x, z, r, y + CLIMB_M, y + tall, self)?.one ?? null;
   }
 
   /** How far away the nearest thing is that stands in the way of somebody, up to `most`; below `r` there is no room. A stair is in nobody's way, only its sides are. */
@@ -184,12 +193,14 @@ export class Obstacles {
     return highest;
   }
 
-  /** How far something round gets on the straight way from a to b, 0 … 1: a camera, a thing that flies. */
-  reach([ax, ay, az]: P3, [bx, by, bz]: P3, r: number): number {
+  /** How far something round gets on the straight way from a to b, 0 … 1: a camera, a thing that flies. 0 if it is in something from the start. */
+  reach([ax, ay, az]: P3, [bx, by, bz]: P3, round: number, self?: Obstacle): number {
+    const r = Math.max(THIN_M, round);
     const free = (k: number): boolean => {
       const y = ay + (by - ay) * k;
-      return !this.touches(ax + (bx - ax) * k, az + (bz - az) * k, r, y - r, y + r);
+      return !this.touches(ax + (bx - ax) * k, az + (bz - az) * k, r, y - r, y + r, self);
     };
+    if (!free(0)) return 0;
     const steps = Math.ceil(Math.hypot(bx - ax, by - ay, bz - az) / r);
     for (let i = 1; i <= steps; i++) {
       if (free(i / steps)) continue;
@@ -205,9 +216,9 @@ export class Obstacles {
   }
 
   /** Where somebody comes to who walks (dx, dz) from a place: along what is in the way, up and down steps, never over an edge. */
-  walk([x, y, z]: P3, dx: number, dz: number, who: { r: number; tall: number } = PERSON): P3 {
+  walk([x, y, z]: P3, dx: number, dz: number, who: Body = PERSON): P3 {
     // So short that nobody comes to the other side of a thin wall, nor two steps up at once.
-    const steps = Math.ceil(Math.hypot(dx, dz) / (who.r / 2));
+    const steps = Math.ceil(Math.hypot(dx, dz) / (Math.max(THIN_M, who.r) / 2));
     let at: P3 = [x, y, z];
     for (let i = 0; i < steps; i++) {
       const [sx, sz] = [dx / steps, dz / steps];
@@ -219,13 +230,16 @@ export class Obstacles {
     return at;
   }
 
-  private step([fromX, y, fromZ]: P3, dx: number, dz: number, { r, tall }: { r: number; tall: number }): P3 | null {
+  private step([fromX, y, fromZ]: P3, dx: number, dz: number, { r: wide, tall, self }: Body): P3 | null {
+    const r = Math.max(THIN_M, wide);
     let [x, z] = [fromX + dx, fromZ + dz];
     for (let i = 0; i < 5; i++) {
       const floor = this.ground(x, z, y);
       if (floor < y - DOWN_M) return null;
-      const hit = this.touches(x, z, r, floor + CLIMB_M, floor + tall);
+      const hit = this.touches(x, z, r, floor + CLIMB_M, floor + tall, self);
       if (!hit) return [x, floor, z];
+      // One step never leads so deep into a wall: this comes down on his head, and its side may be far away.
+      if (hit.deep > r && !this.touches(fromX, fromZ, r, y + CLIMB_M, y + tall, self)) return null;
       x += hit.outX * (hit.deep + 1e-4);
       z += hit.outZ * (hit.deep + 1e-4);
     }

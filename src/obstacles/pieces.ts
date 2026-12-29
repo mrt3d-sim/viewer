@@ -8,6 +8,8 @@ const FLAT_M = 0.02;
 const DENT_M = 1e-3;
 /** What has more triangles than this is no box and no post. */
 const MANY = 120;
+/** So much may be missing at its sides, in square metres. */
+const OPEN_M2 = 1e-3;
 
 /** What goes round some places from outside, against the clock as x and −z. */
 function around(spots: readonly Spot[]): Spot[] {
@@ -45,10 +47,12 @@ function upright(name: string, corners: readonly P3[]): Obstacle {
   const [bx, , bz] = corners.reduce((a, b) => (Math.hypot(a[0] - first[0], a[2] - first[2]) < Math.hypot(b[0] - first[0], b[2] - first[2]) ? b : a));
   const [ax, , az] = corners.reduce((a, b) => (Math.hypot(a[0] - bx, a[2] - bz) < Math.hypot(b[0] - bx, b[2] - bz) ? b : a));
   const ys = corners.map(([, y]) => y);
+  const [low, high] = [Math.min(...ys), Math.max(...ys)];
   const [ux, uz] = [bx - ax, bz - az];
   const along = (x: number, z: number): number => (ux || uz ? ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz) : 0);
   const line = corners.map(([x, y, z]) => [along(x, z), y] as const);
-  const level = line.every(([k, y]) => (Math.abs(k) < 0.01 || Math.abs(k - 1) < 0.01) && (y - Math.min(...ys) < FLAT_M || Math.max(...ys) - y < FLAT_M));
+  // Four corners, upright and level: one height serves. A triangle has only three of them.
+  const level = line.every(([k, y]) => (Math.abs(k) < 0.01 || Math.abs(k - 1) < 0.01) && (y - low < FLAT_M || high - y < FLAT_M)) && new Set(line.map(([k, y]) => 2 * Math.round(k) + Number(high - y < FLAT_M))).size === 4;
   const cut = (pick: (...ys: number[]) => number) => (x: number, z: number): number => {
     const k = Math.min(1, Math.max(0, along(x, z)));
     return pick(...line.flatMap(([a, y0], i) => {
@@ -56,7 +60,7 @@ function upright(name: string, corners: readonly P3[]): Obstacle {
       return (a - k) * (b - k) > 0 ? [] : [a === b ? y0 : y0 + ((y1 - y0) * (k - a)) / (b - a)];
     }));
   };
-  return { name, at: [[ax, az], [bx, bz]], low: level ? Math.min(...ys) : cut(Math.min), high: level ? Math.max(...ys) : cut(Math.max) };
+  return { name, at: [[ax, az], [bx, bz]], low: level ? low : cut(Math.min), high: level ? high : cut(Math.max) };
 }
 
 /** What one cannot walk through of something drawn: of a box, a post or a face one shape, of all else one for each triangle. */
@@ -64,6 +68,7 @@ export function obstaclesOf(name: string, { corners, triangles }: { corners: rea
   const planes: Plane[] = [];
   const points = corners.map((p) => new Vector3(...p));
   const faces = Array.from({ length: triangles.length / 3 }, (_, i) => triangles.slice(3 * i, 3 * i + 3).map((k) => points[k]!) as [Vector3, Vector3, Vector3]);
+  const each = (): Obstacle[] => faces.flatMap((face) => obstaclesOf(name, { corners: face.map((p) => p.toArray()), triangles: [0, 1, 2] }));
   const dents = faces.length > MANY || faces.some(([a, b, c]) => {
     const plane = new Plane().setFromCoplanarPoints(a, b, c);
     // Two corners at one place.
@@ -71,10 +76,11 @@ export function obstaclesOf(name: string, { corners, triangles }: { corners: rea
     if (!planes.some(({ normal, constant }) => normal.dot(plane.normal) > 1 - 1e-6 && Math.abs(constant - plane.constant) < DENT_M)) planes.push(plane);
     return points.some((p) => plane.distanceToPoint(p) > DENT_M);
   });
-  if (dents) return faces.flatMap((face) => obstaclesOf(name, { corners: face.map((p) => p.toArray()), triangles: [0, 1, 2] }));
+  if (dents) return each();
   if (!planes.length) return [];
   const one = planes[0]!;
-  const flat = points.every((p) => Math.abs(one.distanceToPoint(p)) < DENT_M);
-  if (!flat) return [whole(name, corners, planes)];
-  return [Math.abs(one.normal.y) < 0.02 ? upright(name, corners) : whole(name, corners, [one, one.clone().negate()])];
+  if (points.every((p) => Math.abs(one.distanceToPoint(p)) < DENT_M)) return [Math.abs(one.normal.y) < 0.02 ? upright(name, corners) : whole(name, corners, [one, one.clone().negate()])];
+  // Where all its faces look together: nowhere if they close round it, up or down if only its bottom or its top is missing. A bent sheet is open to a side.
+  const open = faces.reduce((sum, [a, b, c]) => sum.add(b.clone().sub(a).cross(c.clone().sub(a))), new Vector3());
+  return Math.hypot(open.x, open.z) > OPEN_M2 ? each() : [whole(name, corners, planes)];
 }

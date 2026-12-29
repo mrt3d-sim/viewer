@@ -30,7 +30,7 @@ const LOOKS: Record<string, { eye: P3; target: P3 }> = {
   street: { eye: [-192.1, 19.65, -22], target: [-150, 19, -22] },
 };
 /** People, trains and the doors that open for them, bags; the street, which its own test looks at. */
-const NOT = 'crowd-(concourse|entrance|1|2)(/|$)|shades|trains/|psd-panel-leaf|/bag/|^world';
+const NOT = 'crowd-(concourse|entrance|wheelchair|1|2)(/|$)|shades|trains/|psd-panel-leaf|/bag/|^world';
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
