@@ -164,8 +164,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   golden when it is low. The dome, the windows of the buildings, the paint and glass of vehicles, the pond and what ends in the sky all ask it, so they show the same clouds; the dome adds the disc of
   the sun. `WIND` says where the clouds go, for everything that moves with the wind; after 10,000 s they are where they were. With reduced motion they stand still. Forms and strengths are an `assumption`, by eye.
 - What flies (`flyers.ts`) is decoration too: by day two flocks on ovals over the roundabout and over the street before Entrance A, single birds from crown to crown, and some on the paving round the pond,
-  which fly up when the eye of the camera comes within 4.5 m; every two to four minutes a plane 1.5 km up, between south-east and north-west, of which one sees only the lamps by night. All of it follows
-  from the time of the page, only the birds on the ground keep a state. It loads when the loading screen has gone; a phone has half of the birds, and with reduced motion there are none and no plane.
+  which fly up when the eye of the camera comes within 4.5 m; every two to four minutes a plane 1.1 km up and 2.4 km to the north-east, where the views along the street have it in the picture, between south-east and north-west; by night one sees only its lamps. All of it follows
+  from the time of the page, only the birds on the ground keep a state. It loads when the loading screen has gone; a phone has two thirds of the birds, and with reduced motion there are none and no plane.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
 - Two draws, and one for the named buildings, whose windows the shader paints. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
   paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can

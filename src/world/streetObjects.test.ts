@@ -17,6 +17,7 @@ import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { SHEEN, SHINE, type Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
+import { insideOut } from './testSides';
 import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
 import { PIECES } from './World';
 import { corners } from './worldGeometry';
@@ -66,20 +67,9 @@ const STREET_VIEWS = ['street-a', 'street-b', 'roundabout', 'floor-street'] as c
 describe('what stands in the streets', () => {
   it('faces outwards: each side that is drawn is the one that is lit', () => {
     for (const child of objects.group.children as Mesh<BufferGeometry>[]) {
-      const { position, normal } = child.geometry.attributes;
       // Light comes through the leaves of a palm: their undersides are lit like their tops.
-      if (!position || !normal || !child.geometry.index || child.name === 'palms') continue;
-      const index = child.geometry.index;
-      const [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-      let wrong = 0;
-      for (let i = 0; i < index.count; i += 3) {
-        a.fromBufferAttribute(position, index.getX(i));
-        b.fromBufferAttribute(position, index.getX(i + 1)).sub(a);
-        c.fromBufferAttribute(position, index.getX(i + 2)).sub(a);
-        n.fromBufferAttribute(normal, index.getX(i));
-        if (b.cross(c).dot(n) < -1e-6) wrong++;
-      }
-      expect(wrong, child.name || child.uuid).toBe(0);
+      if (!child.geometry.index || !child.geometry.attributes['normal'] || child.name === 'palms') continue;
+      expect(insideOut(child.geometry), child.name || child.uuid).toBe(0);
     }
   });
 
