@@ -4,8 +4,10 @@ import { presetPose } from '../camera/presets';
 import { GROUND_Y } from '../scene/Ground';
 import street from './street.json';
 import { ARCHES } from './busStation';
+import { PUFFS, type Exhaust } from './exhaust';
 import { createStreetObjects } from './streetObjects';
 import { onRoad } from './testRoad';
+import { trail } from './testSmoke';
 import { ROAD } from './thamrin';
 import { BUS, CAR, STOP_S } from './traffic';
 import { ROAD_ORDER } from './worldGeometry';
@@ -159,11 +161,36 @@ describe('the traffic', () => {
     for (const mesh of [cars, buses]) expect([shades.renderOrder > ROAD_ORDER, mesh.renderOrder > shades.renderOrder, mesh.renderOrder < -0.3]).toEqual([true, true, true]);
   });
 
+  const smokes = ['cars-smoke', 'buses-smoke'].map((name) => group.getObjectByName(name) as Exhaust['mesh']) as [Exhaust['mesh'], Exhaust['mesh']];
+
+  it('half of the cars and most of the buses leave smoke from their own pipe back to where they were', () => {
+    update('12:00:00', 60, true, true);
+    // Of the pipe: metres to the right. A puff is born every 0.12 and 0.19 seconds.
+    for (const [mesh, smoke, half, right, life, least] of [[cars, smokes[0], CAR, 0.42, 1.7, 10], [buses, smokes[1], BUS, -0.8, 2.6, 3]] as const) {
+      expect([smoke.visible, smoke.geometry.instanceCount, smoke.material.uniforms['now']!.value]).toEqual([true, mesh.count * PUFFS, 60]);
+      const own = new Matrix4();
+      const smoking = Array.from({ length: mesh.count }, (_, i) => i).flatMap((i) => {
+        mesh.getMatrixAt(i, own);
+        const puffs = trail(smoke, i, 60, life);
+        // Those at the end of the road are not whole yet.
+        return own.getMaxScaleOnAxis() > 0.99 && puffs.length ? { name: `${mesh.name} ${i}`, places: puffs.map(({ x, y, z }) => new Vector3(x, y, z).applyMatrix4(own.clone().invert())) } : [];
+      });
+      expect(smoking.length).toBeGreaterThanOrEqual(least);
+      for (const { name, places: [newest] } of smoking) {
+        expect(newest!.x, name).toBeLessThan(-half.long);
+        expect(newest!.x, name).toBeGreaterThan(-half.long - 2.4);
+        expect(Math.abs(newest!.z - right), name).toBeLessThan(0.2);
+      }
+      const long = smoking.filter(({ places }) => places.at(-1)!.length() > half.long + 10);
+      expect(long.length, 'who drives leaves it behind').toBeGreaterThan(smoking.length / 2);
+    }
+  });
+
   it('is not there where people ask for less motion', () => {
     update('12:00:00', null);
-    expect([cars.visible, buses.visible]).toEqual([false, false]);
+    expect([cars, buses, ...smokes].map(({ visible }) => visible)).toEqual([false, false, false, false]);
     update('12:00:01', 7);
-    expect([cars.visible, buses.visible]).toEqual([true, true]);
+    expect([cars, buses, ...smokes].map(({ visible }) => visible)).toEqual([true, true, true, true]);
   });
 
   describe('when the road is closed to cars', () => {
@@ -200,6 +227,7 @@ describe('the traffic', () => {
       update('05:00:00', 300, true, true);
       expect(update('07:00:00', 300.02, false, true)).toBe(false);
       expect(sizes(cars).every((size) => size === 0)).toBe(true);
+      expect(smokes.map(({ visible }) => visible), 'no smoke of cars that are gone').toEqual([false, true]);
       expect(update('11:00:00', 300.04, true, true)).toBe(true);
       expect(sizes(cars).filter((size) => size > 0.99).length).toBeGreaterThan(25);
     });
