@@ -8,12 +8,12 @@ export type P3 = readonly [number, number, number];
  * What makes a face shine: nothing, the night, or a signal that is out or on. Kept in the alpha of its colour.
  * `metal` is punched metal: its colour holds a place on the wall instead, in diamonds along and up, and how light the wall is there.
  * `pane` and `gloss` are the windows and the paint of a vehicle, which mirror the sky.
- * `leaf` is a clipped hedge, whose flat sides show leaves; those of a `tree` have faces of their own and get only a little of it.
+ * `leaf` is the dark inside of a clipped plant, whose leaves lie on it (`foliage.ts`).
  * `stone` is stone and concrete, painted or not: its edges are chipped, its paint peels, and tyres have left their marks.
  * `litter` lies about, each piece `put` in its place: so small that far off it shrinks to nothing before it would flicker.
  * From `gloss` on, and `no`, they take the tint of their instance.
  */
-export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, pane: 5, gloss: 6, leaf: 7, tree: 8, stone: 9, litter: 10 } as const;
+export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, pane: 5, gloss: 6, leaf: 7, stone: 8, litter: 9 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
@@ -246,7 +246,23 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
     shader.uniforms['grain'] = { value: grainMap() };
     if (vehicle) withSky(shader.uniforms);
     // The tint of a car is that of its paint: its lamps stay as bright as they are. A plant has it on its leaves.
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', 'attribute vec2 side;\nvarying vec3 vPlace;\nvarying vec4 vSide;\n#include <common>').replace('#include <begin_vertex>', `#include <begin_vertex>\nvPlace = position;\nvSide = vec4(step(0.0, side) * side, abs(side));\nif (color.a > ${SHINE.litter}.5) {\n  vSide = vec4(0.0);\n  transformed.xz -= side * smoothstep(30.0, 60.0, distance((modelMatrix * vec4(position, 1.0)).xyz, cameraPosition));\n}`).replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.gloss}.5) vColor = color;\n#endif`);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', 'attribute vec2 side;\nvarying vec3 vPlace;\nvarying vec4 vSide;\n#include <common>')
+      .replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.gloss}.5) vColor = color;\n#endif`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vPlace = position;
+        vSide = vec4(step(0.0, side) * side, abs(side));
+        if (color.a > ${SHINE.litter}.5) {
+          vSide = vec4(0.0);
+          vec4 lies = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            lies = instanceMatrix * lies;
+          #endif
+          transformed.xz -= side * smoothstep(30.0, 60.0, distance((modelMatrix * lies).xyz, cameraPosition));
+        }`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${WORN}${LEAFY}${vehicle ? SKY + MIRRORED : ''}`)
       .replace(
@@ -256,14 +272,14 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
         float px = max(length(dFdx(vViewPosition)), length(dFdy(vViewPosition)));
         float lit = lamp == ${SHINE.night} ? night : lamp == ${SHINE.on} ? 1.8 : 0.0;
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
-        else if (lamp == ${SHINE.leaf} || lamp == ${SHINE.tree}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
+        else if (lamp == ${SHINE.leaf}) diffuseColor.rgb *= leafy();
         else if (lamp == ${SHINE.out} || lamp == ${SHINE.on}) diffuseColor.rgb *= 0.12;
         else if (lamp != ${SHINE.night} && lamp != ${SHINE.pane} && lamp != ${SHINE.litter}) diffuseColor.rgb = worn(diffuseColor.rgb, lamp == ${SHINE.gloss} ? 0.4 : 1.0, smoothstep(0.7, 0.95, dot(normalize(vNormal), (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)), lamp == ${SHINE.stone}, px);
         ${vehicle ? VEHICLE : ''}
         diffuseColor.a = opacity;
         ${SHEEN}`,
       )
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif (lamp != ${SHINE.leaf} && lamp != ${SHINE.tree}) normal = rounded(normal, vViewPosition, px);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nif (lamp != ${SHINE.leaf}) normal = rounded(normal, vViewPosition, px);`)
       .replace(
         '#include <emissivemap_fragment>',
         `totalEmissiveRadiance += vColor.rgb * lit${vehicle ? ' + skyIn.rgb' : ''};

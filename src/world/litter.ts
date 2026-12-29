@@ -4,13 +4,13 @@ import { grow, inRect, type Rect } from '../scene/layout';
 import type { Caster } from '../scene/thrown';
 import { AT_LIFT, HOUSE_HULLS } from './entranceHouses';
 import { guideStrip } from './guideStrip';
-import { SHINE, Solid, type P3 } from './solid';
+import { SHINE, Solid, type P3, type Shine } from './solid';
 import { HOLES } from './surfaces';
 import { busLaneAt, CROSSING, groundAt, HEDGES, kerbAt, ROAD, STOPS, WALKS } from './thamrin';
 import { gustAt, GUSTS_S } from './wind';
 
 /**
- * What wind and people leave in a street: a little litter along the kerbs, under the hedges and benches and beside the bins, and one plastic bag that every gust takes a little farther. Never on the
+ * What wind, trees and people leave in a street: a little litter along the kerbs, under the hedges, trees and benches and beside the bins, and one plastic bag that every gust takes a little farther. Never on the
  * strips for blind people, on the crossing or in the station. Decoration, by a fixed seed: the same on every visit.
  */
 
@@ -37,11 +37,14 @@ const boundsOf = (points: readonly P3[]): Rect => {
   return { x: [Math.min(...xs), Math.max(...xs)], z: [Math.min(...zs), Math.max(...zs)] };
 };
 
-/** Where each piece lies; every place is an `assumption`. */
-export function litterPlaces(): Piece[] {
+/** Houses at the entrances and their lift: leaves lie before them, not in them. */
+export const HOUSES: readonly Rect[] = [...HOUSE_HULLS.map(boundsOf), AT_LIFT];
+
+/** Where each piece lies; every place is an `assumption`. `trees`: x and z of each. */
+export function litterPlaces(trees: readonly (readonly [number, number])[] = []): Piece[] {
   const rand = mulberry32(57);
   const some = (from: number, to: number): number => MathUtils.lerp(from, to, rand());
-  const closed = [...guideStrip().map((r) => grow(r, 0.12)), ...HOUSE_HULLS.map(boundsOf), AT_LIFT];
+  const closed = [...guideStrip().map((r) => grow(r, 0.12)), ...HOUSES];
   const out: Piece[] = [];
   const drop = (kind: Kind, x: number, z: number): void => {
     const crossing = Math.abs(x - CROSSING.x) < CROSSING.half + 0.4 && z > kerbAt(-1, x) - 0.4 && z < kerbAt(1, x) + 0.4;
@@ -77,6 +80,12 @@ export function litterPlaces(): Piece[] {
     const way = z < 0 ? 1 : -1;
     for (const kind of ['end', 'end', 'end', 'end', 'end', 'leaf', 'leaf', 'leaf', 'cup', 'wrapper'] as const) drop(kind, x + way * some(-2.3, 1.3), z + way * some(-0.6, 0.05));
   }
+  for (const [x, z] of trees) {
+    for (let n = 0; n < 7; n++) {
+      const [a, r] = [some(0, 2 * Math.PI), 0.35 + 2.3 * Math.sqrt(rand())];
+      drop('leaf', x + Math.cos(a) * r, z + Math.sin(a) * r);
+    }
+  }
   for (const { x, z, r } of HOLES) round(x, z, [0.7 * r, 2.4 * r], Array.from({ length: 18 }, () => 'stone' as const));
   return out;
 }
@@ -87,7 +96,7 @@ const WRAPPER = ['#A8402E', '#C08A2C', '#3C7350', '#B9BDC0'] as const;
 const INSIDE = '#2A2C2D';
 
 /** Something soft or broken: a ball whose corners are pushed in or out, `flat` as high as it is wide. It lies on the ground. */
-function crumpled(r: number, flat: number, color: string, rand: () => number, shine: 0 | 10 = SHINE.litter, [round, rings] = [6, 4]): Solid {
+function crumpled(r: number, flat: number, color: string, rand: () => number, shine: Shine = SHINE.litter, [round, rings] = [6, 4]): Solid {
   const ball = new SphereGeometry(r, round, rings);
   const { position } = ball.attributes;
   const p = new Vector3();
@@ -159,11 +168,11 @@ function bin(full: boolean): Solid {
   return s.put(crumpled(0.19, 0.9, '#2F3336', rand, SHINE.no, [10, 7]), [0.08, 0, 0.82]);
 }
 
-/** `light`: a phone gets every second piece. */
-export function litter(s: Solid, light: boolean): void {
+/** `light`: a phone gets every second piece. `trees` as in `litterPlaces`. */
+export function litter(s: Solid, light: boolean, trees: readonly (readonly [number, number])[]): void {
   const rand = mulberry32(58);
   BINS.forEach(({ x, z, turn }, n) => s.put(bin(n === 0), [x, groundAt(x, z), z], turn, 7 * n + 3));
-  litterPlaces().forEach(({ kind, at, turn }, i) => {
+  litterPlaces(trees).forEach(({ kind, at, turn }, i) => {
     if (!light || i % 2 === 0) s.put(piece(kind, rand), at, turn);
   });
 }

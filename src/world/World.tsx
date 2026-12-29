@@ -1,6 +1,6 @@
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, type Camera, type Group, type Object3D } from 'three';
+import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3, type Camera, type Group, type Object3D } from 'three';
 import type { CrowdId } from '../assets/manifest';
 import type { Snapshot } from '../contracts/types';
 import { mulberry32 } from '../crowd/mulberry32';
@@ -45,7 +45,7 @@ function windowMap(): DataTexture {
 }
 
 /** So many are made, one a frame, so that the page stays free. */
-export const PIECES = 17;
+export const PIECES = 22;
 /** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
 const SLICE_MS = 30;
 
@@ -68,6 +68,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   await next();
   const objects = await createStreetObjects(street, light, next);
   const paint = groundMaterial(fade, lanes);
+  const eye = new Vector3();
   return {
     flat,
     paint,
@@ -82,7 +83,8 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
     update(now: Snapshot | undefined, before: Snapshot | undefined, seconds: number | null, people: People | null, camera: Camera): void {
       const road = roadNow(now, before);
       // The road belongs to cars or to people: who comes waits until the others have gone.
-      const cars = objects.update(now?.sim_time, seconds, !road.closed && (road.jump || !people?.busy), road.jump);
+      eye.copy(camera.position).setY(camera.position.y - GROUND_Y);
+      const cars = objects.update(now?.sim_time, seconds, !road.closed && (road.jump || !people?.busy), road.jump, eye);
       people?.move(seconds, road, cars, camera);
       landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
     },

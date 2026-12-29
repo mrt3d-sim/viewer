@@ -46,7 +46,8 @@ function tops(name: string): Vector3[] {
   });
 }
 
-const STANDING = ['lamps', 'lanterns', 'trees', 'trees-far', 'palms'] as const;
+const TREES = ['trees-0', 'trees-1', 'trees-far-0', 'trees-far-1', 'palms'] as const;
+const STANDING = ['lamps', 'lanterns', ...TREES] as const;
 
 const inside = (x: number, z: number, ring: { x: number; y: number }[]): boolean =>
   ring.reduce((odd, a, i) => {
@@ -67,8 +68,8 @@ describe('what stands in the streets', () => {
   it('faces outwards: each side that is drawn is the one that is lit', () => {
     for (const child of objects.group.children as Mesh<BufferGeometry>[]) {
       const { position, normal } = child.geometry.attributes;
-      // Light comes through the leaves of a palm: their undersides are lit like their tops.
-      if (!position || !normal || !child.geometry.index || child.name === 'palms') continue;
+      // The leaves of a plant are lit as its crown lies there, from both sides.
+      if (!position || !normal || !child.geometry.index || child.geometry.attributes['loose']) continue;
       const index = child.geometry.index;
       const [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
       let wrong = 0;
@@ -170,10 +171,10 @@ describe('what stands in the streets', () => {
     expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
-    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(17);
-    expect(drawn(phone.group)).toBeLessThan(191_000);
-    expect(drawn(objects.group)).toBeLessThan(285_000);
-    expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(23);
+    expect(drawn(phone.group)).toBeLessThan(195_000);
+    expect(drawn(objects.group)).toBeLessThan(290_000);
+    expect(TREES.slice(0, 4).reduce((sum, name) => sum + mesh(name).count, 0)).toBeGreaterThan(150);
     phone.dispose();
   });
 
@@ -197,7 +198,7 @@ describe('what stands in the streets', () => {
 
   it('no tree stands between the pond and who takes a picture of it from the bus station', () => {
     const [from, to] = [-306, POND.x + POND.r];
-    for (const name of ['trees', 'trees-far', 'palms'] as const) {
+    for (const name of TREES) {
       for (const { x, z } of places(name)) {
         const along = (from - x) / (from - POND.x);
         expect(x < from && x > to && Math.abs(z - POND.z * along) < POND.r * along + 2, `${name} ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(false);
@@ -361,7 +362,7 @@ describe('the clock', () => {
     }
   });
 
-  it('clipped hedges and planters show leaves, trees and palms only a little of them', () => {
+  it('clipped hedges and planters are dark inside', () => {
     const kindsOfGreen = (m: Mesh): number[] => {
       const { color } = m.geometry.attributes;
       const green = Array.from({ length: color!.count }, (_, i) => i).filter((i) => color!.getY(i) > 1.15 * Math.max(color!.getX(i), color!.getZ(i)));
@@ -369,10 +370,7 @@ describe('the clock', () => {
     };
     const built = objects.group.children.find((m) => !(m as InstancedMesh).isInstancedMesh && (m as Mesh).geometry.attributes['color']?.itemSize === 4) as Mesh;
     // Green are also a drum of each bin, some of the leaves that lie about and the signals of the crossing, and punched metal keeps a place on the wall where others have their colour.
-    expect(kindsOfGreen(built)).toEqual([SHINE.no, SHINE.litter, SHINE.out, SHINE.on, SHINE.metal, SHINE.leaf]);
-    // The dark middle of a crown closes the gaps between its leaves.
-    expect(kindsOfGreen(mesh('trees'))).toEqual([SHINE.no, SHINE.tree]);
-    expect(kindsOfGreen(mesh('palms'))).toEqual([SHINE.tree]);
+    expect(kindsOfGreen(built)).toEqual([SHINE.no, SHINE.out, SHINE.on, SHINE.metal, SHINE.leaf, SHINE.litter]);
   });
 
   it('the pond mirrors the sky of the hour, not the room that lights the station', () => {

@@ -1,9 +1,10 @@
 import { CircleGeometry, Color, InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShaderMaterial, type IUniform } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
-import { SKY, withSky } from '../scene/skyLook';
+import { SKY, WIND, withSky } from '../scene/skyLook';
 import { kerb, PALE, STONE } from './furniture';
 import { hazeUniforms } from './haze';
 import { Solid, type P3 } from './solid';
+import { GUST } from './wind';
 
 /** The round pond of the map: middle and radius. */
 export const POND = { x: -390.5, z: 3, r: 39.7 } as const;
@@ -88,6 +89,8 @@ function jetList(light: boolean): number[][] {
 }
 
 const STEPS = 12;
+/** So far a gust takes the end of a jet along, for each metre that it goes up (`assumption`). */
+const LEANS = 0.09;
 
 /** The surface with its small waves, and the jets: one draw each. `light`: fewer jets, for a phone. */
 export function water(light: boolean): Water {
@@ -145,13 +148,18 @@ export function water(light: boolean): Water {
     vertexShader: /* glsl */ `
       attribute vec4 jet;
       attribute vec2 kind;
+      uniform float time;
       varying vec3 vAt;
       #include <fog_pars_vertex>
+      ${GUST}
+      float blows;
       vec3 path(float s) {
         float r = mix(jet.y, jet.z, s);
-        return vec3(cos(jet.x) * r, jet.w * 4.0 * s * (1.0 - s), sin(jet.x) * r);
+        vec2 taken = vec2(${WIND.x.toFixed(2)}, ${WIND.y.toFixed(2)}) * ${LEANS.toFixed(2)} * jet.w * blows * s * s;
+        return vec3(cos(jet.x) * r + taken.x, jet.w * 4.0 * s * (1.0 - s), sin(jet.x) * r + taken.y);
       }
       void main() {
+        blows = 0.15 + gustAt(modelMatrix[3].xz + vec2(cos(jet.x), sin(jet.x)) * jet.y, time);
         float s = position.y;
         vec4 p = modelViewMatrix * vec4(path(s), 1.0);
         vec4 q = modelViewMatrix * vec4(path(s + 0.03), 1.0);

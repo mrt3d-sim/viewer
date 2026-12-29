@@ -1,6 +1,6 @@
-import { Color } from 'three';
+import { Color, MathUtils, Vector3, type Matrix4 } from 'three';
 import type { Rect } from '../scene/layout';
-import { SHINE, Solid, uneven, type P3, type Shine } from './solid';
+import { placing, SHINE, Solid, uneven, type P3, type Shine } from './solid';
 
 /** Plain things of a street, of no maker and no operator: no name, no logo, no colours of one (batch A7). Metres; the front looks to +x. */
 const STEEL = '#8C9196';
@@ -15,13 +15,16 @@ const WARM = '#FFD9A6';
 const RED = '#FF3B26';
 const GREEN = '#25E06C';
 const KERB = ['#B9B7AE', '#34373A'] as const;
-const LEAVES = ['#4A6731', '#506E35', '#46632E'] as const;
+/** Under the leaves of a clipped plant, where it is dark. */
+export const INSIDE = ['#1D2913', '#202D15', '#1B2611'] as const;
 
 /** A piece of the street in its own place: its parts, its panes, and the floor under each of its lamps. */
 export interface Furnishing {
   solid: Solid;
   glass: Solid;
   lamps: readonly P3[];
+  /** Where strips of leaves lie on its hedges. */
+  leaves?: readonly Matrix4[];
 }
 
 /** The room that something takes, rougher than it is drawn: from the ground of the streets up to `top`. */
@@ -162,23 +165,53 @@ export function barrier(s: Solid, from: P3, to: P3, n: number): void {
   s.quad(at(0, top, 1), at(1, top, 1), at(1, top, -1), at(0, top, -1), yellow, undefined, SHINE.stone);
 }
 
-/** A low trough with a clipped plant in it, `long` metres along x round its middle; somebody has pushed each of them a little, by up to 3 degrees. */
-export function planter(s: Solid, [x, y, z]: P3, long: number, n: number): void {
+/** What fills a planter: half as long and as wide as this, from its soil up to its top. */
+export const PLANT = { long: 1.05, wide: 0.17, soil: 0.36, top: 0.68 } as const;
+/** Somebody has pushed the n-th planter a little, by up to 3 degrees. */
+const pushed = ([x, y, z]: P3, n: number): [P3, degrees: number] => [[x + 0.03 * uneven(n, 1), y, z + 0.03 * uneven(n, 2)], 5 * uneven(n, 3)];
+/** How high the plant in it has grown. */
+const grown = (n: number): number => PLANT.top + 0.08 * uneven(n, 5);
+
+/** A low trough with a clipped plant in it, `long` metres along x round its middle. */
+export function planter(s: Solid, at: P3, long: number, n: number): void {
   const one = new Solid();
   const half = long / 2;
   const top = (l: number, w: number, high: number): [P3, P3, P3, P3] => [[-l, high, w], [l, high, w], [l, high, -w], [-l, high, -w]];
-  const [rim, soil] = [toned('#C9C7BF', n), 0.36];
-  one.block(top(half, 0.24, 0.42), 0, rim, SHINE.stone);
-  one.block(top(half - 0.15 + 0.06 * uneven(n, 4), 0.17, 0.68 + 0.08 * uneven(n, 5)), soil, n % 2 ? '#4F6E35' : '#5B7A3E', SHINE.leaf);
-  s.put(one, [x + 0.03 * uneven(n, 1), y, z + 0.03 * uneven(n, 2)], 5 * uneven(n, 3));
+  one.block(top(half, 0.24, 0.42), 0, toned('#C9C7BF', n), SHINE.stone);
+  one.block(top(PLANT.long - 0.03, PLANT.wide - 0.03, grown(n) - 0.03), PLANT.soil, INSIDE[n & 1]!, SHINE.leaf);
+  s.put(one, ...pushed(at, n));
+}
+/** Where the leaves of that plant are: its top. */
+export function plantIn(at: P3, n: number): Matrix4 {
+  const [[x, y, z], degrees] = pushed(at, n);
+  return placing(x, y + grown(n), z, degrees);
 }
 
-/** A clipped hedge along x between two lines, in pieces of slightly different greens. */
-export function hedge(s: Solid, from: number, to: number, west: (x: number) => number, east: (x: number) => number, y: number, high: number): void {
-  const count = Math.max(1, Math.round((to - from) / 2.4));
-  for (let i = 0; i < count; i++) {
+/** One piece of the leaves on a hedge: how long, how far down from its top, and half as wide as this. */
+export const STRIP = { long: 2, high: 1.1, half: 0.55 } as const;
+/** So far behind its leaves the hedge itself ends. */
+const BEHIND = 0.05;
+
+/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips. */
+export function hedge(s: Solid, from: number, to: number, west: (x: number) => number, east: (x: number) => number, y: number, high: number): Matrix4[] {
+  const count = Math.max(1, Math.round((to - from) / STRIP.long));
+  // Leaves at both ends too: a strip across the hedge, most of it inside.
+  const across = [from, to].map((x, i) => {
+    const [middle, wide] = [(west(x) + east(x)) / 2, east(x) - west(x)];
+    return placing(x + (i ? -1 : 1) * 0.3 * STRIP.half, y + high, middle, 90).scale(new Vector3(wide / STRIP.long, 1, 0.3));
+  });
+  return Array.from({ length: count }, (_, i) => {
     const [a, b] = [from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count];
     const top = y + high * (0.98 + ((i * 0.618) % 1) * 0.04);
-    s.block([[a, top, east(a)], [b, top, east(b)], [b, top, west(b)], [a, top, west(a)]], y, LEAVES[i % 3]!, SHINE.leaf);
-  }
+    const [u, v, down] = [i ? a : a + BEHIND, i < count - 1 ? b : b - BEHIND, top - BEHIND];
+    s.block([[u, down, east(u) - BEHIND], [v, down, east(v) - BEHIND], [v, down, west(v) + BEHIND], [u, down, west(u) + BEHIND]], y, INSIDE[i % 3]!, SHINE.leaf);
+    const wide = (east(a) + east(b) - west(a) - west(b)) / 2;
+    const rows = Math.max(1, Math.round(wide / (2 * STRIP.half)));
+    return Array.from({ length: rows }, (_, row) => {
+      const [za, zb] = [a, b].map((x) => MathUtils.lerp(west(x), east(x), (row + 0.5) / rows)) as [number, number];
+      // Every second one the other way round, so that nobody sees the same leaves twice.
+      const degrees = MathUtils.radToDeg(Math.atan2(zb - za, b - a)) + ((i + row) % 2) * 180;
+      return placing((a + b) / 2, top, (za + zb) / 2, degrees).scale(new Vector3((b - a) / STRIP.long, 1, wide / rows / (2 * STRIP.half)));
+    });
+  }).flat().concat(across);
 }

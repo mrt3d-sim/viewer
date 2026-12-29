@@ -207,7 +207,7 @@ describe('the names of the buildings', () => {
     const plants = new Map<number, { corners: Vector3[]; box: Box3; at: Vector3; back: Matrix4; size: number }[]>();
     for (const [width] of [DESKTOP, PHONE]) {
       const { group } = await createStreetObjects(street, width === PHONE[0]);
-      const all = ['trees', 'trees-far', 'palms'].flatMap((name) => {
+      const all = ['trees-0', 'trees-1', 'trees-far-0', 'trees-far-1', 'palms'].flatMap((name) => {
         const mesh = group.getObjectByName(name) as InstancedMesh<BufferGeometry>;
         const { attributes, index } = mesh.geometry;
         const corners = Array.from(index!.array, (k) => new Vector3().fromBufferAttribute(attributes['position']!, k));

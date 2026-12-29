@@ -1,6 +1,6 @@
-import { MathUtils, Vector2 } from 'three';
+import { MathUtils, Vector2, type Matrix4 } from 'three';
 import { facilityRect, WELLS, type Rect } from '../scene/layout';
-import { barrier, hedge, kerb, KERB_M, planter, STONE } from './furniture';
+import { barrier, hedge, kerb, KERB_M, planter, plantIn, STONE } from './furniture';
 import { SHINE, type P3, type Solid } from './solid';
 import { SURFACE, type Surface } from './surfaces';
 
@@ -215,12 +215,18 @@ function barriers(s: Solid, side: Side): void {
   }
 }
 
-/** Low troughs with plants between the lanes and the cycle lane. */
-function planters(s: Solid, side: Side): void {
+/** Low troughs with plants between the lanes and the cycle lane. Where the leaves of each are. */
+function planters(s: Solid, side: Side): Matrix4[] {
   const stop = STOPS[side < 0 ? 0 : 1].x;
+  const out: Matrix4[] = [];
   for (const [from, to] of without(PLANTERS.x, [[GAP[0] - 4, GAP[1] + 4], [stop - STOP_M, stop + STOP_M]])) {
-    for (let x = from; x + PLANTERS.piece <= to; x += PLANTERS.piece) planter(s, [x + PLANTERS.piece / 2 - 0.3, roadY(x), kerbAt(side, x) - side * PLANTERS.in], PLANTERS.piece - 0.6, Math.round(x) + side);
+    for (let x = from; x + PLANTERS.piece <= to; x += PLANTERS.piece) {
+      const [at, n] = [[x + PLANTERS.piece / 2 - 0.3, roadY(x), kerbAt(side, x) - side * PLANTERS.in] as const, Math.round(x) + side];
+      planter(s, at, PLANTERS.piece - 0.6, n);
+      out.push(plantIn(at, n));
+    }
   }
+  return out;
 }
 
 /** Clipped hedges behind the pavements: before the hotel and the mall in the west, before the two buildings in the east (from … to is an `assumption`). */
@@ -243,9 +249,13 @@ function edge(s: Solid, from: number, to: number, looksTo: Side, z: (x: number) 
   }
 }
 
-/** What stands up from the decks: kerbs, barriers, planters, hedges, the hut. `light`: on a phone kerb stones are three metres long, or they alone were a tenth of all its triangles. */
-export function thamrinSolids(s: Solid, light = false): void {
+/**
+ * What stands up from the decks: kerbs, barriers, planters, hedges, the hut. `light`: on a phone kerb stones are three metres long, or they alone were a tenth of all its triangles.
+ * Where the leaves of the clipped plants are: strips on the hedges, and the tops in the planters.
+ */
+export function thamrinSolids(s: Solid, light = false): { hedges: Matrix4[]; planters: Matrix4[] } {
   const piece = light ? 3 : 1;
+  const leaves = { hedges: [] as Matrix4[], planters: [] as Matrix4[] };
   const [south, north] = ROAD.x;
   for (const side of SIDES) {
     const row = [...pieces(south, north).map(([x]) => x), north].map((x): [number, number] => [x, kerbAt(side, x)]);
@@ -255,20 +265,21 @@ export function thamrinSolids(s: Solid, light = false): void {
     const stairs = OPENINGS.filter(({ z }) => z[0] < outer && z[1] > outer).map(({ x }) => x);
     for (const [from, to] of without(ROAD.x, stairs)) edge(s, from, to, side, () => outer, () => 0);
     barriers(s, side);
-    planters(s, side);
+    leaves.planters.push(...planters(s, side));
   }
   kerb(s, [...ISLAND, ...medianLine(south, GAP[0])], -0.05, medianY, { piece });
   kerb(s, DIVIDER, -0.05, medianY, { piece });
   kerb(s, medianLine(GAP[1], north), -0.05, medianY, { piece });
-  for (const [a, b] of [[-127, HUT.x[0] - 0.3], [HUT.x[1] + 0.3, north - RAMP_M]] as const) hedge(s, a, b, (x) => medianAt(-1, x) + 0.35, (x) => medianAt(1, x) - 0.35, MEDIAN_Y, 1);
+  for (const [a, b] of [[-127, HUT.x[0] - 0.3], [HUT.x[1] + 0.3, north - RAMP_M]] as const) leaves.hedges.push(...hedge(s, a, b, (x) => medianAt(-1, x) + 0.35, (x) => medianAt(1, x) - 0.35, MEDIAN_Y, 1));
   for (const { side, x: [a, b] } of HEDGES) {
     const [near, far] = [side < 0 ? WALKS[0] : WALKS[1], (side < 0 ? WALKS[0] : WALKS[1]) + side * 1.1];
-    hedge(s, a, b, () => Math.min(near, far), () => Math.max(near, far), 0, 1.5);
+    leaves.hedges.push(...hedge(s, a, b, () => Math.min(near, far), () => Math.max(near, far), 0, 1.5));
   }
   const { x, z, high } = HUT;
   s.box([x[0], MEDIAN_Y, z[0]], [x[1], MEDIAN_Y + high - 0.25, z[1]], '#8B8983', SHINE.stone)
     .box([x[0] - 0.15, MEDIAN_Y + high - 0.25, z[0] - 0.15], [x[1] + 0.15, MEDIAN_Y + high, z[1] + 0.15], '#A3A19A', SHINE.stone)
     .box([x[0] + 2.6, MEDIAN_Y, z[1]], [x[0] + 4.4, MEDIAN_Y + 2.3, z[1] + 0.03], '#5E6469');
+  return leaves;
 }
 
 /** From one plant of the island to the next, and how much larger than a flower of the pond they are. */

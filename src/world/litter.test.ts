@@ -31,6 +31,16 @@ describe('litter', () => {
     expect(wrong.filter(({ kind }) => kind !== 'stone')).toEqual([]);
   });
 
+  it('a few leaves lie under every tree on the pavement, and no more than a few', () => {
+    const trees = [[-97, -20.6], [-80, -20.6], [2.6, -24.2]] as const;
+    const more = litterPlaces(trees).filter(({ kind }) => kind === 'leaf');
+    for (const [x, z] of trees) {
+      const under = more.filter(({ at }) => Math.hypot(at[0] - x, at[2] - z) < 2.7).length;
+      expect(under).toBeGreaterThan(3);
+      expect(under).toBeLessThan(14);
+    }
+  });
+
   it('lies on the ground', () => {
     for (const { at: [x, y, z] } of places) expect(y).toBe(groundAt(x, z));
   });
