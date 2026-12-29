@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DataTexture, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Camera, type Group, type Object3D } from 'three';
 import type { CrowdId } from '../assets/manifest';
@@ -16,6 +16,7 @@ import { COME_MS, comeIn, nextFrame, programsReady, startPrograms } from '../sce
 import { useStationStore } from '../state/StoreProvider';
 import { buildingNames, otherNames } from '../hud/stored';
 import { roadNow } from './carFree';
+import type { Flyers } from './flyers';
 import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
 import type { People } from './people';
@@ -133,6 +134,26 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   };
 }
 
+/** Shows what comes after the streets once its programs are there; returns how to take it away again. */
+function later<T extends { group: Group; dispose(): void }>(name: string, get: () => RootState, coming: Promise<T | null>, show: (made: T | null) => void): () => void {
+  let live = true;
+  coming.then(
+    async (made) => {
+      if (!made || !live) return;
+      const { gl, scene, camera } = get();
+      startPrograms(gl, made.group, camera, scene);
+      await programsReady(gl);
+      if (live) show(made);
+    },
+    (error: unknown) => logError(name, error),
+  );
+  return () => {
+    live = false;
+    show(null);
+    coming.then((made) => made?.dispose(), () => undefined);
+  };
+}
+
 /** Of the station model: what stands in for the street and the houses of the entrances as long as the streets are not there. */
 const STAND_INS = ['SHELL-road', 'SHELL-pavement', 'SHELL-plinths', 'SHELL-canopies', 'SHELL-entrance-B', 'SHELL-entrance-A'] as const;
 
@@ -168,6 +189,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
   const others = otherNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
   const [people, setPeople] = useState<People | null>(null);
+  const [flyers, setFlyers] = useState<Flyers | null>(null);
 
   const missing = useEffectEvent(onMissing);
   const piece = useEffectEvent(onPiece);
@@ -216,26 +238,17 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
   const far = crowd?.['crowd-office'][1];
   useEffect(() => {
     if (!parts || !far) return;
-    let live = true;
     const coming = import('./people').then(({ people }) => people(figures(), parts.night, light));
-    coming.then(
-      async (made) => {
-        if (!made || !live) return;
-        const { gl, scene, camera } = get();
-        startPrograms(gl, made.group, camera, scene);
-        await programsReady(gl);
-        if (!live) return;
-        state.current.peopleSince = 0;
-        setPeople(made);
-      },
-      (error: unknown) => logError('people', error),
-    );
-    return () => {
-      live = false;
-      setPeople(null);
-      coming.then((made) => made?.dispose(), () => undefined);
-    };
+    return later('people', get, coming, (made) => {
+      state.current.peopleSince = 0;
+      setPeople(made);
+    });
   }, [get, parts, far, light]);
+  // Not before the first picture people see: it does not wait for a bird.
+  useEffect(() => {
+    if (!parts || covered) return;
+    return later('flyers', get, import('./flyers').then(({ flyers }) => flyers(light)), setFlyers);
+  }, [get, parts, covered, light]);
 
   /** The streets show whole, so nothing of the model may show through them. */
   const setWhole = (whole: boolean): void => {
@@ -282,7 +295,10 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
         s.peopleSince ||= now;
         people.setOpacity(reduced.current ? 1 : Math.min(1, (now - s.peopleSince) / COME_MS));
       }
-      parts.update(snapshot, s.before, reduced.current ? null : now / 1000, people, get().camera);
+      const seconds = reduced.current ? null : now / 1000;
+      parts.update(snapshot, s.before, seconds, people, get().camera);
+      const minute = minuteOf(snapshot?.sim_time) ?? 720;
+      flyers?.move(seconds, minute, lampLevel(minute), get().camera);
       s.before = snapshot;
       if (s.opacity < 1) {
         s.since ||= now;
@@ -303,6 +319,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />
           {people ? <primitive object={people.group} /> : null}
+          {flyers ? <primitive object={flyers.group} /> : null}
         </>
       ) : null}
     </group>
