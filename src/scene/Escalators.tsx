@@ -5,7 +5,9 @@ import { outOfService } from '../alerts/outages';
 import type { Anchors } from '../assets/anchors';
 import type { StationFacilityId as FacilityId } from '../assets/facilityIds';
 import { useStationStore } from '../state/StoreProvider';
+import { floorsOf } from './floors';
 import { ESCALATOR_CONCOURSE_IDS, ESCALATOR_PROP_IDS } from './layout';
+import { OnFloor } from './OnFloor';
 import { OUTLINE_PROXY_LAYER, registerOutline } from './picking';
 import { useReducedMotion } from './useReducedMotion';
 
@@ -215,7 +217,9 @@ export function Escalators({ platform, concourse, anchors }: { platform: Object3
   return (
     <group name="escalators">
       {kinds.flatMap((k) => k.objects).map(({ id, object }) => (
-        <primitive key={id} object={object} />
+        <OnFloor key={id} floors={floorsOf({ kind: 'facility', id })}>
+          <primitive object={object} />
+        </OnFloor>
       ))}
     </group>
   );

@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Object3D, type InstancedMesh } from 'three';
 import { isClosed } from '../state/simTime';
 import { useStationStore } from '../state/StoreProvider';
-import { drawnOn } from './cutaway';
+import { DOWNSTAIRS, drawnOn } from './cutaway';
 import type { Level } from './floors';
 import { AMBIENT_PROPS, PLATFORM_Y, type AmbientPropId } from './layout';
 import { meshPart } from './meshPart';
@@ -13,8 +13,10 @@ const IDS = Object.keys(AMBIENT_PROPS) as AmbientPropId[];
 const noRaycast = (): void => {};
 
 const PLATFORM: readonly Level[] = ['platform'];
+/** The others stand too far in, or behind a wall. */
+const FROM_STREET: ReadonlySet<AmbientPropId> = new Set(['planter', 'crowd-wheelchair']);
 const FLOORS_OF = Object.fromEntries(
-  IDS.map((id) => [id, AMBIENT_PROPS[id].map((p): Level => (p.position[1] === PLATFORM_Y ? 'platform' : 'concourse'))]),
+  IDS.map((id) => [id, AMBIENT_PROPS[id].flatMap((p): readonly Level[] => (p.position[1] === PLATFORM_Y ? PLATFORM : FROM_STREET.has(id) ? DOWNSTAIRS : ['concourse']))]),
 ) as Record<AmbientPropId, Level[]>;
 
 function PropInstances({ id, root }: { id: AmbientPropId; root: Object3D }) {

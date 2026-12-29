@@ -6,7 +6,7 @@ import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
 import type { Snapshot } from '../contracts/types';
 import { meshPart, type MeshPart } from '../scene/meshPart';
 import { useSelectionStore } from '../selection/SelectionProvider';
-import { cutawayActive, drawnOn, outdoorsActive } from '../scene/cutaway';
+import { cutawayActive, DOWNSTAIRS, drawnOn, outdoorsActive } from '../scene/cutaway';
 import { CONCOURSE_Y, ENTRANCE_PEOPLE, PLATFORM_Y, PSD_Z, SECURITY_CHECKS, STREET_Y, type Track } from '../scene/layout';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, programsReady, startPrograms } from '../scene/warmUp';
@@ -177,7 +177,7 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
 
   const scratch = useMemo(() => new Matrix4(), []);
   useFrame(({ camera }) => {
-    if (root.current) root.current.visible = street ? outdoorsActive() && !cutawayActive() : drawnOn([track === undefined ? 'concourse' : 'platform']);
+    if (root.current) root.current.visible = street ? outdoorsActive() && !cutawayActive() : drawnOn(track === undefined ? DOWNSTAIRS : ['platform']);
     // Rings only while this platform is selected (owner review v2: under every figure they read as debug discs).
     const ringsOn = selection.getState().open.some((t) => t.kind === 'platform' && t.track === track);
     if (rims.current) rims.current.visible = ringsOn;
