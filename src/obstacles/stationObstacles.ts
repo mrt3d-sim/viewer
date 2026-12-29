@@ -4,8 +4,10 @@ import {
   AMBIENT_FOOTPRINT,
   AMBIENT_HEIGHT,
   AMBIENT_PROPS,
+  BUS_ARMS,
   BUS_CABINET,
   BUS_GATES,
+  BUS_RAIL,
   CONCOURSE_PUBLIC,
   CONCOURSE_Y,
   FACILITY_LAYOUT,
@@ -211,16 +213,16 @@ function gates(): Obstacle[] {
   const exits = [...SIDE_EXIT.cabinets.map(({ position: [x, , z], yaw }) => footprint(x, z, [GATE.long, GATE.wide], yaw)), ...wideCabinets(SIDE_EXIT.wide)];
   const { x: [wall, front], z: [west, east] } = BUS_GATES;
   const bus = [0, 1, 2].map((i): Rect => ({ x: [front - BUS_CABINET.long, front], z: [west + i * BUS_CABINET.pitch, west + i * BUS_CABINET.pitch + BUS_CABINET.wide] }));
-  const fence = (z: number, end: number): Rect => ({ x: [wall, end], z: [z - 0.045, z + 0.045] });
+  const fence = (z: number, end: number): Rect => ({ x: [wall, end], z: [z - BUS_RAIL, z + BUS_RAIL] });
   // The arms of a turnstile, one across the lane and two that hang down.
-  const arms = [front - 0.85 - 0.28, front - 0.85 + 0.28] as const;
+  const [turn, reach] = [front - BUS_ARMS.behind, BUS_ARMS.reach + 0.02];
   return [
     ...lines,
     ...cabinetsOf('side exit', exits),
     // The leaves of its wide gate stand a little before the flaps of the others.
     ...lanes('side exit', exits, 'x', [SIDE_EXIT.cabinets[0]!.position[2] - 0.01, SIDE_EXIT.wide.position[2] + 0.02], GATE.flap),
     ...bus.map((r) => box('bus gates', r, CONCOURSE_Y, CONCOURSE_Y + BUS_CABINET.high)),
-    ...lanes('bus gates', bus, 'z', arms, [0.5, 0.95], [[east, east]]),
+    ...lanes('bus gates', bus, 'z', [turn - reach, turn + reach], [BUS_ARMS.low - 0.05, BUS_ARMS.high + 0.05], [[east, east]]),
     ...[fence(west, front - BUS_CABINET.long), fence(east, front)].map((r) => box('bus gates', r, CONCOURSE_Y, CONCOURSE_Y + BUS_CABINET.high)),
   ];
 }
@@ -237,7 +239,7 @@ function fences(): Obstacle[] {
 }
 
 function securityChecks(): Obstacle[] {
-  const { cabinet, belt, detector, posts } = SECURITY;
+  const { cabinet, belt, detector, posts, screen } = SECURITY;
   const place = ({ position: [x, , z], yaw }: Pose, [a0, a1]: readonly [number, number], [c0, c1]: readonly [number, number]): Rect => {
     // They stand along x, one way or the other.
     const way = Math.sign(Math.cos(yaw));
@@ -250,8 +252,8 @@ function securityChecks(): Obstacle[] {
     over(place(check.machine, [belt.near, belt.far], [-belt.wide - 0.06, belt.wide + 0.06]), 0, belt.y + 0.03),
     ...[-1, 1].map((side) => over(place(check.detector, [-detector.deep - detector.edge, detector.deep + detector.edge], [side * (detector.way + detector.edge) - detector.edge, side * (detector.way + detector.edge) + detector.edge]), 0, detector.high)),
     over(place(check.detector, [-detector.deep, detector.deep], [-detector.way, detector.way]), detector.high - detector.beam, detector.high),
-    { name: 'security check', at: [[check.screen.position[0], check.screen.position[2]]], r: 0.05, low: CONCOURSE_Y, high: CONCOURSE_Y + 1.46 },
-    { name: 'security check', at: [[check.screen.position[0], check.screen.position[2]]], r: 0.25, low: CONCOURSE_Y + 1.46, high: CONCOURSE_Y + 1.8 },
+    { name: 'security check', at: [[check.screen.position[0], check.screen.position[2]]], r: 0.05, low: CONCOURSE_Y, high: CONCOURSE_Y + screen.low },
+    { name: 'security check', at: [[check.screen.position[0], check.screen.position[2]]], r: screen.wide, low: CONCOURSE_Y + screen.low, high: CONCOURSE_Y + screen.high },
     ...check.lines.map((line, i) => over(place(line, [-0.04, (posts.many[i]! - 1) * posts.pitch + 0.04], [-0.04, 0.04]), 0, posts.high)),
   ]);
 }
@@ -328,7 +330,8 @@ export function stationObstacles(): Obstacle[] {
     ...screenDoors(),
     ...KIOSKS.map(({ high, ...r }) => box('kiosk', r, CONCOURSE_Y, CONCOURSE_Y + high)),
     ...SORTED_BINS.map(({ position: [x, y, z], yaw }) => box('sorted bins', footprint(x, z, [SORTED_BIN[0], SORTED_BIN[1]], yaw), y, y + SORTED_BIN[2] + SORTED_BIN[3])),
-    ...(Object.keys(AMBIENT_PROPS) as AmbientPropId[]).flatMap((id) =>
+    // People in wheelchairs are people: they are not here while the station is closed.
+    ...(Object.keys(AMBIENT_PROPS) as AmbientPropId[]).filter((id) => id !== 'crowd-wheelchair').flatMap((id) =>
       AMBIENT_PROPS[id].map(({ position: [x, y, z], yaw }): Obstacle => {
         const high = y + AMBIENT_HEIGHT[id];
         // A pot with a plant is round.

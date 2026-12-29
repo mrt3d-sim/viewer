@@ -60,6 +60,10 @@ export const PASSAGES: Record<EntranceLetter, readonly Rect[]> = {
 export const BUS_GATES = rect(-131.2, -127.2, -0.75, 1.85);
 /** One of their cabinets: how wide, long and high, and from its middle to that of the next. */
 export const BUS_CABINET = { wide: 0.28, long: 1.3, high: 1.04, pitch: 0.87 } as const;
+/** The arms of its turnstile: how far behind its front they turn, how far they reach to both sides, and from … to over the floor. */
+export const BUS_ARMS = { behind: 0.85, reach: 0.26, low: 0.55, high: 0.9 } as const;
+/** Half the width of the rail on the fences beside them. */
+export const BUS_RAIL = 0.045;
 
 export function inRect(r: Rect, x: number, z: number, margin = 0): boolean {
   return x > r.x[0] + margin && x < r.x[1] - margin && z > r.z[0] + margin && z < r.z[1] - margin;
@@ -349,6 +353,8 @@ export const SECURITY = {
   detector: { way: 0.36, edge: 0.045, deep: 0.24, high: 2.24, beam: 0.2 },
   /** The posts of a line: from one to the next, and how many the two lines have. */
   posts: { pitch: 1.1, high: 0.96, many: [4, 2] },
+  /** Half the width of the screen on its post, and from … to over the floor. */
+  screen: { wide: 0.25, low: 1.46, high: 1.79 },
 } as const;
 
 /** Four bins in one body, for sorted waste: at the wall before the ticket machines, and at the wall on the way from Entrance B. Places by eye; assumption. */
