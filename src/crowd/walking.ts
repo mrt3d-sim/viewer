@@ -2,10 +2,10 @@ import { Color, DynamicDrawUsage, Group, InstancedInterleavedBuffer, InstancedMe
 import type { StationFacilityId } from '../assets/facilityIds';
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import type { FacilityId } from '../contracts/types';
-import { cutawayActive, DOWNSTAIRS, drawnOn, outdoorsActive } from '../scene/cutaway';
+import { cutawayActive, cutPlane, DOWNSTAIRS, drawnOn, outdoorsActive } from '../scene/cutaway';
 import { openFor, openLanes } from '../scene/gateLanes';
 import { roadOver } from '../scene/Ground';
-import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, inRect, STREET_Y } from '../scene/layout';
+import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, inRect, PLATFORM_HEIGHT, STREET_Y } from '../scene/layout';
 import { meshPart, type MeshPart } from '../scene/meshPart';
 import { skyUniforms } from '../scene/skyLook';
 import { PeopleShades, sendUsed, Sight } from '../scene/thrown';
@@ -113,8 +113,8 @@ const SMALL = 0.4;
 const STEPS_OFF_S = 0.4;
 /** Nobody walks through a camera: from so far off he is there, and from so near not at all. */
 const NEAR_EYE = [0.35, 0.8] as const;
-/** Seen from outside the station, whoever goes to another floor comes and goes over so many metres on the stairs. */
-const FADE_M = 0.9;
+/** Seen from outside the station, whoever goes to another floor comes and goes over so many metres on the stairs, and before a cut slices him, who is as tall as this. */
+const [FADE_M, TALL_M] = [0.9, 1.9];
 
 const ESCALATORS = (Object.keys(FACILITY_LAYOUT) as StationFacilityId[]).filter((id) => FACILITY_LAYOUT[id].kind === 'escalator').map((id) => ({ id, rect: facilityRect(id) }));
 const HIJAB = CROWD_IDS.indexOf('crowd-hijab');
@@ -180,10 +180,13 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
       openLanes.clear();
       for (const body of made.values()) body.mesh.count = 0;
       shades.mesh.count = 0;
-      const [outside, open, hall] = [outdoorsActive(), cutawayActive(), drawnOn(DOWNSTAIRS)];
+      const [outside, open] = [outdoorsActive(), cutawayActive()];
       const street = roadOver.value && !open;
+      const top = Math.min(STREET_Y - 1, cutPlane.constant - TALL_M);
       sight.look(camera, group);
       const { eye } = sight;
+      // From the platform one looks up its stairs, higher than the place where their ways end.
+      const hall = drawnOn(DOWNSTAIRS) && (open || eye.y > PLATFORM_HEIGHT);
       for (const { way, n, slot, since, there } of passers.now) {
         rowAt(ways[way]!, since, row);
         const [x, y, z, dx, dz, , , , steep] = row as unknown as [number, number, number, number, number, number, number, number, number];
@@ -207,7 +210,7 @@ export async function walkers(figures: Record<CrowdId, Object3D[]>, light: boole
         for (let k = 0; k < POSE_SIZE; k++) pose[k]! *= steps;
         const aside = Math.hypot(x - eye.x, z - eye.z);
         const near = eye.y > y - 0.3 && eye.y < y + 2.3 ? MathUtils.smoothstep(aside, ...NEAR_EYE) : 1;
-        const stairs = open ? MathUtils.smoothstep(y, CUT_M, CUT_M + FADE_M) * (1 - MathUtils.smoothstep(y, STREET_Y - 1 - FADE_M, STREET_Y - 1)) : 1;
+        const stairs = open ? MathUtils.smoothstep(y, CUT_M, CUT_M + FADE_M) * (1 - MathUtils.smoothstep(y, top - FADE_M, top)) : 1;
         const seen = there * come * near * stairs;
         if (seen <= 0) continue;
         const facing = [dz * tall, 0, -dx * tall, 0, 0, tall, 0, 0, dx * tall, 0, dz * tall, 0];

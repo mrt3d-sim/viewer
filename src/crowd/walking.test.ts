@@ -105,6 +105,24 @@ describe('those who walk', async () => {
     expect(seen(made).filter((one) => Math.hypot(one.x - x, one.z - z) < 0.1)).toEqual([]);
   });
 
+  it('are gone before a flat cut slices them, and from the platform nobody sees them end on its stairs', () => {
+    const [heights, cut]: number[][] = [[], []];
+    for (let t = 5000; t < 5024; t++) {
+      setShellView('concourse');
+      made.move(t, RUSH, false, NONE, ALL, 1);
+      cut!.push(...seen(made).map(({ y }) => y));
+      setShellView('solid');
+      made.move(t, RUSH, false, NONE, ALL, 1);
+      heights!.push(...seen(made).map(({ y }) => y));
+      made.move(t, RUSH, false, NONE, lookFrom([-17.3, 1.7, 1.7], [-14.46, 1.63, -0.16]), 1);
+      expect(seen(made)).toEqual([]);
+    }
+    expect(Math.max(...heights!)).toBeGreaterThan(16);
+    expect(Math.max(...cut!)).toBeGreaterThan(8.5);
+    // The cut lies at 11.15 m, and he is 1.9 m tall.
+    expect(Math.max(...cut!)).toBeLessThan(9.26);
+  });
+
   it('stand on an escalator while it runs, and climb it once it has stopped', () => {
     const steep = facilityRect('ESC-C1');
     const riding = (): Seen[] => seen(made).filter(({ x, y, z }) => inRect(steep, x, z) && y > 9 && y < 17);
