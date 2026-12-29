@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Obstacles } from '../obstacles/obstacles';
 import { escalatorHeight, stairHeight, stationObstacles } from '../obstacles/stationObstacles';
-import { flightOf, PACE, ROW, ROW_S, rowAt, walkOf, type Walk, type Way } from './walk';
+import { doorstep, flightOf, PACE, ROW, ROW_S, rowAt, walkOf, type Walk, type Way } from './walk';
 
 const STRIDE = 1.2;
-const way = (legs: Way['legs'], more: Partial<Way> = {}): Walk => walkOf({ y: 0, legs, stride: STRIDE, ...more });
+const way = (legs: Way['legs'], more: Partial<Way> = {}): Walk => walkOf({ y: 0, legs, ...more });
 interface Row {
   x: number;
   y: number;
@@ -12,10 +12,11 @@ interface Row {
   dx: number;
   dz: number;
   phase: number;
+  short: number;
   steps: number;
   steep: number;
 }
-const row = (r: ArrayLike<number>, n = 0): Row => ({ x: r[n * ROW]!, y: r[n * ROW + 1]!, z: r[n * ROW + 2]!, dx: r[n * ROW + 3]!, dz: r[n * ROW + 4]!, phase: r[n * ROW + 5]!, steps: r[n * ROW + 6]!, steep: r[n * ROW + 7]! });
+const row = (r: ArrayLike<number>, n = 0): Row => ({ x: r[n * ROW]!, y: r[n * ROW + 1]!, z: r[n * ROW + 2]!, dx: r[n * ROW + 3]!, dz: r[n * ROW + 4]!, phase: r[n * ROW + 5]!, short: r[n * ROW + 6]!, steps: r[n * ROW + 7]!, steep: r[n * ROW + 8]! });
 const all = ({ rows }: Walk): Row[] => Array.from({ length: rows.length / ROW }, (_, n) => row(rows, n));
 const speeds = (rows: readonly Row[]): number[] => rows.slice(1).map((b, i) => Math.hypot(b.x - rows[i]!.x, b.z - rows[i]!.z) / ROW_S);
 
@@ -75,16 +76,16 @@ describe('on the flights of the station', () => {
     const stair = flightOf(id);
     const [ux, uz] = stair.way;
     const end = (at: number): [number, number] => [stair.foot[0] + ux * at, stair.foot[2] + uz * at];
-    const rows = all(walkOf({ y: stair.foot[1] + (up ? 0 : stair.rise), legs: up ? [end(-7), { flight: stair, up, left: 0.5 }, end(stair.long + 5)] : [end(stair.long + 7), { flight: stair, up, left: 0.5 }, end(-5)], stride: STRIDE }));
+    const rows = all(walkOf({ y: stair.foot[1] + (up ? 0 : stair.rise), legs: up ? [end(-7), { flight: stair, up, left: 0.5 }, end(stair.long + 5)] : [end(stair.long + 7), { flight: stair, up, left: 0.5 }, end(-5)] }));
     const from = ({ x, z }: Row): number => (x - stair.foot[0]) * ux + (z - stair.foot[2]) * uz;
     expect(rows[0]!.y).toBeCloseTo(stair.foot[1] + (up ? 0 : stair.rise), 5);
     expect(rows.at(-1)!.y).toBeCloseTo(stair.foot[1] + (up ? stair.rise : 0), 5);
     let trodden = 0;
-    rows.slice(1).forEach((b, i) => {
+    for (const beat of ['phase', 'short'] as const) rows.slice(1).forEach((b, i) => {
       const a = rows[i]!;
-      const half = Math.ceil((a.phase - UNDER) * 2) / 2 + UNDER;
-      if (half >= b.phase || Math.abs(a.steep) < 1 || Math.abs(b.steep) < 1) return;
-      const s = (half - a.phase) / (b.phase - a.phase);
+      const half = Math.ceil((a[beat] - UNDER) * 2) / 2 + UNDER;
+      if (half >= b[beat] || Math.abs(a.steep) < 1 || Math.abs(b.steep) < 1) return;
+      const s = (half - a[beat]) / (b[beat] - a[beat]);
       const at = from(a) + (from(b) - from(a)) * s;
       const y = a.y + (b.y - a.y) * s - stair.foot[1];
       trodden++;
@@ -93,7 +94,26 @@ describe('on the flights of the station', () => {
       expect(((at % 4.5) % 0.3) - 0.15, `${at}`).toBeGreaterThan(-0.03);
       expect(Math.abs(y - stairHeight(at)), `${at}`).toBeLessThan(0.03);
     });
-    expect(trodden).toBeGreaterThan(30);
+    expect(trodden).toBeGreaterThan(60);
+  });
+
+  it.each([['up', true], ['down', false]] as const)('goes %s the two steps before an entrance with a foot on each of them', (_, up) => {
+    const door = doorstep([-168.8, -22.36], [1, 0]);
+    const [first, middles] = [door.foot[0], [0.175, 0.525, 0.875]];
+    const [out, in_]: [[number, number], [number, number]] = [[-176, -22], [-160, -22]];
+    const rows = all(walkOf({ y: up ? 17.55 : 18, legs: [up ? out : in_, { flight: door, up, left: 0.3 }, up ? in_ : out] }));
+    expect([rows[0]!.y, rows.at(-1)!.y].map((y) => +y.toFixed(3))).toEqual(up ? [17.55, 18] : [18, 17.55]);
+    const trodden = rows.slice(1).flatMap((b, i) => {
+      const a = rows[i]!;
+      const half = Math.ceil((a.phase - UNDER) * 2) / 2 + UNDER;
+      const s = (half - a.phase) / (b.phase - a.phase);
+      return s < 1 ? [{ from: a.x + (b.x - a.x) * s - first, over: a.y + (b.y - a.y) * s - 17.55 }] : [];
+    }).filter(({ from }) => from > 0 && from < 1.05);
+    expect(trodden).toHaveLength(3);
+    (up ? trodden : trodden.reverse()).forEach(({ from, over }, i) => {
+      expect(Math.abs(from - middles[i]!), `${from}`).toBeLessThan(0.04);
+      expect(Math.abs(over - 0.15 * (i + 1)), `${over}`).toBeLessThan(0.02);
+    });
   });
 
   it.each([['ESC-P1', 8], ['ESC-C1', 10]] as const)('stands on one step of %s from its foot to its head, at whatever second it comes', (id, rise) => {
@@ -108,7 +128,7 @@ describe('on the flights of the station', () => {
       return sum;
     };
     for (const start of [0, 0.37, 11.2]) {
-      const rows = all(walkOf({ y: flight.foot[1], legs: [foot, { flight, up: true, left: 0.22 }], stride: STRIDE, start }));
+      const rows = all(walkOf({ y: flight.foot[1], legs: [foot, { flight, up: true, left: 0.22 }], start }));
       const riding = rows.flatMap((r, n) => (r.steps === 0 ? [{ ...r, n }] : []));
       expect(riding.length * ROW_S).toBeGreaterThan(30);
       for (const { x, y, z, n } of riding.filter((_, k) => k % 12 === 1)) {
@@ -123,24 +143,31 @@ describe('on the flights of the station', () => {
 
   it('begins in step on an escalator, and ends on a stair, at the height that is asked for', () => {
     const flight = flightOf('ESC-P1');
-    const begins = all(walkOf({ y: 0, legs: [{ flight, up: true, left: 0.22, cut: 4.8 }, [flight.foot[0] + 24, flight.foot[2]]], stride: STRIDE, start: 3.3 }));
+    const begins = all(walkOf({ y: 0, legs: [{ flight, up: true, left: 0.22, cut: 4.8 }, [flight.foot[0] + 24, flight.foot[2]]], start: 3.3 }));
     expect(begins[0]!.y).toBeGreaterThanOrEqual(4.79);
     expect(begins[0]!.y).toBeLessThan(5.05);
     expect(begins.at(-1)!.y).toBeCloseTo(8, 4);
     const stair = flightOf('STR-P1');
-    const ends = all(walkOf({ y: 8, legs: [[stair.foot[0] + 24, 0.8], { flight: stair, up: false, left: 0.5, cut: 4.8 }], stride: STRIDE }));
+    const ends = all(walkOf({ y: 8, legs: [[stair.foot[0] + 24, 0.8], { flight: stair, up: false, left: 0.5, cut: 4.8 }] }));
     expect(ends.at(-1)!.y).toBeCloseTo(4.8, 1);
     expect(ends.at(-1)!.steps).toBe(1);
   });
 
-  it('takes as long over an escalator that stands, on foot', () => {
+  it('has a foot for each step of an escalator, for when it stands still', () => {
     const flight = flightOf('ESC-P1');
-    const legs = (climb: boolean): Way['legs'] => [[-42, -1], { flight, up: true, left: 0.22, climb }, [-12, -1]];
-    const [rides, climbs] = [false, true].map((climb) => all(walkOf({ y: 0, legs: legs(climb), stride: STRIDE }))) as [Row[], Row[]];
-    // Row for row in the same place: whoever is on it when it stops goes on from there.
-    expect(climbs.map(({ x, y }) => [x, y])).toEqual(rides.map(({ x, y }) => [x, y]));
-    expect(climbs.filter(({ y, steps }) => y > 0.5 && y < 7.5 && steps === 0)).toEqual([]);
-    expect(rides.filter(({ y, steps }) => y > 0.5 && y < 7.5 && steps > 0)).toEqual([]);
+    const rows = all(walkOf({ y: 0, legs: [[-42, -1], { flight, up: true, left: 0.22 }, [-12, -1]] }));
+    const trodden = rows.slice(1).flatMap((b, i) => {
+      const a = rows[i]!;
+      const half = Math.ceil((a.phase - UNDER) * 2) / 2 + UNDER;
+      const s = (half - a.phase) / (b.phase - a.phase);
+      return a.steep === 1 && b.steep === 1 && s < 1 ? [a.y + (b.y - a.y) * s] : [];
+    });
+    expect(trodden.length).toBeGreaterThan(30);
+    // Its steps are 0.4 m apart along a slope of 30 degrees, and at rest the first one is where it comes out.
+    trodden.slice(1).forEach((y, i) => expect(y - trodden[i]!).toBeCloseTo(0.2, 1));
+    const front = (y: number): number => Array.from({ length: 2000 }, (_, i) => -8.545 + i * 0.01).find((x) => escalatorHeight(8, x) >= y)!;
+    const gone = Array.from({ length: Math.round((front(trodden[9]!) + 8.545) / 0.01) }, (_, i) => Math.hypot(0.01, escalatorHeight(8, -8.545 + (i + 1) * 0.01) - escalatorHeight(8, -8.545 + i * 0.01))).reduce((sum, v) => sum + v, 0);
+    expect(Math.abs(gone / 0.4 - Math.round(gone / 0.4))).toBeLessThan(0.06);
   });
 
   it('is nowhere in the way of anything on them', () => {
@@ -148,7 +175,7 @@ describe('on the flights of the station', () => {
     for (const id of ['STR-P1', 'STR-P2', 'STR-P3', 'STR-C1', 'STR-C2', 'STR-C3', 'STR-C4'] as const) {
       const stair = flightOf(id);
       for (const up of [true, false]) {
-        const rows = all(walkOf({ y: 0, legs: [{ flight: stair, up, left: 0.55 }], stride: STRIDE }));
+        const rows = all(walkOf({ y: 0, legs: [{ flight: stair, up, left: 0.55 }] }));
         // The floor of the street over them belongs to the street.
         const bad = rows.filter(({ steep }) => steep).flatMap(({ x, y, z }) => {
           const floor = solid.ground(x, z, y + 0.1);

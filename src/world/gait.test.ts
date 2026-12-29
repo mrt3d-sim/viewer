@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BICYCLE, boarding, BOARD, cycle, cycling, GLIDE_M, kneeling, lookUp, MOTORCYCLE, POSE_SIZE, poseRow, riding, RUN, SHORT_STEPS, SKATE, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
+import { BICYCLE, boarding, BOARD, CLIMB, cycle, cycling, DESCEND, GLIDE_M, kneeling, lookUp, MOTORCYCLE, POSE_SIZE, poseRow, riding, RUN, SHORT_STEPS, SKATE, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
 
 /** The tallest figure of the station, and the smallest. */
 const BODIES: [string, Joints][] = [
@@ -45,6 +45,25 @@ describe.each(BODIES)('a %s one', (_, j) => {
     expect(Math.min(...feet(WALK))).toBe(1);
     const air = feet(RUN).map((n) => n === 0);
     expect(air.filter((is, i) => is && !air.at(i - 1)).length).toBe(2);
+  });
+
+  it.each<[string, Gait]>([['up', CLIMB], ['down', DESCEND]])('goes %s a stair with each foot on its tread, and over the edges between them', (_, gait) => {
+    const slope = gait.slope!;
+    /** Over the line through the middles of the treads: so high is the stair, at so many metres from the middle of one. */
+    const edge = (from: number): number => Math.round(from / 0.3) / 6 - (Math.abs(slope) * from);
+    for (const side of LIMBS) {
+      for (const phase of PHASES) {
+        const { ahead, up } = sole(j, stepping(j, gait, phase), side);
+        const own = (phase + side * 0.5) % 1;
+        const over = up - slope * ahead;
+        // From the tread it stands on, or has left: metres that the foot has gone.
+        const gone = own * gait.stride + ahead - gait.ahead;
+        if (own < gait.stands) {
+          expect(Math.abs(gone), `${phase}`).toBeLessThan(0.02);
+          expect(Math.abs(over), `${phase}`).toBeLessThan(0.02);
+        } else expect(over, `${phase}`).toBeGreaterThan(edge(Math.sign(slope) * gone) - 0.012);
+      }
+    }
   });
 
   it('a cyclist has the feet on the pedals and the hands on the bars', () => {
