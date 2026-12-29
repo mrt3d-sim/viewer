@@ -134,14 +134,13 @@ export class Solid {
     return first;
   }
 
-  /** Each part on its own, for what one cannot walk through (`src/obstacles`): its corners, and its triangles by their numbers. Litter is none of that. */
-  parts(): { corners: P3[]; triangles: number[] }[] {
-    return this.starts.flatMap(([corner, index], i) => {
-      if (this.color[4 * corner + 3] === 1 + SHINE.litter) return [];
+  /** Each part on its own, for what one cannot walk through (`src/obstacles`): its corners, and its triangles by their numbers. */
+  *parts(): Generator<{ corners: P3[]; triangles: number[] }> {
+    for (const [i, [corner, index]] of this.starts.entries()) {
       const [end, last] = this.starts[i + 1] ?? [this.position.length / 3, this.index.length];
       const corners = Array.from({ length: end - corner }, (_, k) => this.position.slice(3 * (corner + k), 3 * (corner + k) + 3) as unknown as P3);
-      return [{ corners, triangles: this.index.slice(index, last).map((k) => k - corner) }];
-    });
+      yield { corners, triangles: this.index.slice(index, last).map((k) => k - corner) };
+    }
   }
 
   geometry(): BufferGeometry {

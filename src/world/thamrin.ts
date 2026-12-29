@@ -98,7 +98,7 @@ function strip(from: number, to: number, near: (x: number) => number, far: (x: n
 }
 
 /** What comes up through the street: stairs, escalators, lifts. */
-const OPENINGS: readonly Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
+export const OPENINGS: readonly Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
 
 /** From x to x without what lies in between. */
 function without([from, to]: readonly [number, number], gaps: readonly (readonly [number, number])[]): [number, number][] {
