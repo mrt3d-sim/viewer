@@ -398,6 +398,7 @@ describe('the clock', () => {
     };
     expect(mixed(0.5)).toHaveLength(objects.group.children.length - 1);
     expect(mixed(1)).toEqual(['bag', 'bag-shade', 'buses-smoke', 'cars-smoke', 'glow', 'jets', 'panes 0.3', 'traffic-shades']);
+    for (const name of ['buses-smoke', 'cars-smoke']) expect((mesh(name).material as unknown as ShaderMaterial).uniforms['opacity']!.value, name).toBe(1);
   });
 
   it('litter and the bag come after the road, which would cover what lies so low, and the bag rests for people who ask for less motion', () => {

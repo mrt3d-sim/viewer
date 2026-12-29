@@ -38,7 +38,7 @@ export class Exhaust {
   /** Which puff, counted from the first second on, is in a place now. */
   private readonly puff: Float64Array;
   private readonly now: IUniform<number> = { value: 0 };
-  /** Where and when each is born; and the way of its vehicle, how far that goes until the next puff, and how thick it is. */
+  /** Where and when each is born; and the way of its vehicle, how far that goes until the next one, and how thick it is. */
   private readonly born: InstancedBufferAttribute;
   private readonly way: InstancedBufferAttribute;
   /** When a vehicle of them drove last. */
@@ -57,7 +57,7 @@ export class Exhaust {
     card.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setAttribute('born', this.born).setAttribute('way', this.way);
     card.instanceCount = many * PUFFS;
     const material = new ShaderMaterial({
-      uniforms: { ...hazeUniforms(), now: this.now, opacity: { value: 0 }, pale: { value: pipe.pale }, skyHorizon: skyUniforms.skyHorizon, skyDay: skyUniforms.skyDay, grain: { value: grainMap() } },
+      uniforms: { ...hazeUniforms(), now: this.now, life: { value: pipe.life }, opacity: { value: 0 }, pale: { value: pipe.pale }, skyHorizon: skyUniforms.skyHorizon, skyDay: skyUniforms.skyDay, grain: { value: grainMap() } },
       fog: true,
       transparent: true,
       depthWrite: false,
@@ -65,24 +65,27 @@ export class Exhaust {
         attribute vec4 born;
         attribute vec4 way;
         uniform float now;
+        uniform float life;
         varying vec2 vAt;
+        varying float vLong;
         varying vec2 vPuff;
         #include <fog_pars_vertex>
         ${GUST}
         void main() {
           float age = mod(now - born.w, ${AGAIN_S.toFixed(1)});
-          float old = age / ${pipe.life.toFixed(2)};
+          float old = age / life;
           float own = fract(sin(born.w * 12.9898 + born.x * 3.1) * 43758.5453);
-          float there = way.w * smoothstep(0.0, 0.1, old) * pow(max(1.0 - old, 0.0), 1.3) * step(old, 1.0);
+          // Behind who drives it begins at the pipe; at one who stands each puff comes in where the last one was.
+          float there = way.w * (way.z > 0.0 ? 1.0 : smoothstep(0.0, 0.1, old)) * pow(max(1.0 - old, 0.0), 1.3) * step(old, 1.0);
           // Blown out to the back, soon stopped by the air, then it rises and the wind takes it along.
           vec2 back = way.xy * 0.45 * (1.0 - exp(-5.0 * age));
           vec2 gone = vec2(${WIND.x.toFixed(2)}, ${WIND.y.toFixed(2)}) * (0.15 + 1.1 * gustAt(born.xz, now)) * age * age * 0.6;
           float aside = (own - 0.5) * 0.5 * age;
           vec3 at = born.xyz + vec3(gone.x - back.x - way.y * aside, 0.16 * age + 0.22 * age * age, gone.y - back.y + way.x * aside);
-          // Drawn out from here to where the puff before was born, so all of them are one trail, from behind too.
-          vec4 here = modelViewMatrix * vec4(at, 1.0);
-          vec4 p = position.x > 0.0 ? here : modelViewMatrix * vec4(at - vec3(way.x, 0.0, way.y) * way.z, 1.0);
-          vec4 other = modelViewMatrix * vec4(at - vec3(way.x, 0.0, way.y) * (position.x > 0.0 ? way.z : 0.0), 1.0);
+          // Drawn out from here to where the next one is born, the newest one to the pipe: so all of them are one trail, from behind too.
+          vec3 on = at + vec3(way.x, 0.0, way.y) * way.z * min(age * ${PUFFS.toFixed(1)} / life, 1.0);
+          vec4 p = modelViewMatrix * vec4(position.x > 0.0 ? at : on, 1.0);
+          vec4 other = modelViewMatrix * vec4(position.x > 0.0 ? on : at, 1.0);
           // None before the eye itself.
           there *= smoothstep(0.4, 1.6, -max(p.z, other.z));
           vec2 along = position.x * (p.xy / min(p.z, -0.1) - other.xy / min(other.z, -0.1));
@@ -92,7 +95,9 @@ export class Exhaust {
           p.xy += (axis * position.x + vec2(-axis.y, axis.x) * position.y) * size;
           gl_Position = there > 0.0 ? projectionMatrix * p : vec4(2.0, 2.0, 2.0, 1.0);
           vFogDepth = -p.z;
-          vAt = position.xy;
+          // In the measure of its size: half the way between both ends, and the place on the card.
+          vLong = -0.25 * far * (p.z + other.z) / size;
+          vAt = vec2(position.x * (1.0 + vLong), position.y);
           vPuff = vec2(there, own);
         }`,
       fragmentShader: /* glsl */ `
@@ -102,14 +107,17 @@ export class Exhaust {
         uniform float skyDay;
         uniform sampler2D grain;
         varying vec2 vAt;
+        varying float vLong;
         varying vec2 vPuff;
         #include <fog_pars_fragment>
         void main() {
+          // From the line between both ends, not from its middle: where two puffs meet it is as thick as between.
+          float away = length(vec2(max(abs(vAt.x) - max(vLong - 0.3, 0.0), 0.0), vAt.y));
           float wisps = texture2D(grain, vAt * 0.28 + vPuff.y * vec2(7.0, 3.0)).g;
-          float soft = 1.0 - smoothstep(0.1, 1.0, length(vAt) + 1.5 * (0.5 - wisps));
-          // As bright as the air by day, and by night as the lamps make it.
+          float soft = 1.0 - smoothstep(0.1, 1.0, away + 1.5 * (0.5 - wisps));
+          // By day as bright as the air, times its own shade; by night as the lamps make it, all of it alike.
           vec3 light = mix(vec3(0.05, 0.046, 0.042), mix(vec3(dot(skyHorizon, vec3(0.3, 0.6, 0.1))), skyHorizon, 0.4), skyDay);
-          gl_FragColor = vec4(light * pale * (0.85 + 0.3 * vPuff.y), opacity * vPuff.x * soft * (1.0 - smoothstep(0.8, 1.0, length(vAt))));
+          gl_FragColor = vec4(light * mix(1.0, pale, skyDay) * (0.85 + 0.3 * vPuff.y), opacity * vPuff.x * soft * (1.0 - smoothstep(0.8, 1.0, away)));
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,
@@ -133,18 +141,19 @@ export class Exhaust {
       if (this.puff[k] === n) break;
       this.puff[k] = n;
       const birth = (n + late) * this.every;
-      const before = where(birth - this.every).spot;
-      const [x0, z0] = [before.x, before.z];
+      const next = where(birth + this.every).spot;
+      const [x1, z1] = [next.x, next.z];
       const { spot: { x, y, z, dx, dz }, size } = where(birth);
-      const step = Math.hypot(x - x0, z - z0);
+      const step = Math.hypot(x1 - x, z1 - z);
       this.born.setXYZW(k, x + dx * ahead - dz * right, y + up, z + dz * ahead + dx * right, ((birth % AGAIN_S) + AGAIN_S) % AGAIN_S);
       this.way.setXYZW(k, dx, dz, step < APART_M ? step : 0, thick * size);
       this.born.needsUpdate = this.way.needsUpdate = true;
     }
   }
 
-  /** After all have driven on: so late it is for the smoke. Where nobody has for a while, or with null, there is none to draw. */
+  /** After all have driven on: so late it is for the smoke. Where nobody has for a while there is none to draw; with null it is gone at once. */
   show(seconds: number | null): void {
+    if (seconds === null) this.last = NaN;
     this.mesh.visible = seconds !== null && Math.abs(seconds - this.last) < this.pipe.life;
     if (seconds !== null) this.now.value = seconds % AGAIN_S;
   }

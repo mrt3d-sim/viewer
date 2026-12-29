@@ -25,7 +25,7 @@ const CASTERS = {
 } as const satisfies Record<string, Caster>;
 /** Their smoke: about half of the cars have some, and most of the buses, whose is thicker and darker. */
 const PIPES = {
-  car: { at: [-2.2, 0.27, 0.42], share: 0.5, thick: 0.6, pale: 1.05, life: 1.7 },
+  car: { at: [-2.2, 0.27, 0.42], share: 0.5, thick: 0.6, pale: 0.6, life: 1.7 },
   bus: { at: [-6.05, 0.4, -0.8], share: 0.8, thick: 0.95, pale: 0.2, life: 2.6 },
 } as const satisfies Record<string, Pipe>;
 
@@ -339,7 +339,9 @@ export function traffic(material: Material): Traffic {
       }
       meshes[0].visible = cars;
       shades.send();
-      for (const smoke of smokes) smoke.show(seconds);
+      // Behind cars that left with a jump of the clock nothing stays in the air.
+      smokes[0].show(atOnce && !cars ? null : seconds);
+      smokes[1].show(seconds);
       return cars;
     },
   };

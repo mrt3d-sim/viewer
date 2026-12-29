@@ -233,9 +233,10 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   time alone, which is the clock of the page: like the water they go on while the simulation is paused, and they are no faster at 60x. A bus stands for ten seconds behind the arch of the bus station that lies farthest ahead; all buses of a lane drive by one formula, and the next one
   comes more than ten seconds after it has left. Two draws in the material of the rest, and one for their shadows (`thrown.ts`), which come after the road (`renderOrder`).
   With reduced motion there are none.
-- Smoke hangs behind half of the cars and four fifths of the motorcycles and buses (`exhaust.ts`), one draw for each kind. A puff is born where the pipe is just then and stays there; the shader lets it rise, grow,
-  go with the wind and thin out. So the trail lies in every bend where the vehicle went, and at a bus that stands it rises at the pipe. Where a vehicle was at any second is a formula, so after a jump of the clock the whole
-  trail is there at once, and each vehicle has its puffs in a place of its own, whoever leaves the view. That of buses is darker. All numbers are an `assumption`, by eye.
+- Smoke hangs behind half of the cars and four fifths of the motorcycles and buses (`exhaust.ts`), one draw for each kind. A puff is born where the pipe is just then, stays there and reaches to where the next one is born, the
+  newest to the pipe, so all of them are one trail; the shader lets it rise, grow, go with the wind and thin out. So the trail lies in every bend where the vehicle went, and at a bus that stands it rises at the pipe. Where a
+  vehicle was at any second is a formula, so after a jump of the clock the whole trail is there at once, or none if its vehicle is gone, and each vehicle has its puffs in a place of its own, whoever leaves the view. That of
+  buses is darker. All numbers are an `assumption`, by eye.
 - Every Sunday from 05:30 to 10:00 the road and the roundabout are closed to cars and motorcycles, and the buses go on: [the car-free Sunday](#the-car-free-sunday).
 - The water moves by its shaders. With reduced motion it stands still, and so do the jets and the plants. It mirrors the sky of the hour with its clouds, not the light panels
   that everything else in the station mirrors: those made the pond a white sheet from the west.
