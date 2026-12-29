@@ -3,6 +3,7 @@ import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
+import { setShellView } from '../scene/cutaway';
 import { inRect, PLATFORM_Y, SECURITY_CHECKS, SECURITY_RECTS, WHEELCHAIRS } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { COME_MS } from '../scene/warmUp';
@@ -287,4 +288,13 @@ it('the guard gets his dark clothes in the shader, where three has the places fo
   const order = ['varying vec3 vViewPosition;', '#include <map_fragment>', 'float high = ', 'diffuseColor.rgb = mix(', '#include <lights_physical_fragment>'].map((line) => shader.fragmentShader.indexOf(line));
   expect(order, 'a place three has renamed').toEqual([...order].sort((a, b) => a - b));
   expect(order).not.toContain(-1);
+});
+
+it('from the street one sees the people of the hall down the stairs, and nobody on the platforms', async () => {
+  await mountCrowd(true);
+  setShellView('street');
+  await at(1000);
+  const shown = (name: string): boolean => root!.state.scene.getObjectByName(name)!.visible;
+  expect(['crowd-concourse', 'crowd-1', 'crowd-2'].map(shown)).toEqual([true, false, false]);
+  setShellView('solid');
 });

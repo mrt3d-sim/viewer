@@ -7,7 +7,7 @@ import { disposeObject, useStationAssets, type StationAssets, type StationLoadin
 import { PRESETS, type CameraPose, type PresetId } from '../camera/presets';
 import { useI18n } from '../i18n/I18nProvider';
 import { dprFor, drawAtMost, settlingFactor, START_FACTOR } from './adaptiveDpr';
-import { Lighting } from './Lighting';
+import { INTERIOR_BG, Lighting } from './Lighting';
 import { cutawayActive, cutPlane } from './cutaway';
 import { fadeTheme, themeMix } from './themeFade';
 import { useReducedMotion } from './useReducedMotion';
@@ -139,9 +139,6 @@ function Station({ files, start, look, onFail, onReady, covered, ...loading }: S
     </group>
   ) : null;
 }
-
-/** DESIGN `mat.wall-white`: inside the shell the clear colour reads as wall, not as a dark crack along seams. */
-const INTERIOR_BG = '#EEF0F2';
 
 /**
  * Clear colour by camera mode. Where the corner of one face of the shell lies on the edge of another, a single pixel of it

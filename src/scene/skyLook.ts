@@ -8,7 +8,7 @@ export const WIND = new Vector2(-0.6, 0.8);
 export const CLOUDS_REPEAT_S = 10_000;
 
 const noon = skyAt(720);
-/** The sky of this minute, one for everything that shows it. `Lighting.tsx` sets it; before the first clock message it is noon. */
+/** The sky of this minute, one for everything that shows it. `Lighting.tsx` sets it; without a clock it is the plain background. */
 export const skyUniforms = {
   skyZenith: { value: noon.zenith.clone() },
   skyHorizon: { value: noon.horizon.clone() },

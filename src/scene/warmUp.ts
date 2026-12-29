@@ -15,7 +15,7 @@ export function comeIn(material: Material, opacity: number): void {
 
 export const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-/** The scene is drawn into the effect composer's half-float buffers; a program for the screen would be another one. */
+/** The scene is drawn into a buffer of the effect composer, in linear light; a program for the screen would be another one. */
 let target: WebGLRenderTarget | null = null;
 
 /** Starts the shader programs of everything under `object`, shown or hidden. The browser compiles them beside the page. */

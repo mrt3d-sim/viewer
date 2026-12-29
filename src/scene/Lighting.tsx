@@ -35,7 +35,7 @@ import { useReducedMotion } from './useReducedMotion';
 
 /** The one map of the station covers the platform (x ±75, z ±12), in the place of the widest of the sun (DESIGN "Lighting"). */
 const SHADOW_EXTENT = 80;
-const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3, normalBias: 0.02 };
+const INDOOR = { position: [8, 30, 6] as const, intensity: 0.8, hemi: 0.3, shadow: { bias: -0.0003, normalBias: 0.02 } };
 /** The heights that cast shadows on a floor: one shadow map, so it serves the floor in view, and the other has none. */
 const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: number]> = {
   platform: [RAIL_Y - 1, CONCOURSE_Y - 0.1],
@@ -49,6 +49,8 @@ export const HAZE = 0.00145;
 export const ENV_INTENSITY = 1.2;
 /** So much light its room throws on level ground, for an intensity of 1; read off pictures (`assumption`). */
 const ROOM_LIGHT = 6.2;
+/** DESIGN `mat.wall-white`: inside the shell the clear colour reads as wall, not as a dark crack along seams. */
+export const INTERIOR_BG = '#EEF0F2';
 /**
  * In the cutaway the sky is the backdrop of the UI (decision 138), so in the dark theme it leans toward the page
  * colour (decision 144 "sky tint"); on the street it stays the real sky. Amount `assumption`, by eye.
@@ -203,7 +205,7 @@ export function Lighting({ phone }: { phone: boolean }) {
       const { shadow } = light;
       const half = sunny ? SUN_MAPS[0].half : SHADOW_EXTENT;
       Object.assign(shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: sunny ? 2 * SUN_DISTANCE : 60 });
-      Object.assign(shadow, sunny ? biasOf(half, shadow.mapSize.x) : { normalBias: INDOOR.normalBias });
+      Object.assign(shadow, sunny ? biasOf(half, shadow.mapSize.x) : INDOOR.shadow);
       if (sunny) {
         from.set(...lightFrom(minute!, day));
         light.color.copy(sunny.sunColor);
@@ -232,6 +234,11 @@ export function Lighting({ phone }: { phone: boolean }) {
         skyUniforms.skySunColor.value.copy(s.sunColor).multiplyScalar(MathUtils.smoothstep(at[1], -0.12, 0.02));
         skyUniforms.skyDay.value = MathUtils.clamp(0.45 * (s.sunIntensity - 0.4), 0, 1);
         fog.color.copy(horizon);
+      } else {
+        // Without a clock there is no dome, and the streets end in the plain background.
+        for (const { value } of [skyUniforms.skyZenith, skyUniforms.skyHorizon]) value.set(INTERIOR_BG);
+        skyUniforms.skySunColor.value.setScalar(0);
+        skyUniforms.skyDay.value = 0;
       }
       light.target.updateMatrixWorld();
       shadow.camera.updateProjectionMatrix();

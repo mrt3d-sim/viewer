@@ -385,6 +385,13 @@ describe('one floor under a cut (VIEW-21)', () => {
     expectSolid(shell);
   });
 
+  it('keeps every part of the station that one can see from the street', () => {
+    const names = ['concourse-ceiling', 'concourse-floor', 'glass', 'led-strips', 'passage-ceiling', 'passage-floor', 'passage-walls', 'stairs', 'steel', 'tactile', 'wells', 'pavement', 'plinths', 'canopies', 'entrance-A', 'entrance-B', 'street'];
+    const root = new Group().add(...names.map((name) => Object.assign(new Mesh(new BoxGeometry(), new MeshStandardMaterial()), { name: `SHELL-${name}` })));
+    cutawayOf(root).set('street');
+    expect(names.filter((name) => !root.getObjectByName(`SHELL-${name}`)!.visible)).toEqual([]);
+  });
+
   it('closes the stairs it cuts, over their full width and no farther', () => {
     const shell = makeShell();
     const { position: [x, , z], length, width } = FACILITY_LAYOUT['STR-P1'];
