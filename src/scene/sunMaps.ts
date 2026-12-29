@@ -3,7 +3,7 @@ import { STREET_Y } from './layout';
 
 /** From the middle of the streets to the light that throws the shadows: all of them and their towers lie before it, however low it stands. */
 export const SUN_DISTANCE = 700;
-/** Of all buildings and trees of the streets, as the sun sees them at any hour of the year: from here it is 534 m at most to where they end on each side. */
+/** Of all buildings and trees of the streets, as the sun sees them at any hour of the year: from here it is 542 m at most to where they end on each side. */
 export const MIDDLE = new Vector3(-108, 100, -4);
 
 export interface SunMap {
@@ -22,7 +22,7 @@ export interface SunMap {
  * of which only the first one shines. Whoever turns or walks has only the small ones drawn again.
  */
 export const SUN_MAPS: readonly [SunMap, ...SunMap[]] = [
-  { half: 540, size: [2048, 2048], radius: 1 },
+  { half: 543, size: [2048, 2048], radius: 1 },
   { half: 76, ahead: 48, size: [2048, 1024], radius: 1 },
   { half: 20, ahead: 14, size: [2048, 1024], radius: 1.5 },
 ];
@@ -80,7 +80,7 @@ const MAP = 'NUM_DIR_LIGHT_SHADOWS - 1 - UNROLLED_LOOP_INDEX';
  * edge of that turns into the next one, so nobody sees where one ends. For the materials of all things, so it stands here once and not in each of them.
  */
 ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('i < NUM_DIR_LIGHTS;', 'i < 1;').replace(LOOK_UP, 'sunShadow()');
-ShaderChunk.shadowmap_pars_fragment += /* glsl */ `
+const SUN_SHADOW = /* glsl */ `
   float sunShadow() {
     float left = 1.0;
     float sun = 0.0;
@@ -100,3 +100,5 @@ ShaderChunk.shadowmap_pars_fragment += /* glsl */ `
     #endif
     return sun + left;
   }`;
+// Once, also when this file is loaded again while somebody works on it.
+if (!ShaderChunk.shadowmap_pars_fragment.includes(SUN_SHADOW)) ShaderChunk.shadowmap_pars_fragment += SUN_SHADOW;

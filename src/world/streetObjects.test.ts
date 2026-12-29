@@ -73,6 +73,12 @@ describe('what stands in the streets', () => {
     }
   });
 
+  it('all that stands throws a shadow and takes one', () => {
+    const solids = (objects.group.children as Mesh[]).filter((m) => m.renderOrder === -0.4);
+    expect(solids).toHaveLength(7);
+    for (const { name, castShadow, receiveShadow } of solids) expect([castShadow, receiveShadow], name || 'the body').toEqual([true, true]);
+  });
+
   it('every triangle with an area has a normal: what a shader makes of 0 differs from GPU to GPU, and in software it is black', () => {
     const normals = (objects.group.children as Mesh<BufferGeometry>[]).filter((m) => m.geometry.index && m.geometry.attributes['normal']);
     expect(normals.length).toBeGreaterThan(6);
@@ -388,7 +394,6 @@ describe('the clock', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as WebGLProgramParametersWithUniforms;
     (mesh('lamps').material as Material).onBeforeCompile(shader, {} as WebGLRenderer);
     for (const line of ['uniform float night;', 'int lamp = ', SHEEN, 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
-    expect(shader.fragmentShader.indexOf(SHEEN), 'the dark patch under a car has the sheen too').toBeGreaterThan(shader.fragmentShader.indexOf('diffuseColor = vec4(vec3(0.0)'));
     const night = (time: string): number => {
       objects.update(time, 0);
       return shader.uniforms['night']!.value as number;

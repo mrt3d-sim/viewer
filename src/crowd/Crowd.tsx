@@ -143,6 +143,8 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
   const last = useRef<Snapshot>(undefined);
   const reduced = useReducedMotion();
   const lastEye = useRef(new Vector3(Infinity, 0, 0));
+  /** The mesh each one is drawn with, in turn; null when they have to be filled anew. */
+  const drawnWith = useRef<number[] | null>(null);
   const count = useRef(0);
   const rimMaterial = useMemo(
     () => new MeshStandardMaterial({ color: CROWD_COLOR.normal, roughness: 1, transparent: true, opacity: RIM_OPACITY, depthWrite: false }),
@@ -183,6 +185,7 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
       r.count = 0;
     }
     lastEye.current.x = Infinity;
+    drawnWith.current = null;
   }, [slots, y, max, parts]);
 
   const scratch = useMemo(() => new Matrix4(), []);
@@ -192,6 +195,8 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
     const ringsOn = selection.getState().open.some((t) => t.kind === 'platform' && t.track === track);
     if (rims.current) rims.current.visible = ringsOn;
     if (inks.current) inks.current.visible = ringsOn;
+    // On the street they stand in the shade of the houses. In the station the map is too coarse for a face.
+    for (const mesh of meshes.current) if (mesh) mesh.receiveShadow = outdoorsActive();
     const now = performance.now();
     let softly = track !== undefined && !reduced.current && now >= since.current + COME_MS;
     const v = store.getVersion();
@@ -220,24 +225,23 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
       shades.come(stay, there);
     }
     if (next === change.current && camera.position.distanceTo(lastEye.current) < REBUCKET_M) return;
-    change.current = next;
     lastEye.current.copy(camera.position);
+    const eye = camera.position;
+    const wanted = Array.from({ length: drawn }, (_, i) => {
+      const lod = crowdLod(Math.hypot(slots[i * 2]! - eye.x, y + FIGURE_MID_Y - eye.y, slots[i * 2 + 1]! - eye.z));
+      return look.variant[i]! * CROWD_LODS.length + lod + (i < stay ? 0 : OWN);
+    });
+    // Whoever walks by gets few of them another model: filled in anew they would have every map of the sun drawn again.
+    if (next === change.current && wanted.length === drawnWith.current?.length && wanted.every((k, i) => k === drawnWith.current![i])) return;
+    change.current = next;
+    drawnWith.current = wanted;
     if (rims.current) rims.current.count = stay;
     if (inks.current) inks.current.count = stay;
     shades.mesh.count = 0;
     for (const place of placed.slice(0, drawn)) shades.add(place.elements, STANDING.pose, STANDING.joints);
     shades.come(stay, there);
     const filled = new Array<number>(meshes.current.length).fill(0);
-    const eye = camera.position;
-    for (let i = 0; i < drawn; i++) {
-      const x = slots[i * 2]!;
-      const z = slots[i * 2 + 1]!;
-      const lod = crowdLod(Math.hypot(x - eye.x, y + FIGURE_MID_Y - eye.y, z - eye.z));
-      const k = look.variant[i]! * CROWD_LODS.length + lod + (i < stay ? 0 : OWN);
-      const mesh = meshes.current[k];
-      if (!mesh) continue;
-      mesh.setMatrixAt(filled[k]!++, scratch.multiplyMatrices(placed[i]!, parts[look.variant[i]!]![lod]!.matrix));
-    }
+    wanted.forEach((k, i) => meshes.current[k]?.setMatrixAt(filled[k]!++, scratch.multiplyMatrices(placed[i]!, parts[look.variant[i]!]![k % CROWD_LODS.length]!.matrix)));
     meshes.current.forEach((mesh, k) => {
       if (!mesh) return;
       mesh.count = filled[k]!;
