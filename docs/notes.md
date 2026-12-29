@@ -518,9 +518,9 @@ present, not in CI.
 ## What is solid
 
 `src/obstacles/` knows what nobody can walk or fly through, in the street and on both floors of the station: flat outlines with a height from and to. It draws
-nothing and knows no scene. No size is typed a second time: the station comes from the tables of `layout.ts` (`stationObstacles.ts`), the street from the pieces it is
-drawn with, its lamps, its trees and the outlines of the buildings (`streetObstacles.ts`). The street part is made when somebody asks for it, piece by piece, about
-0.7 s of work in all on an M1.
+nothing and knows no scene. The station comes from the tables of `layout.ts` (`stationObstacles.ts`; the few sizes that only the model has stand at its top), the street from the pieces it is drawn
+with, its lamps, its trees and the outlines of the buildings (`streetObstacles.ts`). The street part is made when somebody asks for it: about 0.5 s of work on an M1, in slices of 8 ms between two
+pictures. Longer are the bus station and the houses of the entrances (up to 60 ms each, as when the street is drawn) and `add`, which puts all of it in at once (27 ms).
 
 | Question | Answer (`obstacles.ts`) |
 |---|---|
@@ -530,12 +530,14 @@ drawn with, its lamps, its trees and the outlines of the buildings (`streetObsta
 
 - What opens has a name of its own, and stands open while that name is in `open`: `GATE-1 0` … (lanes from the lowest z on), `side exit 0` …, `bus gates 0` …, `PSD-1 0` … `PSD-1 23`
   (from the south), `LFT-1 8 +` (the lift, the height of the floor, the side of its door).
-- What is there only now goes into `passing`. `vehiclesNow` has the cars and buses where they are drawn.
+- What is there only now goes into `passing`: people, those in wheelchairs too, and vehicles. `vehiclesNow` has the cars and buses where they are drawn. Who is in it himself names his own outline as
+  `self`, or he is pushed out of himself.
 - Leaves, flowers, litter and water give way, and so does the outermost part of a crown.
-- Test, both ways: whatever shows between 0.3 and 1.8 m over a floor is in the module, and along everything in the module something shows. The street test goes over the triangles themselves. CI has no
+- Test, both ways, for the station and the street: whatever shows between 0.3 and 1.8 m over a floor is in the module, and along everything in the module something shows. The street test goes over the triangles themselves. CI has no
   station models, so `drawn.json` holds the fields of 10 cm in which they show something. After a change of a place or a size in the station make it anew, from a mock build with the real assets:
   `node scripts/drawn.ts <address of the preview>`.
-- Not in it: trains, people, where the car of a lift is. Ceilings and the thickness of walls are read off the model by eye (`assumption`).
+- Not in it: trains, people, where the car of a lift is, and the 24 signs that hang from about 2.5 m over a floor up. Ceilings and the thickness of walls are read off the model by eye (`assumption`).
+- Not exact: on an escalator the ground is the line over the front edges of the steps, up to 0.23 m over the step one sees. The trunk of a palm bends up to 0.3 m out of its straight post.
 
 ## Interpretations
 
