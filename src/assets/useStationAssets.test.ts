@@ -76,8 +76,8 @@ describe('useStationAssets', () => {
     const { shell, props } = result.current.assets!;
     const glass = (root: Object3D) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
     const looks = { ...props, shell: shell! };
-    const clear = (Object.keys(looks) as (keyof typeof looks)[]).filter((id) => glass(looks[id]!).opacity === MATERIAL_TOKENS.glass.opacity && `#${glass(looks[id]!).color.getHexString()}` === MATERIAL_TOKENS.glass.color.toLowerCase());
-    expect(clear.sort(), 'and the train shows behind a shut screen door, while gates and lifts keep their pale glass').toEqual(['escalator', 'escalator-concourse', 'psd-panel', 'shell']);
+    const pale = (Object.keys(looks) as (keyof typeof looks)[]).filter((id) => glass(looks[id]!).opacity !== MATERIAL_TOKENS.glass.opacity || `#${glass(looks[id]!).color.getHexString()}` !== MATERIAL_TOKENS.glass.color.toLowerCase());
+    expect(pale, 'and the train shows behind a shut screen door, while the gates keep their pale glass').toEqual(['ticket-gate', 'ticket-gate-wide']);
     const before = asked.length;
     expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
     unmount();
@@ -86,7 +86,7 @@ describe('useStationAssets', () => {
     expect(asked.slice(before)).toEqual([]);
   });
 
-  it('the first view waits for no late file; then the models for close by come, throw no shadow of their own, and the glass of the screen doors is clear in them too', async () => {
+  it('the first view waits for no late file; then the models for close by come, throw no shadow of their own, and have the same glass', async () => {
     const m = parseManifest(raw, '/a', false)!;
     const first: string[] = FIRST_IDS.map((id) => m.urls[id]);
     let release = (): void => undefined;
@@ -112,8 +112,8 @@ describe('useStationAssets', () => {
       expect(shadows(near[id]!), id).toEqual(Array(3).fill([false, true]));
       expect(shadows(props[id]), id).toEqual(Array(3).fill([true, true]));
     }
-    const clear = Object.entries(near).filter(([, root]) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material.opacity === MATERIAL_TOKENS.glass.opacity);
-    expect(clear.map(([id]) => id)).toEqual(['psd-panel']);
+    const glassOf = (root: Object3D) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material.opacity;
+    for (const id of ONCE_LOADED) expect(glassOf(near[id]!), id).toBe(glassOf(props[id]));
     unmount();
     files.stop();
   });

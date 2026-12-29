@@ -72,10 +72,10 @@ function setShadows(root: Object3D, cast: boolean, receive: boolean): void {
   });
 }
 
-/**
- * The glass of the station files is pale and hides the train behind a shut screen door: here it takes the clear look of the tokens.
- * Gates (also the fences beside the bus gates) and lifts keep the pale glass: a clear flap looks like a shadow on the floor, a clear shaft turns dark from above.
- */
+/** The gates (also the fences beside the bus gates) keep the pale glass of the station files: a clear flap looks like a shadow on the floor. */
+const PALE: readonly string[] = ['ticket-gate', 'ticket-gate-wide'];
+
+/** The glass of the station files is pale and hides the train behind a shut screen door: here it takes the clear look of the tokens. */
 function clearGlass(root: Object3D): void {
   root.traverse((o) => {
     for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) {
@@ -169,7 +169,7 @@ export function useStationAssets(
         const lit = applyLightmaps(shell, get().scene.environment);
         polishFloors(lit);
         wearWalls(lit);
-        for (const root of [shell, props['psd-panel'], props.escalator, props['escalator-concourse']]) clearGlass(root);
+        for (const [id, root] of Object.entries({ shell, ...props })) if (!PALE.includes(id)) clearGlass(root);
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');
@@ -232,7 +232,7 @@ export function useStationAssets(
         const root = await parse(url);
         await uploadTextures(gl, [root]);
         if (cancelled) return;
-        if (id === 'psd-panel') clearGlass(root);
+        if (!PALE.includes(id)) clearGlass(root);
         // The model for afar throws the shadow at any distance.
         setShadows(root, false, true);
         closeBy = { ...closeBy, [id]: root };
