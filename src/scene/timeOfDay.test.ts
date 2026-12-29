@@ -15,10 +15,15 @@ describe('time of day (D1)', () => {
     const noon = Array.from({ length: 121 }, (_, i) => sunAt(11 * 60 + i, day)).reduce((a, b) => (b[1] > a[1] ? b : a));
     expect(Math.asin(noon[1]) / DEGREE, 'how high').toBeCloseTo(high, 0);
     expect(Math.sign(noon[0])).toBe(side);
-    // Within half an hour of the hours of D1, all year.
+    // Within half an hour of the hours of D1.
     const up = Array.from({ length: 1440 }, (_, min) => min).filter((min) => sunAt(min, day)[1] > 0);
     for (const [min, at] of [[up[0]!, SUNRISE_MIN], [up.at(-1)!, SUNSET_MIN]] as const) expect(Math.abs(min - at)).toBeLessThan(30);
     for (const d of [morning, noon, evening]) expect(Math.hypot(...d)).toBeCloseTo(1, 6);
+  });
+
+  it.each([[45, 12 * 60 + 7], [307, 11 * 60 + 36]])('on day %i the sun is highest when a sundial would say noon', (day, noon) => {
+    const best = Array.from({ length: 121 }, (_, i) => 11 * 60 + i).reduce((a, b) => (sunAt(b, day)[1] > sunAt(a, day)[1] ? b : a));
+    expect(Math.abs(best - noon)).toBeLessThanOrEqual(2);
   });
 
   it('the haze is thicker at both rush hours than at noon, and thinnest on a day off', () => {

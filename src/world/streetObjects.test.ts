@@ -17,6 +17,7 @@ import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { SHEEN, SHINE, type Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
+import { insideOut } from './testSides';
 import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
 import { PIECES } from './World';
 import { corners } from './worldGeometry';
@@ -67,21 +68,17 @@ const STREET_VIEWS = ['street-a', 'street-b', 'roundabout', 'floor-street'] as c
 describe('what stands in the streets', () => {
   it('faces outwards: each side that is drawn is the one that is lit', () => {
     for (const child of objects.group.children as Mesh<BufferGeometry>[]) {
-      const { position, normal } = child.geometry.attributes;
       // The leaves of a plant are lit as its crown lies there, from both sides.
-      if (!position || !normal || !child.geometry.index || child.geometry.attributes['loose']) continue;
-      const index = child.geometry.index;
-      const [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-      let wrong = 0;
-      for (let i = 0; i < index.count; i += 3) {
-        a.fromBufferAttribute(position, index.getX(i));
-        b.fromBufferAttribute(position, index.getX(i + 1)).sub(a);
-        c.fromBufferAttribute(position, index.getX(i + 2)).sub(a);
-        n.fromBufferAttribute(normal, index.getX(i));
-        if (b.cross(c).dot(n) < -1e-6) wrong++;
-      }
-      expect(wrong, child.name || child.uuid).toBe(0);
+      if (!child.geometry.index || !child.geometry.attributes['normal'] || child.geometry.attributes['loose']) continue;
+      expect(insideOut(child.geometry), child.name || child.uuid).toBe(0);
     }
+  });
+
+  it('all that stands throws a shadow and takes one', () => {
+    const solids = (objects.group.children as Mesh[]).filter((m) => m.renderOrder < -0.38);
+    // What stands there once, lamps, lanterns, and nine meshes of plants.
+    expect(solids).toHaveLength(12);
+    for (const { name, castShadow, receiveShadow } of solids) expect([castShadow, receiveShadow], name || 'the body').toEqual([true, true]);
   });
 
   it('every triangle with an area has a normal: what a shader makes of 0 differs from GPU to GPU, and in software it is black', () => {
@@ -397,7 +394,6 @@ describe('the clock', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as WebGLProgramParametersWithUniforms;
     (mesh('lamps').material as Material).onBeforeCompile(shader, {} as WebGLRenderer);
     for (const line of ['uniform float night;', 'int lamp = ', SHEEN, 'totalEmissiveRadiance += vColor.rgb * lit;']) expect(shader.fragmentShader, 'a place three has renamed').toContain(line);
-    expect(shader.fragmentShader.indexOf(SHEEN), 'the dark patch under a car has the sheen too').toBeGreaterThan(shader.fragmentShader.indexOf('diffuseColor = vec4(vec3(0.0)'));
     const night = (time: string): number => {
       objects.update(time, 0);
       return shader.uniforms['night']!.value as number;

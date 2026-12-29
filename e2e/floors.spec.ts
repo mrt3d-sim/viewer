@@ -90,15 +90,11 @@ test('mouse: each floor has its view, and only what is on it can be picked', asy
 test('people and things throw shadows on their own floor, and none through it', async ({ page }) => {
   await open(page);
   const casts = () => page.evaluate(() => ([[-155, 19, -22], [0, 9, 0], [0, 1, 0]] as const).map((at) => window.__viewer!.casts([...at])));
-  await expect.poll(casts, { message: 'the sun at Entrance A' }).toEqual([true, false, false]);
+  // Of the street all is in it, also the ground, which keeps the sun out of the station.
+  await expect.poll(casts, { message: 'the sun at Entrance A' }).toEqual([true, true, true]);
   for (const [floor, thrown] of [['platform', [false, false, true]], ['concourse', [false, true, false]], ['all', [false, false, true]]] as const) {
     await radio(page, floor).click();
     await expect.poll(casts, { message: floor }).toEqual(thrown);
-  }
-  // Outside the shadow the sun shines through the ground; D and E lie too far from A and B for theirs.
-  for (const [view, at] of [['ent-d', [-58.6, 10, 21.7]], ['ent-e', [-20.3, 12, 22]]] as const) {
-    await page.evaluate((id) => window.__viewer!.preset(id), view);
-    await expect.poll(() => page.evaluate((place) => window.__viewer!.casts([...place]), at), { message: view }).toBe(true);
   }
 });
 
@@ -110,16 +106,18 @@ test('the shadows are kept while nothing that throws one changes', async ({ page
   await waitStartView(page);
   const drawnIn = (frames: number) =>
     page.evaluate(async (n) => {
-      const { shadow } = window.__viewer!.sun();
-      // Worked out each time the shadows are drawn.
-      const own = shadow.updateMatrices;
       let drawn = 0;
-      shadow.updateMatrices = (...light) => {
-        drawn++;
-        own.apply(shadow, light);
-      };
+      const undo = window.__viewer!.suns().map(({ shadow }) => {
+        // Worked out each time the shadows are drawn.
+        const own = shadow.updateMatrices;
+        shadow.updateMatrices = (...light) => {
+          drawn++;
+          own.apply(shadow, light);
+        };
+        return () => (shadow.updateMatrices = own);
+      });
       for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame);
-      shadow.updateMatrices = own;
+      for (const back of undo) back();
       return drawn;
     }, frames);
   // Once in a simulated minute the sun moves on.

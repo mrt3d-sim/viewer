@@ -2,7 +2,7 @@ import { Color, DynamicDrawUsage, Frustum, Group, InstancedMesh, MathUtils, Matr
 import { CROWD_IDS, type CrowdId } from '../assets/manifest';
 import { mulberry32 } from '../crowd/mulberry32';
 import { meshPart } from '../scene/meshPart';
-import { PeopleShades, sendUsed, ThingShades, type Caster } from '../scene/thrown';
+import { LONGEST, PeopleShades, sendUsed, ThingShades, thrownBy, type Caster } from '../scene/thrown';
 import { comeIn, nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
 import { Exhaust } from './exhaust';
@@ -416,8 +416,10 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   const presence = new Presence(who);
   const [frustum, ball, matrix, eye] = [new Frustum(), new Sphere(new Vector3(), 1.6), new Matrix4(), new Vector3()];
   const [spot, behind, row] = [{ x: 0, y: 0, z: 0, dx: 1, dz: 0 }, { x: 0, y: 0, z: 0, dx: 1, dz: 0 }, new Float32Array(POSE_SIZE)];
+  /** From somebody to the middle of the shadow, which is long while the sun is low: whoever is just out of the picture still throws it into it. */
+  const lean = { x: 0, z: 0 };
   const inView = ({ x, y, z }: Spot): boolean => {
-    ball.center.set(x, y + HIGH_M, z);
+    ball.center.set(x + lean.x, y + HIGH_M, z + lean.z);
     return frustum.intersectsSphere(ball);
   };
   const farOff = ({ x, y, z }: Spot): number => Math.hypot(x - eye.x, y + HIGH_M - eye.y, z - eye.z);
@@ -478,6 +480,11 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       group.updateWorldMatrix(true, false);
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse).multiply(group.matrixWorld));
       group.worldToLocal(eye.setFromMatrixPosition(view.matrixWorld));
+      const { x: east, y: up, z: south } = thrownBy.from.value;
+      const flat = Math.hypot(east, south);
+      const half = Math.min(HIGH_M / Math.max(up, 0.02), (LONGEST * HIGH_M) / (flat || 1));
+      Object.assign(lean, { x: -east * half, z: -south * half });
+      ball.radius = 1.6 + flat * half;
       presence.update(seconds, now, cars, (at) => inView(at) && farOff(at) < UNSEEN_M);
       for (const mesh of meshes) mesh.count = 0;
       if (seconds !== null) who.motorcycles.forEach((mover, i) => presence.motorcycles[i] && smoke.follow(i, seconds, (then) => markOf(mover, then, FADE_M.motorcycles, behind)));

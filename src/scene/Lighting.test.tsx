@@ -2,13 +2,16 @@ import { createRoot, extend } from '@react-three/fiber';
 import { act } from '@testing-library/react';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
+import { dayOfYear } from '../state/simTime';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { setOutdoors, setShellView } from './cutaway';
 import { ENV_INTENSITY, HAZE, INTERIOR_BG, Lighting } from './Lighting';
 import { skyUniforms } from './skyLook';
-import { hazeAt, skyAt } from './timeOfDay';
+import { isAside, SUN_MAPS } from './sunMaps';
+import { thrownBy } from './thrown';
+import { hazeAt, lightFrom, skyAt } from './timeOfDay';
 
 async function mount(...things: THREE.Object3D[]) {
   vi.spyOn(THREE.PMREMGenerator.prototype, 'fromScene').mockReturnValue({ texture: new THREE.Texture(), dispose() {} } as never);
@@ -27,6 +30,7 @@ async function mount(...things: THREE.Object3D[]) {
 it('a thing that moves makes the light draw its shadows again', async () => {
   const train = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
   train.castShadow = true;
+  train.position.y = 20;
   const { gl, root, scene } = await mount(train);
   const { shadow } = scene.getObjectByProperty('isDirectionalLight', true) as THREE.DirectionalLight;
   /** What three.js does before it draws a map. */
@@ -100,6 +104,94 @@ it('without a clock there is no sky, and the streets end in the plain background
   for (const colour of ends()) expect([plain, '000000']).not.toContain(colour);
   store.restart(null);
   expect(ends()).toEqual([plain, plain, '000000']);
+  setOutdoors(false);
+  act(() => root.unmount());
+});
+
+it('the light and the sky follow the day of the message, the hour, the day off and the cutaway; with less motion the clouds stand still', async () => {
+  const { root, store, scene, frame } = await mount();
+  const light = scene.getObjectByProperty('isDirectionalLight', true) as THREE.DirectionalLight;
+  const { skySun, skyDay, skySunColor, skyHorizon, skyTime } = skyUniforms;
+  let seq = 100;
+  const at = (emitted_at: string, sim_time: string, day_type: 'weekday' | 'weekend_holiday' = 'weekday') => {
+    store.receive(makeSnapshot(seq++, { emitted_at, sim_time, clock: { ...makeSnapshot().clock, day_type } }));
+    frame();
+    return [Math.sign(light.position.x - light.target.position.x), Math.sign(skySun.value.x)];
+  };
+  setOutdoors(true);
+  expect(at('2026-06-21T05:00:00Z', '12:00:00'), 'from the north in June').toEqual([1, 1]);
+  expect(at('2026-12-21T05:00:00Z', '12:00:00'), 'from the south in December').toEqual([-1, -1]);
+  expect(skyDay.value).toBe(1);
+  at('2026-12-27T05:00:00Z', '12:00:00', 'weekend_holiday');
+  expect((scene.fog as THREE.FogExp2).density, 'on a day off').toBeCloseTo(0.85 * HAZE, 6);
+  at('2026-12-21T13:00:00Z', '20:00:00');
+  expect([skyDay.value, skySunColor.value.getHexString()], 'hardly a cloud and no glow at night').toEqual([0, '000000']);
+  setOutdoors(false);
+  setShellView('all');
+  at('2026-12-21T05:00:00Z', '12:01:00');
+  expect(skyHorizon.value.getHexString(), 'the backdrop').toBe(skyAt(721).backdrop.horizon.getHexString());
+  setShellView('solid');
+  act(() => root.unmount());
+  document.documentElement.dataset['motion'] = 'less';
+  const again = await mount();
+  skyTime.value = 7;
+  again.frame();
+  expect(skyTime.value).toBe(7);
+  delete document.documentElement.dataset['motion'];
+  act(() => again.root.unmount());
+});
+
+it('on the street the small maps go with the camera, and all three follow the hour and what stands there; in the station there is the first one alone', async () => {
+  const box = (y: number): THREE.Mesh => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    mesh.castShadow = true;
+    mesh.position.y = y;
+    return mesh;
+  };
+  const [house, train] = [box(20), box(1)];
+  const { gl, root, store, scene, camera, frame } = await mount(house, train);
+  const lights = scene.getObjectsByProperty('isDirectionalLight', true) as THREE.DirectionalLight[];
+  /** Which maps the next picture draws, and what three.js does with them then. */
+  const asks = (): boolean[] => {
+    frame();
+    scene.updateMatrixWorld();
+    scene.onBeforeRender(gl as never, scene, null as never, null as never, null as never, null as never);
+    return lights.map((light) => {
+      const { shadow } = light;
+      const asked = shadow.needsUpdate;
+      if (asked) shadow.updateMatrices(light);
+      shadow.needsUpdate = false;
+      shadow.map ??= {} as never;
+      return asked;
+    });
+  };
+  camera.position.set(-192, 19.7, -21.6);
+  camera.lookAt(-173, 18.1, -23.1);
+  setOutdoors(true);
+  store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
+  asks();
+  asks();
+  expect(asks(), 'nothing changes').toEqual([false, false, false]);
+  expect(lights.map(({ shadow }) => [shadow.camera.right, shadow.mapSize.x])).toEqual(SUN_MAPS.map(({ half, size: [desktop] }) => [half, desktop]));
+  camera.position.x += 10;
+  expect(asks(), 'one walks').toEqual([false, true, true]);
+  train.position.x += 1;
+  expect(asks(), 'a train moves under the hall').toEqual([false, false, false]);
+  house.position.x += 1;
+  expect(asks(), 'something moves on the street').toEqual([true, true, true]);
+  store.receive(makeSnapshot(101, { sim_time: '12:01:00' }));
+  expect(asks(), 'the sun moves on').toEqual([true, true, true]);
+  expect(lights.map(isAside)).toEqual([false, false, false]);
+  expect(thrownBy.from.value.toArray()).toEqual(lightFrom(721, dayOfYear(makeSnapshot())).map((v) => expect.closeTo(v, 5)));
+  expect(thrownBy.shade.value.g).toBeGreaterThan(0.3);
+  expect(thrownBy.shade.value.g).toBeLessThan(0.7);
+  setOutdoors(false);
+  expect(asks(), 'the station has one').toEqual([true, false, false]);
+  expect(lights.map(isAside)).toEqual([false, true, true]);
+  expect([thrownBy.from.value.toArray(), thrownBy.shade.value.toArray()]).toEqual([[0, 1, 0], [1, 1, 1]]);
+  setOutdoors(true);
+  expect(asks(), 'back on the street, at the same place and minute').toEqual([true, true, true]);
+  expect(lights.map(isAside)).toEqual([false, false, false]);
   setOutdoors(false);
   act(() => root.unmount());
 });

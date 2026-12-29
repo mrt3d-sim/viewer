@@ -44,7 +44,7 @@ declare global {
       pictureDpr(): number;
       streetShown(): boolean;
       streets(): { finished: boolean; plain: boolean; people: number };
-      sun(): DirectionalLight;
+      suns(): DirectionalLight[];
       casts(at: Vec3): boolean;
     };
   }
@@ -263,7 +263,7 @@ export async function drawFrames(page: Page, count = 1): Promise<void> {
         };
         state.drawing = true;
         // They may have changed while nothing was drawn.
-        window.__viewer!.sun().shadow.needsUpdate = true;
+        for (const { shadow } of window.__viewer!.suns()) shadow.needsUpdate = true;
         requestAnimationFrame(rendered);
       }),
     count,

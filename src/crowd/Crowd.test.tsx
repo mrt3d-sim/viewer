@@ -1,9 +1,9 @@
 import { act } from '@testing-library/react';
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, ShaderLib, Vector3, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, ShaderLib, Vector3, type Material, type Object3D, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CROWD_IDS, CROWD_LODS, type CrowdId } from '../assets/manifest';
-import { setShellView } from '../scene/cutaway';
+import { setOutdoors, setShellView } from '../scene/cutaway';
 import { inRect, PLATFORM_Y, SECURITY_CHECKS, SECURITY_RECTS, WHEELCHAIRS } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { COME_MS } from '../scene/warmUp';
@@ -92,6 +92,31 @@ it('nobody comes in softly under the loading screen, or with less motion', async
   expect(await at(1000)).toEqual([true, 1, true]);
 });
 
+it('on the street they stand in the shade of the houses, in the station the map is too coarse for a face', async () => {
+  await mountCrowd(true);
+  const takes = async (outdoors: boolean): Promise<Set<boolean>> => {
+    setOutdoors(outdoors);
+    await at(1000);
+    return new Set((root!.state.scene.getObjectByName('crowd')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).filter((mesh) => mesh.castShadow).map((mesh) => mesh.receiveShadow));
+  };
+  expect(await takes(true)).toEqual(new Set([true]));
+  expect(await takes(false)).toEqual(new Set([false]));
+});
+
+it('who walks by has nobody filled in anew who keeps their model, or every map of the sun would be drawn again', async () => {
+  await mountCrowd(true);
+  const filled = async (x: number, y: number, z: number): Promise<number[]> => {
+    root!.state.camera.position.set(x, y, z);
+    await at(1000);
+    return (root!.state.scene.getObjectByName('crowd')!.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).map(({ instanceMatrix }) => instanceMatrix.version);
+  };
+  const far = await filled(0, 300, 0);
+  expect(await filled(5, 300, 0)).toEqual(far);
+  const near = await filled(-172, 19.6, -22);
+  expect(near).not.toEqual(far);
+  expect(await filled(5, 300, 0)).not.toEqual(near);
+});
+
 describe('a platform whose count changes', () => {
   let seq = 0;
   const count = (waiting: number, sim_time = '07:00:00'): ReturnType<typeof makeSnapshot> =>
@@ -177,6 +202,10 @@ describe('a platform whose count changes', () => {
       const shades = root!.state.scene.getObjectByName('crowd-1')!.getObjectByName('shades') as InstancedMesh;
       return Array.from({ length: shades.count }, (_, i) => 1 - shades.geometry.getAttribute('more').getW(i));
     };
+    const { material } = root!.state.scene.getObjectByName('crowd-1')!.getObjectByName('shades') as InstancedMesh;
+    const shader = { uniforms: {}, vertexShader: ShaderLib.shadow.vertexShader, fragmentShader: ShaderLib.shadow.fragmentShader } as WebGLProgramParametersWithUniforms;
+    (material as Material).onBeforeCompile(shader, {} as WebGLRenderer);
+    expect(shader.uniforms['sunny']!.value, 'the shadow itself is in the maps').toBe(false);
     await act(async () => programs.ready());
     await at(5000);
     expect(dark()).toEqual(new Array(10).fill(1));
