@@ -1,0 +1,85 @@
+import { Matrix4, Vector3, type Group, type InstancedMesh } from 'three';
+import { GROUND_Y } from '../scene/Ground';
+import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
+import { nextFrame } from '../scene/warmUp';
+import { PLANT_FORMS } from '../world/foliage';
+import { lantern, roadLamp } from '../world/furniture';
+import { LANDMARK_PARTS, plainParts } from '../world/landmarks';
+import type { P3, Solid } from '../world/solid';
+import { streetPieces } from '../world/streetObjects';
+import { groundAt } from '../world/thamrin';
+import type { Street } from '../world/worldGeometry';
+import { rectangle, type Obstacle } from './obstacles';
+import { obstaclesOf } from './pieces';
+
+/** The ground of the city, as far as anybody comes. It is open over the stairs and lifts. */
+const CITY: Rect = { x: [-900, 700], z: [-500, 500] };
+const OPENINGS: readonly Rect[] = [...WELLS, facilityRect('LFT-2'), facilityRect('LFT-3')];
+export const cityGround: Obstacle = {
+  name: 'ground',
+  at: rectangle(CITY),
+  low: GROUND_Y - 0.5,
+  high: (x, z) => (OPENINGS.some((opening) => inRect(opening, x, z)) ? -Infinity : GROUND_Y + groundAt(x, z)),
+};
+
+/** What lies on the ground and is no higher is the ground: slabs, kerb stones. */
+const LYING_M = 0.03;
+
+const up = ([x, y, z]: P3): P3 => [x, y + GROUND_Y, z];
+const ofSolid = (name: string, solid: Solid): Obstacle[] =>
+  solid.parts().flatMap(({ corners, triangles }) => (corners.every(([x, y, z]) => y < groundAt(x, z) + LYING_M) ? [] : obstaclesOf(name, { corners: corners.map(up), triangles })));
+
+/** Where each of the things in a mesh of many stands. */
+const placesIn = (objects: Group, name: string): Matrix4[] => {
+  const mesh = objects.getObjectByName(name) as InstancedMesh;
+  return Array.from({ length: mesh.count }, (_, i) => {
+    const place = new Matrix4();
+    mesh.getMatrixAt(i, place);
+    return place;
+  });
+};
+
+/** Every car and bus where it is drawn now, as `Obstacles.passing` takes it: as large as its model, mirrors and all. */
+export function vehiclesNow(objects: Group): Obstacle[] {
+  return ['cars', 'buses'].flatMap((name) => {
+    const { geometry } = objects.getObjectByName(name) as InstancedMesh;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox!;
+    // Who is not on the road, or only comes in at its far end, has no size yet.
+    return placesIn(objects, name).filter((place) => place.getMaxScaleOnAxis() > 0.99).map((place): Obstacle => {
+      const at = ([[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]] as const).map(([x, z]) => new Vector3(x, 0, z).applyMatrix4(place));
+      return { name, at: at.map(({ x, z }) => [x, z]), low: GROUND_Y + at[0]!.y + min.y, high: GROUND_Y + at[0]!.y + max.y };
+    });
+  });
+}
+
+/**
+ * What stands on the street, from the pieces it is drawn with (`objects`: the finished street), the lamps, the trees and the outlines of the buildings. Leaves, flowers, litter and water give way.
+ * They are made once more for this: whoever only looks on needs none of it. `next`: waited for between two pieces.
+ */
+export async function streetObstacles(street: Street, objects: Group, next: () => Promise<void> = nextFrame): Promise<Obstacle[]> {
+  const out: Obstacle[] = [cityGround];
+  const { solid, glass } = await streetPieces(next);
+  for (const [name, of] of [['street', solid], ['pane', glass]] as const) {
+    await next();
+    out.push(...ofSolid(name, of));
+  }
+  await next();
+  const at = new Vector3();
+  for (const [name, one] of [['lamps', roadLamp()], ['lanterns', lantern()]] as const) {
+    const parts = one.parts();
+    for (const place of placesIn(objects, name)) for (const { corners, triangles } of parts) out.push(...obstaclesOf(name, { corners: corners.map((p) => up(at.set(...p).applyMatrix4(place).toArray())), triangles }));
+  }
+  for (const [name, form] of [['trees-0', 0], ['trees-far-0', 0], ['trees-1', 1], ['trees-far-1', 1], ['palms', 2]] as const) {
+    const { trunk, crown: [r, low, high] } = PLANT_FORMS[form]!;
+    for (const place of placesIn(objects, name)) {
+      const size = place.getMaxScaleOnAxis();
+      const [x, y, z] = up(at.setFromMatrixPosition(place).toArray());
+      out.push({ name, at: [[x, z]], r: trunk * size, low: y, high: y + low * size }, { name, at: [[x, z]], r: r * size, low: y + low * size, high: y + high * size });
+    }
+  }
+  for (const [name, parts] of [['building', LANDMARK_PARTS], ['house', plainParts(street)]] as const) {
+    for (const { from, top, outline } of parts) out.push({ name, at: outline.map(({ x, y }) => [x, -y]), low: GROUND_Y + from, high: GROUND_Y + top });
+  }
+  return out;
+}
