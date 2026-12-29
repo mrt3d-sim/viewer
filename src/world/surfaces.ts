@@ -81,7 +81,13 @@ const PATTERNS = /* glsl */ `
     float soft = texture2D(grain, vAt / 58.0).g - 0.5;
     // The grain of the stone itself, for who stands on it.
     float speck = px < 0.012 ? (texture2D(grain, vAt / 0.9).r - 0.5) * (1.0 - smoothstep(0.004, 0.012, px)) : 0.0;
-    if (kind == ${SURFACE.grass}) return color * (1.0 + 1.1 * (texture2D(grain, vAt / 3.1).b - 0.5) + 0.5 * mid + 0.4 * soft);
+    if (kind == ${SURFACE.grass}) {
+      // Dry in patches, and bare where too many walk.
+      float worn = mid + 0.9 * soft;
+      vec3 turf = mix(color, vec3(0.17, 0.155, 0.06), 0.6 * smoothstep(-0.02, 0.14, worn));
+      turf = mix(turf, vec3(0.14, 0.11, 0.075), 0.75 * smoothstep(0.13, 0.17, worn + 0.5 * bits));
+      return turf * (1.0 + 1.1 * (texture2D(grain, vAt / 3.1).b - 0.5) + 0.6 * bits);
+    }
 
     if (kind == ${SURFACE.slabs}) {
       vec2 cell = slabAt(vAt);
