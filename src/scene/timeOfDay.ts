@@ -3,7 +3,7 @@ import { Color } from 'three';
 /**
  * D1 time of day (research 08 section D, owner values): colours and strengths as if the sun rose at 05:40 and set at 17:50 WIB all year (it is up to half an hour off).
  * Phases: pre-dawn blue 05:10–05:40, warm low sun to 07:00, day to 16:00, warm low sun to 17:50, dusk to 18:20, then night (dark blue-grey, never black).
- * They are `assumption`, by eye. By day the sun is about four times as strong as the light from all sides, so that a road in the shade looks half as bright.
+ * They are `assumption`, by eye. By day the sun gives a road rather more light than sky and environment together, so that one in the shade looks half as bright.
  */
 export const SUNRISE_MIN = 5 * 60 + 40;
 export const SUNSET_MIN = 17 * 60 + 50;
@@ -108,7 +108,7 @@ const PLACE = { latitude: (-6.195 * Math.PI) / 180, longitude: 106.823, meridian
 
 /**
  * Where the sun stands over Jakarta at a minute of a day of the year (1 January is 1), under the horizon too: +x is north, +z east. In December it comes from the south, in June
- * from the north. The usual short formulas for its tilt and for how far a sundial is off, good to half a degree.
+ * from the north. The usual short formulas for its tilt and for how far a sundial is off, good to a degree and a half.
  */
 export function sunAt(min: number, day: number): Way {
   const year = (2 * Math.PI * (day - 81)) / 365;

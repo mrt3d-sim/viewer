@@ -266,3 +266,19 @@ it('names nothing in the shot at the roundabout', async () => {
   drawn('street', true);
   expect(asked.names).toEqual([]);
 });
+
+it('birds and plane come after the loading screen, and not for people who ask for less motion', async () => {
+  const flyers = () => root!.state.scene.getObjectByName('flyers');
+  await mountWorld(undefined, { covered: true });
+  await vi.waitFor(() => expect(ready).toHaveBeenCalled(), { timeout: 5000, interval: 5 });
+  await act(() => new Promise((done) => setTimeout(done, 300)));
+  expect(flyers(), 'under the loading screen').toBeUndefined();
+  act(() => cover.set(false));
+  await vi.waitFor(() => (drawn('street', true), expect(flyers()?.visible).toBe(true)), { timeout: 5000, interval: 5 });
+  root!.unmount();
+  document.documentElement.dataset['motion'] = 'less';
+  await mountWorld();
+  await vi.waitFor(() => (drawn('street', true), expect(flyers()).toBeDefined()), { timeout: 5000, interval: 5 });
+  drawn('street', true);
+  expect(flyers()!.visible).toBe(false);
+});

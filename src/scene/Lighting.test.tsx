@@ -103,3 +103,36 @@ it('without a clock there is no sky, and the streets end in the plain background
   setOutdoors(false);
   act(() => root.unmount());
 });
+
+it('the light and the sky follow the day of the message, the hour, the day off and the cutaway; with less motion the clouds stand still', async () => {
+  const { root, store, scene, frame } = await mount();
+  const light = scene.getObjectByProperty('isDirectionalLight', true) as THREE.DirectionalLight;
+  const { skySun, skyDay, skySunColor, skyHorizon, skyTime } = skyUniforms;
+  let seq = 100;
+  const at = (emitted_at: string, sim_time: string, day_type: 'weekday' | 'weekend_holiday' = 'weekday') => {
+    store.receive(makeSnapshot(seq++, { emitted_at, sim_time, clock: { ...makeSnapshot().clock, day_type } }));
+    frame();
+    return [Math.sign(light.position.x - light.target.position.x), Math.sign(skySun.value.x)];
+  };
+  setOutdoors(true);
+  expect(at('2026-06-21T05:00:00Z', '12:00:00'), 'from the north in June').toEqual([1, 1]);
+  expect(at('2026-12-21T05:00:00Z', '12:00:00'), 'from the south in December').toEqual([-1, -1]);
+  expect(skyDay.value).toBe(1);
+  at('2026-12-27T05:00:00Z', '12:00:00', 'weekend_holiday');
+  expect((scene.fog as THREE.FogExp2).density, 'on a day off').toBeCloseTo(0.85 * HAZE, 6);
+  at('2026-12-21T13:00:00Z', '20:00:00');
+  expect([skyDay.value, skySunColor.value.getHexString()], 'hardly a cloud and no glow at night').toEqual([0, '000000']);
+  setOutdoors(false);
+  setShellView('all');
+  at('2026-12-21T05:00:00Z', '12:01:00');
+  expect(skyHorizon.value.getHexString(), 'the backdrop').toBe(skyAt(721).backdrop.horizon.getHexString());
+  setShellView('solid');
+  act(() => root.unmount());
+  document.documentElement.dataset['motion'] = 'less';
+  const again = await mount();
+  skyTime.value = 7;
+  again.frame();
+  expect(skyTime.value).toBe(7);
+  delete document.documentElement.dataset['motion'];
+  act(() => again.root.unmount());
+});
