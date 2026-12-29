@@ -18,7 +18,7 @@ import { roadNow } from './carFree';
 import type { Flyers } from './flyers';
 import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
-import { laneMap } from './laneMap';
+import { laneMap, WHEELS } from './laneMap';
 import type { People } from './people';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
@@ -67,7 +67,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const landmarks = makeLandmarks(windows, groundFade, street);
   await next();
   const objects = await createStreetObjects(street, light, next);
-  const paint = groundMaterial(fade, lanes);
+  const paint = groundMaterial(fade, lanes, WHEELS);
   return {
     flat,
     paint,
