@@ -14,10 +14,8 @@ const APART_M = 4;
 /** The shader's seconds begin anew after so many, or they would get coarse. */
 const AGAIN_S = 3600;
 
-export interface Pipe {
-  /** Its end: metres before the middle of the vehicle, over the ground and to the right. */
-  at: P3;
-  /** How many of the vehicles smoke, 0 to 1; how thick the smoke is and how pale, and for how many seconds a puff is there. */
+/** How many of the vehicles smoke, 0 to 1; how thick the smoke is and how pale, and for how many seconds a puff is there. */
+export interface Smoke {
   share: number;
   thick: number;
   pale: number;
@@ -30,7 +28,8 @@ export interface Pipe {
  */
 export class Exhaust {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
-  private readonly pipe: Pipe;
+  private readonly pipes: readonly P3[];
+  private readonly life: number;
   /** Seconds from one puff to the next. */
   private readonly every: number;
   /** Of each vehicle: how thick its smoke is, 0 for none, and how long after the others its puffs come. */
@@ -44,12 +43,13 @@ export class Exhaust {
   /** When a vehicle of them drove last. */
   private last = NaN;
 
-  constructor(name: string, many: number, pipe: Pipe) {
-    this.pipe = pipe;
-    this.every = pipe.life / PUFFS;
+  /** `pipes`: of each vehicle where its smoke comes out: metres before its middle, over the ground and to the right. */
+  constructor(name: string, pipes: readonly P3[], { share, thick, pale, life }: Smoke) {
+    const many = pipes.length;
+    [this.pipes, this.life, this.every] = [pipes, life, life / PUFFS];
     const rand = mulberry32(61 + many);
     // Evenly through the list, so that about so many of them are on any piece of road.
-    this.own = Array.from({ length: many }, (_, i) => [(i * 0.618034) % 1 < pipe.share ? pipe.thick * (0.65 + 0.35 * rand()) : 0, rand()] as const);
+    this.own = Array.from({ length: many }, (_, i) => [(i * 0.618034) % 1 < share ? thick * (0.65 + 0.35 * rand()) : 0, rand()] as const);
     this.puff = new Float64Array(many * PUFFS).fill(NaN);
     const four = (): InstancedBufferAttribute => new InstancedBufferAttribute(new Float32Array(many * PUFFS * 4), 4).setUsage(DynamicDrawUsage);
     [this.born, this.way] = [four(), four()];
@@ -57,7 +57,7 @@ export class Exhaust {
     card.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setAttribute('born', this.born).setAttribute('way', this.way);
     card.instanceCount = many * PUFFS;
     const material = new ShaderMaterial({
-      uniforms: { ...hazeUniforms(), now: this.now, life: { value: pipe.life }, opacity: { value: 0 }, pale: { value: pipe.pale }, skyHorizon: skyUniforms.skyHorizon, skyDay: skyUniforms.skyDay, grain: { value: grainMap() } },
+      uniforms: { ...hazeUniforms(), now: this.now, life: { value: life }, opacity: { value: 0 }, pale: { value: pale }, skyHorizon: skyUniforms.skyHorizon, skyDay: skyUniforms.skyDay, grain: { value: grainMap() } },
       fog: true,
       transparent: true,
       depthWrite: false,
@@ -134,7 +134,7 @@ export class Exhaust {
     this.last = seconds;
     const [thick, late] = this.own[i]!;
     if (!thick) return;
-    const [ahead, up, right] = this.pipe.at;
+    const [ahead, up, right] = this.pipes[i]!;
     const newest = Math.floor(seconds / this.every - late);
     for (let n = newest; n > newest - PUFFS; n--) {
       const k = i * PUFFS + (((n % PUFFS) + PUFFS) % PUFFS);
@@ -154,7 +154,7 @@ export class Exhaust {
   /** After all have driven on: so late it is for the smoke. Where nobody has for a while there is none to draw; with null it is gone at once. */
   show(seconds: number | null): void {
     if (seconds === null) this.last = NaN;
-    this.mesh.visible = seconds !== null && Math.abs(seconds - this.last) < this.pipe.life;
+    this.mesh.visible = seconds !== null && Math.abs(seconds - this.last) < this.life;
     if (seconds !== null) this.now.value = seconds % AGAIN_S;
   }
 }

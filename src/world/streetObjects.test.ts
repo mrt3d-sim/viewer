@@ -165,7 +165,7 @@ describe('what stands in the streets', () => {
 
   it('leaves fall round the camera, and none where people ask for less motion', () => {
     const falls = (seconds: number | null): number => {
-      objects.update('12:00:00', seconds, true, false, new Vector3(-172, 2.5, -20));
+      objects.update('12:00:00', seconds, new Vector3(-172, 2.5, -20));
       return mesh('leaves').visible ? places('leaves').filter(({ y }) => y > PAVEMENT_Y + 0.1).length : 0;
     };
     expect(falls(50)).toBeGreaterThan(4);
@@ -390,15 +390,14 @@ describe('the clock', () => {
     expect(shader.uniforms['skyHorizon'], 'the one of the dome').toBe(skyUniforms.skyHorizon);
   });
 
-  it('once whole, only glass, a thin bag, light, falling water, smoke and the shadows of what moves are mixed with what is behind them', () => {
+  it('once whole, only glass, a thin bag and its shadow, light and falling water are mixed with what is behind them', () => {
     const mixed = (opacity: number): string[] => {
       objects.setOpacity(opacity);
       const seen = objects.group.children.filter((m) => ((m as Mesh).material as Material).transparent && ((m as Mesh).material as Material).blending !== NoBlending) as Mesh<BufferGeometry, ShaderMaterial>[];
       return seen.map(({ name, material }) => (name === 'panes' ? `${name} ${material.opacity}` : name)).sort();
     };
     expect(mixed(0.5)).toHaveLength(objects.group.children.length - 1);
-    expect(mixed(1)).toEqual(['bag', 'bag-shade', 'buses-smoke', 'cars-smoke', 'glow', 'jets', 'panes 0.3', 'traffic-shades']);
-    for (const name of ['buses-smoke', 'cars-smoke']) expect((mesh(name).material as unknown as ShaderMaterial).uniforms['opacity']!.value, name).toBe(1);
+    expect(mixed(1)).toEqual(['bag', 'bag-shade', 'glow', 'jets', 'panes 0.3']);
   });
 
   it('litter and the bag come after the road, which would cover what lies so low, and the bag rests for people who ask for less motion', () => {
@@ -407,7 +406,7 @@ describe('the clock', () => {
     const { color } = loose.geometry.attributes;
     expect(new Set(Array.from({ length: color!.count }, (_, i) => color!.getW(i) - 1))).toEqual(new Set([SHINE.litter]));
     const places = [0, 15, 33, 90].map((t) => {
-      objects.update('12:00:00', null, true, false);
+      objects.update('12:00:00', null);
       const still = bag.matrix.toArray();
       objects.update('12:00:00', t);
       return [still, bag.matrix.toArray()];

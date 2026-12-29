@@ -2,6 +2,9 @@ import { AdditiveBlending, Color, InstancedBufferAttribute, InstancedBufferGeome
 import { hazeUniforms, THROUGH_HAZE } from './haze';
 import type { P3 } from './solid';
 
+/** A pool lies so high over its ground. */
+export const POOL_LIFT = 0.03;
+
 /** Soft light at night: a pool on the ground, or a haze round a lamp that always faces the camera. No real light, which would cost every shader. */
 export interface Glow {
   at: P3;

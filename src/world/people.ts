@@ -5,14 +5,14 @@ import { meshPart } from '../scene/meshPart';
 import { PeopleShades, sendUsed, Sight, ThingShades, type Caster } from '../scene/thrown';
 import { comeIn, nextFrame } from '../scene/warmUp';
 import { CAR_FREE, crowdedness, type RoadNow } from './carFree';
-import { Exhaust } from './exhaust';
 import { Bodies, canWalk, type Dress } from './figures';
 import { ISLAND, ISLAND_Y, POND } from './fountain';
-import { BICYCLE, boarding, CAMERA, cycle, cycling, GLIDE_M, kneeling, lookUp, photographing, POSE_SIZE, posing, riding, RUN, SHORT_STEPS, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
-import { barrier, bicycle, board, camera, CASTERS, cone, motorcycle, skate } from './rides';
+import { BICYCLE, boarding, CAMERA, cycle, cycling, GLIDE_M, kneeling, lookUp, photographing, POSE_SIZE, posing, RUN, SHORT_STEPS, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
+import { barrier, bicycle, board, camera, CASTERS, cone, skate } from './rides';
+import { lane, type Across } from './lanes';
 import { solidMaterial, type Solid } from './solid';
 import { groundAt } from './thamrin';
-import { lane, Turns, type Across } from './traffic';
+import { Turns } from './turns';
 
 /** A place on the ground, and the way one looks there: x and z of a step of one metre. */
 export interface Spot {
@@ -34,8 +34,8 @@ export interface Line {
   takes: number;
 }
 
-/** `back`: against the traffic. `right`: so many metres to the right of the curve. */
-function line(curve: CatmullRomCurve3, speed: number, { ends: [south, north], back = false, right = 0 }: { ends: readonly [number, number]; back?: boolean; right?: number }): Line {
+/** `back`: against the traffic. */
+function line(curve: CatmullRomCurve3, speed: number, { ends: [south, north], back }: { ends: readonly [number, number]; back: boolean }): Line {
   const parts = Math.round(curve.getLength() / STEP_M);
   const points = curve.getSpacedPoints(parts).filter(({ x }) => x > south && x < north);
   if (back) points.reverse();
@@ -43,9 +43,7 @@ function line(curve: CatmullRomCurve3, speed: number, { ends: [south, north], ba
   points.forEach((p, i) => {
     const [a, b] = [points[Math.max(0, i - 1)]!, points[Math.min(points.length - 1, i + 1)]!];
     const far = Math.hypot(b.x - a.x, b.z - a.z);
-    const [dx, dz] = [(b.x - a.x) / far, (b.z - a.z) / far];
-    const [x, z] = [p.x - dz * right, p.z + dx * right];
-    at.set([x, groundAt(x, z), z, dx, dz], i * 5);
+    at.set([p.x, groundAt(p.x, p.z), p.z, (b.x - a.x) / far, (b.z - a.z) / far], i * 5);
   });
   const length = ((points.length - 1) * curve.getLength()) / parts;
   return { at, length, speed, takes: length / speed };
@@ -59,7 +57,7 @@ function along({ at, length }: Line, metres: number, right: number, out: Spot): 
   return Object.assign(out, { x: x - dz * right, y, z: z + dx * right, dx, dz });
 }
 
-type Thing = 'bicycle' | 'motorcycle' | 'board' | 'skates' | 'camera' | 'cone' | 'barrier';
+type Thing = 'bicycle' | 'board' | 'skates' | 'camera' | 'cone' | 'barrier';
 
 interface Person {
   /** Of `CROWD_IDS`. */
@@ -91,16 +89,12 @@ export interface Stander extends Placed {
   at: Spot;
 }
 export interface Roster {
-  /** On a car-free Sunday. */
   walking: Mover[];
   standing: Stander[];
-  /** On all other days. */
-  motorcycles: Mover[];
 }
 
 /** How far people have the road, from south to north. */
 const PEOPLE_ENDS = [-530, 96] as const;
-const EVERYWHERE = [-Infinity, Infinity] as const;
 /** Shares of the width that people have, from the bus lane to the kerb (`assumption`): wheels, runners, walkers. In each pair the second goes against the traffic. */
 const LINES = {
   wheels: [[0.05, 5], [0.17, 3.8]],
@@ -108,7 +102,7 @@ const LINES = {
   walkers: [[0.62, 1.25], [0.8, 1.15]],
 } as const;
 /** On each of the four lines of a kind, on a desktop and on a phone; of the walkers: groups. */
-const MANY = { wheels: [30, 16], runners: [32, 17], walkers: [64, 34], motorcycles: [8, 5], photographers: [10, 5], parties: [5, 2] } as const;
+const MANY = { wheels: [30, 16], runners: [32, 17], walkers: [64, 34], photographers: [10, 5], parties: [5, 2] } as const;
 /** Who walks together: metres to the right and before the middle, and whether it is a child. */
 const TOGETHER: readonly (readonly (readonly [right: number, before: number, child?: true])[])[] = [
   [[0, 0]],
@@ -124,8 +118,6 @@ const TOGETHER: readonly (readonly (readonly [right: number, before: number, chi
 const colors = (...hex: string[]): Color[] => hex.map((c) => new Color(c));
 const SHIRTS = colors('#D9483B', '#ECEBE6', '#2F5FA8', '#E9B23A', '#343A46', '#3C9D97', '#D97F9C', '#7DB3DE', '#7F5DA6', '#B9BDC2', '#5C7F4F', '#A9D3B8', '#7A3B4A', '#B9CC4B', '#B9A8DC');
 const TROUSERS = colors('#272C3A', '#38475C', '#4A3D38', '#1F2023', '#6B6F76', '#7F8076');
-/** No green, orange or yellow: those would be an operator's. */
-const JACKETS = colors('#343A46', '#565E69', '#713033', '#2F4A73', '#85827A', '#574A44');
 const PAINTS = colors('#C9352B', '#2C62A5', '#E8E6E0', '#24282D', '#3C9D97', '#D9A32B', '#8A9097');
 const PLAIN = new Color('#FFFFFF');
 
@@ -206,21 +198,6 @@ export async function roster(joints: readonly Joints[], light: boolean, next: ()
     }
   }
 
-  const motorcycles: Mover[] = [];
-  for (const side of both) {
-    for (const [at, right, speed] of [[([, inner, outer]: Across) => (inner + outer) / 2, 0, 12.5], [([, , outer]: Across) => outer, -1.5, 10.8]] as const) {
-      await next();
-      const on = line(lane(side, at), speed, { ends: EVERYWHERE, right });
-      const n = many('motorcycles');
-      const first = rand() * on.takes;
-      for (let k = 0; k < n; k++) {
-        const figure = [OFFICE, WOMAN, OFFICE, ELDER][k % 4]!;
-        const dress: Dress = { shirt: pick(JACKETS), style: 0, trousers: pick(TROUSERS), helmet: ([1, 2, 1, 3, 2] as const)[k % 5]! };
-        motorcycles.push({ line: on, start: first + ((k + 0.5 * rand()) * on.takes) / n, right: 0, rank: 0, stride: 1, phase: 0, thing: 'motorcycle', tint: pick(PAINTS), person: { figure, size: 1, dress, poses: moving('ride', figure, (j) => riding(j)) } });
-      }
-    }
-  }
-
   const standing: Stander[] = [];
   const looking = (x: number, y: number, z: number, atX: number, atZ: number): Spot => {
     const far = Math.hypot(atX - x, atZ - z);
@@ -240,7 +217,7 @@ export async function roster(joints: readonly Joints[], light: boolean, next: ()
   for (let k = 0; k < many('parties'); k++) {
     const angle = MathUtils.degToRad(PARTIES[k]!);
     const place = (r: number, aside: number): [number, number] => [POND.x + Math.cos(angle) * r - Math.sin(angle) * aside, POND.z + Math.sin(angle) * r + Math.cos(angle) * aside];
-    const [cx, cz] = place(49, 0);
+    const [cx, cz] = place(48, 0);
     const people = [3, 2, 4, 3, 2][k]!;
     const together = rank();
     for (let m = 0; m < people; m++) {
@@ -268,7 +245,7 @@ export async function roster(joints: readonly Joints[], light: boolean, next: ()
     }
     if (!light || k % 2 === 0) stand(at(wide * 0.3, -1.2), k % 2 ? OFFICE : ELDER, 'guard', (j) => posing(j, 2), { rank: -1 }, { shirt: SHIRTS[4]!, style: 2, trousers: TROUSERS[3]!, helmet: 0 });
   }
-  return { walking, standing, motorcycles };
+  return { walking, standing };
 }
 
 /** Across the road at an x, on the straight part. */
@@ -282,7 +259,7 @@ function crossing(side: -1 | 1, x: number): Across {
 }
 
 /** Over this many metres one comes in and goes out at the ends of a line. */
-const FADE_M = { people: 5, motorcycles: 18 } as const;
+const FADE_M = 5;
 
 /** Who is there, and how big yet: who comes or goes before one's eyes does so in this time. */
 const GROW_S = 0.6;
@@ -294,8 +271,7 @@ const STILL_S = 1000;
 export class Presence {
   readonly walking: Float32Array;
   readonly standing: Float32Array;
-  readonly motorcycles: Float32Array;
-  private readonly turns: Record<'walking' | 'motorcycles', Turns>;
+  private readonly turns: Turns;
   private readonly stands: Uint8Array;
   private readonly who: Roster;
   private last = NaN;
@@ -304,9 +280,8 @@ export class Presence {
     this.who = who;
     this.walking = new Float32Array(who.walking.length);
     this.standing = new Float32Array(who.standing.length);
-    this.motorcycles = new Float32Array(who.motorcycles.length);
     this.stands = new Uint8Array(who.standing.length);
-    this.turns = { walking: new Turns(who.walking.length), motorcycles: new Turns(who.motorcycles.length) };
+    this.turns = new Turns(who.walking.length);
   }
 
   /** People or barriers are on the road: no car may come. */
@@ -314,7 +289,7 @@ export class Presence {
     return this.walking.some(Boolean) || this.standing.some(Boolean);
   }
 
-  /** `cars`: one of them is still on the road. `seen`: whether somebody could see what happens at a place. */
+  /** `cars`: one of them or a scooter is still on the road. `seen`: whether somebody could see what happens at a place. */
   update(seconds: number | null, { closed, minute, fast, jump }: RoadNow, cars: boolean, seen: (at: Spot) => boolean): void {
     const now = seconds ?? STILL_S;
     // They come some pictures after the streets: nobody has seen the road without them, unless a car is on it.
@@ -325,32 +300,28 @@ export class Presence {
     const grow = (size: Float32Array, i: number, there: boolean, by = step): void => {
       size[i] = MathUtils.clamp(size[i]! + (there ? by : -by), 0, 1);
     };
-    const roadFree = closed && (atOnce || (!cars && !this.motorcycles.some(Boolean)));
+    const roadFree = closed && (atOnce || !cars);
     const share = crowdedness(minute);
     const left = (CAR_FREE.until - minute) * 60;
     this.who.walking.forEach(({ line: { takes }, start, rank }, i) => {
       const turn = Math.floor((start + now) / takes);
       const wanted = roadFree && rank < share;
       // At the speed of life everybody walks on to the end of the road, and nobody starts who would be there after ten.
-      grow(this.walking, i, this.turns.walking.there(i, turn, wanted && left > (placed ? (turn + 1) * takes - start - now : takes), placed), fast ? step : 1);
+      grow(this.walking, i, this.turns.there(i, turn, wanted && left > (placed ? (turn + 1) * takes - start - now : takes), placed), fast ? step : 1);
     });
-    const [soon, busy] = [crowdedness(minute + 5), !atOnce && this.busy];
+    const soon = crowdedness(minute + 5);
     this.who.standing.forEach(({ at, rank }, i) => {
       const wanted = roadFree && rank < soon ? 1 : 0;
       if (wanted !== this.stands[i] && (placed || !closed || !seen(at))) this.stands[i] = wanted;
       grow(this.standing, i, this.stands[i] === 1);
     });
-    this.who.motorcycles.forEach(({ line: { takes }, start }, i) => {
-      const there = this.turns.motorcycles.there(i, Math.floor((start + now) / takes), !closed && !busy, atOnce);
-      this.motorcycles[i] = there && seconds !== null ? 1 : 0;
-    });
   }
 }
 
 /** Where one is at a time, and how big: at the ends of the line they come in and go out. */
-export function markOf({ line: on, start, right }: Mover, seconds: number | null, fade: number, out: Spot): { spot: Spot; metres: number; size: number } {
+export function markOf({ line: on, start, right }: Mover, seconds: number | null, out: Spot): { spot: Spot; metres: number; size: number } {
   const metres = ((start + (seconds ?? STILL_S)) % on.takes) * on.speed;
-  return { spot: along(on, metres, right, out), metres, size: MathUtils.clamp(Math.min(metres, on.length - metres) / fade, 0, 1) };
+  return { spot: along(on, metres, right, out), metres, size: MathUtils.clamp(Math.min(metres, on.length - metres) / FADE_M, 0, 1) };
 }
 
 /** Nearer than this one sees the finer figures; on a phone. */
@@ -366,8 +337,8 @@ export interface People {
 }
 
 /**
- * People on the road on a car-free Sunday, and the motorcycles of all other days: decoration, not data (`assumption`), like the traffic. Everybody's
- * place is a formula of the time; only who is there is kept from frame to frame. `figures`: those of the station; without the parts of their bodies nobody comes.
+ * People on the road on a car-free Sunday: decoration, not data (`assumption`), like the traffic. Everybody's place is a formula of the time; only
+ * who is there is kept from frame to frame. `figures`: those of the station; without the parts of their bodies nobody comes.
  */
 export async function people(figures: Record<CrowdId, Object3D[]>, night: IUniform<number>, light: boolean, next: () => Promise<void> = nextFrame): Promise<People | null> {
   const parts = CROWD_IDS.map((id) => [figures[id][1]!, figures[id][2]!].map(meshPart));
@@ -379,11 +350,11 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   const joints = parts.map(([near], i) => new Bodies(CROWD_IDS[i]!, near!, 1, come).joints);
   const who = await roster(joints, light, next);
   await next();
-  const persons = [...who.walking, ...who.standing, ...who.motorcycles].flatMap(({ person }) => person ?? []);
+  const persons = [...who.walking, ...who.standing].flatMap(({ person }) => person ?? []);
   const bodies = parts.map((lods, i) => lods.map((part) => new Bodies(CROWD_IDS[i]!, part, Math.max(1, persons.filter(({ figure }) => figure === i).length), come)));
   const material = solidMaterial(night);
   const painted = solidMaterial(night, true);
-  const having = (thing: Thing): number => [...who.walking, ...who.standing, ...who.motorcycles].filter((p) => p.thing === thing).length;
+  const having = (thing: Thing): number => [...who.walking, ...who.standing].filter((p) => p.thing === thing).length;
   const thing = (name: string, shape: Solid, most: number, of: Material = material): InstancedMesh => {
     const mesh = new InstancedMesh(shape.geometry(), of, most);
     mesh.name = name;
@@ -397,7 +368,6 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   };
   const things: Record<Thing, InstancedMesh> = {
     bicycle: thing('bicycle', bicycle(), having('bicycle'), painted),
-    motorcycle: thing('motorcycle', motorcycle(), having('motorcycle'), painted),
     board: thing('board', board(), having('board')),
     skates: thing('skates', skate(), 2 * having('skates')),
     camera: thing('camera', camera(), having('camera')),
@@ -406,17 +376,16 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   };
   const shades = [new PeopleShades('people-shades', persons.length), new ThingShades('ride-shades', (Object.keys(CASTERS) as Thing[]).reduce((sum, kind) => sum + having(kind), 0))] as const;
   const [ofPeople, ofThings] = shades;
-  const smoke = new Exhaust('motorcycles-smoke', Math.max(1, who.motorcycles.length), { at: [-0.95, 0.36, 0.17], share: 0.8, thick: 0.62, pale: 0.6, life: 1.7 });
   const meshes = [...Object.values(things), ...bodies.flat().map(({ mesh }) => mesh), ...shades.map(({ mesh }) => mesh)];
   for (const mesh of meshes) mesh.raycast = () => {};
   for (const mesh of [...Object.values(things), ...bodies.flat().map((body) => body.mesh)]) mesh.renderOrder = -0.32;
-  group.add(...meshes, smoke.mesh);
+  group.add(...meshes);
 
   const presence = new Presence(who);
   const sight = new Sight();
   const inView = ({ x, y, z }: Spot): boolean => sight.has(x, y, z);
   const farOff = ({ x, y, z }: Spot): number => sight.far(x, y, z);
-  const [spot, behind, row] = [{ x: 0, y: 0, z: 0, dx: 1, dz: 0 }, { x: 0, y: 0, z: 0, dx: 1, dz: 0 }, new Float32Array(POSE_SIZE)];
+  const [spot, row] = [{ x: 0, y: 0, z: 0, dx: 1, dz: 0 }, new Float32Array(POSE_SIZE)];
   /** `ahead` and `up`: metres from the spot. The front of a thing is +x, that of a figure +z. */
   const put = (kind: Thing, { x, y, z, dx, dz }: Spot, size: number, tint: Color, ahead = 0, up = 0, left = 0): void => {
     const mesh = things[kind];
@@ -443,7 +412,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
     const facing = [dz * tall, 0, -dx * tall, 0, 0, tall, 0, 0, dx * tall, 0, dz * tall, 0];
     out.set([...facing, x + dz * side + dx * ahead * tall, y + up, z - dx * side + dz * ahead * tall, 1], n);
     ofPeople.add([...facing, x, y, z, 1], row, joints[figure]!, ahead);
-    if (with_ === 'bicycle' || with_ === 'motorcycle') {
+    if (with_ === 'bicycle') {
       put(with_, at, size, tint);
       return;
     }
@@ -465,7 +434,6 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
     },
     setOpacity(opacity) {
       come.value = opacity;
-      smoke.mesh.material.uniforms['opacity']!.value = opacity;
       for (const { mesh } of shades) (mesh.material as Material).opacity = opacity;
       for (const own of [material, painted, ...bodies.flat().map(({ mesh }) => mesh.material as Material)]) comeIn(own, opacity);
     },
@@ -473,15 +441,11 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       sight.look(view, group);
       presence.update(seconds, now, cars, (at) => inView(at) && farOff(at) < UNSEEN_M);
       for (const mesh of meshes) mesh.count = 0;
-      if (seconds !== null) who.motorcycles.forEach((mover, i) => presence.motorcycles[i] && smoke.follow(i, seconds, (then) => markOf(mover, then, FADE_M.motorcycles, behind)));
-      smoke.show(now.jump && !presence.motorcycles.some(Boolean) ? null : seconds);
-      for (const [list, there, fade] of [[who.walking, presence.walking, FADE_M.people], [who.motorcycles, presence.motorcycles, FADE_M.motorcycles]] as const) {
-        list.forEach((mover, i) => {
-          if (!there[i]) return;
-          const { metres, size } = markOf(mover, seconds, fade, spot);
-          if (size > 0 && inView(spot)) draw(mover, spot, metres / mover.stride + mover.phase, size * there[i]!);
-        });
-      }
+      who.walking.forEach((mover, i) => {
+        if (!presence.walking[i]) return;
+        const { metres, size } = markOf(mover, seconds, spot);
+        if (size > 0 && inView(spot)) draw(mover, spot, metres / mover.stride + mover.phase, size * presence.walking[i]!);
+      });
       who.standing.forEach((stander, i) => {
         if (presence.standing[i] && inView(stander.at)) draw(stander, stander.at, 0, presence.standing[i]!);
       });
@@ -489,8 +453,6 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
       for (const filled of [...bodies.flat(), ...shades]) filled.send();
     },
     dispose() {
-      smoke.mesh.geometry.dispose();
-      smoke.mesh.material.dispose();
       for (const mesh of meshes) {
         mesh.geometry.dispose();
         for (const m of [mesh.material].flat()) m.dispose();

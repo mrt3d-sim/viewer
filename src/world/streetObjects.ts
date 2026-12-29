@@ -10,17 +10,15 @@ import { entranceHouses } from './entranceHouses';
 import { bush, foliageMaterial, hedgeLeaves, leafyTree, palm } from './foliage';
 import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, PLANT, roadLamp, shelter, STRIP, walkSignal } from './furniture';
-import { glows, type Glow } from './glow';
+import { glows, POOL_LIFT, type Glow } from './glow';
 import { fallingLeaves } from './leaves';
 import { bagAt, bagCaster, bins, litter, plasticBag } from './litter';
 import { askew, placing, Solid, solidMaterial, tone, type P3 } from './solid';
 import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
-import { traffic } from './traffic';
 import type { Street } from './worldGeometry';
 
 const LAMP_COLOR = '#FFC37A';
 const LANTERN_COLOR = '#FFD9A6';
-const POOL_LIFT = 0.03;
 /** Where one comes near to the trees, x and z: Entrance A, Entrance B, between D and E. */
 const NEAR_BY = [[-155, -22], [31, -37], [-44, 22]] as const;
 /**
@@ -94,11 +92,8 @@ export interface StreetObjects {
   setOpacity(opacity: number): void;
   /** How bright what shines at night is. */
   night: IUniform<number>;
-  /**
-   * `simTime` HH:MM:SS sets the lamps, `seconds` moves wind, water and traffic; null where people ask for less motion. `open` and `atOnce` as in `Traffic`. `eye`: the camera, in the room of the streets;
-   * round it leaves fall. Whether a car is on the road.
-   */
-  update(simTime: string | undefined, seconds: number | null, open?: boolean, atOnce?: boolean, eye?: Vector3): boolean;
+  /** `simTime` HH:MM:SS sets the lamps, `seconds` moves wind and water; null where people ask for less motion. `eye`: the camera, in the room of the streets; round it leaves fall. */
+  update(simTime: string | undefined, seconds: number | null, eye?: Vector3): void;
   dispose(): void;
 }
 
@@ -205,9 +200,6 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     plants.push(make());
   }
   await next();
-  const moving = solidMaterial(lit, true);
-  const vehicles = traffic(moving);
-  await next();
   const loose = new Mesh(litter(light, trees).geometry(), material);
   loose.name = 'litter';
   // Every gust moves it, so it is in no map of the sun.
@@ -226,7 +218,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const foot = new Matrix4();
   const group = new Group();
   group.name = 'street-objects';
-  group.add(...solids, ...plants, ...vehicles.meshes, ...vehicles.smoke, loose, bag, bagShade.mesh, falling.mesh, pond.mesh, panes, pond.jets, glow, cover);
+  group.add(...solids, ...plants, loose, bag, bagShade.mesh, falling.mesh, pond.mesh, panes, pond.jets, glow, cover);
   // What is solid goes by the names (`src/obstacles`).
   for (const [name, mesh] of Object.entries({ street: body, panes, pond: pond.mesh, jets: pond.jets, glow })) mesh.name = name;
   for (const mesh of solids) mesh.renderOrder = -0.4;
@@ -245,16 +237,15 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     group,
     night: lit,
     setOpacity(opacity) {
-      for (const own of [material, moving, leafy, pond.mesh.material]) comeIn(own, opacity);
-      for (const shadow of [vehicles.shade, bagShade.mesh.material as Material]) shadow.opacity = opacity;
+      for (const own of [material, leafy, pond.mesh.material]) comeIn(own, opacity);
+      (bagShade.mesh.material as Material).opacity = opacity;
       pane.opacity = opacity * PANE;
       film.opacity = opacity * FILM;
-      for (const mesh of [pond.jets, glow, ...vehicles.smoke]) mesh.material.uniforms['opacity']!.value = opacity;
+      for (const mesh of [pond.jets, glow]) mesh.material.uniforms['opacity']!.value = opacity;
     },
-    update(simTime, seconds, open, atOnce, eye) {
+    update(simTime, seconds, eye) {
       // For the shader, whose numbers get coarse when they are large.
       pond.time.value = (seconds ?? STILL_S) % 3600;
-      const cars = vehicles.move(seconds, open, atOnce);
       if (eye) falling.move(seconds, eye);
       const up = bagAt(seconds ?? STILL_S, bag.matrix, foot);
       bag.matrixWorldNeedsUpdate = true;
@@ -262,7 +253,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       bagShade.add(foot.elements, bagCaster(up));
       bagShade.send();
       const minute = minuteOf(simTime) ?? 720;
-      if (minute === shown) return cars;
+      if (minute === shown) return;
       shown = minute;
       const night = lampLevel(minute);
       lit.value = night * 2.4;
@@ -270,7 +261,6 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       glow.material.uniforms['night']!.value = night;
       const sky = skyAt(minute);
       pond.light.value.setRGB(0.92, 0.97, 1).multiplyScalar(Math.max(Math.min(1, sky.sunIntensity / 3.5), night * 0.5));
-      return cars;
     },
     dispose() {
       for (const mesh of group.children as Mesh<BufferGeometry, Material>[]) {

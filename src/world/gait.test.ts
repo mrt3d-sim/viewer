@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BICYCLE, boarding, BOARD, CLIMB, cycle, cycling, DESCEND, GLIDE_M, kneeling, lookUp, MOTORCYCLE, POSE_SIZE, poseRow, riding, RUN, SHORT_STEPS, SKATE, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
+import { BICYCLE, boarding, BOARD, CLIMB, cycle, cycling, DESCEND, GLIDE_M, headAt, kneeling, lookUp, POSE_SIZE, poseRow, riding, RUN, SHORT_STEPS, SKATE, skating, stepping, WALK, type Ends, type Gait, type Joints, type Pose } from './gait';
+import type { P3 } from './solid';
+import { MEASURES } from './testVehicles';
 
 /** The tallest figure of the station, and the smallest. */
 const BODIES: [string, Joints][] = [
@@ -80,14 +82,6 @@ describe.each(BODIES)('a %s one', (_, j) => {
     }
   });
 
-  it('a rider has the feet on the pegs and the hands on the bars', () => {
-    const { pegs, bars } = MOTORCYCLE;
-    const [foot, held] = [sole(j, riding(j), 0), hand(j, riding(j), 0)];
-    expect(foot.ahead).toBeCloseTo(pegs[0]);
-    expect(foot.up).toBeCloseTo(pegs[1]);
-    expect(Math.hypot(held.ahead - bars[0], held.up - bars[1])).toBeLessThan(0.1);
-  });
-
   it('on skates one leg carries at every moment, on a board one all the time', () => {
     for (const phase of PHASES) {
       expect(Math.min(...LIMBS.map((side) => Math.abs(sole(j, skating(j, phase), side).up - SKATE))), `${phase}`).toBeLessThan(0.015);
@@ -113,4 +107,39 @@ it('a frame reads its pose from a table: the same as the formula, and without a 
     read(phase).forEach((value, i) => expect(Math.abs(value - real[i]!), `${phase} ${i}`).toBeLessThan(0.05));
     expect(read(phase + 41)).toEqual(read(phase).map((v) => expect.closeTo(v, 4) as number));
   }
+});
+
+/** The three figures that ride, with where their hands and shoes are at rest: measured in their files with `endsOf`. */
+const RIDERS: [string, Joints & Ends][] = [
+  ['office', { hip: 0.88, knee: 0.44, shoulder: 1.33, elbow: 1.07, hand: [0.304, 0.79, 0.012], shoe: 0.163 }],
+  ['woman', { hip: 0.83, knee: 0.38, shoulder: 1.23, elbow: 0.98, hand: [0.225, 0.728, 0.055], shoe: 0.08 }],
+  ['elder', { hip: 0.78, knee: 0.44, shoulder: 1.17, elbow: 0.93, hand: [0.226, 0.674, 0.016], shoe: 0.107 }],
+];
+
+it.each(RIDERS)('on a scooter the hands of the %s figure hold the grips and the shoes stand on the footboard, as `BENT` in `figures.ts` bends it', (_, j) => {
+  const { seat, bars, feet } = MEASURES.scooter;
+  const { hip, knee, shoulder, elbow, lean, legOut, armOut, up } = riding(j, MEASURES.scooter);
+  const turned = (x: number, y: number, a: number): [number, number] => [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)];
+  const swing = ([x, y, z]: P3, joint: number, a: number): P3 => {
+    const [high, ahead] = turned(y - joint, z, a);
+    return [x, high + joint, ahead];
+  };
+  const spread = ([x, y, z]: P3, beside: number, joint: number, a: number): P3 => {
+    const [out, high] = turned(x - beside, y - joint, -a);
+    return [out + beside, high + joint, z];
+  };
+  const hand = swing(spread(swing(swing(j.hand, j.elbow, elbow[0]), j.shoulder, shoulder[0]), 0.155, j.shoulder, armOut!), j.hip, -lean);
+  const shoe = spread(swing(swing([j.shoe, 0.04, 0], j.knee, -knee[0]), j.hip, hip[0]), 0.08, j.hip, legOut![0]);
+  for (const [[x, y, z], [ahead, high, beside]] of [[hand, bars], [shoe, feet]] as const) {
+    expect(Math.hypot(seat[0] + z - ahead, up + y - high, x - beside), `${seat[0] + z} ${up + y} ${x}`).toBeLessThan(0.02);
+  }
+  expect([shoulder[0], elbow[0], hip[0], knee[0]]).toEqual([shoulder[1], elbow[1], hip[1], knee[1]]);
+  expect(j.hip + up - seat[1], 'the joint of the hips over the seat').toBeCloseTo(0.09);
+});
+
+it('the head of somebody who leans comes forwards and a little down', () => {
+  const [, office] = RIDERS[0]!;
+  expect(headAt(office, 1.42, 1.59, 0).map((v) => +v.toFixed(3))).toEqual([0, 1.59]);
+  const [ahead, up] = headAt(office, 1.42, 1.59, 0.12);
+  expect([ahead > 0.05, ahead < 0.1, up < 1.59, up > 1.57]).toEqual([true, true, true, true]);
 });

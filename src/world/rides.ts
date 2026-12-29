@@ -1,5 +1,5 @@
-import { CircleGeometry, CylinderGeometry, LineCurve3, TorusGeometry, TubeGeometry, Vector3 } from 'three';
-import { BICYCLE, MOTORCYCLE } from './gait';
+import { CylinderGeometry, LineCurve3, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { BICYCLE } from './gait';
 import type { Caster } from '../scene/thrown';
 import { SHINE, Solid, type P3 } from './solid';
 
@@ -15,12 +15,10 @@ const YELLOW = '#E9B824';
 
 /** Half a length and half a width with its rider, in metres. */
 export const CYCLIST = { long: 0.95, wide: 0.3 } as const;
-export const RIDER = { long: 1, wide: 0.38 } as const;
 
 /** What of them throws a shadow. */
 export const CASTERS = {
   bicycle: { low: [0.09, 0.85, 0.03, 0.68], high: [0.1, 0.36, 0.03, 0.95], under: 0.02, dense: 0.5 },
-  motorcycle: { low: [-0.06, 0.94, 0.11, 0.74], high: [0.1, 0.5, 0.16, 1], under: 0.08 },
   board: { low: [0, 0.4, 0.1, 0.1], under: 0.05 },
   cone: { low: [0, 0.13, 0.13, 0.4], high: [0, 0.06, 0.06, 0.72], under: 0 },
   barrier: { low: [0, 0.03, 1, 0.62], high: [0, 0.03, 1, 1], under: 0.48 },
@@ -94,24 +92,15 @@ export function bmx(): Solid {
   return new Solid().add(leaning, Array.from(leaning.attributes['color']!.array).filter((_, i) => i % 4 < 3));
 }
 
-/** A small one with a step through, as most are here. */
-export function motorcycle(): Solid {
-  const { seat, bars: [far, high] } = MOTORCYCLE;
-  const s = new Solid();
-  for (const x of [-0.56, 0.72]) {
-    s.tube([x, 0.29, -0.05], [x, 0.29, 0.05], 0.29, 0.29, 10, TYRE);
-    for (const side of [-1, 1]) s.add(new CircleGeometry(0.17, 6).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.29, side * 0.052), STEEL);
-  }
-  s.box([-0.5, 0.42, -0.11], [0.12, seat - 0.12, 0.11], PAINT, SHINE.gloss);
-  s.box([-0.92, 0.6, -0.09], [-0.5, 0.72, 0.09], PAINT, SHINE.gloss);
-  s.box([-0.1, 0.22, -0.1], [0.46, 0.42, 0.1], TYRE);
-  s.tube([0.42, 0.32, 0], [0.56, 0.98, 0], 0.15, 0.11, 4, PAINT, SHINE.gloss);
-  s.box([-0.62, seat - 0.12, -0.13], [0.24, seat - 0.03, 0.13], TYRE);
-  s.tube([0.58, 0.9, 0], [0.72, 0.29, 0], 0.035, 0.035, 3, STEEL);
-  s.tube([far, high - 0.02, -0.34], [far, high - 0.02, 0.34], 0.02, 0.02, 3, TYRE);
-  s.tube([-0.05, 0.27, 0.16], [-0.8, 0.38, 0.17], 0.03, 0.05, 5, STEEL);
-  s.box([0.6, 0.84, -0.08], [0.69, 0.96, 0.08], '#FFF1D6', SHINE.night);
-  return s.box([-0.95, 0.61, -0.06], [-0.91, 0.7, 0.06], '#D0261A', SHINE.night);
+/** With a tinted visor before the eyes, as most who ride a scooter wear one; its middle is that of the head, between the eyes and the ears. */
+export function helmet(): Solid {
+  /** Of a ball: from which angle to which, down from its top and round it; 0 is its front. */
+  const part = (size: number, [top, low]: readonly [number, number], [from, to]: readonly [number, number], steps: number): SphereGeometry =>
+    new SphereGeometry(1, steps, 4, Math.PI + from, to - from, top, low - top).scale(0.158 * size, 0.165 * size, 0.143 * size);
+  return new Solid()
+    .add(part(1, [0, 1.2], [0, 2 * Math.PI], 14), PAINT, SHINE.gloss)
+    .add(part(1, [1.2, 2.15], [1, 2 * Math.PI - 1], 12), PAINT, SHINE.gloss)
+    .add(part(1.035, [1.12, 1.95], [-1.08, 1.08], 8), '#14171A', SHINE.pane);
 }
 
 export const board = (): Solid =>

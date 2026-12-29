@@ -8,6 +8,7 @@ import { LANDMARK_PARTS, plainParts } from '../world/landmarks';
 import type { P3 } from '../world/solid';
 import { streetPieces } from '../world/streetObjects';
 import { groundAt, OPENINGS } from '../world/thamrin';
+import type { Traffic } from '../world/traffic';
 import type { Street } from '../world/worldGeometry';
 import { rectangle, type Obstacle } from './obstacles';
 import { obstaclesOf } from './pieces';
@@ -24,6 +25,9 @@ export const cityGround: Obstacle = {
 /** What lies on the ground and is no higher is the ground: slabs, kerb stones. */
 const LYING_M = 0.03;
 
+/** The helmet of somebody on a scooter is so high over the road. */
+const RIDER_M = 1.8;
+
 /** So long the picture may stand still for this. */
 const SLICE_MS = 8;
 
@@ -39,17 +43,15 @@ const placesIn = (objects: Group, name: string): Matrix4[] => {
   });
 };
 
-/** Every car and bus where it is drawn now, as `Obstacles.passing` takes it: as large as its model, mirrors and all. */
-export function vehiclesNow(objects: Group): Obstacle[] {
-  return ['cars', 'buses'].flatMap((name) => {
-    const { geometry } = objects.getObjectByName(name) as InstancedMesh;
-    if (!geometry.boundingBox) geometry.computeBoundingBox();
-    const { min, max } = geometry.boundingBox!;
-    // Who is not on the road, or only comes in at its far end, has no size yet.
-    return placesIn(objects, name).filter((place) => place.getMaxScaleOnAxis() > 0.99).map((place): Obstacle => {
-      const at = ([[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]] as const).map(([x, z]) => new Vector3(x, 0, z).applyMatrix4(place));
-      return { name, at: at.map(({ x, z }) => [x, z]), low: GROUND_Y + at[0]!.y + min.y, high: GROUND_Y + at[0]!.y + max.y };
-    });
+/** Everybody who is on the road now, as `Obstacles.passing` takes it: as large as its model, mirrors and all. */
+export function vehiclesNow({ everybody, measures }: Pick<Traffic, 'everybody' | 'measures'>): Obstacle[] {
+  // Who only comes in at the far end of the road is not whole yet.
+  return everybody.filter(({ size }) => size > 0.99).map(({ kind, now: { x, y, z, dx, dz }, rider }): Obstacle => {
+    const { size: [long, wide, high], wheels: [wheel] } = measures[kind];
+    // The middle of a scooter is under its rider and not under half its length.
+    const front = rider ? wheel![0] + wheel![3] : long / 2;
+    const at = ([[front, -wide / 2], [front - long, -wide / 2], [front - long, wide / 2], [front, wide / 2]] as const).map(([a, b]) => [x + dx * a - dz * b, z + dz * a + dx * b] as [number, number]);
+    return { name: kind, at, low: GROUND_Y + y, high: GROUND_Y + y + (rider ? RIDER_M : high) };
   });
 }
 

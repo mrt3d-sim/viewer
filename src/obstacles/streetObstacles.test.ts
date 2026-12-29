@@ -6,9 +6,13 @@ import { landmarkGeometry, plainParts } from '../world/landmarks';
 import type { P3 } from '../world/solid';
 import street from '../world/street.json';
 import { createStreetObjects, streetPieces } from '../world/streetObjects';
+import { above, figures } from '../world/testFigures';
+import { MEASURES, vehicleFile, widest } from '../world/testVehicles';
 import { ROAD } from '../world/thamrin';
+import { traffic, type Driver } from '../world/traffic';
+import { moment } from '../world/drive';
 import { markDrawn, metres, PER_M } from './drawnCells';
-import { Obstacles } from './obstacles';
+import { CLIMB_M, Obstacles } from './obstacles';
 import { stationObstacles } from './stationObstacles';
 import { streetObstacles, vehiclesNow } from './streetObstacles';
 import { unseen } from './testUnseen';
@@ -16,6 +20,7 @@ import { unseen } from './testUnseen';
 const at_once = async (): Promise<void> => {};
 const objects = await createStreetObjects(street, false, at_once);
 const { group } = objects;
+const road = await traffic([vehicleFile(), vehicleFile()], figures(true), { value: 0 }, false, at_once);
 let pauses = 0;
 const pause = async (): Promise<void> => void pauses++;
 await streetPieces(pause);
@@ -35,8 +40,8 @@ function floorOf(i: number, k: number): number {
 }
 
 const SOLID = /^(street|panes|lamps|lanterns|trees-(far-)?[01]|palms)$/;
-/** It gives way, moves or is only light: leaves and flowers (the hedge itself is in the street's own mesh), litter, water, shadows, smoke, what the wind takes. Vehicles tell where they stand themselves. */
-const SOFT = /^(hedges|planters|bushes|flowers|leaves|litter|bag|pond|jets|glow|cover|cars|buses|.*-shades?|.*-smoke)$/;
+/** It gives way, moves or is only light: leaves and flowers (the hedge itself is in the street's own mesh), litter, water, shadows, what the wind takes. */
+const SOFT = /^(hedges|planters|bushes|flowers|leaves|litter|bag|pond|jets|glow|cover|bag-shade)$/;
 
 function* triangles(mesh: Mesh): Generator<P3[]> {
   const { index, attributes: { position } } = mesh.geometry;
@@ -99,15 +104,44 @@ describe('what is solid in the street', () => {
   });
 
   it('has the bus that stands at the bus station, and the cars where they are', () => {
-    objects.update('12:00:00', 45, true, true);
-    const now = vehiclesNow(group);
-    expect(now.filter(({ name }) => name === 'cars').length).toBeGreaterThan(25);
-    all.passing = now.filter(({ name }) => name === 'buses');
-    const [x, z] = [-221, -4.8];
+    const buses = road.everybody.filter(({ kind }) => kind === 'bus');
+    const standing = (seconds: number): Driver | undefined => {
+      road.move(seconds, above());
+      return buses.find(({ size, now }) => size === 1 && now.speed === 0);
+    };
+    const since = Array.from({ length: 200 }, (_, i) => i).find((seconds) => standing(seconds))!;
+    const { now: { x, z } } = standing(since)!;
+    const now = vehiclesNow(road);
+    expect(now.filter(({ name }) => name !== 'bus' && name !== 'scooter').length).toBeGreaterThan(25);
+    all.passing = now.filter(({ name }) => name === 'bus');
     const y = all.ground(x, z, STREET_Y);
-    expect(all.inTheWay(x, y, z)?.name).toBe('buses');
-    expect(all.inTheWay(x, y, z - 3.5), 'the lane beside it').toBeNull();
+    expect(all.inTheWay(x, y, z)?.name).toBe('bus');
+    expect(all.inTheWay(x, y, z + Math.sign(z) * 3.5), 'the lane beside it').toBeNull();
     all.passing = [];
     expect(all.inTheWay(x, y, z)).toBeNull();
+  });
+
+  it('nobody drives into anything, neither with his sides nor with his mirrors', () => {
+    const kinds = new Map(road.everybody.map(({ kind, drive }) => [`${kind} ${road.everybody.findIndex((one) => one.drive === drive)}`, { kind, drive }]));
+    expect(kinds.size, 'two lines of buses, four of scooters, and four with five kinds of cars').toBe(26);
+    const hits = new Set<string>();
+    for (const { kind, drive } of kinds.values()) {
+      const { size: [long, wide, high], body: [length, narrow] } = MEASURES[kind];
+      const { x: [x0, x1], y: [y0, y1] } = widest(kind);
+      const back = kind === 'scooter' ? -0.95 : -long / 2;
+      // From over the kerb up to the roof or to the helmet; a bend brings the middle of a long side nearer than its ends.
+      const sides = [...[back, back + length / 2, back + length].map((ahead) => [ahead, narrow / 2, 0.25, kind === 'scooter' ? 1.8 : high] as const), [x0, wide / 2, y0, y1] as const, [x1, wide / 2, y0, y1] as const];
+      let last = -1;
+      for (let t = 0; t < drive.takes; t += 0.01) {
+        const { x, y, z, dx, dz, gone } = drive.at(t, moment());
+        if (gone < last + 0.2) continue;
+        last = gone;
+        for (const [ahead, half, from, to] of sides) for (const beside of [-half, half]) {
+          const hit = all.inTheWay(x + dx * ahead - dz * beside, GROUND_Y + y + from - CLIMB_M, z + dz * ahead + dx * beside, { r: 0.1, tall: to - from + CLIMB_M });
+          if (hit) hits.add(`${kind}: ${hit.name} at ${x.toFixed(0)} ${z.toFixed(0)}, ${from} m up`);
+        }
+      }
+    }
+    expect([...hits]).toEqual([]);
   });
 });

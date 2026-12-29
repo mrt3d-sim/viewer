@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
@@ -21,18 +21,18 @@ vi.mock('./anchors', () => ({ readAnchors: () => ({}) }));
 
 const raw = {
   schemaVersion: 1,
-  assets: [...ASSET_IDS, ...CROWD_IDS].map((id) => ({
+  assets: [...ASSET_IDS, ...CROWD_IDS, 'vehicles'].map((id) => ({
     id,
     lods: [0, 1, 2].map((level) => ({ level, path: `${id}.lod${level}.glb`, bytes: 1 })),
     ...(id === 'shell' ? { lightmaps: [{ name: 'l', path: 'l.ktx2', bytes: 1 }] } : {}),
   })),
 };
 const names = (phone: boolean) => lateUrls(parseManifest(raw, '/a', phone)!).map((url) => url.slice(3));
-const far = CROWD_IDS.flatMap((id) => [`${id}.lod1.glb`, `${id}.lod2.glb`]);
+const far = [...CROWD_IDS, 'vehicles'].flatMap((id) => [`${id}.lod1.glb`, `${id}.lod2.glb`]);
 
 describe('lateUrls', () => {
-  it('brings people from afar before the light, then furniture and people from close by', () => {
-    expect(names(false)).toEqual([...far, 'l.ktx2', ...LATE_IDS.map((id) => `${id}.lod0.glb`), ...CROWD_IDS.map((id) => `${id}.lod0.glb`)]);
+  it('brings people and vehicles from afar before the light, then furniture, people and vehicles from close by', () => {
+    expect(names(false)).toEqual([...far, 'l.ktx2', ...LATE_IDS.map((id) => `${id}.lod0.glb`), ...CROWD_IDS.map((id) => `${id}.lod0.glb`), 'vehicles.lod0.glb']);
   });
 
   it('has no LOD 0 on a phone', () => {
@@ -82,5 +82,34 @@ describe('useStationAssets', () => {
     files.stop();
     for (let i = 0; i < 5; i++) await answerAll();
     expect(asked.slice(before)).toEqual([]);
+  });
+
+  it.each([['a computer', false], ['a phone', true]])('shows the vehicles after the first view, and the finest models last, which a phone does without: on %s', async (_, phone) => {
+    const held = new Map<string, () => void>();
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url.endsWith('manifest.json')) return Promise.resolve(new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json' } }));
+      return new Promise((resolve) => {
+        const answer = (): void => resolve(new Response(new Uint8Array([1])));
+        if (url.includes('vehicles')) held.set(url.slice(3), answer);
+        else answer();
+      });
+    });
+    const files = createStationFiles('/a', phone);
+    const loading = { until: 'first', onStep: () => undefined, opened: Promise.resolve(), retry: { current: () => undefined } } as const;
+    const { result, unmount } = renderHook(() => useStationAssets(files, loading));
+    const [finest, ...others] = [0, 1, 2].map((level) => `vehicles.lod${level}.glb`);
+    await waitFor(() => expect([...held.keys()]).toEqual(others));
+    expect([result.current.status, result.current.assets!.vehicles]).toEqual(['ready', null]);
+    for (const answer of held.values()) answer();
+    await waitFor(() => expect(result.current.assets!.vehicles).toEqual({ finest: null, others: [expect.anything(), expect.anything()] }));
+    if (!phone) {
+      await waitFor(() => expect(held.has(finest!)).toBe(true));
+      expect(result.current.assets!.whole).toBe(false);
+      held.get(finest!)!();
+    }
+    await waitFor(() => expect(result.current.assets!.whole).toBe(true));
+    expect([result.current.assets!.vehicles!.finest === null, held.has(finest!)]).toEqual([phone, !phone]);
+    unmount();
+    files.stop();
   });
 });

@@ -1,9 +1,10 @@
 import { DataUtils, MathUtils } from 'three';
 import { expect, it } from 'vitest';
-import { laneMap } from './laneMap';
+import { laneMap, WHEELS } from './laneMap';
+import { lane } from './lanes';
 import { LANES_X } from './surfaces';
+import { MEASURES } from './testVehicles';
 import { busLaneAt, kerbAt, medianAt, ROAD } from './thamrin';
-import { lane } from './traffic';
 
 it('the wheel tracks lie under the lanes that the vehicles drive on, in the bends too', () => {
   const { data, width } = laneMap().image as { data: Uint16Array; width: number };
@@ -50,4 +51,8 @@ it('no wheel rolls over a kerb of the street made in code, and the buses keep to
       for (const z of rest) expect(z + 0.9, `car at ${side} ${x}`).toBeLessThan(kerb);
     }
   });
+});
+
+it('the tracks lie where the wheels of a bus and of the most common car are', () => {
+  for (const [track, kind] of [[WHEELS.x, 'bus'], [WHEELS.y, 'van'], [WHEELS.z, 'van']] as const) for (const [, , z] of MEASURES[kind].wheels) expect(Math.abs(Math.abs(z) - track), kind).toBeLessThan(0.08);
 });

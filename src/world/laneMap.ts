@@ -1,11 +1,11 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, Vector3 } from 'three';
+import { lane } from './lanes';
 import { LANES_X } from './surfaces';
-import { BUS, CAR, lane } from './traffic';
 
 const STEPS = 1024;
 
-/** From the middle of a bus and of a car to that of its tyres, for the three lanes. */
-export const WHEELS = new Vector3(BUS.wide - 0.09, CAR.wide - 0.095, CAR.wide - 0.095);
+/** From the middle of a bus and of a car to that of its tyres, for the three lanes: as in the files of the vehicles, which come later than the ground. */
+export const WHEELS = new Vector3(1, 0.745, 0.745);
 
 /**
  * Where wheels roll, for the shader of the ground: at each x the z of the three lanes of one half of the road, that of the buses first, and how much nearer they are than z says because they slant.

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, loadManifest, parseManifest } from './manifest';
+import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, loadManifest, parseManifest, type StationManifest } from './manifest';
 
 const distManifest = resolve(process.cwd(), '../assets/dist/manifest.json');
 
@@ -87,6 +87,17 @@ describe('parseManifest', () => {
     expect(m?.lightmapUrls).toEqual({ 'lightmap-platform': '/assets/h/l.ktx2' });
     expect(m?.bytes['/assets/h/l.ktx2']).toBe(9);
     expect(parseManifest(withLightmaps([{ name: 'lightmap-platform' }]))).toBeNull();
+  });
+
+  it('knows the vehicles: a phone does without the finest models, and a station without vehicles still opens', () => {
+    const vehicles = { id: 'vehicles', kind: 'prop', lods: [0, 1, 2].map((level) => ({ level, path: `props/vehicles.lod${level}.glb`, bytes: 1 })) };
+    const [desktop, phone] = [false, true].map((small) => parseManifest({ ...trimmed, assets: [...trimmed.assets, vehicles] }, '/assets', small)!) as [StationManifest, StationManifest];
+    const [finest, ...others] = vehicles.lods.map(({ path }) => `/assets/${path}`);
+    expect(desktop.vehicleUrls).toEqual({ finest, others });
+    expect(phone.vehicleUrls).toEqual({ finest: null, others });
+    expect(Object.keys(phone.bytes).sort(), 'prune keeps what `bytes` names').toEqual(Object.keys(desktop.bytes).sort());
+    expect(parseManifest(trimmed)?.vehicleUrls).toBeNull();
+    expect(parseManifest({ ...trimmed, assets: [...trimmed.assets, { ...vehicles, lods: vehicles.lods.slice(0, 2) }] })?.vehicleUrls).toBeNull();
   });
 
   it('splits the assets into those of the first frame and the late ones', () => {

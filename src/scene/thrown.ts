@@ -240,8 +240,9 @@ export class Sight {
   private readonly frustum = new Frustum();
   private readonly matrix = new Matrix4();
   private readonly ball = new Sphere();
-  /** From somebody to the middle of what he throws. */
+  /** From somebody to the middle of what he throws, and how far that is along the ground. */
   private readonly lean = new Vector3();
+  private reach = 0;
 
   /** `group`: all places are given in its frame. */
   look(camera: Camera, group: Object3D): void {
@@ -253,11 +254,16 @@ export class Sight {
     const flat = Math.hypot(east, south);
     const half = Math.min(HIGH_M / Math.max(up, 0.02), (LONGEST * HIGH_M) / (flat || 1));
     this.lean.set(-east * half, HIGH_M, -south * half);
-    this.ball.radius = 1.6 + flat * half;
+    this.reach = flat * half;
   }
 
-  has(x: number, y: number, z: number): boolean {
-    this.ball.center.set(x, y, z).add(this.lean);
+  /** `tall`: so many times as high as a person; `half`: so many metres longer to each side. */
+  has(x: number, y: number, z: number, tall = 1, half = 0): boolean {
+    this.ball.center.copy(this.lean).multiplyScalar(tall);
+    this.ball.center.x += x;
+    this.ball.center.y += y;
+    this.ball.center.z += z;
+    this.ball.radius = 1.6 + this.reach * tall + half;
     return this.frustum.intersectsSphere(this.ball);
   }
 

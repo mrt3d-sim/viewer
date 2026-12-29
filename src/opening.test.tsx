@@ -24,7 +24,7 @@ vi.mock('./splash/LoadingScreen', async (original) => ({
 vi.mock('./source/useDataSource', () => ({ useDataSource: () => ({}) }));
 vi.mock('./assets/stationFiles', () => ({ createStationFiles: () => ({}) }));
 
-const SCENE: SceneState = { mode: 'manifest', whole: false, lateFailed: false, crowd: null };
+const SCENE: SceneState = { mode: 'manifest', whole: false, lateFailed: false, crowd: null, vehicles: null };
 
 /** The address is read when the app is loaded. */
 async function open(address: string) {

@@ -1,3 +1,5 @@
+import type { P3 } from './solid';
+
 /** Heights of the joints of a figure over its soles, in metres; `_PART` of its files carries them in centimetres (`people.ts`). */
 export interface Joints {
   hip: number;
@@ -119,11 +121,46 @@ export function cycling(j: Joints, phase: number): Pose {
   };
 }
 
-/** Of a motorcycle, from the road under the middle of its seat. */
-export const MOTORCYCLE = { seat: 0.86, pegs: [0.22, 0.27], bars: [0.5, 1.06] } as const;
-export function riding(j: Joints): Pose {
-  const { seat, pegs, bars } = MOTORCYCLE;
-  return { ...legs(j, () => ({ ahead: pegs[0], below: seat - pegs[1] })), ...holding(j, 0.12, bars[0], bars[1] - seat), legOut: [0.12, 0.12], up: seat - j.hip };
+/** Of a scooter, as its file has it, in metres from the road under its middle: the top of the seat, the middle of the right grip and of the right shoe. */
+export interface Seat {
+  seat: readonly [x: number, y: number];
+  bars: P3;
+  feet: P3;
+}
+/** Of a figure at rest, in metres: how far the middle of a hand hangs to its side, over its soles and ahead, and how far a shoe stands to its side. */
+export interface Ends {
+  hand: P3;
+  shoe: number;
+}
+/** The joint of the hips is so far over the seat, and the middle of a shoe over its sole. */
+const [SITS_M, SOLE_M] = [0.09, 0.04];
+/** The joints of leg and arm lie so far beside the middle of the body: the ways that `BENT` spreads them about. */
+const BESIDE = { leg: 0.08, arm: 0.155 } as const;
+export function riding(j: Joints & Ends, { seat: [back, top], bars, feet }: Seat): Pose {
+  const [hips, lean] = [top + SITS_M, 0.12];
+  const below = hips - feet[1] + SOLE_M;
+  // The grip as the upper body has it, from its shoulder: to its side, down and ahead.
+  const [ahead, over] = [bars[0] - back, bars[1] - hips];
+  const [out, down, far] = [bars[2] - BESIDE.arm, j.shoulder - j.hip - over * Math.cos(lean) - ahead * Math.sin(lean), ahead * Math.cos(lean) - over * Math.sin(lean)];
+  // At rest the hand hangs `rests` to the side: the arm first reaches down and ahead, then it is spread until both are where they should be.
+  const [rests, under, before] = [j.hand[0] - BESIDE.arm, j.elbow - j.hand[1], j.hand[2]];
+  const drop = Math.sqrt(down ** 2 + out ** 2 - rests ** 2);
+  const arm = reach(j.shoulder - j.elbow, Math.hypot(under, before), -far, drop);
+  return {
+    ...legs(j, () => ({ ahead: feet[0] - back, below })),
+    shoulder: both(() => -arm.hip),
+    elbow: both(() => arm.knee - Math.atan2(before, under)),
+    lean,
+    legOut: both(() => Math.asin((feet[2] - j.shoe) / below)),
+    armOut: Math.atan2(out, down) - Math.atan2(rests, drop),
+    up: hips - j.hip,
+  };
+}
+
+/** Where a place in the head of somebody at rest comes to be when his upper body leans: metres ahead and up. `neck`: the height of the joint that keeps the head upright (`BENT`). */
+export function headAt({ hip }: Joints, neck: number, high: number, lean: number): [ahead: number, up: number] {
+  const [back, over] = [-(high - neck) * Math.sin(0.8 * lean), neck - hip + (high - neck) * Math.cos(0.8 * lean)];
+  return [back * Math.cos(lean) + over * Math.sin(lean), hip + over * Math.cos(lean) - back * Math.sin(lean)];
 }
 
 /** From one push to the next with the same leg. */

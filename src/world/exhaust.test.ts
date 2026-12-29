@@ -1,18 +1,20 @@
 import type { InstancedBufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Exhaust, PUFFS, type Pipe } from './exhaust';
+import { Exhaust, PUFFS, type Smoke } from './exhaust';
 import type { Spot } from './people';
+import type { P3 } from './solid';
 import { trail as puffsOf } from './testSmoke';
 
 const LIFE_S = 1.7;
-const PIPE: Pipe = { at: [-2, 0.3, 0.5], share: 1, thick: 0.5, pale: 0.6, life: LIFE_S };
+const PIPE: P3 = [-2, 0.3, 0.5];
+const SMOKE: Smoke = { share: 1, thick: 0.5, pale: 0.6, life: LIFE_S };
 /** Along x at 10 m/s, with its lane at z = 5 times its number. */
 const drives = (i: number, speed = 10) => (seconds: number): { spot: Spot; size: number } => ({ spot: { x: seconds * speed, y: 0.2, z: i * 5, dx: 1, dz: 0 }, size: 1 });
 const trail = ({ mesh }: Exhaust, i: number, seconds: number): ReturnType<typeof puffsOf> => puffsOf(mesh, i, seconds, LIFE_S);
 
 describe('the smoke behind the traffic', () => {
   it('is blown out where the pipe is, stays there, and reaches to where the next puff comes', () => {
-    const smoke = new Exhaust('smoke', 1, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE], SMOKE);
     smoke.follow(0, 100, drives(0));
     const first = trail(smoke, 0, 100);
     expect(first).toHaveLength(PUFFS);
@@ -33,14 +35,14 @@ describe('the smoke behind the traffic', () => {
   });
 
   it('has no gap either behind who speeds up or brakes', () => {
-    const smoke = new Exhaust('smoke', 1, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE], SMOKE);
     smoke.follow(0, 100, (seconds) => ({ spot: { x: (seconds - 92) ** 2, y: 0.2, z: 0, dx: 1, dz: 0 }, size: 1 }));
     const puffs = trail(smoke, 0, 100);
     puffs.slice(1).forEach(({ x, step }, i) => expect(x + step).toBeCloseTo(puffs[i]!.x, 2));
   });
 
   it('is whole at once after a jump of the clock, forwards and back', () => {
-    const smoke = new Exhaust('smoke', 1, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE], SMOKE);
     // The shader's clock begins anew after an hour.
     for (const seconds of [50, 2000, 10, 3601, 7300]) {
       smoke.follow(0, seconds, drives(0, 1));
@@ -52,7 +54,7 @@ describe('the smoke behind the traffic', () => {
   });
 
   it('goes to the graphics chip when there is a new puff, and only then', () => {
-    const smoke = new Exhaust('smoke', 1, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE], SMOKE);
     const sent = (seconds: number): number => {
       smoke.follow(0, seconds, drives(0));
       const { born, way } = smoke.mesh.geometry.attributes;
@@ -65,14 +67,14 @@ describe('the smoke behind the traffic', () => {
   });
 
   it('is born at the pipe of a bus that stands, one puff where the other was', () => {
-    const smoke = new Exhaust('smoke', 1, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE], SMOKE);
     smoke.follow(0, 60, () => ({ spot: { x: 7, y: 0.2, z: 1, dx: 0, dz: 1 }, size: 1 }));
     // It looks to +z, so its right is −x.
     for (const { x, z, step } of trail(smoke, 0, 60)) expect([x, z, step]).toEqual([expect.closeTo(6.5, 4), expect.closeTo(-1, 4), 0]);
   });
 
   it('belongs to its own vehicle, whoever leaves the view', () => {
-    const smoke = new Exhaust('smoke', 3, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE, PIPE, PIPE], SMOKE);
     for (let i = 0; i < 3; i++) smoke.follow(i, 20, drives(i));
     const before = [trail(smoke, 0, 20.3), trail(smoke, 1, 20.3)];
     smoke.follow(2, 20.3, drives(2));
@@ -80,15 +82,21 @@ describe('the smoke behind the traffic', () => {
     expect(trail(smoke, 2, 20.3).every(({ z }) => Math.abs(z - 10.5) < 1e-3)).toBe(true);
   });
 
+  it('comes out where the pipe of its own vehicle is', () => {
+    const smoke = new Exhaust('smoke', [PIPE, [-6, 0.4, -0.8]], SMOKE);
+    for (const i of [0, 1]) smoke.follow(i, 20, drives(i));
+    expect([0, 1].map((i) => trail(smoke, i, 20)[0]!).map(({ x, y, z, age }) => [x - (20 - age) * 10, y, z].map((v) => +v.toFixed(2)))).toEqual([[-2, 0.5, 0.5], [-6, 0.6, 4.2]]);
+  });
+
   it('is no line across the town when its vehicle comes in again at the other end', () => {
-    const smoke = new Exhaust('smoke', 1, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE], SMOKE);
     smoke.follow(0, 100, (seconds) => drives(0)(seconds > 99.2 ? seconds - 90 : seconds));
     for (const { step } of trail(smoke, 0, 100)) expect(step).toBeLessThan(2);
   });
 
   it('comes from as many of them as it should, spread evenly', () => {
     for (const [share, many, low, high] of [[0.5, 32, 15, 17], [0.8, 32, 25, 27], [0.8, 6, 4, 5]] as const) {
-      const smoke = new Exhaust('smoke', many, { ...PIPE, share });
+      const smoke = new Exhaust('smoke', Array.from({ length: many }, () => PIPE), { ...SMOKE, share });
       for (let i = 0; i < many; i++) smoke.follow(i, 30, drives(i));
       const smoking = Array.from({ length: many }, (_, i) => trail(smoke, i, 30).length > 0).filter(Boolean).length;
       expect(smoking).toBeGreaterThanOrEqual(low);
@@ -97,7 +105,7 @@ describe('the smoke behind the traffic', () => {
   });
 
   it('is drawn while somebody drives and a moment longer, and never for people who ask for less motion', () => {
-    const smoke = new Exhaust('smoke', 1, PIPE);
+    const smoke = new Exhaust('smoke', [PIPE], SMOKE);
     const shown = (seconds: number | null): boolean => {
       smoke.show(seconds);
       return smoke.mesh.visible;

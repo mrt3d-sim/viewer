@@ -33,7 +33,7 @@ it('the floor switch waits for the scene: the floors its camera goes through fir
   expect(pageUp()).toEqual(['?floor=platform', null]);
 
   act(() => setFloor('platform'));
-  act(() => canvas.ready!({ mode: 'manifest', whole: false, lateFailed: false, crowd: null }));
+  act(() => canvas.ready!({ mode: 'manifest', whole: false, lateFailed: false, crowd: null, vehicles: null }));
   expect(said()).toBe('Lantai: Peron');
   expect(pageUp()).toEqual(['?floor=concourse', 'concourse']);
 });
