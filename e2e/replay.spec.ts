@@ -148,7 +148,8 @@ for (const [viewport, colorScheme] of [
       await expect(bar(page)).toContainText('Rekaman jam sibuk · hari kerja');
       await expect(page.locator('.mode-label:visible')).toHaveText(RECORDING);
       await expect.poll(() => people(page)).toBeGreaterThan(first);
-      await expect.poll(() => figures(page, 'entrance')).toBeGreaterThanOrEqual(12);
+      // Those who stand; the others walk there.
+      await expect.poll(() => figures(page, 'entrance')).toBe(11);
       await expect.poll(() => figures(page, 'wheelchair')).toBeGreaterThan(0);
       for (const id of ['TS-15', 'TS-16']) expect(await page.evaluate((t) => window.__viewer!.trainX(t), id), id).toBeCloseTo(0, 1);
       expect(api.sockets).toHaveLength(0);
