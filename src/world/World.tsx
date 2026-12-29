@@ -9,7 +9,7 @@ import { outdoorsActive } from '../scene/cutaway';
 import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { shown as isDrawn } from '../scene/pickPoint';
-import { endInSky } from '../scene/skyLook';
+import { endInSky, MIRRORED } from '../scene/skyLook';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { COME_MS, comeIn, nextFrame, programsReady, startPrograms } from '../scene/warmUp';
@@ -99,6 +99,13 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const objects = await createStreetObjects(street, light, next);
   const paint = groundMaterial(fade);
   const walls = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, map: storey, emissive: '#FFFFFF', emissiveMap: windows, emissiveIntensity: 0, transparent: true });
+  walls.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${MIRRORED}`)
+      // The glass of `storeyMap` is what is darker than its wall.
+      .replace('#include <map_fragment>', '#include <map_fragment>\nvec4 inGlass = 0.8 * (1.0 - smoothstep(0.62, 0.95, sampledDiffuseColor.r)) * mirrored(normalize(vViewPosition), normalize(vNormal), 0.24);\ndiffuseColor.rgb *= 1.0 - inGlass.a;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += inGlass.rgb;');
+  };
   endInSky(walls);
   return {
     flat,

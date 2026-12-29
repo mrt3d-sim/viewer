@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '../contracts/types';
-import { isBusy, nextTrain, seconds } from './simTime';
+import { dayOfYear, isBusy, nextTrain, seconds } from './simTime';
 import { makeSnapshot } from './testMessages';
 
 const at = (sim_time: string, day_type: 'weekday' | 'weekend_holiday' = 'weekday', over: Partial<Snapshot> = {}) =>
@@ -49,4 +49,13 @@ describe('nextTrain', () => {
   it('none when the station is closed', () => {
     expect(next('00:30:00', undefined, undefined)).toBeNull();
   });
+});
+
+it.each([
+  ['new year in Jakarta, while it is still December in Greenwich', '2026-12-31T17:30:00Z', '00:30:00', 1],
+  ['a demo that jumped back over midnight', '2026-12-31T17:30:00Z', '23:50:00', 365],
+  ['the last day of a leap year', '2028-12-31T05:00:00Z', '12:00:00', 366],
+  ['the summer solstice', '2026-06-21T05:00:00Z', '12:00:00', 172],
+])('the day of the year: %s', (_, emitted_at, sim_time, day) => {
+  expect(dayOfYear({ emitted_at, sim_time })).toBe(day);
 });

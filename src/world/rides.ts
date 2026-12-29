@@ -92,10 +92,10 @@ export function motorcycle(): Solid {
     s.tube([x, 0.29, -0.05], [x, 0.29, 0.05], 0.29, 0.29, 10, TYRE);
     for (const side of [-1, 1]) s.add(new CircleGeometry(0.17, 6).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.29, side * 0.052), STEEL);
   }
-  s.box([-0.5, 0.42, -0.11], [0.12, seat - 0.12, 0.11], PAINT);
-  s.box([-0.92, 0.6, -0.09], [-0.5, 0.72, 0.09], PAINT);
+  s.box([-0.5, 0.42, -0.11], [0.12, seat - 0.12, 0.11], PAINT, SHINE.gloss);
+  s.box([-0.92, 0.6, -0.09], [-0.5, 0.72, 0.09], PAINT, SHINE.gloss);
   s.box([-0.1, 0.22, -0.1], [0.46, 0.42, 0.1], TYRE);
-  s.tube([0.42, 0.32, 0], [0.56, 0.98, 0], 0.15, 0.11, 4, PAINT);
+  s.tube([0.42, 0.32, 0], [0.56, 0.98, 0], 0.15, 0.11, 4, PAINT, SHINE.gloss);
   s.box([-0.62, seat - 0.12, -0.13], [0.24, seat - 0.03, 0.13], TYRE);
   s.tube([0.58, 0.9, 0], [0.72, 0.29, 0], 0.035, 0.035, 3, STEEL);
   s.tube([far, high - 0.02, -0.34], [far, high - 0.02, 0.34], 0.02, 0.02, 3, TYRE);

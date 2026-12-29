@@ -6,7 +6,8 @@ import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { setOutdoors, setShellView } from './cutaway';
-import { HAZE, Lighting } from './Lighting';
+import { ENV_INTENSITY, HAZE, Lighting } from './Lighting';
+import { hazeAt, skyAt } from './timeOfDay';
 
 async function mount(...things: THREE.Object3D[]) {
   vi.spyOn(THREE.PMREMGenerator.prototype, 'fromScene').mockReturnValue({ texture: new THREE.Texture(), dispose() {} } as never);
@@ -19,7 +20,7 @@ async function mount(...things: THREE.Object3D[]) {
   await act(async () => {
     r3f = root.render(<StoreProvider store={store}><Lighting />{things.map((o) => <primitive key={o.uuid} object={o} />)}</StoreProvider>).getState();
   });
-  return { gl, root, store, scene: r3f.scene, frame: () => act(() => r3f.advance(0)) };
+  return { gl, root, store, scene: r3f.scene, camera: r3f.camera, frame: () => act(() => r3f.advance(0)) };
 }
 
 it('a thing that moves makes the light draw its shadows again', async () => {
@@ -48,12 +49,13 @@ it('the haze is there before the first picture, and has a strength only over the
   setOutdoors(true);
   expect(strength(), 'without a clock there is no sky either').toBe(0);
   store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
-  expect(strength()).toBe(HAZE);
+  expect(strength()).toBeCloseTo(HAZE, 6);
   const dome = scene.getObjectByProperty('renderOrder', -1) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   const noon = fog.color.getHex();
   expect(noon).toBe(dome.material.uniforms['skyHorizon']!.value.getHex());
   store.receive(makeSnapshot(101, { sim_time: '18:05:00' }));
-  expect(strength()).toBe(HAZE);
+  expect(strength(), 'thicker in the rush hour').toBeCloseTo(HAZE * hazeAt(1085, false), 6);
+  expect(fog.density).toBeGreaterThan(1.3 * HAZE);
   expect(fog.color.getHex()).toBe(dome.material.uniforms['skyHorizon']!.value.getHex());
   expect(fog.color.getHex()).not.toBe(noon);
   setOutdoors(false);
@@ -62,5 +64,26 @@ it('the haze is there before the first picture, and has a strength only over the
   expect(strength(), 'on "Semua"').toBe(0);
   setShellView('solid');
   expect(scene.fog, 'never another one: that would build every shader again').toBe(fog);
+  act(() => root.unmount());
+});
+
+it('on the way down to a passage the light from all sides turns into that of the station, without a jump', async () => {
+  const { root, store, scene, camera, frame } = await mount();
+  setOutdoors(true);
+  store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
+  const hemi = scene.getObjectByProperty('isHemisphereLight', true) as THREE.HemisphereLight;
+  const at = (y: number) => (camera.position.setY(y), frame(), [scene.environmentIntensity, hemi.intensity] as const);
+  const street = at(19.6);
+  const { env, hemiIntensity } = skyAt(720);
+  expect(street).toEqual([expect.closeTo(env * ENV_INTENSITY), expect.closeTo(hemiIntensity)]);
+  let last = street;
+  for (let y = 19.5; y > 9.5; y -= 0.1) {
+    const next = at(y);
+    expect(Math.abs(next[0] - last[0]), `${y}`).toBeLessThan(0.02);
+    expect(Math.abs(next[1] - last[1]), `${y}`).toBeLessThan(0.03);
+    last = next;
+  }
+  setOutdoors(false);
+  expect(at(9.6), 'the hall begins as the passage ends').toEqual(last.map((v) => expect.closeTo(v)));
   act(() => root.unmount());
 });

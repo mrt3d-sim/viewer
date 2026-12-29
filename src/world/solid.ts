@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
 import { grainMap } from '../scene/grain';
+import { MIRRORED, SKY, withSky } from '../scene/skyLook';
 
 export type P3 = readonly [number, number, number];
 
@@ -7,9 +8,11 @@ export type P3 = readonly [number, number, number];
  * What makes a face shine: nothing, the night, or a signal that is out or on. Kept in the alpha of its colour.
  * `metal` is punched metal: its colour holds a place on the wall instead, in diamonds along and up, and how light the wall is there.
  * `shade` is the dark patch on the road under a vehicle: its colour holds a place in it instead, from 0 to 1 along and across.
- * `leaf` is a clipped hedge, whose flat sides show leaves; those of a `tree` have faces of their own and get only a little of it. These two stay the last.
+ * `pane` and `gloss` are the windows and the paint of a vehicle, which mirror the sky.
+ * `leaf` is a clipped hedge, whose flat sides show leaves; those of a `tree` have faces of their own and get only a little of it.
+ * From `gloss` on, and `no`, they take the tint of their instance.
  */
-export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, shade: 5, leaf: 6, tree: 7 } as const;
+export const SHINE = { no: 0, night: 1, out: 2, on: 3, metal: 4, shade: 5, pane: 6, gloss: 7, leaf: 8, tree: 9 } as const;
 export type Shine = (typeof SHINE)[keyof typeof SHINE];
 
 const UP = new Vector3(0, 1, 0);
@@ -144,17 +147,23 @@ const LEAFY = /* glsl */ `
  */
 export const SHEEN = 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.013 + 0.058 * pow3(1.0 - abs(dot(normalize(vViewPosition), normalize(vNormal)))));';
 
-/** For everything made of `Solid`. `night`: how bright the faces are that shine at night. */
-export function solidMaterial(night: IUniform<number>): MeshLambertMaterial {
+const VEHICLE = /* glsl */ `
+        vec4 skyIn = vec4(0.0);
+        if (lamp == ${SHINE.pane} || lamp == ${SHINE.gloss}) skyIn = mirrored(normalize(vViewPosition), normalize(vNormal), lamp == ${SHINE.pane} ? 0.13 : 0.045);
+        diffuseColor.rgb *= 1.0 - skyIn.a;`;
+
+/** For everything made of `Solid`. `night`: how bright the faces are that shine at night. `vehicle`: with paint and windows that mirror the sky, which all others need no program for. */
+export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLambertMaterial {
   // Shadows from both sides, as the street model throws them: another kind would need programs of its own, in the first frame.
   const material = new MeshLambertMaterial({ vertexColors: true, transparent: true, shadowSide: DoubleSide });
   material.onBeforeCompile = (shader) => {
     shader.uniforms['night'] = night;
     shader.uniforms['grain'] = { value: grainMap() };
+    if (vehicle) withSky(shader.uniforms);
     // The tint of a car is that of its paint: its lamps stay as bright as they are. A plant has it on its leaves.
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec3 vPlace;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;').replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.leaf}.5) vColor = color;\n#endif`);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', 'varying vec3 vPlace;\n#include <common>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position;').replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.gloss}.5) vColor = color;\n#endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${LEAFY}`)
+      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${LEAFY}${vehicle ? SKY + MIRRORED : ''}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -162,7 +171,8 @@ export function solidMaterial(night: IUniform<number>): MeshLambertMaterial {
         float lit = lamp == ${SHINE.night} ? night : lamp == ${SHINE.on} ? 1.8 : 0.0;
         if (lamp == ${SHINE.metal}) diffuseColor.rgb = punched(vColor.rgb);
         else if (lamp >= ${SHINE.leaf}) diffuseColor.rgb *= mix(1.0, leafy(), lamp == ${SHINE.leaf} ? 1.0 : 0.35);
-        else if (lamp > ${SHINE.night}) diffuseColor.rgb *= 0.12;
+        else if (lamp == ${SHINE.out} || lamp == ${SHINE.on}) diffuseColor.rgb *= 0.12;
+        ${vehicle ? VEHICLE : ''}
         diffuseColor.a = opacity;
         if (lamp == ${SHINE.shade}) {
           vec2 off = pow(abs(vColor.rg * 2.0 - 1.0), vec2(3.0));
@@ -172,10 +182,11 @@ export function solidMaterial(night: IUniform<number>): MeshLambertMaterial {
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `totalEmissiveRadiance += vColor.rgb * lit;
+        `totalEmissiveRadiance += vColor.rgb * lit${vehicle ? ' + skyIn.rgb' : ''};
         // Lamps under the deck light the foot of the walls.
         if (lamp == ${SHINE.metal}) totalEmissiveRadiance += diffuseColor.rgb * night * 0.12 * smoothstep(0.65, 1.0, vColor.b);`,
       );
   };
+  material.customProgramCacheKey = () => `solid ${vehicle}`;
   return material;
 }

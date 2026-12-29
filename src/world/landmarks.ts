@@ -1,5 +1,5 @@
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShapeUtils, type BufferGeometry, type Texture, type Vector2 } from 'three';
-import { endInSky } from '../scene/skyLook';
+import { endInSky, MIRRORED } from '../scene/skyLook';
 import data from './landmarks.json';
 import { Builder, corners } from './worldGeometry';
 
@@ -173,10 +173,15 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number)
         float pane = shares.x * shares.y;
         // No two windows the same, as long as one can be told from the next.
         float blind = fract(sin(dot(floor(vBay), vec2(12.99, 78.23))) * 43758.5) - 0.5;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vGlass.rgb * (1.0 + (0.08 + 0.42 * vGlass.a) * blind * (1.0 - min(1.0, max(wide.x, wide.y)))), pane);`,
+        float close = 1.0 - min(1.0, max(wide.x, wide.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vGlass.rgb * (1.0 + (0.08 + 0.42 * vGlass.a) * blind * close), pane);
+        // No pane hangs quite like the next one.
+        vec4 inGlass = pane * vGlass.a * mirrored(normalize(vViewPosition), normalize(normalize(vNormal) + 0.035 * close * vec3(blind, fract(blind * 57.3) - 0.5, 0.0)), 0.24);
+        diffuseColor.rgb *= 1.0 - inGlass.a;`,
       )
+      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${MIRRORED}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * vGlass.a);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= pane * vGlass.a;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * vGlass.a + inGlass.rgb;');
   };
   endInSky(material);
   const mesh = new Mesh(landmarkGeometry(clear), material);

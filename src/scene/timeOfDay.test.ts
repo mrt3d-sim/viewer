@@ -1,25 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { minuteOf, NIGHT_DIM, skyAt, SUNRISE_MIN, SUNSET_MIN } from './timeOfDay';
+import { hazeAt, lightFrom, minuteOf, NIGHT_DIM, skyAt, sunAt, SUNRISE_MIN, SUNSET_MIN } from './timeOfDay';
+
+const [JUNE, DECEMBER] = [172, 355];
+const DEGREE = Math.PI / 180;
 
 describe('time of day (D1)', () => {
-  it('rises in the east at 05:40, stands high at noon, sets in the west at 17:50', () => {
-    expect(SUNRISE_MIN).toBe(340);
-    expect(SUNSET_MIN).toBe(1070);
-    const morning = skyAt(7 * 60).sunDir;
-    const noon = skyAt(11 * 60 + 45).sunDir;
-    const evening = skyAt(17 * 60).sunDir;
+  it.each([
+    ['June, from the north', JUNE, 1, 90 - 6.2 - 23.44],
+    ['December, from the south', DECEMBER, -1, 90 + 6.2 - 23.44],
+  ])('the sun stands where it does over Jakarta: in the east in the morning, in the west in the evening, at noon in %s', (_, day, side, high) => {
+    const [morning, evening] = [sunAt(8 * 60, day), sunAt(16 * 60, day)];
     expect(morning[2]).toBeGreaterThan(0.5);
-    expect(noon[1]).toBeGreaterThan(0.95);
     expect(evening[2]).toBeLessThan(-0.5);
+    const noon = Array.from({ length: 121 }, (_, i) => sunAt(11 * 60 + i, day)).reduce((a, b) => (b[1] > a[1] ? b : a));
+    expect(Math.asin(noon[1]) / DEGREE, 'how high').toBeCloseTo(high, 0);
+    expect(Math.sign(noon[0])).toBe(side);
+    // Within half an hour of the hours of D1, all year.
+    const up = Array.from({ length: 1440 }, (_, min) => min).filter((min) => sunAt(min, day)[1] > 0);
+    for (const [min, at] of [[up[0]!, SUNRISE_MIN], [up.at(-1)!, SUNSET_MIN]] as const) expect(Math.abs(min - at)).toBeLessThan(30);
     for (const d of [morning, noon, evening]) expect(Math.hypot(...d)).toBeCloseTo(1, 6);
+  });
+
+  it('the haze is thicker at both rush hours than at noon, and thinnest on a day off', () => {
+    const [morning, noon, evening] = [450, 720, 1050].map((min) => hazeAt(min, false)) as [number, number, number];
+    expect(noon).toBeCloseTo(1, 1);
+    for (const rush of [morning, evening]) expect(rush).toBeGreaterThan(1.5);
+    for (const min of [450, 720, 1050]) expect(hazeAt(min, true)).toBeLessThan(noon);
   });
 
   it('the key light never jumps, also not where the moon takes over from the sun', () => {
     for (let min = 0; min < 1440; min += 0.25) {
-      const [a, b] = [skyAt(min).sunDir, skyAt(min + 0.25).sunDir];
-      expect(Math.hypot(...a.map((v, i) => v - b[i]!)), `${min}`).toBeLessThan(0.03);
+      for (const day of [JUNE, DECEMBER]) {
+        const [a, b] = [lightFrom(min, day), lightFrom(min + 0.25, day)];
+        expect(Math.hypot(...a.map((v, i) => v - b[i]!)), `${min}`).toBeLessThan(0.03);
+        expect(a[1], `${min}: from above, or its shadows had no end`).toBeGreaterThan(0.07);
+      }
     }
-    expect(skyAt(SUNSET_MIN + 30).sunDir).toEqual(skyAt(0).sunDir.map((v) => expect.closeTo(v)));
+    expect(lightFrom(SUNSET_MIN + 30, JUNE)).toEqual(lightFrom(0, DECEMBER).map((v) => expect.closeTo(v)));
   });
 
   it('day between sunrise and sunset, a dimmer bluish key light at night that is never black', () => {

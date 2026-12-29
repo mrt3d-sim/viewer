@@ -9,7 +9,8 @@ import { FIGURE_RADIUS } from '../crowd/crowdMath';
 import { GROUND_Y, UNDER_ROAD } from '../scene/Ground';
 import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, type Rect, type Vec3 } from '../scene/layout';
 import { SHADOW_EXTENT, SUN_CENTRES, SUN_DISTANCE } from '../scene/Lighting';
-import { minuteOf, skyAt } from '../scene/timeOfDay';
+import { skyUniforms } from '../scene/skyLook';
+import { lightFrom, minuteOf } from '../scene/timeOfDay';
 import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
 import { LANDMARK_PARTS } from './landmarks';
@@ -136,8 +137,10 @@ describe('what stands in the streets', () => {
       for (const x of [x0 + 0.1, (x0 + x1) / 2, x1 - 0.1]) for (const z of [z0 + 0.1, z1 - 0.1]) for (const up of [0.1, 3]) {
         const from = new Vector3(x, CONCOURSE_Y - GROUND_Y + up, z);
         const centre = SUN_CENTRES.map(([cx, cy, cz]) => new Vector3(cx, cy - GROUND_Y, cz)).sort((a, b) => a.distanceTo(from) - b.distanceTo(from))[0]!;
-        for (let minute = 0; minute < 1440; minute += 5) {
-          const way = new Vector3(...skyAt(minute).sunDir);
+        for (let step = 0; step < 288; step++) {
+          // Half of the hours in June, when it comes from the north, half in December.
+          const minute = step * 5;
+          const way = new Vector3(...lightFrom(minute, step % 2 ? 172 : 355));
           map.position.copy(way).multiplyScalar(SUN_DISTANCE).add(centre);
           map.lookAt(centre);
           map.updateMatrixWorld();
@@ -373,14 +376,10 @@ describe('the clock', () => {
     const pond = objects.group.children.find((m) => ((m as Mesh).material as MeshStandardMaterial).roughness === 0.28) as Mesh<BufferGeometry, MeshStandardMaterial>;
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
     pond.material.onBeforeCompile(shader, {} as WebGLRenderer);
-    const order = ['uniform vec3 horizon;', 'varying vec2 vAt;', 'float foam = ', 'vec2 bent = ', '#include <lights_fragment_maps>', 'radiance = mix(horizon, zenith'].map((line) => shader.fragmentShader.indexOf(line));
+    const order = ['varying vec2 vAt;', 'vec3 skyLook(vec3 way)', 'float foam = ', 'vec2 bent = ', '#include <lights_fragment_maps>', 'radiance = skyLook('].map((line) => shader.fragmentShader.indexOf(line));
     expect(order, 'a place three has renamed').toEqual([...order].sort((a, b) => a - b));
     expect(order).not.toContain(-1);
-    for (const time of ['12:00:00', '17:50:00']) {
-      objects.update(time, 0);
-      const sky = skyAt(minuteOf(time)!);
-      expect([shader.uniforms['zenith']!.value, shader.uniforms['horizon']!.value], time).toEqual([sky.zenith, sky.horizon]);
-    }
+    expect(shader.uniforms['skyHorizon'], 'the one of the dome').toBe(skyUniforms.skyHorizon);
   });
 
   it('once whole, only glass, light, falling water and the patches under the traffic are mixed with what is behind them', () => {
