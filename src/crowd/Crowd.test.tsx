@@ -13,7 +13,8 @@ import { createStationStore, type StationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { Crowd } from './Crowd';
-import { CHANGE_MS, CROWD_MAX } from './crowdMath';
+import { CHANGE_MS, CROWD_MAX, platformCrowd } from './crowdMath';
+import { IN_ROW, standing as places } from './standing';
 
 const programs = vi.hoisted(() => ({ ready: () => {} }));
 vi.mock('../scene/warmUp', async (original) => ({
@@ -30,6 +31,7 @@ let clock: { mockReturnValue(ms: number): unknown };
 beforeEach(() => void (clock = vi.spyOn(performance, 'now').mockReturnValue(1000)));
 afterEach(() => {
   root?.unmount();
+  places[1] = IN_ROW;
   delete document.documentElement.dataset['motion'];
   vi.restoreAllMocks();
 });
@@ -249,6 +251,40 @@ describe('a platform whose count changes', () => {
       expect(people()).toHaveLength(2 + after);
       expect(least(people())).toBeGreaterThan(0.45);
     }
+  });
+
+  it('while people come and go on foot, those stand there whose places the list has, with their rings; and the soft change goes on from there', async () => {
+    const store = createStationStore();
+    store.receive(count(10));
+    await mountCrowd(true, store);
+    await act(async () => programs.ready());
+    await standing(5000);
+    const matrix = new Matrix4();
+    const spots = (which: (mesh: InstancedMesh) => boolean): string[] =>
+      drawnWith(() => true)
+        .filter(which)
+        .flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => (mesh.getMatrixAt(i, matrix), new Vector3().setFromMatrixPosition(matrix))))
+        .map(({ x, z }) => `${x.toFixed(2)} ${z.toFixed(2)}`)
+        .sort();
+    const { slots } = platformCrowd(1);
+    const at = (...list: number[]): string[] => list.map((place) => `${slots[place * 2]!.toFixed(2)} ${slots[place * 2 + 1]!.toFixed(2)}`).sort();
+    const people = (mesh: InstancedMesh): boolean => mesh.castShadow && mesh.visible;
+    const rings = (mesh: InstancedMesh): boolean => mesh.geometry.type === 'RingGeometry';
+    const order = [7, 3, 12, ...IN_ROW.order.filter((place) => ![7, 3, 12].includes(place))];
+    places[1] = { order, many: 3 };
+    expect(await standing(5000), 'at once').toEqual([3, 0]);
+    expect(spots(people)).toEqual(at(7, 3, 12));
+    expect(spots(rings)).toEqual(at(7, 3, 12, 7, 3, 12));
+    expect(spots(({ name }) => name === 'shades')).toEqual(at(7, 3, 12));
+    // One goes and another one comes: as many as before.
+    places[1] = { order: [7, 20, 3, ...order.filter((place) => ![7, 3, 20].includes(place))], many: 3 };
+    await standing(5000);
+    expect(spots(people)).toEqual(at(7, 20, 3));
+    store.receive(count(5));
+    places[1] = { ...places[1], many: null };
+    expect(await standing(6000)).toEqual([3, 2, 0, false]);
+    expect(await standing(6000 + CHANGE_MS)).toEqual([5, 0]);
+    expect(spots(people)).toEqual(at(...places[1].order.slice(0, 5)));
   });
 
   it('has other people at once after a jump in time, and with less motion', async () => {

@@ -97,7 +97,8 @@ const inAny = (sets: Partial<Record<ShellView, ReadonlySet<string>>>, name: stri
 const CUT_Y = { concourse: 11.15, platform: 3.45 };
 const cutOf = (view: ShellView): number | undefined => (view === 'concourse' || view === 'platform' ? CUT_Y[view] : undefined);
 const NO_CUT_Y = 1000;
-const SECTION = new MeshBasicMaterial({ color: '#2B323C' });
+/** A little nearer than it is, or from afar what ends a millimetre over it shows through in dots. */
+const SECTION = new MeshBasicMaterial({ color: '#2B323C', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
 /**
  * The one plane that cuts the whole picture. The renderer has it from the first frame and only its height changes: another
  * number of planes would compile every shader again, in the middle of a flight.

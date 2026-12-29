@@ -15,7 +15,7 @@ import { StoreProvider } from '../state/StoreProvider';
 import { createStationStore, type StationStore } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { DOOR_SLIDE_MS } from './doors';
-import { Trains } from './Trains';
+import { Trains, trainsNow } from './Trains';
 
 let reduced = false;
 beforeEach(() => {
@@ -185,6 +185,22 @@ describe('train doors', () => {
     expect(m.opened('TS-01')).toHaveLength(48);
     m.frame((DOOR_SLIDE_MS * 3) / 4);
     expect(m.opened('TS-01')).toHaveLength(0);
+  });
+
+  it('tells those who want to get on where the train is and how far its doors stand open', async () => {
+    const m = await mount([train('TS-00', 1, 'departing', -600), train('TS-01', 1, 'boarding'), train('TS-02', 1, 'approaching', 900)]);
+    m.frame(DOOR_SLIDE_MS / 2);
+    expect(trainsNow, 'the nearest one').toEqual({ 1: { id: 'TS-01', x: 0, open: 0.5 }, 2: null });
+    expect(m.root.state.internal.subscribers.some(({ priority }) => priority < -0.2), 'before those who walk').toBe(true);
+    m.frame(DOOR_SLIDE_MS / 2);
+    expect(trainsNow[1]).toMatchObject({ id: 'TS-01', open: 1 });
+    m.store.receive(makeDelta(2, { trains: [train('TS-01', 1, 'doors_closed')] }));
+    m.frame(DOOR_SLIDE_MS);
+    expect(trainsNow[1]).toMatchObject({ id: 'TS-01', open: 0 });
+    m.store.receive(makeSnapshot(3, { trains: [] }));
+    m.frame(16);
+    m.root.unmount();
+    expect(trainsNow).toEqual({ 1: null, 2: null });
   });
 
   it('snaps open and shut under reduced motion', async () => {

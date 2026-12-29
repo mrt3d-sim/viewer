@@ -71,12 +71,13 @@ export function doorstep([x, z]: Spot, [ux, uz]: Spot): Flight {
   return { foot: [x - ux * tread * (many - 1), PAVEMENT, z - uz * tread * (many - 1)], way: [ux, uz], long: period, rise: STREET_Y - PAVEMENT, treads: DOORSTEP };
 }
 
-/** `left`: metres to the left of the middle. `cut`: the height over its foot at which a way begins or ends on it. */
+/** `left`: metres to the left of the middle. A way that begins or ends on it has only what lies over the height `cut`, or under the height `under`. */
 interface OnFlight {
   flight: Flight;
   up: boolean;
   left: number;
   cut?: number;
+  under?: number;
 }
 /** A piece of a way: a place on the floor to go to, a flight, so many seconds to stand, or another pace from here on. */
 export type Leg = Spot | OnFlight | { stay: number } | { pace: number };
@@ -175,14 +176,15 @@ const onFlight = ({ flight: { foot: [x, , z], way: [ux, uz] }, up, left }: OnFli
   return [x + ux * from + uz * side, z + uz * from - ux * side];
 };
 /** The way begins and ends so far outside of a flight, and goes straight for so long before and behind it. */
-const [EDGE, STRAIGHT] = [0.3, 0.9];
+const EDGE = 0.3;
+export const STRAIGHT = 0.9;
 
 /** What is left of a rest until a whole number of `every`. */
 const upTo = (rest: number, every: number): number => ((rest % every) + every) % every;
 
 /** `start`: whoever begins on an escalator is in step with it then. */
 function climb(out: Sample[], on: OnFlight, start: number): void {
-  const { flight: { foot: [, floor], way: [ux, uz], long, rise, treads: stair }, up, cut = -Infinity } = on;
+  const { flight: { foot: [, floor], way: [ux, uz], long, rise, treads: stair }, up, cut = -Infinity, under = Infinity } = on;
   const way = up ? 1 : -1;
   const middles = stair ? treadsOf(stair, long) : [];
   const treads = up ? middles : middles.map((at) => long - at).reverse();
@@ -204,7 +206,7 @@ function climb(out: Sample[], on: OnFlight, start: number): void {
       const step = Math.hypot((long + 2 * EDGE) / n, y - before);
       edge = first ? 0 : edge ? edge + step : front - STEPS_FROM[rise]!;
       before = y;
-      if (y < cut) continue;
+      if (y < cut || y > under) continue;
       if (!out.length && y > floor) {
         need ||= edge + upTo(RIDE * start - edge, PITCH);
         if (edge < need) continue;
@@ -220,7 +222,7 @@ function climb(out: Sample[], on: OnFlight, start: number): void {
       continue;
     }
     const { y, steep } = stairAt(from, stair, long, rise);
-    if (floor + y < cut) continue;
+    if (floor + y < cut || floor + y > under) continue;
     const k = treads.findIndex((tread) => tread >= gone);
     const [a, b] = [treads[k - 1], treads[k]];
     const between = a !== undefined && b !== undefined;
@@ -254,7 +256,9 @@ export function walkOf({ y, legs, start = 0, from, to, free = () => true }: Way)
   let [floor, pace] = [y, PACE];
   let places: Spot[] = [];
   const go = (): void => {
-    if (places.length > 1) level(out, places, floor, pace, free);
+    // One place twice would be no corner.
+    const apart = places.filter(([x, z], i) => !i || Math.hypot(x - places[i - 1]![0], z - places[i - 1]![1]) > 1e-6);
+    if (apart.length > 1) level(out, apart, floor, pace, free);
     places = places.slice(-1);
   };
   legs.forEach((leg, i) => {

@@ -86,7 +86,7 @@ export function escalatorHeight(rise: number, along: number): number {
   return rise / 2 + Math.sign(along) * up;
 }
 
-const box = (name: string, { x, z }: Rect, low: Height, high: Height): Obstacle => ({ name, at: rectangle({ x, z }), low, high });
+export const box = (name: string, { x, z }: Rect, low: Height, high: Height): Obstacle => ({ name, at: rectangle({ x, z }), low, high });
 
 /** What lies in one of `rects` and in none of `holes`, in pieces that are as long as they can be. */
 export function without(rects: readonly Rect[], holes: readonly Rect[]): Rect[] {
