@@ -83,45 +83,41 @@ export function moveFlaps({ mesh, lanes }: Flaps, open: ReadonlyMap<string, numb
 /**
  * The ticket-gate cabinets and the ticket-gate-wide of each GATE-n (GATE-1 yaw 0, GATE-2 yaw 180; placements.json), flaps
  * and leaves closed, but for the flaps of the lanes: these open for whoever walks up to them (`gateLanes.ts`). Each GATE-n is merged: as 102 parts they
- * were over 40 % of the draw calls of the start view, and three draws glass twice.
+ * were over 40 % of the draw calls of the start view, and three draws glass twice. Its flaps belong to it, so they turn red with it when it fails.
  */
 export function Gates({ cabinet, wide }: { cabinet: Object3D; wide: Object3D }) {
-  const { gates, flaps } = useMemo(() => {
-    const all = GATES.map((gate) => {
-      const cabinets = gateCabinets(gate).map((at) => closed(cabinet, at));
-      // The outer flap faces world +Z (the array end): local +Z (flap-a) unless turned by 180°.
-      const wides = [WIDE_GATES[gate] ?? []].flat().map((at) => closed(wide, at, Math.cos(at.yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b'));
-      return { gate, cabinets, wides };
-    });
-    return {
-      flaps: laneFlaps(all.flatMap(({ cabinets }) => cabinets)),
-      gates: all.map(({ gate, cabinets, wides }) => {
+  const gates = useMemo(
+    () =>
+      GATES.map((gate) => {
+        const cabinets = gateCabinets(gate).map((at) => closed(cabinet, at));
+        // The outer flap faces world +Z (the array end): local +Z (flap-a) unless turned by 180°.
+        const wides = [WIDE_GATES[gate] ?? []].flat().map((at) => closed(wide, at, Math.cos(at.yaw) > 0 ? 'ticket-gate-wide-flap-a' : 'ticket-gate-wide-flap-b'));
+        const flaps = laneFlaps(cabinets);
         const meshes = mergeParts([...cabinets, ...wides]);
         const group = new Group();
         group.name = gate;
-        group.add(...meshes);
-        return { gate, group, meshes };
+        group.add(...meshes, ...flaps.map(({ mesh }) => mesh));
+        return { gate, group, meshes, flaps };
       }),
-    };
-  }, [cabinet, wide]);
+    [cabinet, wide],
+  );
   useEffect(() => {
     const offs = gates.map(({ gate, group }) => registerOutline(`facility:${gate}`, [group]));
     return () => {
       offs.forEach((off) => off());
-      for (const { meshes } of gates) for (const mesh of meshes) mesh.geometry.dispose();
-      for (const { mesh } of flaps) mesh.dispose();
+      for (const { meshes, flaps } of gates) {
+        for (const mesh of meshes) mesh.geometry.dispose();
+        for (const { mesh } of flaps) mesh.dispose();
+      }
     };
-  }, [gates, flaps]);
+  }, [gates]);
   useFrame(() => {
-    for (const part of flaps) moveFlaps(part, openLanes);
+    for (const { flaps } of gates) for (const part of flaps) moveFlaps(part, openLanes);
   });
   return (
     <group name="gates">
       {gates.map(({ gate, group }) => (
         <primitive key={gate} object={group} />
-      ))}
-      {flaps.map(({ mesh }) => (
-        <primitive key={mesh.id} object={mesh} />
       ))}
     </group>
   );

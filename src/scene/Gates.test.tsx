@@ -1,8 +1,10 @@
-import { BoxGeometry, Group, Matrix4, Mesh, Object3D, Vector3 } from 'three';
+import { BoxGeometry, Group, Matrix4, Mesh, Object3D, Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GATE_LANES } from './gateLanes';
-import { closeGateParts, laneFlaps, moveFlaps, sideExit } from './Gates';
+import { closeGateParts, Gates, laneFlaps, moveFlaps, sideExit } from './Gates';
 import { gateCabinets, inRect, SIDE_EXIT_RECT } from './layout';
+import { outlineRegistry } from './picking';
+import { mountScene } from './testRoot';
 
 function part(name: string, extras: Record<string, unknown>): Object3D {
   const o = new Group();
@@ -82,6 +84,15 @@ describe('laneFlaps', () => {
     });
     const left = standing.flatMap(({ children }) => children).filter(({ visible }) => visible);
     expect(left).toHaveLength(2 * standing.length - 2 * GATE_LANES.length);
+  });
+
+  it('belong to their gate line, so that they turn red with it when it fails', async () => {
+    const root = await mountScene(<Gates cabinet={cabinet()} wide={new Group()} />, [0, 10, 0], [0, 8, 1]);
+    for (const gate of ['GATE-1', 'GATE-2']) {
+      const flaps = outlineRegistry.get(`facility:${gate}`)!.flatMap((o) => o.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]);
+      expect(flaps.map(({ count }) => count)).toEqual(Array(2).fill(GATE_LANES.filter((lane) => lane.gate === gate).length));
+    }
+    root.unmount();
   });
 
   it('slides the two flaps of the lane that opens into their cabinets, and no other one', () => {
