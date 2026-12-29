@@ -127,6 +127,15 @@ export function leafyTree(kind: 0 | 1, count: number, size: number): BufferGeome
   return s.geometry();
 }
 
+/** What is solid of each kind of tree, and of a palm last: how thick its trunk is, and round its crown the radius and the heights from … to. The outermost leaves give way. */
+export const PLANT_FORMS: readonly { trunk: number; crown: readonly [r: number, low: number, high: number] }[] = [
+  ...CROWNS.map((lumps) => ({
+    trunk: 0.25,
+    crown: [0.85 * Math.max(...lumps.map(([[x, , z], r]) => Math.hypot(x, z) + r)), Math.min(...lumps.map(([[, y], r, flat]) => y - r * flat)), Math.max(...lumps.map(([[, y], r, flat]) => y + r * flat))] as const,
+  })),
+  { trunk: 0.18, crown: [2.2, 6.4, 9.2] },
+];
+
 /** A palm, about 9 m high, with two rows of leaflets on each frond. */
 export function palm(): BufferGeometry {
   const s = new Plant();

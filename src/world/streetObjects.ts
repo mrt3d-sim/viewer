@@ -75,6 +75,9 @@ async function ground(glowing: Glow[], light: boolean, trees: readonly (readonly
   return { solid, glass, hedges, planters };
 }
 
+/** Its pieces once more, without what lies about: what one cannot walk through is made from them (`src/obstacles`). */
+export const streetPieces = (next: () => Promise<void> = nextFrame): Promise<{ solid: Solid; glass: Solid }> => ground([], false, [], next);
+
 function instanced(name: string, geometry: BufferGeometry, material: Material, places: readonly Matrix4[], tint?: (i: number) => Color): InstancedMesh {
   const mesh = new InstancedMesh(geometry, material, places.length);
   mesh.name = name;
@@ -218,6 +221,8 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const group = new Group();
   group.name = 'street-objects';
   group.add(...solids, ...plants, ...vehicles.meshes, ...vehicles.smoke, bag, bagShade.mesh, falling.mesh, pond.mesh, panes, pond.jets, glow, cover);
+  // What is solid goes by the names (`src/obstacles`).
+  for (const [name, mesh] of Object.entries({ street: body, panes, pond: pond.mesh, jets: pond.jets, glow })) mesh.name = name;
   for (const mesh of solids) mesh.renderOrder = -0.4;
   // After what hides them: a graphics chip cannot leave out what lies behind leaves that are cut out.
   for (const mesh of plants) mesh.renderOrder = -0.39;

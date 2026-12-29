@@ -32,12 +32,14 @@ export class Solid {
   /** How wide and how high the flat side of a corner is, in metres, below 0 where the corner lies at the beginning; 0: it has no edges. The shader makes them round. Of litter: x and z from its middle. */
   private readonly side: number[] = [];
   private readonly index: number[] = [];
+  /** The first corner and the first index of each part. */
+  private readonly starts: [corner: number, index: number][] = [];
 
   /** `color`: one for the whole part, or three numbers for each of its corners. `sides`: width and height of each four corners that are a flat side. */
   add(part: BufferGeometry, color: string | readonly number[], shine: Shine = SHINE.no, sides?: readonly (readonly [number, number])[]): this {
     const own = typeof color === 'string' ? new Color(color).toArray() : color;
     const { position, normal, uv } = part.attributes;
-    const first = this.position.length / 3;
+    const first = this.begin();
     for (let i = 0; i < position!.count; i++) {
       this.position.push(position!.getX(i), position!.getY(i), position!.getZ(i));
       this.normal.push(normal!.getX(i), normal!.getY(i), normal!.getZ(i));
@@ -71,7 +73,7 @@ export class Solid {
     // Of the two diagonals: two corners may be the same point, and a face without a normal is black on some GPUs.
     const n = normal ?? at[2]!.clone().sub(at[0]!).cross(at[3]!.clone().sub(at[1]!)).normalize().toArray();
     const { r, g, b: blue } = new Color(color);
-    const first = this.position.length / 3;
+    const first = this.begin();
     const [wide, high] = normal ? [0, 0] : [at[1]!.distanceTo(at[0]!), at[3]!.distanceTo(at[0]!)];
     at.forEach((p, i) => {
       this.position.push(p.x, p.y, p.z);
@@ -90,6 +92,8 @@ export class Solid {
       const to = top[(i + 1) % 4]!;
       this.quad(from, [from[0], low, from[2]], [to[0], low, to[2]], to, color, undefined, shine);
     });
+    // Its five faces are one part.
+    this.starts.length -= 4;
     return this;
   }
 
@@ -106,8 +110,26 @@ export class Solid {
       p.fromArray(other.normal, i).transformDirection(place).toArray(this.normal, this.normal.length);
     }
     for (const c of other.color) this.color.push(c);
+    for (const [corner, index] of other.starts) this.starts.push([first + corner, this.index.length + index]);
     for (const i of other.index) this.index.push(first + i);
     return this;
+  }
+
+  /** A part begins here; the number of its first corner. */
+  private begin(): number {
+    const first = this.position.length / 3;
+    this.starts.push([first, this.index.length]);
+    return first;
+  }
+
+  /** Each part on its own, for what one cannot walk through (`src/obstacles`): its corners, and its triangles by their numbers. Litter is none of that. */
+  parts(): { corners: P3[]; triangles: number[] }[] {
+    return this.starts.flatMap(([corner, index], i) => {
+      if (this.color[4 * corner + 3] === 1 + SHINE.litter) return [];
+      const [end, last] = this.starts[i + 1] ?? [this.position.length / 3, this.index.length];
+      const corners = Array.from({ length: end - corner }, (_, k) => this.position.slice(3 * (corner + k), 3 * (corner + k) + 3) as unknown as P3);
+      return [{ corners, triangles: this.index.slice(index, last).map((k) => k - corner) }];
+    });
   }
 
   geometry(): BufferGeometry {
