@@ -32,8 +32,8 @@ describe('what is solid', () => {
   it('tells how far something round gets on a straight way', () => {
     expect(all.reach([0, 1.5, 0], [1, 1.5, 0], 0.2)).toBe(1);
     expect(all.reach([0, 1.5, 0], [4, 1.5, 0], 0.2) * 4).toBeCloseTo(1.8, 1);
-    // From within something nowhere, and a line of sight has an end.
-    expect(all.reach([2.1, 1.5, 0], [4, 1.5, 0], 0.2)).toBe(0);
+    // From within something nowhere, however little of it, and a line of sight has an end.
+    for (const x of [2.1, 2.39]) expect(all.reach([x, 1.5, 0], [4, 1.5, 0], 0.2)).toBe(0);
     expect(all.reach([0, 1.5, 0], [4, 1.5, 0], 0) * 4).toBeCloseTo(1.95, 1);
     // Over the post, and not through the floor.
     expect(all.reach([0, 1.5, 4], [0, 1.5, 6], 0.2)).toBe(1);
