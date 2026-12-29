@@ -1,6 +1,6 @@
-import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
+import { CatmullRomCurve3, CircleGeometry, SplineCurve, TorusGeometry, TubeGeometry, Vector2, Vector3, type Matrix4 } from 'three';
 import { facilityRect, inRect, PASSAGES, WELLS, type Rect } from '../scene/layout';
-import { TACTILE, type Furnishing } from './furniture';
+import { hedge, TACTILE, type Furnishing } from './furniture';
 import { bmx } from './rides';
 import { placing, SHINE, Solid, type P3 } from './solid';
 import { PAVEMENT_Y } from './thamrin';
@@ -23,7 +23,6 @@ const SOFFIT = '#D6D8D6';
 const WHITE = '#DADBD7';
 const PANEL = '#A7A9A8';
 const CLADDING = ['#74766F', '#70726B'] as const;
-const HEDGE = '#4E6B32';
 const LIGHT = '#FFF0DA';
 const PANE = '#A9C3C6';
 const BLUE = '#27365F';
@@ -88,9 +87,10 @@ function rail(s: Solid, from: P3, to: P3, posts: number): void {
   }
 }
 
-/** Over the low end of a stair and its railing, which our station leaves open in front of the houses: stone up to `base`, a clipped hedge on it. */
-function trough(s: Solid, { x: [x0, x1], z: [z0, z1] }: Rect, base: number): void {
-  s.box([x0, WELL_TOP, z0], [x1, base, z1], STONE).box([x0 + 0.05, base, z0 + 0.05], [x1 - 0.05, OVER_RAILING, z1 - 0.05], HEDGE, SHINE.leaf);
+/** Over the low end of a stair and its railing, which our station leaves open in front of the houses: stone up to `base`, a clipped hedge on it. At x1 stands the house: leaves would come out of its wall inside. */
+function trough(s: Solid, { x: [x0, x1], z: [z0, z1] }: Rect, base: number): Matrix4[] {
+  s.box([x0, WELL_TOP, z0], [x1, base, z1], STONE);
+  return hedge(s, x0 + 0.05, x1 - 0.6, () => z0 + 0.05, () => z1 - 0.05, base, OVER_RAILING - base);
 }
 
 interface House {
@@ -184,11 +184,12 @@ function glassHouse(house: House): Furnishing {
     solid.box([x + 2.2, base + 0.95, t0], [pillar - (panels || 0.36), base + 1, t1], FRAME);
   }
   floor(solid, { x: [back.x, landing], z: plinth.z }, [{ x: [back.x, 0], z: well.z }]);
-  trough(solid, { x: [plinth.x[0], back.x + 0.02], z: [-wall, wall] }, base);
+  const leaves = trough(solid, { x: [plinth.x[0], back.x + 0.02], z: [-wall, wall] }, base);
   solid.quad([back.x + 0.03, WELL_TOP, half - 0.12], [back.x + 0.03, WELL_TOP, -half + 0.12], [back.x + 0.03, OVER_RAILING, -half + 0.12], [back.x + 0.03, OVER_RAILING, half - 0.12], SOFFIT);
+  solid.quad([back.x + 0.02, base, -half + 0.12], [back.x + 0.02, base, half - 0.12], [back.x + 0.02, OVER_RAILING, half - 0.12], [back.x + 0.02, OVER_RAILING, -half + 0.12], roof);
   solid.quad([well.x[0], WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[1]], [well.x[0], WELL_TOP - 0.01, well.z[1]], WHITE);
   for (let x = eave - 1.4; under(x) > PAVEMENT_Y + 4.3; x -= 2.6) for (const z of half < 2 ? [0] : [-1.1, 1.1]) solid.box([x - 0.14, under(x - 0.07) - 0.05, z - 0.6], [x, under(x - 0.07) + 0.05, z + 0.6], LIGHT, SHINE.night);
-  return { solid, glass, lamps: [[landing / 2, FLOOR, 0]] };
+  return { solid, glass, lamps: [[landing / 2, FLOOR, 0]], leaves };
 }
 
 /** So far the steps before a house reach out. */
@@ -208,11 +209,12 @@ function wayUp({ plinth, eave, pillars }: House): Solid {
   return solid.put(steps(-half + 0.3, half - 0.3), [plinth.x[1], 0, 0]);
 }
 
-const add = (to: Furnishing & { lamps: P3[] }, part: Pick<Furnishing, 'solid'> & Partial<Furnishing>, x = 0, z = 0, degrees = 0): void => {
+const add = (to: Required<Furnishing> & { lamps: P3[]; leaves: Matrix4[] }, part: Pick<Furnishing, 'solid'> & Partial<Furnishing>, x = 0, z = 0, degrees = 0): void => {
   const there = placing(x, 0, z, degrees);
   to.solid.put(part.solid, [x, 0, z], degrees);
   if (part.glass) to.glass.put(part.glass, [x, 0, z], degrees);
   for (const lamp of part.lamps ?? []) to.lamps.push(new Vector3(...lamp).applyMatrix4(there).toArray());
+  for (const strip of part.leaves ?? []) to.leaves.push(there.clone().multiply(strip));
 };
 
 const [WELL_A, ESCALATOR_B, STAIR_B, WELL_C, WELL_D, WELL_E, WELL_F] = WELLS as readonly [Rect, Rect, Rect, Rect, Rect, Rect, Rect];
@@ -402,8 +404,8 @@ export const HOUSE_HULLS: readonly (readonly P3[])[] = [
 ];
 
 /** What stands over the stairs and lifts that the station model leaves open to the sky, and the bicycle racks beside them. */
-export function entranceHouses(): Furnishing {
-  const all = { solid: new Solid(), glass: new Solid(), lamps: [] as P3[] };
+export function entranceHouses(): Required<Furnishing> {
+  const all = { solid: new Solid(), glass: new Solid(), lamps: [] as P3[], leaves: [] as Matrix4[] };
   for (const { house, at } of HOUSES) {
     add(all, glassHouse(house), ...at);
     if (!house.panels) add(all, { solid: wayUp(house) }, ...at);

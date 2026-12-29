@@ -227,6 +227,6 @@ describe('the houses of the entrances', () => {
   });
 
   it('is light enough', () => {
-    expect(triangles(parts) + triangles(glass.geometry())).toBeLessThanOrEqual(10_200);
+    expect(triangles(parts) + triangles(glass.geometry())).toBeLessThanOrEqual(10_300);
   });
 });

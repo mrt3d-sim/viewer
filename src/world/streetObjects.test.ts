@@ -47,7 +47,8 @@ function tops(name: string): Vector3[] {
   });
 }
 
-const STANDING = ['lamps', 'lanterns', 'trees', 'trees-far', 'palms'] as const;
+const TREES = ['trees-0', 'trees-1', 'trees-far-0', 'trees-far-1', 'palms'] as const;
+const STANDING = ['lamps', 'lanterns', ...TREES] as const;
 
 const inside = (x: number, z: number, ring: { x: number; y: number }[]): boolean =>
   ring.reduce((odd, a, i) => {
@@ -67,15 +68,16 @@ const STREET_VIEWS = ['street-a', 'street-b', 'roundabout', 'floor-street'] as c
 describe('what stands in the streets', () => {
   it('faces outwards: each side that is drawn is the one that is lit', () => {
     for (const child of objects.group.children as Mesh<BufferGeometry>[]) {
-      // Light comes through the leaves of a palm: their undersides are lit like their tops.
-      if (!child.geometry.index || !child.geometry.attributes['normal'] || child.name === 'palms') continue;
+      // The leaves of a plant are lit as its crown lies there, from both sides.
+      if (!child.geometry.index || !child.geometry.attributes['normal'] || child.geometry.attributes['loose']) continue;
       expect(insideOut(child.geometry), child.name || child.uuid).toBe(0);
     }
   });
 
   it('all that stands throws a shadow and takes one', () => {
-    const solids = (objects.group.children as Mesh[]).filter((m) => m.renderOrder === -0.4);
-    expect(solids).toHaveLength(7);
+    const solids = (objects.group.children as Mesh[]).filter((m) => m.renderOrder < -0.38);
+    // What stands there once, lamps, lanterns, and nine meshes of plants.
+    expect(solids).toHaveLength(12);
     for (const { name, castShadow, receiveShadow } of solids) expect([castShadow, receiveShadow], name || 'the body').toEqual([true, true]);
   });
 
@@ -158,6 +160,16 @@ describe('what stands in the streets', () => {
     const jets = objects.group.children.find((m) => 'time' in ((m as Mesh<BufferGeometry, ShaderMaterial>).material.uniforms ?? {})) as Mesh<BufferGeometry, ShaderMaterial>;
     objects.update('12:00:00', 3605);
     expect(jets.material.uniforms['time']!.value).toBe(5);
+    expect(jets.material.vertexShader, 'and leans with the wind').toContain('gustAt(modelMatrix[3].xz');
+  });
+
+  it('leaves fall round the camera, and none where people ask for less motion', () => {
+    const falls = (seconds: number | null): number => {
+      objects.update('12:00:00', seconds, true, false, new Vector3(-172, 2.5, -20));
+      return mesh('leaves').visible ? places('leaves').filter(({ y }) => y > PAVEMENT_Y + 0.1).length : 0;
+    };
+    expect(falls(50)).toBeGreaterThan(4);
+    expect(falls(null)).toBe(0);
   });
 
   it('stays light enough for a phone', async () => {
@@ -166,10 +178,10 @@ describe('what stands in the streets', () => {
     expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
-    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(18);
-    expect(drawn(phone.group)).toBeLessThan(191_000);
-    expect(drawn(objects.group)).toBeLessThan(285_000);
-    expect(mesh('trees').count + mesh('trees-far').count).toBeGreaterThan(150);
+    expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(24);
+    expect(drawn(phone.group)).toBeLessThan(195_000);
+    expect(drawn(objects.group)).toBeLessThan(290_000);
+    expect(TREES.slice(0, 4).reduce((sum, name) => sum + mesh(name).count, 0)).toBeGreaterThan(150);
     phone.dispose();
   });
 
@@ -193,7 +205,7 @@ describe('what stands in the streets', () => {
 
   it('no tree stands between the pond and who takes a picture of it from the bus station', () => {
     const [from, to] = [-306, POND.x + POND.r];
-    for (const name of ['trees', 'trees-far', 'palms'] as const) {
+    for (const name of TREES) {
       for (const { x, z } of places(name)) {
         const along = (from - x) / (from - POND.x);
         expect(x < from && x > to && Math.abs(z - POND.z * along) < POND.r * along + 2, `${name} ${x.toFixed(1)} ${z.toFixed(1)}`).toBe(false);
@@ -357,7 +369,7 @@ describe('the clock', () => {
     }
   });
 
-  it('clipped hedges and planters show leaves, trees and palms only a little of them', () => {
+  it('clipped hedges and planters are dark inside', () => {
     const kindsOfGreen = (m: Mesh): number[] => {
       const { color } = m.geometry.attributes;
       const green = Array.from({ length: color!.count }, (_, i) => i).filter((i) => color!.getY(i) > 1.15 * Math.max(color!.getX(i), color!.getZ(i)));
@@ -366,9 +378,6 @@ describe('the clock', () => {
     const built = objects.group.children.find((m) => !(m as InstancedMesh).isInstancedMesh && (m as Mesh).geometry.attributes['color']?.itemSize === 4) as Mesh;
     // Green are also a drum of each bin and the signals of the crossing, and punched metal keeps a place on the wall where others have their colour.
     expect(kindsOfGreen(built)).toEqual([SHINE.no, SHINE.out, SHINE.on, SHINE.metal, SHINE.leaf]);
-    // The dark middle of a crown closes the gaps between its leaves.
-    expect(kindsOfGreen(mesh('trees'))).toEqual([SHINE.no, SHINE.tree]);
-    expect(kindsOfGreen(mesh('palms'))).toEqual([SHINE.tree]);
   });
 
   it('the pond mirrors the sky of the hour, not the room that lights the station', () => {

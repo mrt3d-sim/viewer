@@ -183,8 +183,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The flat shapes are used (`surfaces.ts`). Pavement: slabs of 0.8 × 0.4 m, each row half a slab further, each slab a little lighter or darker and now and then one laid anew, spills, chewing gum. Asphalt: grain, two
   wheel tracks in each lane, oil between them, places cut out and filled, cracks filled with tar. Bus lanes: concrete in fields of 5 m with tar joints. Paint and the cycle lane are worn through in places; the strip for
   blind people has knobs, with dirt between them. The tracks lie under the wheels in every bend, because `laneMap.ts` takes them from the lines the vehicles drive on. A stain has an edge: a soft dark patch would look like
-  the shadow of something that is not there. Which pattern a shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. Hedges and planters show leaves in the same way
-  (`SHINE.leaf` in `solid.ts`), trees only a little (`SHINE.tree`); all other things of `Solid` have dust up to the knee and runs of rain (`WORN`). Sizes and strengths are chosen by eye (`assumption`).
+  the shadow of something that is not there. Which pattern a shape has is a number (`SURFACE`) in the alpha of its colour, so a colour can change without its pattern. The dark blocks inside hedges and planters show leaves in the same way
+  (`SHINE.leaf` in `solid.ts`); all other things of `Solid` have dust up to the knee and runs of rain (`WORN`). Sizes and strengths are chosen by eye (`assumption`).
 - Nothing there is perfect. `uneven(n)` in `solid.ts` gives the n-th thing of a row its own number, the same on every visit; from that posts, lamps, kerb stones, barriers, bins and planters are out of their place by up to
   1.5 cm, lean or turn by up to 0.7° (planters 3°) and differ by up to 6 % in their tint. Every edge is round over one centimetre, in the shader: `side` holds how wide and high the flat side of a corner is, so the light runs along the
   edge without one more corner in the mesh (`rounded` in `solid.ts`). A `piece` of a curve has none where the next one goes on from it. The boxes made for the station (`shapes.ts`) have theirs in the mesh. Concrete (`SHINE.stone`) is chipped at its edges, its paint peels
@@ -192,7 +192,16 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   What stands for a real building, and the station, has dust, runs of rain and stains, but nothing broken. Kerb stones are 1 m long, on a phone 3 m. All of it is an `assumption`, by eye.
 - Litter lies where wind and people leave it (`litter.ts`): along the kerbs, under hedges and benches, round the five bins, of which one is full. None on the strip for blind people, on the crossing or in the station; the test asks every
   piece. A phone has half of it. It is a mesh of its own, drawn after the road: that is pulled towards the camera and would cover what lies so low. It shrinks to nothing between 30 and 60 m, before it would flicker. One plastic bag goes round between the bicycle rack at Entrance A and the hedge, only while a gust pushes it, and comes down flat.
-- One wind (`wind.ts`): `gustAt(x, z, seconds)` is 0 in a lull and 1 in a gust. Gusts go over the street the way the clouds go (`WIND`), 9 m in a second, and come again after 120 s. The shaders have the same function (`GUST`).
+- One wind (`wind.ts`): `gustAt(x, z, seconds)` is 0 in a lull and 1 in a gust. Gusts go over the street the way the clouds go (`WIND`), 9 m in a second, and come again after 120 s. The shaders have the same function (`GUST`):
+  crowns lean and swing back, leaves flutter, the jets of the fountain lean a little. Trunks stand, and so does the shadow of a plant in the maps of the sun: they are not drawn anew for every gust.
+- Plants (`foliage.ts`) are cards with leaves cut out of them, on trunks and branches of wood: two kinds of street tree in turn, palms, bushes with and without blossoms, and leaves that stand out from the top and sides of every
+  hedge and planter, whose block inside is dark: rays in `foliage.test.ts` ask that at most a fifth of it shows, that no leaf grows out of the stone below and that none comes through the wall of a house. All cards share one picture of
+  512 × 512 with four parts (`leafMap.ts`), made in code in a worker; the streets wait for it, because a map of the sun that is drawn before would stay without the crowns. Four things keep a crown from getting pale, thin or restless:
+  beside a leaf lies the colour of that leaf and not white; the canvas has no alpha through which the page could shine; every smaller picture keeps as much leaf as the first, with the ramp of a soft edge round one half and not above
+  it; and the four samples of a pixel are covered by alpha, so nothing is mixed. A card is lit the way its crown faces the light, not the way it lies itself, so all of it is drawn in one pass (`forceSinglePass`): in two, three.js turns
+  the light of every second card round. Farther trees and phones have fewer and larger sprays (`LEAVES` in `streetObjects.ts`). Whoever adds an instanced plant gives each one a tint: with and without are two programs.
+- Now and then a leaf comes off (`leaves.ts`): 6 in the air near the camera in a lull, 15 in a gust. It turns while it falls, drifts with the wind, lies for 6 to 14 s and is gone. One that the wind takes towards a
+  house, a shelter, the bus station or a building shrinks away before it is there (`CLOSED`). There are none when the camera is higher than 26 m over the street, and none with less motion. Seven more lie under each tree (`litterPlaces`).
 - All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`), in a worker, so that the first picture does not wait
   for it: grain, clouds and leaves, one a channel. It is there about 2 s before the loading screen goes; without it hedges are one flat green, and roads and pavements have no
   grain. If the worker cannot start, the page makes the picture itself. Each goes round one half, and its smaller pictures come to just that, so from afar a surface has its plain colour again.
@@ -200,7 +209,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - Roads, pavements and everything of `Solid` are matt (`MeshLambertMaterial`). The light panels that they mirrored took 2 to 3 ms of a frame (M1, resolution 2), and on things this rough they gave
   only a pale sheen, stronger the flatter one looks along them. `SHEEN` in `solid.ts` works that out without a look-up. The plain ground round the streets (`Ground.tsx`), glass and people still mirror the light panels; the water, the windows of the buildings and the paint and glass of vehicles the sky.
 - What stands there is made in code too, no model and no picture is downloaded (`streetObjects.ts`): one mesh for everything that is there once
-  (`Solid`), instances for lamps, trees, bushes and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
+  (`Solid`), instances for lamps, plants and jets, one draw for all light at night. Everything of `Solid` shares one material; the alpha of a
   colour says what makes a face shine: the night, or a signal that is on. A phone gets fewer leaves, bush leaves and jets.
 - The entrances have their houses there (`entranceHouses.ts`): A, C, D, E and F the glass house with the curved roof, B one low building, the lift
   between D and E its tower. Forms and sizes measured in free photos (10 to 20 %), places from `scene/layout.ts`. Every stair and lift lies wholly
@@ -225,7 +234,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   comes more than ten seconds after it has left. Two draws in the material of the rest, and one for their shadows (`thrown.ts`), which come after the road (`renderOrder`).
   With reduced motion there are none.
 - Every Sunday from 05:30 to 10:00 the road and the roundabout are closed to cars and motorcycles, and the buses go on: [the car-free Sunday](#the-car-free-sunday).
-- The water moves by its shaders. With reduced motion it stands still, and so do the jets. It mirrors the sky of the hour with its clouds, not the light panels
+- The water moves by its shaders. With reduced motion it stands still, and so do the jets and the plants. It mirrors the sky of the hour with its clouds, not the light panels
   that everything else in the station mirrors: those made the pond a white sheet from the west.
 - "© OpenStreetMap contributors" stands beside the scene while they show, with `?capture=1` too, and in the help sheet. The
   licence asks for it: do not hide it, and keep it in every picture that shows them. On a phone it stands between the toolbar and the
