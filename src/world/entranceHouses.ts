@@ -87,10 +87,10 @@ function rail(s: Solid, from: P3, to: P3, posts: number): void {
   }
 }
 
-/** Over the low end of a stair and its railing, which our station leaves open in front of the houses: stone up to `base`, a clipped hedge on it. */
+/** Over the low end of a stair and its railing, which our station leaves open in front of the houses: stone up to `base`, a clipped hedge on it. At x1 stands the house: leaves would come out of its wall inside. */
 function trough(s: Solid, { x: [x0, x1], z: [z0, z1] }: Rect, base: number): Matrix4[] {
   s.box([x0, WELL_TOP, z0], [x1, base, z1], STONE);
-  return hedge(s, x0 + 0.05, x1 - 0.05, () => z0 + 0.05, () => z1 - 0.05, base, OVER_RAILING - base);
+  return hedge(s, x0 + 0.05, x1 - 0.6, () => z0 + 0.05, () => z1 - 0.05, base, OVER_RAILING - base);
 }
 
 interface House {
@@ -115,10 +115,10 @@ const roofLine = ({ line, eave, longer }: House): Vector2[] => line.map(([along,
 const WALL_OUT = 0.04;
 const roofHalf = ({ plinth, brim }: House): number => plinth.z[1] + WALL_OUT + brim;
 
-/** An upright sheet from x0 to x1 (x0 < x1), each with its low and its high end; it shows to +z or to -z. */
+/** An upright sheet from x0 to x1 (x0 < x1), each with its low and its high end; it shows to +z or to -z. The next one goes on from it. */
 function sheet(s: Solid, [x0, low0, high0]: P3, [x1, low1, high1]: P3, z: number, to: number, color: string): void {
-  if (to > 0) s.quad([x0, low0, z], [x1, low1, z], [x1, high1, z], [x0, high0, z], color);
-  else s.quad([x1, low1, z], [x0, low0, z], [x0, high0, z], [x1, high1, z], color);
+  if (to > 0) s.piece([x0, low0, z], [x1, low1, z], [x1, high1, z], [x0, high0, z], color);
+  else s.piece([x1, low1, z], [x0, low0, z], [x0, high0, z], [x1, high1, z], color);
 }
 
 /**
@@ -147,8 +147,8 @@ function glassHouse(house: House): Furnishing {
 
   for (let i = 1; i < line.length; i++) {
     const [a, b] = [line[i - 1]!, line[i]!];
-    solid.quad([b.x, b.y, edge], [a.x, a.y, edge], [a.x, a.y, -edge], [b.x, b.y, -edge], roof);
-    solid.quad([b.x, b.y - ROOF_THICK, -edge], [a.x, a.y - ROOF_THICK, -edge], [a.x, a.y - ROOF_THICK, edge], [b.x, b.y - ROOF_THICK, edge], SOFFIT);
+    solid.piece([b.x, b.y, edge], [a.x, a.y, edge], [a.x, a.y, -edge], [b.x, b.y, -edge], roof);
+    solid.piece([b.x, b.y - ROOF_THICK, -edge], [a.x, a.y - ROOF_THICK, -edge], [a.x, a.y - ROOF_THICK, edge], [b.x, b.y - ROOF_THICK, edge], SOFFIT);
     const x1 = Math.min(a.x, pillar - 0.36);
     for (const side of [1, -1]) {
       sheet(solid, [b.x, b.y - ROOF_THICK, b.y], [a.x, a.y - ROOF_THICK, a.y], side * edge, side, roof);
@@ -186,6 +186,7 @@ function glassHouse(house: House): Furnishing {
   floor(solid, { x: [back.x, landing], z: plinth.z }, [{ x: [back.x, 0], z: well.z }]);
   const leaves = trough(solid, { x: [plinth.x[0], back.x + 0.02], z: [-wall, wall] }, base);
   solid.quad([back.x + 0.03, WELL_TOP, half - 0.12], [back.x + 0.03, WELL_TOP, -half + 0.12], [back.x + 0.03, OVER_RAILING, -half + 0.12], [back.x + 0.03, OVER_RAILING, half - 0.12], SOFFIT);
+  solid.quad([back.x + 0.02, base, -half + 0.12], [back.x + 0.02, base, half - 0.12], [back.x + 0.02, OVER_RAILING, half - 0.12], [back.x + 0.02, OVER_RAILING, -half + 0.12], roof);
   solid.quad([well.x[0], WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[0]], [back.x + 0.02, WELL_TOP - 0.01, well.z[1]], [well.x[0], WELL_TOP - 0.01, well.z[1]], WHITE);
   for (let x = eave - 1.4; under(x) > PAVEMENT_Y + 4.3; x -= 2.6) for (const z of half < 2 ? [0] : [-1.1, 1.1]) solid.box([x - 0.14, under(x - 0.07) - 0.05, z - 0.6], [x, under(x - 0.07) + 0.05, z + 0.6], LIGHT, SHINE.night);
   return { solid, glass, lamps: [[landing / 2, FLOOR, 0]], leaves };
@@ -363,8 +364,8 @@ function rack(near: boolean): Solid {
   const turned = [0];
   for (let i = 1; i < ways.length; i++) turned.push(turned[i - 1]! + ways[i]!.angleTo(ways[i - 1]!));
   wave.getUtoTmapping = (u) => turned.findIndex((angle) => angle >= u * turned.at(-1)!) / 800;
-  solid.add(new TubeGeometry(wave, pieces, 0.04, sides), BLUE);
-  for (const x of [HUB, end]) solid.add(new TorusGeometry(0.3, 0.05, sides, round).translate(-x, HUB, 0), WHITE);
+  solid.add(new TubeGeometry(wave, pieces, 0.04, sides), BLUE, SHINE.steel);
+  for (const x of [HUB, end]) solid.add(new TorusGeometry(0.3, 0.05, sides, round).translate(-x, HUB, 0), WHITE, SHINE.steel);
   return solid;
 }
 

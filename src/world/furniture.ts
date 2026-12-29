@@ -1,6 +1,6 @@
 import { Color, MathUtils, Vector3, type Matrix4 } from 'three';
 import type { Rect } from '../scene/layout';
-import { placing, SHINE, Solid, uneven, type P3, type Shine } from './solid';
+import { placing, SHINE, Solid, tone, uneven, type P3, type Shine } from './solid';
 
 /** Plain things of a street, of no maker and no operator: no name, no logo, no colours of one (batch A7). Metres; the front looks to +x. */
 const STEEL = '#8C9196';
@@ -17,6 +17,7 @@ const GREEN = '#25E06C';
 const KERB = ['#B9B7AE', '#34373A'] as const;
 /** Under the leaves of a clipped plant, where it is dark. */
 export const INSIDE = ['#1D2913', '#202D15', '#1B2611'] as const;
+const SOIL = '#3A3128';
 
 /** A piece of the street in its own place: its parts, its panes, and the floor under each of its lamps. */
 export interface Furnishing {
@@ -32,15 +33,14 @@ export interface Box extends Rect {
   top: number;
 }
 
-/** Up to 6 % lighter or darker. */
-const toned = (color: string, n: number): string => `#${new Color(color).multiplyScalar(1 + 0.12 * uneven(n, 9)).getHexString()}`;
+const toned = (color: string, n: number): string => `#${new Color(color).multiplyScalar(tone(n)).getHexString()}`;
 
 /** A tall lamp with one arm over the road. */
 export function roadLamp(): Solid {
   return new Solid()
-    .tube([0, 0, 0], [0, 1, 0], 0.17, 0.15, 8, STEEL)
-    .tube([0, 1, 0], [0, 9, 0], 0.11, 0.07, 8, STEEL)
-    .tube([0, 8.8, 0], [2.1, 9.4, 0], 0.055, 0.045, 6, STEEL)
+    .tube([0, 0, 0], [0, 1, 0], 0.17, 0.15, 8, STEEL, SHINE.steel)
+    .tube([0, 1, 0], [0, 9, 0], 0.11, 0.07, 8, STEEL, SHINE.steel)
+    .tube([0, 8.8, 0], [2.1, 9.4, 0], 0.055, 0.045, 6, STEEL, SHINE.steel)
     .box([1.8, 9.36, -0.17], [2.9, 9.46, 0.17], STEEL)
     .box([1.88, 9.33, -0.13], [2.82, 9.36, 0.13], WARM, SHINE.night);
 }
@@ -48,9 +48,9 @@ export function roadLamp(): Solid {
 /** A lamp for people on foot: a flat round head on a fork. */
 export function lantern(): Solid {
   return new Solid()
-    .tube([0, 0, 0], [0, 3.1, 0], 0.075, 0.05, 8, DARK)
-    .tube([0, 3.1, 0], [-0.3, 3.75, 0], 0.03, 0.03, 5, DARK)
-    .tube([0, 3.1, 0], [0.3, 3.75, 0], 0.03, 0.03, 5, DARK)
+    .tube([0, 0, 0], [0, 3.1, 0], 0.075, 0.05, 8, DARK, SHINE.steel)
+    .tube([0, 3.1, 0], [-0.3, 3.75, 0], 0.03, 0.03, 5, DARK, SHINE.steel)
+    .tube([0, 3.1, 0], [0.3, 3.75, 0], 0.03, 0.03, 5, DARK, SHINE.steel)
     .tube([0, 3.72, 0], [0, 3.8, 0], 0.36, 0.36, 18, WARM, SHINE.night)
     .tube([0, 3.8, 0], [0, 3.88, 0], 0.48, 0.42, 18, DARK);
 }
@@ -69,14 +69,14 @@ function lights(x: number, top: number, radius: number, ...lit: [color: string, 
 
 /** For people on foot: red above, green below. They ask for green with a button, and nobody walks in the model: it is always red (owner, 681). */
 export function walkSignal(): Solid {
-  return new Solid().tube([0, 0, 0], [0, 3, 0], 0.06, 0.05, 8, STEEL).put(lights(0.16, 2.95, 0.12, [RED, SHINE.on], [GREEN, SHINE.out]), [0, 0, 0]);
+  return new Solid().tube([0, 0, 0], [0, 3, 0], 0.06, 0.05, 8, STEEL, SHINE.steel).put(lights(0.16, 2.95, 0.12, [RED, SHINE.on], [GREEN, SHINE.out]), [0, 0, 0]);
 }
 
 /** For cars: on an arm over the road, which goes to -z. Always green, see `walkSignal`. */
 export function carSignal(): Solid {
   return new Solid()
-    .tube([0, 0, 0], [0, 5.9, 0], 0.11, 0.08, 8, STEEL)
-    .tube([0, 5.7, 0], [0, 6, -4.4], 0.06, 0.05, 6, STEEL)
+    .tube([0, 0, 0], [0, 5.9, 0], 0.11, 0.08, 8, STEEL, SHINE.steel)
+    .tube([0, 5.7, 0], [0, 6, -4.4], 0.06, 0.05, 6, STEEL, SHINE.steel)
     .put(lights(0.05, 6.3, 0.15, [RED, SHINE.out], [GREEN, SHINE.on]), [0, 0, -4.4])
     .put(lights(0.16, 3.6, 0.13, [RED, SHINE.out], [GREEN, SHINE.on]), [0, 0, 0]);
 }
@@ -98,7 +98,7 @@ export function shelter(): { solid: Solid; glass: Solid } {
   const glass = new Solid();
   const half = 3.2;
   const { x: [x0, x1], y: [low, high], z: [z0, z1] } = SHELTER_ROOF;
-  for (const x of [-half, -half / 3, half / 3, half]) solid.box([x - 0.05, 0, -0.75], [x + 0.05, 2.62, -0.65], DARK);
+  for (const x of [-half, -half / 3, half / 3, half]) solid.box([x - 0.05, 0, -0.75], [x + 0.05, 2.62, -0.65], DARK, SHINE.steel);
   solid
     .block([[x0, 2.74, z1], [x1, 2.74, z1], [x1, high, z0], [x0, high, z0]], low, ROOF)
     .quad([x0, low, z0], [x1, low, z0], [x1, low, z1], [x0, low, z1], ROOF)
@@ -108,7 +108,7 @@ export function shelter(): { solid: Solid; glass: Solid } {
   solid.box([half - 0.06, 0.25, -0.6], [half + 0.06, 2.1, 0.5], DARK).box([half - 0.075, 0.45, -0.5], [half + 0.075, 1.95, 0.4], '#E9EAE6');
   // The sign for a bus stop, which looks along the road: a bus, as on any road sign, on a dark ground.
   const sign = (z0: number, y0: number, z1: number, y1: number, color: string, out: number): Solid => solid.box([-half - 1.2 - out, 2.3 + y0, 0.55 + z0], [-half - 1.2 + out, 2.3 + y1, 0.55 + z1], color);
-  solid.tube([-half - 1.2, 0, 0.55], [-half - 1.2, 2.95, 0.55], 0.04, 0.04, 6, STEEL);
+  solid.tube([-half - 1.2, 0, 0.55], [-half - 1.2, 2.95, 0.55], 0.04, 0.04, 6, STEEL, SHINE.steel);
   sign(-0.33, 0, 0.33, 0.62, DARK, 0.045);
   sign(-0.24, 0.16, 0.24, 0.5, '#F2F3F1', 0.05);
   sign(-0.2, 0.3, 0.2, 0.43, DARK, 0.053);
@@ -178,27 +178,32 @@ export function planter(s: Solid, at: P3, long: number, n: number): void {
   const half = long / 2;
   const top = (l: number, w: number, high: number): [P3, P3, P3, P3] => [[-l, high, w], [l, high, w], [l, high, -w], [-l, high, -w]];
   one.block(top(half, 0.24, 0.42), 0, toned('#C9C7BF', n), SHINE.stone);
-  one.block(top(PLANT.long - 0.03, PLANT.wide - 0.03, grown(n) - 0.03), PLANT.soil, INSIDE[n & 1]!, SHINE.leaf);
+  one.quad(...top(half - 0.03, 0.21, 0.43), SOIL, undefined, SHINE.leaf);
+  // Well behind its leaves, or one sees a box.
+  one.block(top(PLANT.long - 0.1, PLANT.wide - 0.09, grown(n) - 0.1), PLANT.soil, INSIDE[n & 1]!, SHINE.leaf);
   s.put(one, ...pushed(at, n));
 }
 /** Where the leaves of that plant are: its top. */
 export function plantIn(at: P3, n: number): Matrix4 {
   const [[x, y, z], degrees] = pushed(at, n);
-  return placing(x, y + grown(n), z, degrees);
+  // Every second one the other way round, so that nobody sees the same leaves twice.
+  return placing(x, y + grown(n), z, degrees + (n & 1) * 180);
 }
 
 /** One piece of the leaves on a hedge: how long, how far down from its top, and half as wide as this. */
-export const STRIP = { long: 2, high: 1.1, half: 0.55 } as const;
+export const STRIP = { long: 2, high: 1.15, half: 0.55 } as const;
 /** So far behind its leaves the hedge itself ends. */
-const BEHIND = 0.05;
+const BEHIND = 0.1;
 
-/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips. */
+/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips, which hang no lower than it stands. */
 export function hedge(s: Solid, from: number, to: number, west: (x: number) => number, east: (x: number) => number, y: number, high: number): Matrix4[] {
   const count = Math.max(1, Math.round((to - from) / STRIP.long));
-  // Leaves at both ends too: a strip across the hedge, most of it inside.
-  const across = [from, to].map((x, i) => {
-    const [middle, wide] = [(west(x) + east(x)) / 2, east(x) - west(x)];
-    return placing(x + (i ? -1 : 1) * 0.3 * STRIP.half, y + high, middle, 90).scale(new Vector3(wide / STRIP.long, 1, 0.3));
+  const low = Math.min(1, high / STRIP.high);
+  // Leaves at both ends too: strips across the hedge, most of them inside.
+  const across = [from, to].flatMap((x, i) => {
+    const wide = east(x) - west(x);
+    const n = Math.max(1, Math.round(wide / STRIP.long));
+    return Array.from({ length: n }, (_, k) => placing(x + (i ? -1 : 1) * 0.3 * STRIP.half, y + high, west(x) + ((k + 0.5) / n) * wide, 90 + (k % 2) * 180).scale(new Vector3(wide / n / STRIP.long, low, 0.3)));
   });
   return Array.from({ length: count }, (_, i) => {
     const [a, b] = [from + ((to - from) * i) / count, from + ((to - from) * (i + 1)) / count];
@@ -211,7 +216,7 @@ export function hedge(s: Solid, from: number, to: number, west: (x: number) => n
       const [za, zb] = [a, b].map((x) => MathUtils.lerp(west(x), east(x), (row + 0.5) / rows)) as [number, number];
       // Every second one the other way round, so that nobody sees the same leaves twice.
       const degrees = MathUtils.radToDeg(Math.atan2(zb - za, b - a)) + ((i + row) % 2) * 180;
-      return placing((a + b) / 2, top, (za + zb) / 2, degrees).scale(new Vector3((b - a) / STRIP.long, 1, wide / rows / (2 * STRIP.half)));
+      return placing((a + b) / 2, top, (za + zb) / 2, degrees).scale(new Vector3((b - a) / STRIP.long, low, wide / rows / (2 * STRIP.half)));
     });
   }).flat().concat(across);
 }

@@ -68,14 +68,16 @@ for (const lang of ['id', 'en'] as const) {
     for (const [width, height] of [[390, 664], [375, 667], [375, 553], [360, 640]] as const) {
       await page.setViewportSize({ width, height });
       await expect(async () => {
+        // First until they stand: they slide in, and without a graphics card that takes some seconds.
+        const seen = await inSight(page);
         const [newest] = await boxes(page.locator('.toast').first());
-        expect(await inSight(page), `${width}x${height}`).toContainEqual(newest);
-      }).toPass({ timeout: 10_000 });
+        expect(seen, `${width}x${height}`).toContainEqual(newest);
+      }).toPass({ timeout: 30_000 });
     }
     // The keyboard brings one that waits into its place.
     const second = page.locator('.toast').nth(1);
     await second.getByRole('button').first().focus();
-    await expect(async () => expect(await inSight(page)).toEqual(await boxes(second))).toPass({ timeout: 10_000 });
+    await expect(async () => expect(await inSight(page)).toEqual(await boxes(second))).toPass({ timeout: 30_000 });
   });
 }
 

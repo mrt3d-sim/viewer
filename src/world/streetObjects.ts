@@ -5,15 +5,15 @@ import { ENTRANCES } from '../scene/layout';
 import { ThingShades } from '../scene/thrown';
 import { minuteOf, skyAt, SUNRISE_MIN, SUNSET_MIN } from '../scene/timeOfDay';
 import { comeIn, nextFrame } from '../scene/warmUp';
-import { busStation, STATION_BOXES } from './busStation';
+import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
 import { bush, foliageMaterial, hedgeLeaves, leafyTree, palm } from './foliage';
 import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, PLANT, roadLamp, shelter, STRIP, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { fallingLeaves } from './leaves';
-import { bagAt, bagCaster, HOUSES, litter, plasticBag } from './litter';
-import { askew, placing, Solid, solidMaterial, uneven, type P3 } from './solid';
+import { bagAt, bagCaster, bins, litter, plasticBag } from './litter';
+import { askew, placing, Solid, solidMaterial, tone, type P3 } from './solid';
 import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
 import { traffic } from './traffic';
 import type { Street } from './worldGeometry';
@@ -27,9 +27,9 @@ const NEAR_BY = [[-155, -22], [31, -37], [-44, 22]] as const;
  * How many sprays of leaves a tree near one of these places and any other has, and how wide each is: the fewer, the larger, so that its crown stays as dense. Then those on two metres of a hedge and on
  * the plant in a planter. For a computer and for a phone.
  */
-const LEAVES = [
-  { near: [190, 1.3], far: [100, 1.7], hedge: [60, 0.62], planter: [36, 0.4], bush: 14 },
-  { near: [90, 1.75], far: [50, 2.1], hedge: [28, 0.9], planter: [15, 0.6], bush: 8 },
+export const LEAVES = [
+  { near: [190, 1.3], far: [100, 1.7], hedge: [60, 0.62], planter: [48, 0.45], bush: 14 },
+  { near: [90, 1.75], far: [50, 2.1], hedge: [32, 0.9], planter: [24, 0.6], bush: 8 },
 ] as const;
 /** Where people ask for less motion the water stands still: a moment of it, not an empty basin. */
 const STILL_S = 4;
@@ -43,10 +43,10 @@ export function lampLevel(minute: number): number {
 const tuples = (flat: readonly number[], size: number): number[][] => Array.from({ length: flat.length / size }, (_, i) => flat.slice(i * size, i * size + size));
 
 /** What stands on its own and only once: the street over the station, stops, signals, the island with its basin. One piece a frame, see `World.tsx`. */
-async function ground(glowing: Glow[], light: boolean, trees: readonly (readonly [number, number])[], next: () => Promise<void>): Promise<{ solid: Solid; glass: Solid; hedges: Matrix4[]; planters: Matrix4[] }> {
+async function ground(glowing: Glow[], light: boolean, next: () => Promise<void>): Promise<{ solid: Solid; glass: Solid; hedges: Matrix4[]; planters: Matrix4[] }> {
   const solid = new Solid();
   const glass = new Solid();
-  const { hedges, planters } = thamrinSolids(solid, light);
+  const { hedges, planters } = await thamrinSolids(solid, light, next);
 
   for (const make of [() => busStation(MEDIAN_Y), entranceHouses]) {
     await next();
@@ -69,9 +69,8 @@ async function ground(glowing: Glow[], light: boolean, trees: readonly (readonly
   for (const [out, z0, turn] of [[-3.4, -19, 90], [3.4, 1.5, 90], [-3.4, -2.3, 270], [3.4, 18.2, 270]] as const) solid.put(walkSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn, z0);
   for (const [out, z0, turn] of [[6, -16.6, 180], [-6, 15.8, 0]] as const) solid.put(carSignal(), [CROSSING.x + out, groundAt(CROSSING.x + out, z0), z0], turn, z0);
   await next();
-  island(solid);
-  await next();
-  litter(solid, light, trees);
+  island(solid, light);
+  bins(solid);
   return { solid, glass, hedges, planters };
 }
 
@@ -110,7 +109,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.1, transparent: true, depthWrite: false });
   const glowing: Glow[] = [];
   const trees = tuples(street.trees, 2).map(([x, z]) => [x! / 10, z! / 10] as const);
-  const { solid, glass, hedges, planters } = await ground(glowing, light, trees, next);
+  const { solid, glass, hedges, planters } = await ground(glowing, light, next);
   await next();
 
   const lamps = tuples(street.lamps, 3).map(([x, z, turn]) => [x! / 10, z! / 10, turn!] as const);
@@ -158,7 +157,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     return new Color(all * (1 + 0.5 * much * (rand() - 0.4)), all, all * (1 - 0.5 * much * rand()));
   };
   /** Of posts and lamps, none quite like the next. */
-  const toned = (i: number): Color => new Color().setScalar(1 + 0.12 * uneven(i, 9));
+  const toned = (i: number): Color => new Color().setScalar(tone(i));
   // Farther trees need fewer leaves.
   const byEntrance = ([x, z]: readonly [number, number]): boolean => Math.min(...NEAR_BY.map((at) => Math.hypot(x - at[0], z - at[1]))) < 110;
   const [near, far] = [trees.filter(byEntrance), trees.filter((t) => !byEntrance(t))];
@@ -205,19 +204,26 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   await next();
   const moving = solidMaterial(lit, true);
   const vehicles = traffic(moving);
+  await next();
+  const loose = new Mesh(litter(light, trees).geometry(), material);
+  loose.name = 'litter';
   // Every gust moves it, so it is in no map of the sun.
-  const bag = new Mesh(plasticBag().geometry(), material);
+  const film = solidMaterial(lit);
+  const bag = new Mesh(plasticBag().geometry(), film);
   bag.name = 'bag';
-  bag.receiveShadow = true;
   bag.matrixAutoUpdate = false;
-  bag.renderOrder = -0.32;
+  for (const mesh of [loose, bag]) {
+    mesh.receiveShadow = true;
+    // After the road, which is pulled towards the camera and would cover what lies so low.
+    mesh.renderOrder = -0.32;
+  }
   const bagShade = new ThingShades('bag-shade', 1);
-  const falling = fallingLeaves(material, trees, [...HOUSES, ...STATION_BOXES]);
+  const falling = fallingLeaves(material, trees);
   falling.mesh.renderOrder = -0.32;
   const foot = new Matrix4();
   const group = new Group();
   group.name = 'street-objects';
-  group.add(...solids, ...plants, ...vehicles.meshes, ...vehicles.smoke, bag, bagShade.mesh, falling.mesh, pond.mesh, panes, pond.jets, glow, cover);
+  group.add(...solids, ...plants, ...vehicles.meshes, ...vehicles.smoke, loose, bag, bagShade.mesh, falling.mesh, pond.mesh, panes, pond.jets, glow, cover);
   for (const mesh of solids) mesh.renderOrder = -0.4;
   // After what hides them: a graphics chip cannot leave out what lies behind leaves that are cut out.
   for (const mesh of plants) mesh.renderOrder = -0.39;
@@ -228,7 +234,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   glow.renderOrder = 0.1;
   for (const mesh of group.children) mesh.raycast = () => {};
 
-  const PANE = 0.3;
+  const [PANE, FILM] = [0.3, 0.7];
   let shown = NaN;
   return {
     group,
@@ -237,6 +243,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       for (const own of [material, moving, leafy, pond.mesh.material]) comeIn(own, opacity);
       for (const shadow of [vehicles.shade, bagShade.mesh.material as Material]) shadow.opacity = opacity;
       pane.opacity = opacity * PANE;
+      film.opacity = opacity * FILM;
       for (const mesh of [pond.jets, glow, ...vehicles.smoke]) mesh.material.uniforms['opacity']!.value = opacity;
     },
     update(simTime, seconds, open, atOnce, eye) {

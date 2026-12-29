@@ -4,11 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { ISLAND as ROUNDABOUT } from './fountain';
 import { KERB_M } from './furniture';
-import { guideStrip } from './guideStrip';
+import { guideStrip, TILE_M } from './guideStrip';
 import { landmarkGeometry, plainParts } from './landmarks';
 import street from './street.json';
 import { SURFACE } from './surfaces';
-import { busLaneAt, DIVIDER, EDGE_M, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
+import { busLaneAt, CROSSING, DIVIDER, EDGE_M, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
 import { corners, flatGeometry } from './worldGeometry';
 
 /** The street that is made in code, with its pavements. */
@@ -171,8 +171,19 @@ describe('the shapes of the streets', () => {
       const over = [kerbAt(side, x) + side, kerbAt(side, x) - side * 0.8, busLaneAt(side, x) + side * 1.2, busLaneAt(side, x) - side].map((z) => at(x, z));
       expect(over).toEqual([SURFACE.slabs, SURFACE.worn, SURFACE.asphalt, SURFACE.concrete]);
     }
+    const strip = guideStrip();
+    expect(new Set(strip.map(({ x: [x0, x1], z: [z0, z1] }) => at((x0 + x1) / 2, (z0 + z1) / 2))), 'the strip for blind people').toEqual(new Set([SURFACE.tactile]));
+    expect(at(CROSSING.x, kerbAt(-1, CROSSING.x) + 1), 'the first bar of the crossing').toBe(SURFACE.paint);
     // On the streets of the map: round the roundabout go the buses on concrete, then the rest.
     expect([2, 10].map((out) => at(ROUNDABOUT.x, ROUNDABOUT.z + ROUNDABOUT.r + out))).toEqual([SURFACE.concrete, SURFACE.asphalt]);
+  });
+
+  it('lay whole tiles on the strip for blind people', () => {
+    const { index, attributes: { color, uv } } = flatGeometry(street);
+    const rests = Array.from(index!.array).filter((i) => color!.getW(i) - 1 === SURFACE.tactile).flatMap((i) => [uv!.getX(i), uv!.getY(i)]).map((at) => at / TILE_M);
+    const whole = (n: number): boolean => Math.abs(n - Math.round(n)) < 1e-3;
+    // Along it a piece may end within a tile; across it none does.
+    for (let i = 0; i < rests.length; i += 2) expect(whole(rests[i]!) || whole(rests[i + 1]!), `${rests[i]} ${rests[i + 1]}`).toBe(true);
   });
 
   it('are blocks that face outwards, closed on top, fainter towards the edge', () => {

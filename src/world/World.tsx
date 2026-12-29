@@ -18,7 +18,8 @@ import { roadNow } from './carFree';
 import type { Flyers } from './flyers';
 import { Labels } from './Labels';
 import { landmarks as makeLandmarks } from './landmarks';
-import { laneMap } from './laneMap';
+import { laneMap, WHEELS } from './laneMap';
+import { leafMap } from './leafMap';
 import type { People } from './people';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
@@ -45,7 +46,7 @@ function windowMap(): DataTexture {
 }
 
 /** So many are made, one a frame, so that the page stays free. */
-export const PIECES = 22;
+export const PIECES = 30;
 /** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
 const SLICE_MS = 30;
 
@@ -57,8 +58,9 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   };
   const fade = fadeMap();
   const windows = windowMap();
-  // For the shaders, which ask for it when they are built: its worker begins now.
+  // For the shaders, which ask for them when they are built: their workers begin now.
   grainMap();
+  const leaves = leafMap().drawn;
   await next();
   const flat = flatGeometry(street);
   await next();
@@ -67,7 +69,9 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const landmarks = makeLandmarks(windows, groundFade, street);
   await next();
   const objects = await createStreetObjects(street, light, next);
-  const paint = groundMaterial(fade, lanes);
+  const paint = groundMaterial(fade, lanes, WHEELS);
+  // A map of the sun that is drawn before would stay without the crowns.
+  await leaves;
   const eye = new Vector3();
   return {
     flat,
