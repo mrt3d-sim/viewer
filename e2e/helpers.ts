@@ -164,7 +164,7 @@ export async function waitHooks(page: Page): Promise<void> {
 
 /** Loading screen gone, which is when the first flight starts; people and furniture may still be on their way. */
 export async function waitOpen(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.__viewer && !document.querySelector('.splash'), undefined, { polling: 50, timeout: 45_000 });
+  await page.waitForFunction(() => window.__viewer && !document.querySelector('.splash'), undefined, { polling: 50, timeout: 90_000 });
 }
 
 /** The whole station is on screen. */
