@@ -101,10 +101,10 @@ export interface StreetObjects {
 
 /** Farther than any pool of light reaches. */
 const FAR_M = 1000;
-/** A pool of light over the street lies on each height it reaches: median, road, pavement. Flat over all of them, it would cover the wheels of who drives there. */
+/** A pool of light on the street lies on each height it reaches: median, road, pavement. Flat over all of them, it would cover the wheels of who drives there. One on a floor above the street stays there. */
 export function onTheGround(one: Glow): Glow[] {
   const { at: [x, y, z], radius, pool } = one;
-  if (!pool || x <= ROAD.x[0] || x >= ROAD.x[1]) return [one];
+  if (!pool || y > groundAt(x, z) + 0.3 || x <= ROAD.x[0] || x >= ROAD.x[1]) return [one];
   const lines = [-FAR_M, kerbAt(-1, x), medianAt(-1, x), medianAt(1, x), kerbAt(1, x), FAR_M];
   return lines.slice(1).flatMap((to, i) => {
     const from = lines[i]!;

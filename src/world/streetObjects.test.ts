@@ -416,18 +416,20 @@ describe('the clock', () => {
   it('a pool of light lies on each height it reaches, so it never floats over wheels', () => {
     const lamp = { radius: 12, pool: true, color: '#FFFFFF', power: 1 } as const;
     const x = -150;
-    const heights = (z: number, radius: number): string[] => onTheGround({ ...lamp, radius, at: [x, 9, z] }).map(({ at: [, y], cut }) => `${y.toFixed(2)} ${cut!.map((v) => v.toFixed(1)).join(' ')}`);
+    const heights = (z: number, radius: number): string[] => onTheGround({ ...lamp, radius, at: [x, 0.4, z] }).map(({ at: [, y], cut }) => `${y.toFixed(2)} ${cut!.map((v) => v.toFixed(1)).join(' ')}`);
     const [west, east] = [-1, 1].map((side) => kerbAt(side as -1 | 1, x).toFixed(1));
-    expect(heights(kerbAt(-1, x) - 1, 8), 'on the pavement as high as it was asked for').toEqual([`9.00 -1000.0 ${west}`, `0.23 ${west} ${medianAt(-1, x).toFixed(1)}`]);
-    expect(heights(kerbAt(1, x) + 1, 0.5)).toEqual([`9.00 ${east} 1000.0`]);
+    expect(heights(kerbAt(-1, x) - 1, 8), 'on the pavement as high as it was asked for').toEqual([`0.40 -1000.0 ${west}`, `0.23 ${west} ${medianAt(-1, x).toFixed(1)}`]);
+    expect(heights(kerbAt(1, x) + 1, 0.5)).toEqual([`0.40 ${east} 1000.0`]);
     expect(heights(0, 4).map((line) => line.slice(0, 4))).toEqual(['0.23', '0.45', '0.23']);
-    for (const one of [{ ...lamp, at: [x, 9, 0], pool: false }, { ...lamp, at: [ROAD.x[0] - 1, 9, 0] }] as const) expect(onTheGround(one)).toEqual([one]);
+    for (const one of [{ ...lamp, at: [x, 0.4, 0], pool: false }, { ...lamp, at: [ROAD.x[0] - 1, 0.4, 0] }, { ...lamp, at: [x, 7.9, 0] }] as const) expect(onTheGround(one), 'also one on a floor above the road').toEqual([one]);
     const all = mesh('glow').geometry;
     const [spot, cut] = ['spot', 'cut'].map((name) => all.getAttribute(name));
     const floating: string[] = [];
     let seen = 0;
     for (let i = 0; i < spot!.count; i++) {
       const [x, y, z, r] = [spot!.getX(i), spot!.getY(i), spot!.getZ(i), -spot!.getW(i)];
+      // On a floor above the street: the upper deck of the bus station, the entrances.
+      if (y > groundAt(x, z) + 0.3) continue;
       for (let a = 0; a < Math.PI * 2 && r > 0; a += 0.3) {
         for (const share of [0.3, 0.6, 0.9]) {
           const [px, pz] = [x + Math.cos(a) * r * share, z + Math.sin(a) * r * share];
