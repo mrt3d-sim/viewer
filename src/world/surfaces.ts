@@ -122,16 +122,17 @@ const PATTERNS = /* glsl */ `
       return mix(color * (0.94 + 0.1 * up + 0.25 * fine), vec3(0.16, 0.13, 0.08), dirt * mix(0.16, 0.34, near * (1.0 - up))) * laid(cell, fwidth(cell), vec2(0.012), 0.12, 0.4);
     }
 
-    if (kind == ${SURFACE.worn}) return mix(color * (1.0 + 0.3 * fine + 0.3 * speck), vec3(0.05), 0.62 * smoothstep(0.02, 0.1, 0.5 * mid + 0.55 * bits + 0.4 * fine));
+    // Where its coat has gone lies the asphalt itself, with an edge of flakes: if the colour came through it would look like a shadow.
+    if (kind == ${SURFACE.worn}) return mix(color * (1.0 + 0.3 * fine + 0.3 * speck), vec3(0.075, 0.077, 0.08) * (1.0 + 0.5 * fine + 0.55 * speck), 0.95 * smoothstep(0.1, 0.14, 0.4 * mid + 0.4 * bits + 0.9 * fine));
 
     vec3 rolled = wheels();
-    // What tyres leave runs along the lane: in round spots it would look like the shadow of something.
-    float along = texture2D(grain, vec2(vAt.x / 41.0, vAt.y / 1.3)).g - 0.5;
     if (kind == ${SURFACE.paint}) {
       float gone = smoothstep(0.05, 0.12, 0.45 * mid + 0.6 * bits + 0.25 * fine + 0.1 * rolled.x);
       return mix(color * (0.92 + 0.2 * fine - 0.1 * rolled.x), mix(vec3(0.052, 0.054, 0.06), vec3(0.258, 0.254, 0.23), rolled.z), 0.85 * gone);
     }
 
+    // What tyres leave runs along the lane: in round spots it would look like the shadow of something.
+    float along = texture2D(grain, vec2(vAt.x / 41.0, vAt.y / 1.3)).g - 0.5;
     // Oil has dripped in rows of spots, each no wider than a hand; where many cars stood and waited they ran together.
     float drops = texture2D(grain, askew / 0.7 + 0.53).g - 0.5;
     float oil = smoothstep(0.0, 0.08, drops - 0.5 + 0.28 * rolled.y + 0.55 * mid + 0.45 * soft + 0.2 * fine);
