@@ -20,7 +20,8 @@ export const RIDER = { long: 1, wide: 0.38 } as const;
 /** What of them throws a shadow. */
 export const CASTERS = {
   bicycle: { low: [0.09, 0.85, 0.03, 0.68], high: [0.1, 0.36, 0.03, 0.95], under: 0.02, dense: 0.5 },
-  motorcycle: { low: [-0.06, 0.94, 0.11, 0.74], high: [0.1, 0.5, 0.16, 1], under: 0.08 },
+  /** With who rides it. */
+  motorcycle: { low: [-0.06, 0.94, 0.13, 0.78], high: [-0.12, 0.24, 0.23, 1.55], under: 0.08 },
   board: { low: [0, 0.4, 0.1, 0.1], under: 0.05 },
   cone: { low: [0, 0.13, 0.13, 0.4], high: [0, 0.06, 0.06, 0.72], under: 0 },
   barrier: { low: [0, 0.03, 1, 0.62], high: [0, 0.03, 1, 1], under: 0.48 },

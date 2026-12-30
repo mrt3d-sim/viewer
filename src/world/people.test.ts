@@ -8,7 +8,7 @@ import { SKIN } from './figures';
 import { RUN, SHORT_STEPS, stepping, WALK, type Joints } from './gait';
 import { ISLAND, POND } from './fountain';
 import { people, Presence, roster, markOf, type Mover, type Placed, type Roster, type Spot } from './people';
-import { CYCLIST, RIDER } from './rides';
+import { CASTERS, CYCLIST, RIDER } from './rides';
 import { solidMaterial } from './solid';
 import street from './street.json';
 import type { Exhaust } from './exhaust';
@@ -331,8 +331,9 @@ describe('the drawing', () => {
     expect(drawn(made.group, /smoke/)).toBe(0);
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
-    // A rider, what they ride, and the shadow of each; and one draw for the smoke behind all of them.
-    expect(drawn(made.group, /./)).toBe(4 * motorcycles.length + 1);
+    // A rider, what they ride, and one shadow of both, as high as the rider; and one draw for the smoke behind all of them.
+    expect(CASTERS.motorcycle.high[3]).toBeGreaterThan(1.5);
+    expect(drawn(made.group, /./)).toBe(3 * motorcycles.length + 1);
     for (const { visible, count: used, instanceMatrix } of made.group.children.filter((m) => m instanceof InstancedMesh)) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
     made.dispose();
   });
@@ -346,10 +347,11 @@ describe('the drawing', () => {
     };
     expect(seen(501, 720, true)).toBe(true);
     const whole = DESKTOP.motorcycles.flatMap((mover, i) => {
-      const [{ spot: at, size }, puffs] = [markOf(mover, 501, 18, spot()), trail(smoke, i, 501, 1.7)];
+      const [{ spot: at, size }, puffs] = [markOf(mover, 501, 18, spot()), trail(smoke, i, 501)];
       return size === 1 && puffs.length ? { newest: Math.hypot(puffs[0]!.x - at.x, puffs[0]!.z - at.z), oldest: Math.hypot(puffs.at(-1)!.x - at.x, puffs.at(-1)!.z - at.z) } : [];
     });
-    expect(whole.length).toBeGreaterThan(20);
+    // About a third of the 32.
+    expect(whole.length).toBeGreaterThan(8);
     for (const { newest, oldest } of whole) {
       expect(newest).toBeGreaterThan(0.9);
       expect(newest).toBeLessThan(2.6);
