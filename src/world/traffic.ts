@@ -1,4 +1,4 @@
-import { Color, DynamicDrawUsage, Group, MathUtils, type Camera, type InstancedBufferAttribute, type IUniform, type Object3D } from 'three';
+import { Color, DynamicDrawUsage, Group, MathUtils, type Camera, type InstancedBufferAttribute, type IUniform, type Object3D, type Vector3 } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
 import { nextFrame } from '../scene/warmUp';
 import { ARCHES } from './busStation';
@@ -151,11 +151,16 @@ export async function traffic(files: readonly [Object3D, Object3D], night: IUnif
   lights.material.uniforms['night'] = night;
   const spots = lights.geometry.getAttribute('spot') as InstancedBufferAttribute;
   spots.setUsage(DynamicDrawUsage);
-  const shine = ({ kind, now: { x, y, z, dx, dz, slope }, size }: Driver, i: number): void => {
+  const shine = ({ kind, now: { x, y, z, dx, dz, slope }, size }: Driver, i: number, eye: Vector3): void => {
     const put = (k: number, ahead: number, up: number, right: number, radius: number): void => void spots.setXYZW(3 * i + k, x + dx * ahead - dz * right, y + slope * ahead + up, z + dz * ahead + dx * right, radius * size);
     put(0, fleet.measures[kind].size[0] / 2 + POOL_AHEAD, POOL_LIFT, 0, -POOL.radius);
-    // Both halves of a scooter's one lamp shine as one.
-    fleet.lamps[kind].forEach((lamp, k) => put(1 + k, lamp.x, lamp.y, lamp.z, k && kind === 'scooter' ? 0 : HAZE.radius));
+    fleet.lamps[kind].forEach((lamp, k) => {
+      // A lamp shines forward: from behind there is no haze to see.
+      const [ex, ez] = [eye.x - x - dx * lamp.x, eye.z - z - dz * lamp.x];
+      const seen = MathUtils.smoothstep((ex * dx + ez * dz) / Math.hypot(ex, ez), -0.1, 0.4);
+      // Both halves of a scooter's one lamp shine as one.
+      put(1 + k, lamp.x, lamp.y, lamp.z, k && kind === 'scooter' ? 0 : HAZE.radius * seen);
+    });
   };
 
   const groups = { car: everybody.filter(({ kind }) => kind !== 'bus' && kind !== 'scooter'), bus: everybody.filter(({ kind }) => kind === 'bus'), scooter: everybody.filter(({ kind }) => kind === 'scooter') };
@@ -201,7 +206,7 @@ export async function traffic(files: readonly [Object3D, Object3D], night: IUnif
         cars ||= there && !bus;
         one.size = there ? placed(one, seconds, one.now) : 0;
         fleet.add(one, one.now, one.size);
-        if (lights.visible) shine(one, i);
+        if (lights.visible) shine(one, i, camera.position);
       });
       for (const { smoke, of, stays } of smokes) {
         of.forEach((one, i) => one.size > 0 && smoke.follow(i, seconds, (then) => ({ size: placed(one, then, behind), spot: behind })));

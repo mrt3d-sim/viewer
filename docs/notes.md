@@ -118,7 +118,7 @@ with faint floors, as before.
 
 Roads, pavements and plain blocks from OpenStreetMap round the station, the street over it at its true width with a bus lane a direction,
 and what stands there: the round pond with its fountain, trees, lamps, crossings (the one by Entrance A with lights), bus stops (`src/world/`). They bring one
-more view into the Views menu, "Bundaran". `?world=0` leaves them out: then nothing of it is requested.
+more view into the Views menu, "Bundaran". `?world=0` leaves them out: then nothing of it is requested but the models of the vehicles, which come with those of the station.
 
 - The buildings a visitor knows stand at their true height with walls of their own (`landmarks.json`, `landmarks.ts`) and carry their names as
   plain text (decision 602): never a logo, a brand colour, a sponsor's name or the picture of a facade. The monument is a work of art and is not

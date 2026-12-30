@@ -1,4 +1,4 @@
-import { Color, Vector3, type BufferAttribute, type InstancedMesh, type Material, type ShaderMaterial } from 'three';
+import { Color, Vector3, type BufferAttribute, type BufferGeometry, type InstancedMesh, type Material, type Mesh, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { presetPose } from '../camera/presets';
 import { GROUND_Y } from '../scene/Ground';
@@ -217,9 +217,11 @@ describe('the drawing of the traffic', () => {
       if (size === 0) return expect([pool, ...haze].map((one) => Math.abs(one!.radius)), 'who is not there has none').toEqual([0, 0, 0]);
       if (size < 1) return;
       const nose = MEASURES[kind].size[0] / 2;
+      // Lamps shine forward: from behind there is no haze to see.
+      const [front, aside] = own(now, camera.position.x, camera.position.z);
       expect(pool!.radius, 'below zero: it lies on the ground').toBeLessThan(-3);
       expect([pool!.at[0] > nose, pool!.at[0] < nose - pool!.radius, Math.abs(pool!.at[1]) < 0.01, Math.abs(pool!.up) < 0.3], kind).toEqual([true, true, true, true]);
-      haze.forEach(({ at: [ahead, right], up, radius }, k) => expect([ahead > 0.6, ahead < nose + 0.1, up > 0.5, up < 1.1, right * (2 * k - 1) >= 0, radius > 0], `${kind} ${k}`).toEqual([...Array<boolean>(5).fill(true), kind !== 'scooter' || k === 0]));
+      haze.forEach(({ at: [ahead, right], up, radius }, k) => expect([ahead > 0.6, ahead < nose + 0.1, up > 0.5, up < 1.1, right * (2 * k - 1) >= 0, radius > 0], `${kind} ${k}`).toEqual([...Array<boolean>(5).fill(true), (kind !== 'scooter' || k === 0) && (front - ahead) / Math.hypot(front - ahead, aside) > -0.1]));
     });
     other.move(null, camera);
     expect(lights.visible, 'with less motion nobody drives, and no light goes alone').toBe(false);
@@ -307,6 +309,16 @@ describe('the drawing of the traffic', () => {
     const finest = other.finest(vehicleFile());
     other.show(finest);
     expect(new Set((finest.group.children as InstancedMesh[]).map(({ material }) => (material as Material).opacity)), 'who comes later comes as the others are').toEqual(new Set([0.25]));
+    const kept = new Map<object, string>();
+    for (const { name, geometry, material } of other.group.getObjectsByProperty('isMesh', true) as Mesh<BufferGeometry, Material>[]) {
+      for (const one of [geometry, material]) {
+        kept.set(one, `${name} ${one.type}`);
+        one.addEventListener('dispose', () => kept.delete(one));
+      }
+    }
+    expect(kept.size).toBeGreaterThan(30);
+    finest.dispose();
     other.dispose();
+    expect([...kept.values()], 'what stays on the graphics chip').toEqual([]);
   });
 });

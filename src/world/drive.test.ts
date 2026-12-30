@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moment, type Moment } from './drive';
 import { MEASURES } from './testVehicles';
+import { groundAt } from './thamrin';
 import { drivers, STOP_S } from './traffic';
 import type { Kind } from './vehicles';
 
@@ -40,6 +41,12 @@ describe.each(LINES)('on line %s everybody', (_, drive, kind: Kind) => {
     expect(aside, 'share of the way that the rear wheels go to their side').toBeLessThan(0.025);
     expect(off, 'radians between the front wheels and their way').toBeLessThan(0.06);
     expect(slip, 'share of the way that the wheels do not turn').toBeLessThan(0.01);
+  });
+
+  it('stands on the road with both axles, on its slopes too', () => {
+    const { wheels } = MEASURES[kind];
+    const off = all.flatMap(({ x, y, z, dx, dz, slope }) => [wheels[0]![0], wheels.at(-1)![0]].map((ahead) => Math.abs(y + slope * ahead - groundAt(x + dx * ahead, z + dz * ahead))));
+    expect(Math.max(...off), 'metres').toBeLessThan(0.015);
   });
 
   it('drives evenly: no jump, slower in a bend, and only a bus ever stands, once, for its ten seconds', () => {

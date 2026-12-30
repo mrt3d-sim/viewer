@@ -209,7 +209,7 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
   }, [get, parts, models, light]);
   useEffect(() => {
     if (!traffic || !finest) return;
-    return later('vehicles', get, Promise.resolve(traffic.finest(finest)), (made) => traffic.show(made));
+    return later('vehicles', get, Promise.resolve().then(() => traffic.finest(finest)), (made) => traffic.show(made));
   }, [get, traffic, finest]);
   // Not before the first picture people see: it does not wait for a bird.
   useEffect(() => {
