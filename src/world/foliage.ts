@@ -21,6 +21,7 @@ class Plant {
   private readonly color: number[] = [];
   private readonly uv: number[] = [];
   private readonly loose: number[] = [];
+  private readonly bark: number[] = [];
   private readonly index: number[] = [];
 
   /** `loose`: 0 for the bark of a tree, `RINGED` for that of a palm. */
@@ -31,8 +32,10 @@ class Plant {
     const part = new CylinderGeometry(r1, r0, length + 0.02, sides, 1, true).translate(0, length / 2 - 0.01, 0).applyQuaternion(new Quaternion().setFromUnitVectors(UP, axis.divideScalar(length))).translate(...from);
     const first = this.position.length / 3;
     const tone = new Color(color);
-    const { position, normal } = part.attributes;
-    for (let i = 0; i < position!.count; i++) this.corner(new Vector3().fromBufferAttribute(position!, i), new Vector3().fromBufferAttribute(normal!, i), tone, ...LEAF_PARTS.tree.map((at) => at + 0.25) as [number, number], loose);
+    const { position, normal, uv } = part.attributes;
+    for (let i = 0; i < position!.count; i++) {
+      this.corner(new Vector3().fromBufferAttribute(position!, i), new Vector3().fromBufferAttribute(normal!, i), tone, ...LEAF_PARTS.tree.map((at) => at + 0.25) as [number, number], loose, [uv!.getX(i), from[1] + uv!.getY(i) * length]);
+    }
     for (let i = 0; i < part.index!.count; i++) this.index.push(first + part.index!.getX(i));
     return this;
   }
@@ -52,17 +55,19 @@ class Plant {
     return this.card(part, CORNERS.map(([a, b]) => new Vector3(a * size, b * size, 0).applyQuaternion(turn).add(at)), CORNERS.map(([a, b]) => [a + 0.5, b + 0.5] as const), lit, color, loose);
   }
 
-  private corner(p: Vector3, n: Vector3, { r, g, b }: Color, u: number, v: number, loose: number): void {
+  /** `bark`: on wood, turns round it and metres up. */
+  private corner(p: Vector3, n: Vector3, { r, g, b }: Color, u: number, v: number, loose: number, bark: readonly [number, number] = [0, 0]): void {
     this.position.push(p.x, p.y, p.z);
     this.normal.push(n.x, n.y, n.z);
     this.color.push(r, g, b);
     this.uv.push(u, v);
     this.loose.push(loose);
+    this.bark.push(...bark);
   }
 
   geometry(): BufferGeometry {
     const geometry = new BufferGeometry();
-    for (const [name, list, size] of [['position', this.position, 3], ['normal', this.normal, 3], ['color', this.color, 3], ['uv', this.uv, 2], ['loose', this.loose, 1]] as const) geometry.setAttribute(name, new Float32BufferAttribute(list, size));
+    for (const [name, list, size] of [['position', this.position, 3], ['normal', this.normal, 3], ['color', this.color, 3], ['uv', this.uv, 2], ['loose', this.loose, 1], ['bark', this.bark, 2]] as const) geometry.setAttribute(name, new Float32BufferAttribute(list, size));
     return geometry.setIndex(this.index);
   }
 }
@@ -94,8 +99,6 @@ const TRUNK = { tree: 0.25, palm: 0.18 } as const;
 const BARK = '#5F564B';
 /** Wood that is this `loose` has the rings of a palm. Leaves begin at `LEAF`. */
 const [RINGED, LEAF] = [0.005, 0.01];
-/** How far a palm has bent to its side at a height of one metre; it grows with the square of that. */
-const BEND = 0.0072;
 const DARK_LEAF = new Color('#1C2713');
 
 /** A street tree, about 8 m high. `count`: how many sprays of leaves, `size` metres wide, so how heavy it is. */
@@ -147,7 +150,7 @@ export const PLANT_FORMS: readonly { trunk: number; crown: readonly [r: number, 
 /** A palm, about 9 m high, with two rows of leaflets on each frond. */
 export function palm(): BufferGeometry {
   const s = new Plant();
-  const bend = (y: number): P3 => [BEND * y * y, y, 0];
+  const bend = (y: number): P3 => [0.0072 * y * y, y, 0];
   for (let i = 0; i < 4; i++) s.wood(bend(i * 1.9), bend((i + 1) * 1.9), TRUNK.palm - i * 0.016, TRUNK.palm - (i + 1) * 0.016, 8, '#877B6D', RINGED);
   const [hx, hy] = bend(7.6);
   s.wood([hx, hy, 0], [hx + 0.02, hy + 0.7, 0], 0.1, 0.05, 6, '#6C7F45');
@@ -233,13 +236,13 @@ export function foliageMaterial(wind: IUniform<number>): MeshLambertMaterial {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { wind, grain: { value: grainMap() } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `attribute float loose;\nuniform float wind;\nvarying float vLoose;\nvarying vec3 vPlace;\n${GUST}\n#include <common>`)
+      .replace('#include <common>', `attribute float loose;\nattribute vec2 bark;\nuniform float wind;\nvarying float vLoose;\nvarying vec2 vBark;\n${GUST}\n#include <common>`)
       .replace('#include <color_vertex>', '#include <color_vertex>\nif (loose < 0.0) vColor.rgb = color;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vLoose = abs(loose);
-        vPlace = position;
+        vBark = bark;
         #ifdef USE_INSTANCING
           vec2 foot = instanceMatrix[3].xz;
           mat3 own = mat3(instanceMatrix);
@@ -261,14 +264,12 @@ export function foliageMaterial(wind: IUniform<number>): MeshLambertMaterial {
         '#include <common>',
         `uniform sampler2D grain;
         varying float vLoose;
-        varying vec3 vPlace;
-        /** The noise on a trunk, on: turns round it, and metres up. So many whole turns of the noise, and without the jump where a turn begins anew: each would show as a line. */
-        vec4 around(vec2 on, vec2 often, float aside) {
-          vec2 dx = dFdx(on);
-          vec2 dy = dFdy(on);
-          dx.x -= floor(dx.x + 0.5);
-          dy.x -= floor(dy.x + 0.5);
-          return textureGrad(grain, on * often + aside, dx * often, dy * often);
+        varying vec2 vBark;
+        /** Cracks lie where the noise is just one half. What is finer than a pixel counts as its mean: every smaller picture of the noise comes to one half, and from afar a whole trunk would be one crack. */
+        float cracks(vec2 often, float aside, float wide, float mean) {
+          vec2 at = vBark * often + aside;
+          vec2 pixel = fwidth(at);
+          return mix(1.0 - smoothstep(0.01, wide, abs(texture2D(grain, at).g - 0.5)), mean, smoothstep(0.02, 0.06, max(pixel.x, pixel.y)));
         }
         #include <common>`,
       )
@@ -279,21 +280,19 @@ export function foliageMaterial(wind: IUniform<number>): MeshLambertMaterial {
         `if (vLoose > ${LEAF}) {
           #include <map_fragment>
         } else {
+          // Whole turns of the noise round the wood, or it would show a seam. Pale spots of lichen on all of it.
           bool ringed = vLoose > ${RINGED / 2};
-          vec2 on = vec2(atan(vPlace.z, vPlace.x - (ringed ? ${BEND} * vPlace.y * vPlace.y : 0.0)) / 6.283185, vPlace.y);
-          // Pale spots of lichen on both kinds.
-          float spot = around(on, vec2(2.0, 0.7), 0.37).g;
-          float rough = around(on, vec2(4.0, 3.0), 0.0).r - 0.5;
+          float spot = texture2D(grain, vBark * vec2(2.0, 0.7) + 0.37).g;
+          float rough = texture2D(grain, vBark * vec2(4.0, 3.0)).r - 0.5;
           float dark;
           if (ringed) {
             // Where old fronds have been, a hand apart; between them fine fibres.
-            float at = 8.0 * vPlace.y + 0.7 * around(on, vec2(1.0, 0.2), 0.0).g;
+            float at = 8.0 * vBark.y + 0.7 * texture2D(grain, vBark * vec2(1.0, 0.2)).g;
             dark = 0.4 * smoothstep(0.36, 0.48, abs(fract(at) - 0.5)) * (1.0 - smoothstep(0.2, 0.6, fwidth(at)));
           } else {
-            // Bark in long plates, with cracks between them: where the noise is just one half.
-            float plate = around(on, vec2(5.0, 0.8), 0.0).g;
-            float finer = around(on, vec2(9.0, 2.1), 0.61).g;
-            dark = max(0.75 * (1.0 - smoothstep(0.01, 0.07, abs(plate - 0.5))), 0.5 * (1.0 - smoothstep(0.01, 0.06, abs(finer - 0.5)))) * (1.0 - smoothstep(0.05, 0.25, fwidth(plate)));
+            // Bark in long plates, with cracks between them, and finer ones on each.
+            float wide = cracks(vec2(5.0, 0.8), 0.0, 0.07, 0.18);
+            dark = 0.75 * wide + (1.0 - wide) * 0.5 * cracks(vec2(9.0, 2.1), 0.61, 0.06, 0.16);
           }
           diffuseColor.rgb *= (1.12 - dark) * (1.0 + 0.5 * rough) * (0.85 + 0.6 * smoothstep(0.55, 0.75, spot));
         }`,
