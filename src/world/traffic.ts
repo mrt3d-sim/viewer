@@ -121,10 +121,9 @@ export async function drivers(light: boolean, next: () => Promise<void> = nextFr
 export function parked(light: boolean): Parked[] {
   const rand = mulberry32(75);
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
-  const own = CARS.filter(({ extra }) => extra === undefined);
   const some = (most: number): number => most * (2 * rand() - 1);
   return BAYS.flatMap(([x, z, turn]): Parked[] => {
-    const { kind, tint = pick(TINTS) } = pick(own);
+    const { kind, tint = pick(TINTS) } = pick(CARS);
     const [stop, way] = [turn, turn + (rand() < 0.5 ? 180 : 0) + some(1.2)].map(MathUtils.degToRad) as [number, number];
     // Never over the stop for its wheels.
     const [back, aside] = [0.25 * rand(), some(0.07)];

@@ -241,9 +241,14 @@ it('the road stays empty without models of vehicles; the finest ones join those 
   expect(root!.state.scene.getObjectByName('traffic')).toBeUndefined();
   root!.unmount();
   const finest = new Group();
-  drivers.show.mockClear();
+  for (const one of [drivers.show, drivers.setOpacity]) one.mockClear();
   await mountRoad({ vehicles: { ...vehicles!, finest } });
   expect(drivers.given[0]).toBe(vehicles!.others);
+  expect(drivers.setOpacity.mock.calls[0]![0], 'they come in softly').toBeLessThan(0.2);
+  await vi.waitFor(() => {
+    drawn('street', true);
+    expect(drivers.setOpacity).toHaveBeenLastCalledWith(1);
+  }, { timeout: 5000, interval: 20 });
   await vi.waitFor(() => expect(drivers.show).toHaveBeenCalledWith(drivers.finest.mock.results[0]!.value), { timeout: 5000, interval: 5 });
   expect(drivers.finest).toHaveBeenCalledExactlyOnceWith(finest);
   root!.unmount();

@@ -221,6 +221,8 @@ describe('the drawing of the traffic', () => {
       expect([pool!.at[0] > nose, pool!.at[0] < nose - pool!.radius, Math.abs(pool!.at[1]) < 0.01, Math.abs(pool!.up) < 0.3], kind).toEqual([true, true, true, true]);
       haze.forEach(({ at: [ahead, right], up, radius }, k) => expect([ahead > 0.6, ahead < nose + 0.1, up > 0.5, up < 1.1, right * (2 * k - 1) >= 0, radius > 0], `${kind} ${k}`).toEqual([...Array<boolean>(5).fill(true), kind !== 'scooter' || k === 0]));
     });
+    other.move(null, camera);
+    expect(lights.visible, 'with less motion nobody drives, and no light goes alone').toBe(false);
     other.dispose();
   });
 
@@ -243,10 +245,13 @@ describe('the drawing of the traffic', () => {
   });
 
   it('is not there where people ask for less motion, but for who stands parked', () => {
-    const drawn = (): number => named<InstancedMesh>('traffic-shades').count;
+    const shades = named<InstancedMesh>('traffic-shades');
+    const drawn = (): number => shades.count;
     made.move(7, camera);
     expect(drawn()).toBeGreaterThan(made.parked.length + 60);
+    const sent = shades.instanceMatrix.version;
     expect(made.move(null, camera)).toBe(false);
+    expect(shades.instanceMatrix.version, 'and the graphics chip hears of it').toBe(sent + 1);
     expect([everybody.every(({ size }) => size === 0), drawn()]).toEqual([true, made.parked.length]);
     expect(['traffic-lights', 'car-smoke', 'bus-smoke', 'scooter-smoke'].map((name) => named<InstancedMesh>(name).visible)).toEqual([false, false, false, false]);
   });

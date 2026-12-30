@@ -1,6 +1,6 @@
-import { Matrix4, ShaderLib, SrcColorFactor, ZeroFactor, type ShadowMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import { Group, Matrix4, OrthographicCamera, ShaderLib, SrcColorFactor, ZeroFactor, type ShadowMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { expect, it } from 'vitest';
-import { PeopleShades, ThingShades, thrownBy } from './thrown';
+import { PeopleShades, Sight, ThingShades, thrownBy } from './thrown';
 
 const things = new ThingShades('things', 4);
 const people = new PeopleShades('people', 4);
@@ -34,4 +34,13 @@ it('holds who was added since it was emptied, and hides when nobody was', () => 
   things.mesh.count = 0;
   things.send();
   expect(things.mesh.visible).toBe(false);
+});
+
+it('sees what is long while its end is in the picture, though its middle is not', () => {
+  const camera = new OrthographicCamera(-10, 10, 10, -10, 1, 100);
+  camera.position.set(0, 50, 0);
+  camera.lookAt(0, 0, 0);
+  const sight = new Sight();
+  sight.look(camera, new Group());
+  expect([sight.has(9, 0, 0), sight.has(18, 0, 0), sight.has(18, 0, 0, 1, 7)]).toEqual([true, false, true]);
 });

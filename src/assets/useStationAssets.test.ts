@@ -99,7 +99,8 @@ describe('useStationAssets', () => {
     const { result, unmount } = renderHook(() => useStationAssets(files, loading));
     const [finest, ...others] = [0, 1, 2].map((level) => `vehicles.lod${level}.glb`);
     await waitFor(() => expect([...held.keys()]).toEqual(others));
-    expect([result.current.status, result.current.assets!.vehicles]).toEqual(['ready', null]);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect([result.current.status, result.current.assets!.vehicles, result.current.assets!.lit], 'the light of the rooms waits for them').toEqual(['ready', null, false]);
     for (const answer of held.values()) answer();
     await waitFor(() => expect(result.current.assets!.vehicles).toEqual({ finest: null, others: [expect.anything(), expect.anything()] }));
     if (!phone) {

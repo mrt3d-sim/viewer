@@ -123,6 +123,16 @@ describe('what is solid in the street', () => {
     expect(all.inTheWay(x, y, z)).toBeNull();
   });
 
+  it('takes nobody who only comes in at the far end of the road, and a scooter from its rear wheel to its front wheel', () => {
+    const rides = road.everybody.find(({ kind }) => kind === 'scooter')!;
+    const [ahead, behind] = [{ ...rides, size: 1, now: { ...moment(), dx: 1, dz: 0 } }, { ...rides, size: 0.9 }];
+    const [one, ...others] = vehiclesNow({ everybody: [ahead, behind], parked: [], measures: road.measures });
+    expect(others).toEqual([]);
+    const along = one!.at.map(([x]) => x);
+    const wheels = MEASURES.scooter.wheels.flatMap(([x, , , r]) => [x - r, x + r]);
+    expect([Math.max(...along) - Math.max(...wheels), Math.min(...wheels) - Math.min(...along)].every((over) => over > -0.05 && over < 0.25), `${along} round ${wheels}`).toBe(true);
+  });
+
   it('nobody drives into anything, neither with his sides nor with his mirrors', () => {
     const kinds = new Map(road.everybody.map(({ kind, drive }) => [`${kind} ${road.everybody.findIndex((one) => one.drive === drive)}`, { kind, drive }]));
     expect(kinds.size, 'two lines of buses, four of scooters, and four with five kinds of cars').toBe(26);
