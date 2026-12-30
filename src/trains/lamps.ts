@@ -72,7 +72,8 @@ export function lampGlow(head: Object3D, clippingPlanes: Plane[]): Mesh | null {
       const uv = disc.getAttribute('uv');
       const colors = new BufferAttribute(new Float32Array(3 * uv.count), 3);
       for (let i = 0; i < uv.count; i++) {
-        const strength = (1 - Math.min(1, Math.hypot(2 * uv.getX(i) - 1, 2 * uv.getY(i) - 1))) ** 3;
+        // More than white in the middle, or nobody sees from 40 m that they are lit.
+        const strength = 2 * (1 - Math.min(1, Math.hypot(2 * uv.getX(i) - 1, 2 * uv.getY(i) - 1))) ** 3;
         colors.setXYZ(i, ...(lamp.color.map((c) => c * strength) as [number, number, number]));
       }
       disc.setAttribute('color', colors);

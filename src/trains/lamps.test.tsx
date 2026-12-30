@@ -65,10 +65,10 @@ function lights() {
   const { position, color, normal } = glow.geometry.attributes as Record<string, Mesh['geometry']['attributes'][string]>;
   const found = new Map<string, { color: string; at: Vector3; way: number }>();
   for (let i = 0; i < position!.count; i++) {
-    if (color!.getX(i) < 0.99) continue;
+    if (color!.getX(i) < 1.99) continue;
     const at = new Vector3().fromBufferAttribute(position!, i).applyMatrix4(glow.matrixWorld);
     found.set(at.toArray().map((v) => v.toFixed(2)).join(), {
-      color: color!.getY(i) > 0.5 ? 'white' : 'red',
+      color: color!.getY(i) > 1 ? 'white' : 'red',
       at,
       way: Math.round(new Vector3().fromBufferAttribute(normal!, i).transformDirection(glow.matrixWorld).x),
     });
