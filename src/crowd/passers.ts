@@ -1,7 +1,7 @@
 import { MathUtils } from 'three';
 import type { FacilityId } from '../contracts/types';
 import { shareAt, type RoadNow } from '../world/carFree';
-import { Turns } from '../world/traffic';
+import { Turns } from '../world/turns';
 import type { Journey } from './journeys';
 import type { Walk } from './walk';
 

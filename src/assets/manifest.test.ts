@@ -113,6 +113,17 @@ describe('parseManifest', () => {
     expect(parseManifest(withLightmaps([{ name: 'lightmap-platform' }]))).toBeNull();
   });
 
+  it('knows the vehicles: a phone does without the finest models, and a station without vehicles still opens', () => {
+    const vehicles = { id: 'vehicles', kind: 'prop', lods: [0, 1, 2].map((level) => ({ level, path: `props/vehicles.lod${level}.glb`, bytes: 1 })) };
+    const [desktop, phone] = [false, true].map((small) => parseManifest({ ...trimmed, assets: [...trimmed.assets, vehicles] }, '/assets', small)!) as [StationManifest, StationManifest];
+    const [finest, ...others] = vehicles.lods.map(({ path }) => `/assets/${path}`);
+    expect(desktop.vehicleUrls).toEqual({ finest, others });
+    expect(phone.vehicleUrls).toEqual({ finest: null, others });
+    expect(Object.keys(phone.bytes).sort(), 'prune keeps what `bytes` names').toEqual(Object.keys(desktop.bytes).sort());
+    expect(parseManifest(trimmed)?.vehicleUrls).toBeNull();
+    expect(parseManifest({ ...trimmed, assets: [...trimmed.assets, { ...vehicles, lods: vehicles.lods.slice(0, 2) }] })?.vehicleUrls).toBeNull();
+  });
+
   it('splits the assets into those of the first frame and the late ones', () => {
     expect([...FIRST_IDS, ...LATE_IDS].sort()).toEqual([...ASSET_IDS].sort());
     expect(FIRST_IDS).toContain('ratangga-head');

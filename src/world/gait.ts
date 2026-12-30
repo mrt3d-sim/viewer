@@ -119,13 +119,6 @@ export function cycling(j: Joints, phase: number): Pose {
   };
 }
 
-/** Of a motorcycle, from the road under the middle of its seat. */
-export const MOTORCYCLE = { seat: 0.86, pegs: [0.22, 0.27], bars: [0.5, 1.06] } as const;
-export function riding(j: Joints): Pose {
-  const { seat, pegs, bars } = MOTORCYCLE;
-  return { ...legs(j, () => ({ ahead: pegs[0], below: seat - pegs[1] })), ...holding(j, 0.12, bars[0], bars[1] - seat), legOut: [0.12, 0.12], up: seat - j.hip };
-}
-
 /** From one push to the next with the same leg. */
 export const GLIDE_M = 7;
 /** Under the shoes: the wheels of a skate, and a board. */

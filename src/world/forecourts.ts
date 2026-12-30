@@ -116,6 +116,13 @@ const ROWS: readonly { from: Spot; along: 'x' | 'z'; n: number; stop: 1 | -1 }[]
   { from: [53.7, -80], along: 'z', n: 14, stop: 1 },
 ];
 const BAY = { wide: 2.5, deep: 5 } as const;
+/** The bays: the middle of each, and the way a car looks that drove in forwards, in degrees from +x towards +z. */
+export const BAYS: readonly (readonly [x: number, z: number, turn: number])[] = ROWS.flatMap(({ from: [x, z], along, n, stop }) =>
+  Array.from({ length: n }, (_, i) => {
+    const mid = (i + 0.5) * BAY.wide;
+    return along === 'x' ? ([x + mid, z + BAY.deep / 2, stop > 0 ? 90 : 270] as const) : ([x + BAY.deep / 2, z + mid, stop > 0 ? 0 : 180] as const);
+  }),
+);
 
 /** Behind the pavement a driveway comes down to the ground of the streets. */
 const RAMP_M = 3;

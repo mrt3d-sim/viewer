@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BICYCLE, boarding, BOARD, CLIMB, cycle, cycling, DESCEND, GLIDE_M, kneeling, lookUp, MOTORCYCLE, POSE_SIZE, poseRow, riding, RUN, SHORT_STEPS, SKATE, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
+import { BICYCLE, boarding, BOARD, CLIMB, cycle, cycling, DESCEND, GLIDE_M, kneeling, lookUp, POSE_SIZE, poseRow, RUN, SHORT_STEPS, SKATE, skating, stepping, WALK, type Gait, type Joints, type Pose } from './gait';
 
 /** The tallest figure of the station, and the smallest. */
 const BODIES: [string, Joints][] = [
@@ -78,14 +78,6 @@ describe.each(BODIES)('a %s one', (_, j) => {
         expect([seat[0] + held.ahead - bars[0], held.up - bars[1]].map((d) => Math.abs(d) < 0.12), `${phase}`).toEqual([true, true]);
       }
     }
-  });
-
-  it('a rider has the feet on the pegs and the hands on the bars', () => {
-    const { pegs, bars } = MOTORCYCLE;
-    const [foot, held] = [sole(j, riding(j), 0), hand(j, riding(j), 0)];
-    expect(foot.ahead).toBeCloseTo(pegs[0]);
-    expect(foot.up).toBeCloseTo(pegs[1]);
-    expect(Math.hypot(held.ahead - bars[0], held.up - bars[1])).toBeLessThan(0.1);
   });
 
   it('on skates one leg carries at every moment, on a board one all the time', () => {

@@ -72,6 +72,8 @@ export interface StationManifest {
   nearUrls: Partial<Record<NearId, string>>;
   /** LOD 0, 1, 2 urls per crowd figure. */
   crowdUrls: Record<CrowdId, string[]>;
+  /** The cars, buses and scooters: the finest models, which a phone does without, and the two coarser levels. null: this station has none. */
+  vehicleUrls: { finest: string | null; others: readonly [string, string] } | null;
   /** The shell's baked light by name, in files of their own (vite-plugins/packStation.ts). */
   lightmapUrls: Record<string, string>;
   /** On phones, LOD 0 of the late assets and the crowd figures: loaded once the camera comes close to one. Else empty. */
@@ -143,6 +145,8 @@ export function parseManifest(raw: unknown, baseUrl = '/assets', phone = false):
     crowdUrls[id] = lods as string[];
     if (phone) closeUrls[id] = crowdUrls[id][0]!;
   }
+  const [finest, middle, coarse] = CROWD_LODS.map((level) => url('vehicles', level));
+  const vehicleUrls = finest && middle && coarse ? { finest: phone ? null : finest, others: [middle, coarse] as const } : null;
   const lightmapUrls: Record<string, string> = {};
   const lightmaps = byId.get('shell')?.['lightmaps'];
   for (const l of Array.isArray(lightmaps) ? (lightmaps as unknown[]) : []) {
@@ -151,7 +155,7 @@ export function parseManifest(raw: unknown, baseUrl = '/assets', phone = false):
     if (!u) return null;
     lightmapUrls[name as string] = u;
   }
-  return { urls, nearUrls, crowdUrls, closeUrls, lightmapUrls, bytes };
+  return { urls, nearUrls, crowdUrls, closeUrls, vehicleUrls, lightmapUrls, bytes };
 }
 
 /** null: this server has no station (or not one this viewer can read), so the placeholder scene stands in. Rejects when it cannot be reached. */

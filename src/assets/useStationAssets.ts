@@ -27,6 +27,8 @@ export interface StationAssets {
   near: Partial<Record<NearId, Object3D>>;
   /** Per crowd figure, its LOD 0, 1, 2 roots (one mesh each, in the prop convention); null until they are here. */
   crowd: Record<CrowdId, Object3D[]> | null;
+  /** The files of the vehicles; null until they are here, and where there are none. The finest models come last, and never on a phone. */
+  vehicles: { finest: Object3D | null; others: readonly [Object3D, Object3D] } | null;
   /** The shell shows its baked lightmaps, no longer the even light that stands in for them. */
   lit: boolean;
   /** Everything of the start is here; on a phone LOD 0 may still follow (`closeUrls`). */
@@ -113,14 +115,15 @@ const CLOSE_CHECK_MS = 250;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Order of the late files: people from afar (they stand at the entrance too), the light of the rooms, furniture, then trains and machines and people from close by. */
-function lateSteps(m: StationManifest): string[][] {
+/** Order of the late files: what the entrance shows from afar (first the people, then the vehicles), the light of the rooms, furniture, then trains and machines, people and vehicles from close by. */
+function lateSteps(m: StationManifest): [people: string[], vehicles: readonly string[], light: string[], ...rest: string[][]] {
   return [
     CROWD_IDS.flatMap((id) => m.crowdUrls[id].slice(1)),
+    m.vehicleUrls?.others ?? [],
     Object.values(m.lightmapUrls),
     LATE_IDS.map((id) => m.urls[id]),
     Object.values(m.nearUrls),
-    CROWD_IDS.filter((id) => !m.closeUrls[id]).map((id) => m.crowdUrls[id][0]!),
+    [...CROWD_IDS.filter((id) => !m.closeUrls[id]).map((id) => m.crowdUrls[id][0]!), ...(m.vehicleUrls?.finest ? [m.vehicleUrls.finest] : [])],
   ];
 }
 
@@ -193,7 +196,7 @@ export function useStationAssets(
         if (street) setShadows(street, true, true);
         setShadows(signage, false, false);
         for (const p of Object.values(props)) setShadows(p, true, true);
-        return { first: { mode: 'manifest', shell, signage, props, near: {}, crowd: null, lit: false, whole: false, anchors: readAnchors(shell) }, lit };
+        return { first: { mode: 'manifest', shell, signage, props, near: {}, crowd: null, vehicles: null, lit: false, whole: false, anchors: readAnchors(shell) }, lit };
       } finally {
         off();
       }
@@ -207,7 +210,7 @@ export function useStationAssets(
       show: (part: Partial<StationAssets>) => void,
     ): Promise<void> => {
       // One step after the other on the line, however long decoding takes.
-      void lateSteps(m).reduce((before, step) => before.then(() => Promise.all(step.map((url) => files.get(url)))), Promise.resolve([] as unknown[])).catch(() => undefined);
+      void lateSteps(m).reduce<Promise<unknown>>((before, step) => before.then(() => Promise.all(step.map((url) => files.get(url)))), Promise.resolve()).catch(() => undefined);
 
       const figures = {} as Record<CrowdId, Object3D[]>;
       const people = async (): Promise<void> => {
@@ -217,9 +220,17 @@ export function useStationAssets(
         for (const [id, lods] of far) figures[id] = [lods[0]!, ...lods];
         show({ crowd: { ...figures } });
       };
+      let vehicles = null as StationAssets['vehicles'];
+      const traffic = async (): Promise<void> => {
+        if (!m.vehicleUrls) return;
+        const [middle, coarse] = await Promise.all(m.vehicleUrls.others.map(parse));
+        if (cancelled) return;
+        vehicles = { finest: null, others: [middle!, coarse!] };
+        show({ vehicles });
+      };
       const light = async (): Promise<void> => {
-        // The line brings the people first, whether they come or not; a view inside has fetched the light already.
-        if (until === 'first') await Promise.allSettled(lateSteps(m)[0]!.map((url) => files.get(url)));
+        // The line brings people and vehicles first, whether they come or not; a view inside has fetched the light already.
+        if (until === 'first') await Promise.allSettled(lateSteps(m).slice(0, 2).flat().map((url) => files.get(url)));
         const names = Object.keys(m.lightmapUrls);
         const maps = await Promise.all(names.map(async (name) => parseLightmap(loader, await files.get(m.lightmapUrls[name]!))));
         names.forEach((name) => files.release(m.lightmapUrls[name]!));
@@ -231,16 +242,17 @@ export function useStationAssets(
       };
       if (until === 'lit') await light();
       if (until !== 'whole') await opened;
-      // Both to their end: one that still shows its part after the other has failed would take back the notice of the failure.
-      for (const part of await Promise.allSettled(until === 'lit' ? [people()] : [people(), light()])) if (part.status === 'rejected') throw part.reason;
+      // All to their end: one that still shows its part after the other has failed would take back the notice of the failure.
+      const [cars, ...rest] = await Promise.allSettled([traffic(), people(), ...(until === 'lit' ? [] : [light()])]);
+      for (const part of rest) if (part.status === 'rejected') throw part.reason;
       if (cancelled) return;
 
       let props = first.props;
       for (const id of LATE_IDS) {
         const root = await parse(m.urls[id]);
+        setLook(id, root);
         await warm([root]);
         if (cancelled) return;
-        setLook(id, root);
         props = { ...props, [id]: root };
         show({ props });
       }
@@ -261,7 +273,12 @@ export function useStationAssets(
       await warm(near.map(([, root]) => root));
       if (cancelled) return;
       for (const [id, root] of near) figures[id] = [root, ...figures[id].slice(1)];
-      show({ crowd: { ...figures }, whole: true });
+      show({ crowd: { ...figures } });
+      // Vehicles are decoration: all of the station is there before the notice that they are missing.
+      if (cars.status === 'rejected') throw cars.reason;
+      const finest = m.vehicleUrls?.finest ? await parse(m.vehicleUrls.finest) : null;
+      if (cancelled) return;
+      show({ vehicles: vehicles && { ...vehicles, finest }, whole: true });
       await files.prune();
 
       // Phones: LOD 0 one at a time, the nearest first, and it stays.
@@ -272,10 +289,10 @@ export function useStationAssets(
         if (!id) continue;
         try {
           const root = await parse(m.closeUrls[id]!);
+          setLook(id, root);
           await warm([root]);
           if (cancelled) return;
           waiting.delete(id);
-          setLook(id, root);
           if (id in figures) {
             figures[id as CrowdId] = [root, ...figures[id as CrowdId].slice(1)];
             show({ crowd: { ...figures } });

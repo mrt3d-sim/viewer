@@ -67,15 +67,19 @@ export const SKY = /* glsl */ `
   }`;
 
 /**
- * `mirrored`: the light of the sky, or of the street and the houses under it, in something smooth, and in its alpha how much of the light this takes from its own colour.
- * `seen` goes to the eye and `facing` out of the face, both as the camera has them; `share`: how much it mirrors seen straight on. Comes after `common` and `SKY`.
+ * `mirrorWay`: where the light comes from that one sees in something smooth, and in its alpha how much of it the thing gives back. `mirrored`: that light, of the sky or of the street and the houses
+ * under it, and in its alpha how much this takes from the thing's own colour. `seen` goes to the eye and `facing` out of the face, both as the camera has them; `share`: how much it mirrors seen
+ * straight on. Comes after `common` and `SKY`.
  */
 export const MIRRORED = /* glsl */ `
-  vec4 mirrored(vec3 seen, vec3 facing, float share) {
+  vec4 mirrorWay(vec3 seen, vec3 facing, float share) {
     share += (0.9 - share) * pow(1.0 - clamp(dot(seen, facing), 0.0, 1.0), 4.0);
-    vec3 way = transformDirectionByInverseViewMatrix(reflect(-seen, facing), viewMatrix);
+    return vec4(transformDirectionByInverseViewMatrix(reflect(-seen, facing), viewMatrix), share);
+  }
+  vec4 mirrored(vec3 seen, vec3 facing, float share) {
+    vec4 way = mirrorWay(seen, facing, share);
     vec3 street = skyHorizon * mix(0.12, 0.36, smoothstep(-0.25, 0.12, way.y));
-    return vec4(share * mix(street, skyLook(way), smoothstep(0.0, 0.22, way.y)), share);
+    return vec4(way.a * mix(street, skyLook(way.xyz), smoothstep(0.0, 0.22, way.y)), way.a);
   }`;
 
 /**

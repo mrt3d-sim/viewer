@@ -1,4 +1,5 @@
 import { Vector2 } from 'three';
+import { ISLAND as ROUND } from './fountain';
 import street from './street.json';
 import { busLaneAt, DIVIDER, ISLAND, kerbAt, medianAt, ROAD } from './thamrin';
 import { corners } from './worldGeometry';
@@ -13,7 +14,8 @@ const islands = [ISLAND, DIVIDER].map((line) => line.map(([x, z]) => new Vector2
 
 /** For tests: whether a point lies on the roads of the map and the model, of the street over the station in the right lanes. */
 export function onRoad(x: number, z: number, bus: boolean): boolean {
-  if (islands.some((line) => inside(x, z, line))) return false;
+  // The road of the map goes on under the edge of the round island, which is drawn over it.
+  if (Math.hypot(x - ROUND.x, z - ROUND.z) < ROUND.r || islands.some((line) => inside(x, z, line))) return false;
   if (x < ROAD.x[0] || x > ROAD.x[1]) return roads.some(([outline, ...holes]) => inside(x, z, outline!) && !holes.some((hole) => inside(x, z, hole)));
   const side = z < 0 ? -1 : 1;
   const [median, lane, kerb] = [medianAt(side, x), busLaneAt(side, x), kerbAt(side, x)].map(Math.abs) as [number, number, number];

@@ -12,9 +12,9 @@ export interface Dress {
   trousers: Color;
   helmet: 0 | 1 | 2 | 3;
 }
-const HELMETS = ['#22262B', '#D9DADB', '#8E2B2B'] as const;
+export const HELMETS = ['#22262B', '#D9DADB', '#8E2B2B'] as const;
 const VEST = '#E3742C';
-export const SKIN = '#B47C5B';
+export const SKIN = '#95694D';
 const EYE = '#2A1C14';
 
 /**

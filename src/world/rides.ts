@@ -1,7 +1,7 @@
-import { CircleGeometry, CylinderGeometry, LineCurve3, TorusGeometry, TubeGeometry, Vector3 } from 'three';
-import { BICYCLE, MOTORCYCLE } from './gait';
+import { CylinderGeometry, LineCurve3, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { BICYCLE } from './gait';
 import type { Caster } from '../scene/thrown';
-import { SHINE, Solid, type P3 } from './solid';
+import { Solid, type P3 } from './solid';
 
 /** Takes the tint of its instance. */
 const PAINT = '#FFFFFF';
@@ -15,13 +15,10 @@ const YELLOW = '#E9B824';
 
 /** Half a length and half a width with its rider, in metres. */
 export const CYCLIST = { long: 0.95, wide: 0.3 } as const;
-export const RIDER = { long: 1, wide: 0.38 } as const;
 
 /** What of them throws a shadow. */
 export const CASTERS = {
   bicycle: { low: [0.09, 0.85, 0.03, 0.68], high: [0.1, 0.36, 0.03, 0.95], under: 0.02, dense: 0.5 },
-  /** With who rides it. */
-  motorcycle: { low: [-0.06, 0.94, 0.13, 0.78], high: [-0.12, 0.24, 0.23, 1.55], under: 0.08 },
   board: { low: [0, 0.4, 0.1, 0.1], under: 0.05 },
   cone: { low: [0, 0.13, 0.13, 0.4], high: [0, 0.06, 0.06, 0.72], under: 0 },
   barrier: { low: [0, 0.03, 1, 0.62], high: [0, 0.03, 1, 1], under: 0.48 },
@@ -93,26 +90,6 @@ export function bmx(): Solid {
 
   const leaning = s.geometry().rotateX(LEAN);
   return new Solid().add(leaning, Array.from(leaning.attributes['color']!.array).filter((_, i) => i % 4 < 3));
-}
-
-/** A small one with a step through, as most are here. */
-export function motorcycle(): Solid {
-  const { seat, bars: [far, high] } = MOTORCYCLE;
-  const s = new Solid();
-  for (const x of [-0.56, 0.72]) {
-    s.tube([x, 0.29, -0.05], [x, 0.29, 0.05], 0.29, 0.29, 10, TYRE);
-    for (const side of [-1, 1]) s.add(new CircleGeometry(0.17, 6).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.29, side * 0.052), STEEL);
-  }
-  s.box([-0.5, 0.42, -0.11], [0.12, seat - 0.12, 0.11], PAINT, SHINE.gloss);
-  s.box([-0.92, 0.6, -0.09], [-0.5, 0.72, 0.09], PAINT, SHINE.gloss);
-  s.box([-0.1, 0.22, -0.1], [0.46, 0.42, 0.1], TYRE);
-  s.tube([0.42, 0.32, 0], [0.56, 0.98, 0], 0.15, 0.11, 4, PAINT, SHINE.gloss);
-  s.box([-0.62, seat - 0.12, -0.13], [0.24, seat - 0.03, 0.13], TYRE);
-  s.tube([0.58, 0.9, 0], [0.72, 0.29, 0], 0.035, 0.035, 3, STEEL);
-  s.tube([far, high - 0.02, -0.34], [far, high - 0.02, 0.34], 0.02, 0.02, 3, TYRE);
-  s.tube([-0.05, 0.27, 0.16], [-0.8, 0.38, 0.17], 0.03, 0.05, 5, STEEL);
-  s.box([0.6, 0.84, -0.08], [0.69, 0.96, 0.08], '#FFF1D6', SHINE.night);
-  return s.box([-0.95, 0.61, -0.06], [-0.91, 0.7, 0.06], '#D0261A', SHINE.night);
 }
 
 export const board = (): Solid =>

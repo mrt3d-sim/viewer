@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3, type Camera, type Group, type Object3D, type WebGLRenderer } from 'three';
 import type { CrowdId } from '../assets/manifest';
+import type { StationAssets } from '../assets/useStationAssets';
 import type { Snapshot } from '../contracts/types';
 import { mulberry32 } from '../crowd/mulberry32';
 import { logError } from '../errors/logError';
@@ -27,6 +28,7 @@ import { StreetPicture } from './shopWindows';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { groundMaterial } from './surfaces';
+import type { Traffic } from './traffic';
 import { flatGeometry, ROAD_ORDER } from './worldGeometry';
 
 /** Which windows are lit at night: 16 storeys of 16 that repeat, each of one colour. Their shape comes from the shader of the buildings. */
@@ -49,7 +51,7 @@ function windowMap(): DataTexture {
 }
 
 /** So many are made, one a frame, so that the page stays free. */
-export const PIECES = 32;
+export const PIECES = 31;
 /** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
 const SLICE_MS = 30;
 
@@ -89,11 +91,11 @@ async function build(gl: WebGLRenderer, light: boolean, turn: () => Promise<void
     },
     night: objects.night,
     /** `before`: the snapshot of the last picture. */
-    update(now: Snapshot | undefined, before: Snapshot | undefined, seconds: number | null, people: People | null, camera: Camera): void {
+    update(now: Snapshot | undefined, before: Snapshot | undefined, seconds: number | null, traffic: Traffic | null, people: People | null, camera: Camera): void {
       const road = roadNow(now, before);
+      objects.update(now?.sim_time, seconds, eye.copy(camera.position).setY(camera.position.y - GROUND_Y));
       // The road belongs to cars or to people: who comes waits until the others have gone.
-      eye.copy(camera.position).setY(camera.position.y - GROUND_Y);
-      const cars = objects.update(now?.sim_time, seconds, !road.closed && (road.jump || !people?.busy), road.jump, eye);
+      const cars = traffic?.move(seconds, camera, !road.closed && (road.jump || !people?.busy), road.jump) ?? false;
       people?.move(seconds, road, cars, camera);
       landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
     },
@@ -113,8 +115,10 @@ export interface WorldProps {
   bare: boolean;
   /** The loading screen lies over it: nothing comes in softly, the first picture is the whole one. */
   covered: boolean;
-  /** The figures of the station, once they are here: they walk in the street too. */
+  /** The figures of the station, once they are here: they walk and ride in the street too. */
   crowd: Record<CrowdId, Object3D[]> | null;
+  /** Without them the road stays empty. */
+  vehicles: StationAssets['vehicles'];
   /** Share of the pieces that are made. */
   onPiece(done: number): void;
   /** They can stand whole in the next picture. */
@@ -128,16 +132,17 @@ export interface WorldProps {
  * with the street of the model: outside, and on the stairs and in the passages, from where people look up at it. Never in the hall, in the
  * cutaway or on another floor.
  */
-export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, onMissing }: WorldProps) {
+export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady, onShow, onMissing }: WorldProps) {
   const get = useThree((s) => s.get);
   const store = useStationStore();
   const group = useRef<Group>(null);
-  const state = useRef({ ready: false, shown: false, drawn: false, late: false, whole: false, slice: 0, since: 0, opacity: 0, peopleSince: 0, before: undefined as Snapshot | undefined });
+  const state = useRef({ ready: false, shown: false, drawn: false, late: false, whole: false, slice: 0, since: 0, opacity: 0, peopleSince: 0, trafficSince: 0, before: undefined as Snapshot | undefined });
   const reduced = useReducedMotion();
   const names = buildingNames.use();
   const others = otherNames.use();
   const [parts, setParts] = useState<Awaited<ReturnType<typeof build>> | null>(null);
   const [people, setPeople] = useState<People | null>(null);
+  const [traffic, setTraffic] = useState<Traffic | null>(null);
   const [flyers, setFlyers] = useState<Flyers | null>(null);
 
   const missing = useEffectEvent(onMissing);
@@ -193,6 +198,19 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
       setPeople(made);
     });
   }, [get, parts, far, light]);
+  const { others: models, finest } = vehicles ?? {};
+  useEffect(() => {
+    if (!parts || !models) return;
+    const coming = import('./traffic').then(({ traffic }) => traffic(models, parts.night, light));
+    return later('traffic', get, coming, (made) => {
+      state.current.trafficSince = 0;
+      setTraffic(made);
+    });
+  }, [get, parts, models, light]);
+  useEffect(() => {
+    if (!traffic || !finest) return;
+    return later('vehicles', get, Promise.resolve().then(() => traffic.finest(finest)), (made) => traffic.show(made));
+  }, [get, traffic, finest]);
   // Not before the first picture people see: it does not wait for a bird.
   useEffect(() => {
     if (!parts || covered) return;
@@ -240,12 +258,11 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
       const now = performance.now();
       // On the way from a recording to real time nothing is known for a moment: the road stays as it was.
       const snapshot = store.getState().station?.snapshot ?? s.before;
-      if (people) {
-        s.peopleSince ||= now;
-        people.setOpacity(reduced.current ? 1 : Math.min(1, (now - s.peopleSince) / COME_MS));
-      }
+      const come = (since: number): number => (reduced.current ? 1 : Math.min(1, (now - since) / COME_MS));
+      people?.setOpacity(come((s.peopleSince ||= now)));
+      traffic?.setOpacity(come((s.trafficSince ||= now)));
       const seconds = reduced.current ? null : now / 1000;
-      parts.update(snapshot, s.before, seconds, people, get().camera);
+      parts.update(snapshot, s.before, seconds, traffic, people, get().camera);
       const minute = minuteOf(snapshot?.sim_time) ?? 720;
       flyers?.move(seconds, minute, lampLevel(minute), get().camera);
       s.before = snapshot;
@@ -270,6 +287,7 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />
           {people ? <primitive object={people.group} /> : null}
+          {traffic ? <primitive object={traffic.group} /> : null}
           {flyers ? <primitive object={flyers.group} /> : null}
         </>
       ) : null}
