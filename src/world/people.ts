@@ -406,7 +406,7 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
   };
   const shades = [new PeopleShades('people-shades', persons.length), new ThingShades('ride-shades', (Object.keys(CASTERS) as Thing[]).reduce((sum, kind) => sum + having(kind), 0))] as const;
   const [ofPeople, ofThings] = shades;
-  const smoke = new Exhaust('motorcycles-smoke', Math.max(1, who.motorcycles.length), { at: [-0.95, 0.36, 0.17], share: 0.8, thick: 0.62, pale: 0.6, life: 1.7 });
+  const smoke = new Exhaust('motorcycles-smoke', Math.max(1, who.motorcycles.length), { at: [-0.95, 0.36, 0.17], share: 0.35, thick: 0.3, pale: 0.5, life: 1.3 });
   const meshes = [...Object.values(things), ...bodies.flat().map(({ mesh }) => mesh), ...shades.map(({ mesh }) => mesh)];
   for (const mesh of meshes) mesh.raycast = () => {};
   for (const mesh of [...Object.values(things), ...bodies.flat().map((body) => body.mesh)]) mesh.renderOrder = -0.32;
@@ -442,7 +442,8 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
     const { matrix: out, at: n } = body.add(row, dress);
     const facing = [dz * tall, 0, -dx * tall, 0, 0, tall, 0, 0, dx * tall, 0, dz * tall, 0];
     out.set([...facing, x + dz * side + dx * ahead * tall, y + up, z - dx * side + dz * ahead * tall, 1], n);
-    ofPeople.add([...facing, x, y, z, 1], row, joints[figure]!, ahead);
+    // Who rides a motorcycle throws one shadow with it: two would darken the road twice.
+    if (with_ !== 'motorcycle') ofPeople.add([...facing, x, y, z, 1], row, joints[figure]!, ahead);
     if (with_ === 'bicycle' || with_ === 'motorcycle') {
       put(with_, at, size, tint);
       return;

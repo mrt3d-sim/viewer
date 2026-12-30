@@ -177,8 +177,8 @@ export function litter(light: boolean, trees?: readonly (readonly [number, numbe
   return s;
 }
 
-/** Between the rack at Entrance A and the hedge the wind turns, and takes the bag round and round. */
-const ROUND = { x: -186.3, z: -25.35, long: 2.5, wide: 0.7 } as const;
+/** Where the hedge at Entrance A begins the wind turns, and takes the bag round and round: nobody walks there. */
+const ROUND = { x: -186.3, z: -26.2, long: 2.5, wide: 0.2 } as const;
 const [BAG_R, BAG_FLAT, STEP_S] = [0.14, 0.35, 0.25];
 /** Its middle as it lies. */
 const BAG_Y = 0.8 * BAG_FLAT * BAG_R;

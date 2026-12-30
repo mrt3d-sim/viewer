@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { DataTexture, LinearFilter, MeshStandardMaterial, NoBlending, Path, Shape, ShapeGeometry, Vector2, type WebGLProgramParametersWithUniforms } from 'three';
+import { DataTexture, LinearFilter, MeshStandardMaterial, NoBlending, Path, Shape, ShapeGeometry, Vector2, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
+import { grainMap, SLABS } from './grain';
 import { facilityRect, STREET_Y, WELLS, type Rect } from './layout';
 import { endInSky } from './skyLook';
 
@@ -72,6 +73,44 @@ export function darkUnderRoad(shader: WebGLProgramParametersWithUniforms): void 
   );
 }
 
+/** What lies beside the roads (`assumption`, by eye): concrete in fields of five metres, larger pieces of it laid at another time, stains with an edge. Far off, where one sees none of it, it has the colour of the ground. */
+export function forecourts(shader: WebGLProgramParametersWithUniforms): void {
+  shader.uniforms.grain = { value: grainMap() };
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+      uniform sampler2D grain;
+      ${SLABS}
+      float forecourt(vec2 at) {
+        // Turned, so that the noise does not come round again along the street.
+        vec2 askew = mat2(0.814, 0.581, -0.581, 0.814) * at;
+        float soft = texture2D(grain, askew / 83.0).g - 0.5;
+        float mid = texture2D(grain, askew / 19.0 + 0.31).g - 0.5;
+        float bits = texture2D(grain, askew / 5.7 + 0.17).g - 0.5;
+        float fine = texture2D(grain, at / 4.3).r - 0.5;
+        // The pieces end in joints of the fields. As much as the stains darken it, 4 %, it is brighter elsewhere.
+        vec2 field = at / 5.0;
+        float tone = 1.04 * laid(field, fwidth(field), vec2(0.003), 0.16, 0.5) * (1.0 + 0.24 * anyOf(floor(at / vec2(35.0, 20.0))));
+        tone *= 1.0 + 0.3 * soft + 0.24 * mid + 0.24 * fine;
+        float spill = mid + 0.5 * soft + 0.5 * bits - 0.13;
+        return tone * (1.0 - 0.16 * smoothstep(0.0, 0.015, spill) - 0.06 * (1.0 - smoothstep(0.0, 0.02, abs(spill - 0.012))));
+      }`,
+    )
+    .replace('#include <color_fragment>', `diffuseColor.rgb *= forecourt(vAlphaMapUv * ${(2 * REACH_M).toFixed(1)});`);
+}
+
+export function groundMaterial(fade: Texture): MeshStandardMaterial {
+  // `transparent` keeps the alpha for the way it ends; nothing shows through it.
+  const material = new MeshStandardMaterial({ color: GROUND_COLOR, roughness: 0.95, alphaMap: fade, transparent: true, blending: NoBlending });
+  material.onBeforeCompile = (shader) => {
+    forecourts(shader);
+    darkUnderRoad(shader);
+  };
+  endInSky(material);
+  return material;
+}
+
 /**
  * Plain ground round the modelled street, so that a view from above or past its edge does not look into the void beside and
  * under the station. Named like the street of the shell: the cutaway hides it with that. The streets of `src/world` lie on it.
@@ -79,11 +118,7 @@ export function darkUnderRoad(shader: WebGLProgramParametersWithUniforms): void 
 export function Ground() {
   const { geometry, fade, material } = useMemo(() => {
     const fade = fadeMap();
-    // `transparent` keeps the alpha for the way it ends; nothing shows through it.
-    const material = new MeshStandardMaterial({ color: GROUND_COLOR, roughness: 0.95, alphaMap: fade, transparent: true, blending: NoBlending });
-    material.onBeforeCompile = darkUnderRoad;
-    endInSky(material);
-    return { geometry: groundGeometry(), fade, material };
+    return { geometry: groundGeometry(), fade, material: groundMaterial(fade) };
   }, []);
   useEffect(
     () => () => {

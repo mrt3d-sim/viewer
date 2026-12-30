@@ -214,10 +214,9 @@ export function Lighting({ phone }: { phone: boolean }) {
         light.color.copy(sunny.sunColor);
         light.intensity = sunny.sunIntensity;
         thrownBy.from.value.copy(from);
-        const [r, g, b] = (['r', 'g', 'b'] as const).map((c) => {
-          const around = sunny.hemiSky[c] * sunny.hemiIntensity + ROOM_LIGHT * ENV_INTENSITY * sunny.env;
-          return around / (around + sunny.sunColor[c] * sunny.sunIntensity * from.y);
-        }) as [number, number, number];
+        const around = thrownBy.around.value.copy(sunny.hemiSky).multiplyScalar(sunny.hemiIntensity).addScalar(ROOM_LIGHT * ENV_INTENSITY * sunny.env);
+        const sun = thrownBy.sun.value.copy(sunny.sunColor).multiplyScalar(sunny.sunIntensity);
+        const [r, g, b] = (['r', 'g', 'b'] as const).map((c) => around[c] / (around[c] + sun[c] * from.y)) as [number, number, number];
         thrownBy.shade.value.setRGB(r, g, b);
       } else {
         light.target.position.set(0, 0, 0);

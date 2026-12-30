@@ -196,6 +196,7 @@ it('on the street the small maps go with the camera, and all three follow the ho
   expect(thrownBy.from.value.toArray()).toEqual(lightFrom(721, dayOfYear(makeSnapshot())).map((v) => expect.closeTo(v, 5)));
   expect(thrownBy.shade.value.g).toBeGreaterThan(0.3);
   expect(thrownBy.shade.value.g).toBeLessThan(0.7);
+  expect(thrownBy.sun.value.g, 'at noon the sun is brighter than all the rest').toBeGreaterThan(thrownBy.around.value.g);
   setOutdoors(false);
   expect(asks(), 'the station has one').toEqual([true, false, false]);
   expect(lights.map(isAside)).toEqual([false, true, true]);

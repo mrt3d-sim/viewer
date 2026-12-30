@@ -1,5 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { JOURNEYS } from '../crowd/journeys';
+import { PAVEMENT, ROW, rowAt, walkOf } from '../crowd/walk';
 import { ENTRANCE_PEOPLE, facilityRect, grow, inRect, WELLS } from '../scene/layout';
 import { SHELTER_SIGN } from './furniture';
 import { guideStrip } from './guideStrip';
@@ -72,6 +74,22 @@ it('street bins stand on the pavement, clear of the strips, of people, trees and
       expect(Math.abs(stop.x + along - x) > ahead + 0.3 || Math.abs(stop.z + out - z) > beside + 0.3, at).toBe(true);
     }
   }
+});
+
+it('the plastic bag never flies through the legs of those who walk along the pavement', () => {
+  const [place, foot] = [new Matrix4(), new Matrix4()];
+  const round = Array.from({ length: GUSTS_S * 2 }, (_, i) => (bagAt(i / 2, place, foot), new Vector3().setFromMatrixPosition(foot)));
+  const [row, at] = [new Float32Array(ROW), new Vector3()];
+  let nearest = Infinity;
+  for (const { way } of Object.values(JOURNEYS)) {
+    const walk = walkOf(way);
+    for (let s = 0; s < walk.takes; s += 0.2) {
+      at.fromArray(rowAt(walk, s, row));
+      if (at.y > PAVEMENT - 0.5) for (const bag of round) nearest = Math.min(nearest, Math.hypot(bag.x - at.x, bag.z - at.z));
+    }
+  }
+  expect(nearest).toBeGreaterThan(0.5);
+  expect(nearest, 'but where one sees it').toBeLessThan(2);
 });
 
 it('the plastic bag lies still in a lull, goes on with a gust, never jumps, and keeps off the strip, the rack and the hedge', () => {
