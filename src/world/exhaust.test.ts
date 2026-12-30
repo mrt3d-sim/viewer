@@ -1,5 +1,6 @@
 import type { InstancedBufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
+import { thrownBy } from '../scene/thrown';
 import { Exhaust, PUFFS, type Pipe } from './exhaust';
 import type { Spot } from './people';
 import { trail as puffsOf } from './testSmoke';
@@ -8,7 +9,7 @@ const LIFE_S = 1.7;
 const PIPE: Pipe = { at: [-2, 0.3, 0.5], share: 1, thick: 0.5, pale: 0.6, life: LIFE_S };
 /** Along x at 10 m/s, with its lane at z = 5 times its number. */
 const drives = (i: number, speed = 10) => (seconds: number): { spot: Spot; size: number } => ({ spot: { x: seconds * speed, y: 0.2, z: i * 5, dx: 1, dz: 0 }, size: 1 });
-const trail = ({ mesh }: Exhaust, i: number, seconds: number): ReturnType<typeof puffsOf> => puffsOf(mesh, i, seconds, LIFE_S);
+const trail = ({ mesh }: Exhaust, i: number, seconds: number): ReturnType<typeof puffsOf> => puffsOf(mesh, i, seconds);
 
 describe('the smoke behind the traffic', () => {
   it('is blown out where the pipe is, stays there, and reaches to where the next puff comes', () => {
@@ -94,6 +95,13 @@ describe('the smoke behind the traffic', () => {
       expect(smoking).toBeGreaterThanOrEqual(low);
       expect(smoking).toBeLessThanOrEqual(high);
     }
+  });
+
+  it('has the light of the road under it, so it is no paler in the shade of a house', () => {
+    const { lights, uniforms, fragmentShader } = new Exhaust('smoke', 1, PIPE).mesh.material;
+    expect([lights, uniforms['sun'], uniforms['around']]).toEqual([true, thrownBy.sun, thrownBy.around]);
+    expect(uniforms, 'three.js fills in the maps of the sun').toHaveProperty('directionalShadowMatrix');
+    expect(fragmentShader).toContain('around + sun * sunShadow()');
   });
 
   it('is drawn while somebody drives and a moment longer, and never for people who ask for less motion', () => {

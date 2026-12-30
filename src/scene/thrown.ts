@@ -4,8 +4,9 @@ import type { Joints } from '../world/gait';
 /**
  * Towards the light that throws the shadows, and how bright the ground is without it, by colour, against how bright it is with it. `Lighting.tsx` sets both.
  * In the station it comes from straight above and nothing is darker without it: there one sees only the dark spot under what stands.
+ * For what hangs in the air on the street: that light itself, and what comes from all sides.
  */
-export const thrownBy = { from: { value: new Vector3(0, 1, 0) }, shade: { value: new Color(1, 1, 1) } } satisfies Record<string, IUniform>;
+export const thrownBy = { from: { value: new Vector3(0, 1, 0) }, shade: { value: new Color(1, 1, 1) }, sun: { value: new Color() }, around: { value: new Color() } } satisfies Record<string, IUniform>;
 
 /** Over the ground, metres: under the soles, and over the paint of the road. */
 const LIFT = 0.012;

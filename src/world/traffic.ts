@@ -23,10 +23,10 @@ const CASTERS = {
   car: { low: [0, 2.1, 0.84, 0.95], high: [-0.3, 1.5, 0.7, 1.66], under: 0.2 },
   bus: { low: [0, 6, 1.25, 3.05], under: 0.28 },
 } as const satisfies Record<string, Caster>;
-/** Their smoke: about half of the cars have some, and most of the buses, whose is thicker and darker. */
+/** Their smoke: about a third of the cars have some, and most of the buses, whose is thicker and darker. Thin enough to be seen only at the second look. */
 const PIPES = {
-  car: { at: [-2.2, 0.27, 0.42], share: 0.5, thick: 0.6, pale: 0.6, life: 1.7 },
-  bus: { at: [-6.05, 0.4, -0.8], share: 0.8, thick: 0.95, pale: 0.2, life: 2.6 },
+  car: { at: [-2.2, 0.27, 0.42], share: 0.35, thick: 0.3, pale: 0.5, life: 1.4 },
+  bus: { at: [-6.05, 0.4, -0.8], share: 0.8, thick: 0.45, pale: 0.2, life: 2.2 },
 } as const satisfies Record<string, Pipe>;
 
 function wheels(s: Solid, at: readonly number[], radius: number, wide: number): Solid {
