@@ -12,8 +12,8 @@ type Color = readonly [number, number, number];
  * track and how far (m), by eye (`assumption`).
  */
 const LAMPS: Readonly<Record<string, { leads: boolean; color: Color; radius: number; onTrack: number; reach: number }>> = {
-  'livery.headlight': { leads: true, color: [1, 0.95, 0.85], radius: 0.45, onTrack: 0.28, reach: 17.6 },
-  'livery.taillight': { leads: false, color: [1, 0.1, 0.06], radius: 0.4, onTrack: 0.1, reach: 7 },
+  'livery.headlight': { leads: true, color: [1, 0.95, 0.85], radius: 0.34, onTrack: 0.28, reach: 17.6 },
+  'livery.taillight': { leads: false, color: [1, 0.1, 0.06], radius: 0.34, onTrack: 0.1, reach: 7 },
 };
 /** Metres before the lens, or the slant of the nose hides the lower half of its light. */
 const BEFORE_M = 0.2;
