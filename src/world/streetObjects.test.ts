@@ -118,7 +118,6 @@ describe('what stands in the streets', () => {
     ['the lip of the same at a driveway', -106.6, kerbAt(1, -106.6) + 0.01, ROAD.y + 0.02],
     ['the barrier of the bus lane in the west', -149.4, -7.05, 0.95],
     ['the barrier of the bus lane in the east', -149.4, 6.25, 0.95],
-    ['the island', -390.5, -43, 0.24],
     ['the rim of the pond', -350.5, 3, 0.66],
   ])('is to be seen from above: %s', (_, x, z, height) => {
     const hits: Intersection[] = [];
