@@ -3,10 +3,11 @@ import { mulberry32 } from '../crowd/mulberry32';
 import { grow, inRect, type Rect } from '../scene/layout';
 import type { Caster } from '../scene/thrown';
 import { AT_LIFT, HOUSE_HULLS } from './entranceHouses';
+import { heightAt } from './forecourts';
 import { around, guideStrip } from './guideStrip';
 import { SHINE, Solid, type P3, type Shine } from './solid';
 import { HOLES } from './surfaces';
-import { busLaneAt, CROSSING, groundAt, HEDGES, kerbAt, ROAD, STOPS, WALKS } from './thamrin';
+import { busLaneAt, CROSSING, HEDGES, kerbAt, ROAD, STOPS, WALKS } from './thamrin';
 import { gustAt, GUSTS_S } from './wind';
 
 /**
@@ -44,7 +45,7 @@ export function litterPlaces(trees: readonly (readonly [number, number])[] = [])
   const drop = (kind: Kind, x: number, z: number): void => {
     const crossing = Math.abs(x - CROSSING.x) < CROSSING.half + 0.4 && z > kerbAt(-1, x) - 0.4 && z < kerbAt(1, x) + 0.4;
     if (crossing || closed.some((r) => inRect(r, x, z))) return;
-    out.push({ kind, at: [x, groundAt(x, z), z], turn: rand() * 360 });
+    out.push({ kind, at: [x, heightAt(x, z), z], turn: rand() * 360 });
   };
   const any = (): Kind => {
     const which = rand();
@@ -164,7 +165,7 @@ function bin(full: boolean): Solid {
 }
 
 export function bins(s: Solid): void {
-  BINS.forEach(({ x, z, turn }, n) => s.put(bin(n === 0), [x, groundAt(x, z), z], turn, 7 * n + 3));
+  BINS.forEach(({ x, z, turn }, n) => s.put(bin(n === 0), [x, heightAt(x, z), z], turn, 7 * n + 3));
 }
 
 /** All that lies about. `light`: a phone gets every second piece. `trees` as in `litterPlaces`. */
@@ -207,7 +208,7 @@ export function bagAt(seconds: number, place: Matrix4, foot: Matrix4): number {
   // It leans later than it rises, so that no corner goes into the ground.
   const lean = 1.2 * blows ** 2;
   const [x, z] = [ROUND.x + ROUND.long * Math.cos(way), ROUND.z + ROUND.wide * Math.sin(way)];
-  const y = groundAt(x, z);
+  const y = heightAt(x, z);
   foot.makeTranslation(x, y, z);
   // It turns and tumbles about its middle, and comes down flat.
   place.makeRotationFromEuler(new Euler(lean * Math.sin(way * 9), way * 4, lean * Math.sin(way * 13), 'YXZ')).setPosition(x, y + up + BAG_Y, z).multiply(new Matrix4().makeTranslation(0, -BAG_Y, 0));

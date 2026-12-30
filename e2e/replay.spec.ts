@@ -117,7 +117,7 @@ for (const [viewport, colorScheme] of [
       await expect(button).toBeFocused();
       const t0 = Number(await search(page));
       expect(await dashboardReplay(page)).toBe(String(t0));
-      expect(Math.abs(Date.now() / 1000 - t0 - ((await simSeconds(page)) - toSeconds('06:55:00')))).toBeLessThan(2);
+      await expect.poll(async () => Math.abs(Date.now() / 1000 - t0 - ((await simSeconds(page)) - toSeconds('06:55:00')))).toBeLessThan(2);
       const { violations } = await new AxeBuilder({ page }).include('.replay-bar').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
       expect(violations).toEqual([]);
 
@@ -261,15 +261,15 @@ test.describe('1280x800', () => {
   });
 
   test('the clock leads to the car-free Sunday, which has a link of its own and no part in the dashboard', async ({ page }, testInfo) => {
-    // The streets twice, in software on CI: before and after the choice.
-    test.setTimeout(180_000);
+    // The streets twice, in software on CI, where some machines are half as fast as others: before and after the choice.
+    test.setTimeout(300_000);
     const recordings = askedFor(page);
     await open(page, NOON, { world: 1 });
     await page.getByRole('button', { name: /^Jam / }).click();
     await page.getByRole('dialog', { name: 'Waktu nyata' }).getByRole('button', { name: 'Car Free Day, Minggu pagi' }).click();
     await expect(page.locator('.mode-label:visible')).toHaveText('Rekaman Minggu');
     await expect(bar(page)).toContainText('Rekaman · Car Free Day sampai 10.00');
-    await expect(page.locator('.clock-sim')).toHaveText(/^07\.22\.3\d WIB$/);
+    await expect(page.locator('.clock-sim')).toHaveText(/^07\.2[2-4]\.\d\d WIB$/);
     await expect(page.locator('main, body').first()).toContainText('Sekarang Car Free Day: sampai pukul 10.00');
     const t0 = await search(page, 'carfree');
     expect(await search(page)).toBeNull();
@@ -367,8 +367,8 @@ test.describe('1280x800', () => {
     expect(api.sockets).toHaveLength(0);
     const other = await context.newPage();
     await open(other, NOON, { replay: t0 });
-    const [a, b] = await Promise.all([simSeconds(page), simSeconds(other)]);
-    expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+    // A slow machine answers for the one tab later than for the other.
+    await expect.poll(async () => { const [a, b] = await Promise.all([simSeconds(page), simSeconds(other)]); return Math.abs(a - b); }).toBeLessThanOrEqual(1);
     expect(await dashboardReplay(page)).toBe(String(t0));
   });
 

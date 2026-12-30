@@ -35,24 +35,26 @@ export interface Box extends Rect {
 
 const toned = (color: string, n: number): string => `#${new Color(color).multiplyScalar(tone(n)).getHexString()}`;
 
-/** A tall lamp with one arm over the road. */
-export function roadLamp(): Solid {
+/** A tall lamp with one arm over the road. `light`: for a phone, with fewer sides. */
+export function roadLamp(light = false): Solid {
+  const sides = light ? 5 : 8;
   return new Solid()
-    .tube([0, 0, 0], [0, 1, 0], 0.17, 0.15, 8, STEEL, SHINE.steel)
-    .tube([0, 1, 0], [0, 9, 0], 0.11, 0.07, 8, STEEL, SHINE.steel)
-    .tube([0, 8.8, 0], [2.1, 9.4, 0], 0.055, 0.045, 6, STEEL, SHINE.steel)
+    .tube([0, 0, 0], [0, 1, 0], 0.17, 0.15, sides, STEEL, SHINE.steel)
+    .tube([0, 1, 0], [0, 9, 0], 0.11, 0.07, sides, STEEL, SHINE.steel)
+    .tube([0, 8.8, 0], [2.1, 9.4, 0], 0.055, 0.045, sides - 2, STEEL, SHINE.steel)
     .box([1.8, 9.36, -0.17], [2.9, 9.46, 0.17], STEEL)
     .box([1.88, 9.33, -0.13], [2.82, 9.36, 0.13], WARM, SHINE.night);
 }
 
-/** A lamp for people on foot: a flat round head on a fork. */
-export function lantern(): Solid {
+/** A lamp for people on foot: a flat round head on a fork. `light` as above. */
+export function lantern(light = false): Solid {
+  const [post, arm, head] = light ? [5, 3, 10] : [8, 5, 18];
   return new Solid()
-    .tube([0, 0, 0], [0, 3.1, 0], 0.075, 0.05, 8, DARK, SHINE.steel)
-    .tube([0, 3.1, 0], [-0.3, 3.75, 0], 0.03, 0.03, 5, DARK, SHINE.steel)
-    .tube([0, 3.1, 0], [0.3, 3.75, 0], 0.03, 0.03, 5, DARK, SHINE.steel)
-    .tube([0, 3.72, 0], [0, 3.8, 0], 0.36, 0.36, 18, WARM, SHINE.night)
-    .tube([0, 3.8, 0], [0, 3.88, 0], 0.48, 0.42, 18, DARK);
+    .tube([0, 0, 0], [0, 3.1, 0], 0.075, 0.05, post, DARK, SHINE.steel)
+    .tube([0, 3.1, 0], [-0.3, 3.75, 0], 0.03, 0.03, arm, DARK, SHINE.steel)
+    .tube([0, 3.1, 0], [0.3, 3.75, 0], 0.03, 0.03, arm, DARK, SHINE.steel)
+    .tube([0, 3.72, 0], [0, 3.8, 0], 0.36, 0.36, head, WARM, SHINE.night)
+    .tube([0, 3.8, 0], [0, 3.88, 0], 0.48, 0.42, head, DARK);
 }
 
 /** Lights above one another in a dark box, top first; they look to +x. */
@@ -119,19 +121,19 @@ export function shelter(): { solid: Solid; glass: Solid } {
 /** The width of kerb stones: what lies behind them begins there, or it is painted over their tops. */
 export const KERB_M = 0.22;
 
-/** One stone of a row: from `a` to `b` along the edge that one sees, `deep` to its left, down to `low`. Each lies a little out of line, up to 1.5 cm and 0.7 degrees. */
-function stone(s: Solid, [ax, ay, az]: P3, [bx, by, bz]: P3, deep: number, low: number, color: string, n: number): void {
+/** One stone of a row: from `a` to `b` along the edge that one sees, `deep` to its left, down to `low`; that edge lies `drop` lower than the one behind it. Each lies a little out of line, up to 1.5 cm and 0.7 degrees. */
+function stone(s: Solid, [ax, ay, az]: P3, [bx, by, bz]: P3, deep: number, low: number, color: string, n: number, drop: number): void {
   const length = Math.hypot(bx - ax, bz - az);
   const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
   const [out, turn, up] = [0.02 * uneven(n, 1), 0.02 * uneven(n, 2), 0.012 * (uneven(n, 3) + 0.5)];
   // The joint between two.
   const at = (along: number, inwards: number, y: number): P3 => [ax + ux * along + uz * inwards, y + up, az + uz * along - ux * inwards];
   const [from, to] = [0.004, length - 0.004];
-  s.block([at(from, out + turn / 2, ay), at(to, out - turn / 2, by), at(to, deep, by), at(from, deep, ay)], low, toned(color, n), SHINE.stone);
+  s.block([at(from, out + turn / 2, ay - drop), at(to, out - turn / 2, by - drop), at(to, deep, by), at(from, deep, ay)], low, toned(color, n), SHINE.stone);
 }
 
-/** A row of kerb stones, each a metre long, or `piece` metres. `line`: x, z against the clock from above, `closed` or not; `high`: their top at x; `colors` in turns. */
-export function kerb(s: Solid, line: readonly (readonly [number, number])[], low: number, high: (x: number) => number, { colors = KERB as readonly string[], deep = KERB_M, piece = 1, closed = true } = {}): void {
+/** A row of kerb stones, each a metre long, or `piece` metres. `line`: x, z against the clock from above, `closed` or not; `high`: their top at x; `colors` in turns; `drop`: so much they slope, for cars. */
+export function kerb(s: Solid, line: readonly (readonly [number, number])[], low: number, high: (x: number) => number, { colors = KERB as readonly string[], deep = KERB_M, piece = 1, closed = true, drop = 0 } = {}): void {
   let n = 0;
   line.slice(closed ? 0 : 1).forEach((_, i) => {
     const [from, to] = [line[i]!, line[(i + 1) % line.length]!];
@@ -140,7 +142,7 @@ export function kerb(s: Solid, line: readonly (readonly [number, number])[], low
       const x = from[0] + ((to[0] - from[0]) * k) / pieces;
       return [x, high(x), from[1] + ((to[1] - from[1]) * k) / pieces];
     };
-    for (let k = 0; k < pieces; k++) stone(s, at(k), at(k + 1), deep, low, colors[n % colors.length]!, n++ + Math.round(line[0]![0]));
+    for (let k = 0; k < pieces; k++) stone(s, at(k), at(k + 1), deep, low, colors[n % colors.length]!, n++ + Math.round(line[0]![0]), drop);
   });
 }
 
@@ -195,10 +197,10 @@ export const STRIP = { long: 2, high: 1.15, half: 0.55 } as const;
 /** So far behind its leaves the hedge itself ends. */
 const BEHIND = 0.1;
 
-/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips, which hang no lower than it stands. */
+/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips, which hang down to its foot. */
 export function hedge(s: Solid, from: number, to: number, west: (x: number) => number, east: (x: number) => number, y: number, high: number): Matrix4[] {
   const count = Math.max(1, Math.round((to - from) / STRIP.long));
-  const low = Math.min(1, high / STRIP.high);
+  const low = high / STRIP.high;
   // Leaves at both ends too: strips across the hedge, most of them inside.
   const across = [from, to].flatMap((x, i) => {
     const wide = east(x) - west(x);

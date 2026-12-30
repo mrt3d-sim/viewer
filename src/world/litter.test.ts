@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { JOURNEYS } from '../crowd/journeys';
 import { PAVEMENT, ROW, rowAt, walkOf } from '../crowd/walk';
 import { ENTRANCE_PEOPLE, facilityRect, grow, inRect, WELLS } from '../scene/layout';
+import { forecourtTrees, heightAt } from './forecourts';
 import { SHELTER_SIGN } from './furniture';
 import { guideStrip } from './guideStrip';
 import { bagAt, BIN, BINS, litter, litterPlaces, plasticBag } from './litter';
@@ -48,6 +49,10 @@ describe('litter', () => {
 
   it('lies on the ground', () => {
     for (const { at: [x, y, z] } of places) expect(y).toBe(groundAt(x, z));
+    // Under the trees before the houses too, where some of it lies on lawns and some on raised paving.
+    const more = litterPlaces(forecourtTrees(false));
+    expect(more.length).toBeGreaterThan(places.length + 300);
+    for (const { at: [x, y, z] } of more) expect(y).toBe(heightAt(x, z));
   });
 
   it('has the same shapes on every visit, and a phone has half of it', () => {
