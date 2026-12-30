@@ -149,9 +149,9 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   (`SECTIONS`: medians, kerbs and the width of the bus lanes along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
   `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for when the
   streets do not come: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
-- What lies between its pavements and the houses is made up (`assumption`), because the map has nothing there: `forecourts.ts` has one table for each kind of thing. Paving as high as the pavement goes up to the fronts; behind it lie
+- What lies between its pavements and the houses is made up (`assumption`), because the map has next to nothing there: `forecourts.ts` has one table for each kind of thing. Paving as high as the pavement goes up to the fronts; behind it lie
   lanes, yards with bays and stops for the wheels, lawns and beds behind kerb stones, trees, bushes, planters, low walls, lamps and the hut of a guard with two bars. Six driveways (`GATES` in `thamrin.ts`) go over the pavement as concrete, down over a
-  ramp of 3 m; there the kerb is flush with the road and the planters of the cycle lane leave a gap. `heightAt(x, z)` gives the height under a place here too: whoever stands, lies or falls beyond a pavement asks it. A tree that stands in
+  ramp of 3 m; there the kerb is flush with the road and the planters of the cycle lane leave a gap. `heightAt(x, z)` gives the height under a place here too: whoever stands, lies or falls beyond a pavement asks it. A lamp stands on the highest ground beside it, or the paving would lie over its light. A tree that stands in
   paving has a square of soil. A phone has every second planter, about half of the trees, simpler lamp posts and no wheel stops. The test asks that no lane goes through a house, that nothing stands on a lane, and that
   everything raised has a side towards what lies lower.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
