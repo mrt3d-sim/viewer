@@ -118,8 +118,8 @@ const SHOP_GLASS = [0, 0, 0, -1] as const;
 const ROOF = '#8B8A85';
 const BLANK = [0, 0] as const;
 
-/** `clear`: how much of a building at a place is to be seen, 0 … 1: towards the edge they turn into the sky. */
-export function landmarkGeometry(clear: (x: number, z: number) => number, parts: readonly Walls[] = LANDMARK_PARTS): BufferGeometry {
+/** `clear`: how much of a building at a place is to be seen, 0 … 1: towards the edge they turn into the sky. `tall`: only the strips of wall with tall panes, or all but them. */
+export function landmarkGeometry(clear: (x: number, z: number) => number, parts: readonly Walls[] = LANDMARK_PARTS, tall?: boolean): BufferGeometry {
   const b = new Builder();
   const pane: number[] = [];
   /** The share of each unit that is glass, and how many units a metre has, across and up. */
@@ -156,7 +156,7 @@ export function landmarkGeometry(clear: (x: number, z: number) => number, parts:
           [street, top, paint(wall, 0.84), paint(wall, 1), opening],
         ] as const;
         for (const [low, high, dark, light, glazed] of bands) {
-          if (high === low) continue;
+          if (high === low || (tall !== undefined && tall !== (glazed === SHOP_OPEN))) continue;
           const v = b.vertex(p, low, out, dark, 0, low / look.storey);
           b.vertex(q, low, out, dark, u, low / look.storey);
           b.vertex(q, high, out, light, u, high / look.storey);
@@ -166,6 +166,7 @@ export function landmarkGeometry(clear: (x: number, z: number) => number, parts:
         }
       }
     });
+    if (tall) continue;
     const first = b.position.length / 3;
     for (const p of outline) b.vertex(p, top, [0, 1, 0], paint(ROOF, 1), 0, 0.5);
     share(BLANK, outline.length);
@@ -201,11 +202,21 @@ const WINDOWS = /* glsl */ `
     return (1.0 - 0.17 * smoothstep(0.0, 0.5, runs) - 0.3 * max(0.0, spots)) * (0.8 + 0.2 * smoothstep(0.1, 2.6, vOnWall.y + 5.0 * spots));
   }`;
 
-/** All buildings, in one draw. The shader draws their windows: sharp from near by, one even tone from afar. `lit`: which are lit at night. */
-export function landmarks(lit: Texture, clear: (x: number, z: number) => number, street: Pick<Street, 'blocks'>): Mesh<BufferGeometry, MeshStandardMaterial> {
+/**
+ * All buildings. The shader draws their windows: sharp from near by, one even tone from afar. `lit`: which are lit at night. The strips of wall with tall panes are a draw of their own: with the
+ * hall behind them in the same program every pixel of every house paid for it, 3 to 5 ms of a frame on the street (M1, resolution 2).
+ */
+export const landmarks = (lit: Texture, clear: (x: number, z: number) => number, street: Pick<Street, 'blocks'>): Mesh<BufferGeometry, MeshStandardMaterial>[] => [
+  drawn(landmarkGeometry(clear, [...LANDMARK_PARTS, ...plainParts(street)], false), lit, false),
+  drawn(landmarkGeometry(clear, LANDMARK_PARTS.filter(({ look }) => look.foot), true), lit, true),
+];
+
+function drawn(geometry: BufferGeometry, lit: Texture, tall: boolean): Mesh<BufferGeometry, MeshStandardMaterial> {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: '#FFFFFF', emissiveMap: lit, emissiveIntensity: 0, transparent: true });
+  // By this three.js tells the two programs apart, too.
+  if (tall) material.defines!['TALL_PANES'] = '';
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shopUniforms);
+    if (tall) Object.assign(shader.uniforms, shopUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', 'attribute vec4 glass;\nattribute vec4 open;\nvarying vec4 vGlass;\nvarying vec4 vOpen;\nvarying vec2 vBay;\nvarying vec2 vOnWall;\n#include <common>')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlass = glass;\nvOpen = open;\nvBay = uv;\nvOnWall = vec2(position.x * normal.z - position.z * normal.x, position.y);');
@@ -244,14 +255,16 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number,
         // No pane hangs quite like the next one.
         vec4 inGlass = pane * glazed * mirrored(toEye, normalize(outwards + 0.035 * close * vec3(blind, fract(blind * 57.3) - 0.5, 0.0)), 0.24);
         diffuseColor.rgb *= 1.0 - inGlass.a;
-        if (vGlass.a < 0.0 && pane > 0.0) inGlass.rgb = pane * shopWindow(at, wide, outwards);`,
+        #ifdef TALL_PANES
+        if (pane > 0.0) inGlass.rgb = pane * shopWindow(at, wide, outwards);
+        #endif`,
       )
-      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${WINDOWS}\n${MIRRORED}\n${SHOP_WINDOW}`)
+      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${WINDOWS}\n${MIRRORED}\n#ifdef TALL_PANES\n${SHOP_WINDOW}\n#endif`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * glazed);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// The lamps of a room hang at its ceiling.\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * glazed * mix(1.0, 0.45 + 0.8 * fract(vBay.y), close) + inGlass.rgb;');
   };
   endInSky(material);
-  const mesh = new Mesh(landmarkGeometry(clear, [...LANDMARK_PARTS, ...plainParts(street)]), material);
+  const mesh = new Mesh(geometry, material);
   mesh.name = 'landmarks';
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.renderOrder = -0.5;
