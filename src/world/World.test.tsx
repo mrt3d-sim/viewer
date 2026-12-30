@@ -191,9 +191,12 @@ it('once they stand whole, the tall panes get their picture of them, but only fr
     for (let i = 0; i < 7; i++) drawn('street', true);
     return streetPicture.value !== null;
   };
+  const long = (): boolean[] => root!.state.scene.getObjectsByProperty('name', 'landmarks').map((o) => 'TALL_PANES' in (o as Mesh<BufferGeometry, Material>).material.defines!);
   await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000, interval: 5 });
   expect(picture(), 'under the loading screen').toBe(false);
+  expect(long(), 'the first picture does not wait for their program').toEqual([false, false]);
   act(() => cover.set(false));
+  await vi.waitFor(() => expect(long(), 'they take the place of the strips with dark glass').toEqual([false, true]));
   camera.position.y = STREET_Y - 1;
   expect(picture(), 'in the passage of an entrance').toBe(false);
   camera.position.y = high;

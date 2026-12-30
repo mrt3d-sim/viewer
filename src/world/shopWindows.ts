@@ -31,7 +31,7 @@ const EVERY_MIN = 5;
 /** What the picture shows: what stands, and what it stands on. Not who walks and drives, whom one picture cannot follow. */
 export const STANDS = /^(sky|ground|SHELL-street|landmarks|street|lamps|lanterns|trees.*|palms|hedges|planters|bushes|flowers|panes|pond|jets|glow)$/;
 
-/** `streetSeen`: how much of the street is in the panes, 0 … 1. */
+/** `streetSeen`: how much of the hall, and of the street in the glass before it, has come, 0 … 1. */
 export const shopUniforms = { streetPicture: { value: null as Texture | null }, streetSeen: { value: 0 } } satisfies Record<string, IUniform>;
 
 /** Takes the picture, one side a frame, again when the light has changed. */

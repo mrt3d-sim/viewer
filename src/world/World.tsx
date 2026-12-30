@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3, type Camera, type Group, type Object3D, type WebGLRenderer } from 'three';
+import { DataTexture, Group, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3, type Camera, type Object3D, type WebGLRenderer } from 'three';
 import type { CrowdId } from '../assets/manifest';
 import type { StationAssets } from '../assets/useStationAssets';
 import type { Snapshot } from '../contracts/types';
@@ -71,7 +71,7 @@ async function build(gl: WebGLRenderer, light: boolean, turn: () => Promise<void
   await next();
   const lanes = laneMap();
   await next();
-  const landmarks = makeLandmarks(windows, groundFade, street);
+  const { houses, strips, panes } = makeLandmarks(windows, groundFade, street);
   const inPanes = new StreetPicture(gl, light);
   await next();
   const objects = await createStreetObjects(street, light, next);
@@ -82,11 +82,13 @@ async function build(gl: WebGLRenderer, light: boolean, turn: () => Promise<void
   return {
     flat,
     paint,
-    landmarks,
+    houses,
+    strips,
+    panes: { group: new Group().add(panes), dispose: () => panes.material.dispose() },
     inPanes,
     objects: objects.group,
     setOpacity(opacity: number): void {
-      for (const material of [paint, ...landmarks.map((walls) => walls.material)]) comeIn(material, opacity);
+      for (const material of [paint, houses.material, panes.material]) comeIn(material, opacity);
       objects.setOpacity(opacity);
     },
     night: objects.night,
@@ -97,10 +99,10 @@ async function build(gl: WebGLRenderer, light: boolean, turn: () => Promise<void
       // The road belongs to cars or to people: who comes waits until the others have gone.
       const cars = traffic?.move(seconds, camera, !road.closed && (road.jump || !people?.busy), road.jump) ?? false;
       people?.move(seconds, road, cars, camera);
-      for (const { material } of landmarks) material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
+      for (const { material } of [houses, panes]) material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
     },
     dispose(): void {
-      for (const part of [fade, windows, lanes, flat, ...landmarks.flatMap(({ geometry, material }) => [geometry, material]), inPanes, objects, paint]) part.dispose();
+      for (const part of [fade, windows, lanes, flat, houses.geometry, houses.material, strips.geometry, inPanes, objects, paint]) part.dispose();
     },
   };
 }
@@ -144,6 +146,7 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
   const [people, setPeople] = useState<People | null>(null);
   const [traffic, setTraffic] = useState<Traffic | null>(null);
   const [flyers, setFlyers] = useState<Flyers | null>(null);
+  const [panes, setPanes] = useState<{ group: Group } | null>(null);
 
   const missing = useEffectEvent(onMissing);
   const piece = useEffectEvent(onPiece);
@@ -216,6 +219,11 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
     if (!parts || covered) return;
     return later('flyers', get, import('./flyers').then(({ flyers }) => flyers(light)), setFlyers);
   }, [get, parts, covered, light]);
+  // Nor for the long program of the tall panes.
+  useEffect(() => {
+    if (!parts || covered) return;
+    return later('panes', get, Promise.resolve(parts.panes), setPanes);
+  }, [get, parts, covered]);
 
   /** The streets show whole, so nothing of the model may show through them. */
   const setWhole = (whole: boolean): void => {
@@ -270,7 +278,7 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
         s.since ||= now;
         s.opacity = reduced.current || !s.late ? 1 : Math.min(1, (now - s.since) / COME_MS);
         parts.setOpacity(s.opacity);
-      } else if (!covered && get().camera.position.y > DOWN[1]) {
+      } else if (panes && get().camera.position.y > DOWN[1]) {
         // Farther down everything has the light of the station.
         parts.inPanes.take(get().scene, minute, now, !reduced.current);
       }
@@ -283,9 +291,8 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
       {parts ? (
         <>
           <mesh name="ground" geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
-          {parts.landmarks.map((walls) => (
-            <primitive key={walls.id} object={walls} />
-          ))}
+          <primitive object={parts.houses} />
+          {panes ? <primitive object={panes.group} /> : <primitive object={parts.strips} />}
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />
           {people ? <primitive object={people.group} /> : null}
