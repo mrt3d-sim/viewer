@@ -101,7 +101,8 @@ export class Solid {
     this.quad(...top, color, undefined, shine);
     top.forEach((from, i) => {
       const to = top[(i + 1) % 4]!;
-      this.quad(from, [from[0], low, from[2]], [to[0], low, to[2]], to, color, undefined, shine);
+      // From its lower edge on, so that the second measure of its side is its height.
+      this.quad([from[0], low, from[2]], [to[0], low, to[2]], to, from, color, undefined, shine);
     });
     // Its five faces are one part.
     this.starts.length -= 4;
@@ -220,8 +221,8 @@ const WORN = /* glsl */ `
     float along = vSide.z == 0.0 ? vPlace.x + vPlace.z : faces.x > faces.z ? vPlace.z : vPlace.x;
     float runs = 3.0 * (textureLod(grain, vec2(along * 0.13, vPlace.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
     if (kind == ${SHINE.no}) {
-      // Real buildings are kept clean: on a high wall short, faint runs under its upper edge, under a roof nothing, on a roof only even dust.
-      runs *= 0.6 * smoothstep(0.4, 1.9, vSide.w) * (1.0 - smoothstep(0.0, 0.9, vSide.w - vSide.y + 1.2 * spots));
+      // What has no finish of its own is kept clean, the real buildings first of all: on a high wall short, faint runs under its upper edge, on what hangs over nothing, on a roof only even dust.
+      runs *= 0.6 * smoothstep(0.4, 1.9, vSide.w) * (1.0 - smoothstep(0.0, 0.9, vSide.w - vSide.y + 1.2 * spots)) * smoothstep(-0.3, 0.0, level);
       spots *= 0.5 * smoothstep(-0.9, 0.0, level) * (1.0 - flat_);
       // A high roof is made of sheets 1.2 m wide, with seams.
       float sheet = vPlace.x / 1.2;

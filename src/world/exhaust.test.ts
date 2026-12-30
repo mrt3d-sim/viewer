@@ -98,9 +98,10 @@ describe('the smoke behind the traffic', () => {
   });
 
   it('has the light of the road under it, so it is no paler in the shade of a house', () => {
-    const { lights, uniforms, fragmentShader } = new Exhaust('smoke', 1, PIPE).mesh.material;
+    const { lights, uniforms, vertexShader, fragmentShader } = new Exhaust('smoke', 1, PIPE).mesh.material;
     expect([lights, uniforms['sun'], uniforms['around']]).toEqual([true, thrownBy.sun, thrownBy.around]);
     expect(uniforms, 'three.js fills in the maps of the sun').toHaveProperty('directionalShadowMatrix');
+    expect(vertexShader, 'where it is in those maps').toContain('#include <shadowmap_vertex>');
     expect(fragmentShader).toContain('around + sun * sunShadow()');
   });
 

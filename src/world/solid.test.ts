@@ -34,6 +34,12 @@ describe('the parts of a street', () => {
     expect(sides(new Solid().quad(a, b, c, d, '#888')).map(({ wide, high }) => [Math.abs(wide), Math.abs(high)])).toEqual(Array(4).fill([2, 1]));
   });
 
+  it('a wall of a block measures its height upwards, as that of a box does, so that rain runs down from its upper edge', () => {
+    const walls = sides(new Solid().block([[0, 2, 1], [5, 2, 1], [5, 2, 0], [0, 2, 0]], 0, '#888')).slice(4);
+    expect(walls).toHaveLength(16);
+    for (const { at, high } of walls) expect(high).toBe(at.y > 1 ? 2 : -2);
+  });
+
   it('no two of a row stand alike, and none is more than 1.5 cm, 0.7 degrees and 6 % off', () => {
     const [at, turn, size] = [new Vector3(), new Quaternion(), new Vector3()];
     const off = Array.from({ length: 400 }, (_, n) => {
