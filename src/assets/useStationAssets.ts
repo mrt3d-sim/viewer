@@ -1,8 +1,8 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { FrontSide, LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
-import { polishFloors } from '../scene/FloorMirror';
-import { mirrorWhole } from '../scene/glass';
+import { FrontSide, LoadingManager, type BufferGeometry, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { mirrorHall, mirrorPlatform, polishFloors } from '../scene/FloorMirror';
+import { mirrorTwice, mirrorWhole } from '../scene/glass';
 import { wearWalls } from '../scene/usedWalls';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { prepare, uploadTextures } from '../scene/warmUp';
@@ -58,7 +58,7 @@ export function disposeObject(root: Object3D): void {
     for (const m of [mesh.material].flat()) materials.add(m);
   });
   for (const m of materials) {
-    // envMap is the scene environment, owned by Lighting.
+    // envMap is the scene environment, owned by Lighting, or a picture of FloorMirror.
     for (const [k, v] of Object.entries(m)) if (isTexture(v) && k !== 'envMap') v.dispose();
     m.dispose();
   }
@@ -78,16 +78,19 @@ const PALE: readonly string[] = ['ticket-gate', 'ticket-gate-wide'];
 
 /**
  * The glass of the station files is pale and mirrors next to nothing. Here all of it mirrors, and it takes the clear look of the tokens, so that one sees the train behind a shut
- * screen door, or in a lift their cool tint.
+ * screen door, or in a lift their cool tint. The screen doors and the ticket machines mirror the room they stand in.
  */
-function setGlass(id: string, root: Object3D): void {
+function setLook(id: string, root: Object3D): void {
+  const doors = id === 'psd-panel';
   const look = PALE.includes(id) ? null : MATERIAL_TOKENS[id.startsWith('lift') ? 'liftGlass' : 'glass'];
   root.traverse((o) => {
     for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) {
+      if (doors) mirrorPlatform(m);
+      if (id === 'tvm') mirrorHall(m);
       if (m.name !== 'mat.psd-glass') continue;
-      m.onBeforeCompile = mirrorWhole;
-      // Their panes are closed all round: seen from both sides each counts twice, and they are a grey film.
-      if (id === 'psd-panel') m.side = FrontSide;
+      m.onBeforeCompile = doors ? mirrorTwice : mirrorWhole;
+      // Their panes are closed all round: seen from both sides each counts twice, and they are a grey film. Smoother, the picture of the platform shows its corners in them.
+      if (doors) Object.assign(m, { side: FrontSide, roughness: 0.2 });
       // Panes that have colours of their own (a frosted stripe on clear glass) keep them.
       if (!look || m.vertexColors) continue;
       m.color.set(look.color);
@@ -179,7 +182,12 @@ export function useStationAssets(
         const lit = applyLightmaps(shell, get().scene.environment);
         polishFloors(lit);
         wearWalls(lit);
-        for (const [id, root] of Object.entries({ shell, ...props })) setGlass(id, root);
+        for (const [id, root] of Object.entries({ shell, ...props })) setLook(id, root);
+        // The beams over the screen doors are of one steel with the railings of both floors.
+        for (const name of ['SHELL-psd-rail-1', 'SHELL-psd-rail-2']) {
+          const beam = shell.getObjectByName(name) as Mesh<BufferGeometry, MeshStandardMaterial> | undefined;
+          if (beam) mirrorPlatform((beam.material = beam.material.clone()));
+        }
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');
@@ -233,6 +241,7 @@ export function useStationAssets(
         const root = await parse(m.urls[id]);
         await warm([root]);
         if (cancelled) return;
+        setLook(id, root);
         props = { ...props, [id]: root };
         show({ props });
       }
@@ -242,7 +251,7 @@ export function useStationAssets(
         const root = await parse(url);
         await uploadTextures(gl, [root]);
         if (cancelled) return;
-        setGlass(id, root);
+        setLook(id, root);
         // The model for afar throws the shadow at any distance.
         setShadows(root, false, true);
         closeBy = { ...closeBy, [id]: root };
@@ -267,6 +276,7 @@ export function useStationAssets(
           await warm([root]);
           if (cancelled) return;
           waiting.delete(id);
+          setLook(id, root);
           if (id in figures) {
             figures[id as CrowdId] = [root, ...figures[id as CrowdId].slice(1)];
             show({ crowd: { ...figures } });

@@ -69,6 +69,17 @@ export const ROOMS: readonly Room[] = [
   },
 ];
 
+/**
+ * What has large faces of steel mirrors its room as soon as the picture of that is there: the environment has lamps as large as a car, which made a train white in one
+ * place and black in the next. So bright by eye (`assumption`).
+ */
+const mirrorRoom = ({ picture }: Room, bright: number) => (material: MeshStandardMaterial): void => {
+  Object.defineProperty(material, 'envMap', { get: () => picture.value });
+  material.envMapIntensity = bright;
+};
+export const mirrorHall = mirrorRoom(ROOMS[0]!, 0.6);
+export const mirrorPlatform = mirrorRoom(ROOMS[1]!, 1.3);
+
 /** How much of the reflection is there, 0 … 1. */
 const shine = { value: 0 };
 

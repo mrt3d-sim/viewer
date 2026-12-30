@@ -14,3 +14,14 @@ export const mirrorWhole: Material['onBeforeCompile'] = (shader) => {
     #include <opaque_fragment>`,
   );
 };
+
+/** The same for a pane that is closed all round and drawn from the front only: its back mirrors as much. */
+export const mirrorTwice: Material['onBeforeCompile'] = (shader, gl) => {
+  mirrorWhole(shader, gl);
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_physical_fragment>',
+    `#include <lights_physical_fragment>
+    material.specularColor *= 2.0;
+    material.specularColorBlended *= 2.0;`,
+  );
+};

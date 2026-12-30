@@ -1,8 +1,9 @@
 import { act } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
+import { ROOMS } from '../scene/FloorMirror';
 import { TRACK_Z, type Track } from '../scene/layout';
 import { createPlaceholderAssets } from '../scene/Placeholders';
 import { Psd, psdLeaves } from '../scene/Psd';
@@ -149,6 +150,13 @@ it('the inside of a car gives way where it lies in one plane with the body: the 
   const lit = (name: string) => all(name).map(({ material, geometry }) => material.onBeforeCompile === seeInside && geometry.hasAttribute('along'));
   expect([...lit('livery.glass'), ...lit('livery.door-leaf')]).toEqual(Array(12).fill(true));
   expect(lit('mat.train-body')).toEqual(Array(6).fill(false));
+  const { picture } = ROOMS[1]!;
+  const mirrors = (name: string) => all(name).map(({ material }) => material.envMap === picture.value);
+  expect(all('mat.train-body')[0]!.material.envMap).toBeNull();
+  picture.value = new Texture();
+  expect(['mat.train-body', 'livery.glass', 'interior.lining'].flatMap(mirrors), 'it mirrors the platform, once its picture is there').toEqual(Array(18).fill(true));
+  expect(all('interior.lining')[0]!.material.envMapIntensity, 'less inside').toBeLessThan(all('mat.train-body')[0]!.material.envMapIntensity);
+  picture.value = null;
 });
 
 it('the models for close by join a train whose doors stand open: theirs stand as far open, and the train does not move', async () => {

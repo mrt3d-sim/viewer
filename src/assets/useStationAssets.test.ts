@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
-import { BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Texture, type Object3D } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mirrorWhole } from '../scene/glass';
+import { ROOMS } from '../scene/FloorMirror';
+import { mirrorTwice, mirrorWhole } from '../scene/glass';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, parseManifest } from './manifest';
 import { createStationFiles } from './stationFiles';
@@ -9,17 +10,22 @@ import { lateUrls, useStationAssets, type LoadStep } from './useStationAssets';
 
 const { three } = vi.hoisted(() => ({ three: { gl: { initTexture: () => undefined }, get: () => ({ camera: { position: { x: 0, y: 0, z: 0 } }, scene: { environment: null } }) } }));
 vi.mock('@react-three/fiber', () => ({ useThree: (select: (s: unknown) => unknown) => select(three) }));
-/** Every file holds a floor with a light map, a pane of glass, a wall with a light map and a pane with colours of its own. */
-const scene = () =>
-  new Group().add(
+/** Every file holds a floor with a light map, a pane of glass, a wall with a light map, a pane with colours of its own, and a railing and a beam of one steel. */
+const scene = () => {
+  const steel = new MeshStandardMaterial({ name: 'mat.stainless' });
+  return new Group().add(
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.floor-platform@platform' }), { userData: { lightMap: 'l' } })),
     new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name: 'mat.psd-glass', color: '#DDE6EC', opacity: 0.25, transparent: true, side: DoubleSide })),
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.wall-white@concourse' }), { userData: { lightMap: 'l' } })),
     new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name: 'mat.psd-glass', color: '#DDE6EC', opacity: 0.25, transparent: true, side: DoubleSide, vertexColors: true })),
+    new Mesh(new BufferGeometry(), steel),
+    Object.assign(new Mesh(new BufferGeometry(), steel), { name: 'SHELL-psd-rail-1' }),
   );
+};
 vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: scene() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
 vi.mock('../scene/warmUp', () => ({ prepare: async () => undefined, uploadTextures: async () => undefined }));
 vi.mock('./anchors', () => ({ readAnchors: () => ({}) }));
+vi.mock('./closeUp', () => ({ closest: (_: unknown, names: ReadonlySet<string>) => (names.has('tvm') ? 'tvm' : null) }));
 
 const raw = {
   schemaVersion: 1,
@@ -47,7 +53,16 @@ describe('lateUrls', () => {
 /** Its colour and how much it hides, that it mirrors, and that one sees one side of it. */
 function lookOfGlass(root: Object3D, pane = 1): string {
   const { color, opacity, onBeforeCompile, side } = (root.children[pane] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}${side === FrontSide ? ' once' : ''}`;
+  return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}${onBeforeCompile === mirrorTwice ? ' mirrors twice' : ''}${side === FrontSide ? ' once' : ''}`;
+}
+/** How many of its parts mirror the hall, and how many the platform. */
+function mirrors(root: Object3D): number[] {
+  return ROOMS.map(({ picture }) => {
+    picture.value = new Texture();
+    const count = root.children.filter((o) => (o as Mesh<BufferGeometry, MeshStandardMaterial>).material.envMap === picture.value).length;
+    picture.value = null;
+    return count;
+  });
 }
 const [CLEAR, TINTED] = [MATERIAL_TOKENS.glass, MATERIAL_TOKENS.liftGlass].map(({ color, opacity }) => `${color.toLowerCase()} ${opacity} mirrors`);
 
@@ -87,11 +102,12 @@ describe('useStationAssets', () => {
     expect(looks.filter(([, look]) => look !== CLEAR), 'and the train shows behind a shut screen door, while the gates keep their pale glass').toEqual([
       ['lift', TINTED],
       ['lift-street', TINTED],
-      ['psd-panel', `${CLEAR} once`],
+      ['psd-panel', `${CLEAR} twice once`],
       ['ticket-gate', '#dde6ec 0.25 mirrors'],
       ['ticket-gate-wide', '#dde6ec 0.25 mirrors'],
     ]);
-    expect(lookOfGlass(props['psd-panel'], 3), 'a frosted stripe on clear glass stays').toBe('#dde6ec 0.25 mirrors once');
+    expect(lookOfGlass(props['psd-panel'], 3), 'a frosted stripe on clear glass stays').toBe('#dde6ec 0.25 mirrors twice once');
+    expect([props['psd-panel'], props.lift, shell!].map(mirrors), 'all of the screen doors mirrors the platform, and the beam over them, not the railings').toEqual([[0, 6], [0, 0], [0, 1]]);
     const before = asked.length;
     expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
     unmount();
@@ -125,10 +141,26 @@ describe('useStationAssets', () => {
     expect(Object.keys(near)).toEqual([...ONCE_LOADED, 'tvm']);
     const shadows = (root: Object3D) => root.children.map(({ castShadow, receiveShadow }) => [castShadow, receiveShadow]);
     for (const id of ONCE_LOADED) {
-      expect(shadows(near[id]!), id).toEqual(Array(4).fill([false, true]));
-      expect(shadows(props[id]), id).toEqual(Array(4).fill([true, true]));
+      expect(shadows(near[id]!), id).toEqual(Array(6).fill([false, true]));
+      expect(shadows(props[id]), id).toEqual(Array(6).fill([true, true]));
     }
     for (const id of ONCE_LOADED) expect(lookOfGlass(near[id]!), id).toBe(lookOfGlass(props[id]));
+    expect([props.tvm!, near.tvm!, near['psd-panel']!].map(mirrors), 'the ticket machines mirror the hall').toEqual([[6, 0], [6, 0], [0, 6]]);
+    unmount();
+    files.stop();
+  });
+
+  it('on a phone the finer ticket machine takes the place of the other and mirrors the hall too', async () => {
+    vi.stubGlobal('fetch', async (url: string) => (url.endsWith('manifest.json') ? new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json' } }) : new Response(new Uint8Array([1]))));
+    const files = createStationFiles('/a', true);
+    const loading = { until: 'first', onStep: () => undefined, opened: Promise.resolve(), retry: { current: () => undefined } } as const;
+    const { result, unmount } = renderHook(() => useStationAssets(files, loading));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    const first = result.current.assets!.props.tvm!;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    const finer = result.current.assets!.props.tvm!;
+    expect(finer === first).toBe(false);
+    expect([first, finer].map(mirrors)).toEqual([[6, 0], [6, 0]]);
     unmount();
     files.stop();
   });

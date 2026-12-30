@@ -91,8 +91,9 @@ export function glowOn(roots: readonly Object3D[]): Glow {
     let c = clones.get(m);
     if (!c) {
       c = (m as MeshStandardMaterial).clone();
-      // A copy leaves this out: glass would look another way, and take another program in the middle of the picture.
+      // A copy leaves this out: glass would look another way, and take another program in the middle of the picture. And what it mirrors may come later (FloorMirror.tsx).
       c.onBeforeCompile = m.onBeforeCompile;
+      Object.defineProperty(c, 'envMap', Object.getOwnPropertyDescriptor(m, 'envMap')!);
       c.emissive.set(SIGNAL);
       c.emissiveIntensity = 0;
       // Emissive alone washes to white on the bright, env-lit scene (V3): lean the base colour red too.

@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plane, Vector3, type Group, type Material, type Mesh, type Object3D } from 'three';
+import { Plane, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import type { Track } from '../scene/layout';
 import { useStation, useStationStore } from '../state/StoreProvider';
 import type { StoreState } from '../state/store';
@@ -9,6 +9,7 @@ import { Consist, setInterior, type CarModels, type Cars } from './Consist';
 import { displayText } from './doorDisplay';
 import { lampGlow, lampLooks, leadingEnd } from './lamps';
 import { DOOR_SLIDE_MS, placeLeaves, stepDoor, trainDoorsOpen } from './doors';
+import { mirrorPlatform } from '../scene/FloorMirror';
 import { usePrograms } from '../scene/nearAndFar';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator } from './interpolator';
@@ -57,7 +58,9 @@ function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
       c.clippingPlanes = BOX_ENDS;
       c.clipShadows = true;
       // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap.
-      if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+      // And it has the light of the platform too, a little less: in that of the environment it was white, with pale seats.
+      mirrorPlatform(c as MeshStandardMaterial);
+      if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4, envMapIntensity: 1 });
       if (PANES.includes(m.name)) c.onBeforeCompile = seeInside;
       cache.set(m, c);
     }
