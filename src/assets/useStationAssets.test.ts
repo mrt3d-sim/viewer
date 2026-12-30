@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Texture, type Object3D } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROOMS } from '../scene/FloorMirror';
-import { mirrorTwice, mirrorWhole } from '../scene/glass';
+import { mirrorWhole } from '../scene/glass';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, parseManifest } from './manifest';
 import { createStationFiles } from './stationFiles';
@@ -53,7 +53,7 @@ describe('lateUrls', () => {
 /** Its colour and how much it hides, that it mirrors, and that one sees one side of it. */
 function lookOfGlass(root: Object3D, pane = 1): string {
   const { color, opacity, onBeforeCompile, side } = (root.children[pane] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}${onBeforeCompile === mirrorTwice ? ' mirrors twice' : ''}${side === FrontSide ? ' once' : ''}`;
+  return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}${side === FrontSide ? ' once' : ''}`;
 }
 /** How many of its parts mirror the hall, and how many the platform. */
 function mirrors(root: Object3D): number[] {
@@ -102,11 +102,11 @@ describe('useStationAssets', () => {
     expect(looks.filter(([, look]) => look !== CLEAR), 'and the train shows behind a shut screen door, while the gates keep their pale glass').toEqual([
       ['lift', TINTED],
       ['lift-street', TINTED],
-      ['psd-panel', `${CLEAR} twice once`],
+      ['psd-panel', `${CLEAR} once`],
       ['ticket-gate', '#dde6ec 0.25 mirrors'],
       ['ticket-gate-wide', '#dde6ec 0.25 mirrors'],
     ]);
-    expect(lookOfGlass(props['psd-panel'], 3), 'a frosted stripe on clear glass stays').toBe('#dde6ec 0.25 mirrors twice once');
+    expect(lookOfGlass(props['psd-panel'], 3), 'a frosted stripe on clear glass stays').toBe('#dde6ec 0.25 mirrors once');
     expect([props['psd-panel'], props.lift, shell!].map(mirrors), 'all of the screen doors mirrors the platform, and the beam over them, not the railings').toEqual([[0, 6], [0, 0], [0, 1]]);
     const before = asked.length;
     expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
