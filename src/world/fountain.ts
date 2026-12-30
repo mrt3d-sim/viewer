@@ -1,7 +1,7 @@
-import { CircleGeometry, Color, InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShaderMaterial, Vector2, type IUniform } from 'three';
+import { CircleGeometry, Color, InstancedBufferAttribute, InstancedBufferGeometry, Float32BufferAttribute, MathUtils, Mesh, MeshStandardMaterial, ShaderMaterial, Vector2, type IUniform } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
 import { SKY, WIND, withSky } from '../scene/skyLook';
-import { kerb, PALE, STONE } from './furniture';
+import { kerb, KERB_M, PALE, STONE } from './furniture';
 import { hazeUniforms } from './haze';
 import { Solid, type P3 } from './solid';
 import { SURFACE } from './surfaces';
@@ -18,7 +18,8 @@ const BED = { from: 43.4, to: 46.4, y: 0.62 } as const;
 /** In patches along a bed. */
 const FLOWERS = ['#A83A62', '#4E6B32', '#C27A2A', '#4E6B32', '#B0402F', '#C9A544', '#4E6B32'] as const;
 
-export const ISLAND_Y = 0.24;
+/** Of the paving and of its kerb: what lies flat is painted later, so a paving that lies lower would show through the stones. */
+export const ISLAND_Y = 0.3;
 const WATER_Y = 0.42;
 const RIM_Y = 0.66;
 /** The plain column in the middle of the pond: its top over the ground, and its radius at the foot and at the top (`assumption`). */
@@ -50,20 +51,26 @@ export const circle = (centre: { x: number; z: number }, r: number): Vector2[] =
     return new Vector2(x, -z);
   });
 
-/** The paving of the island, from under the rim of the basin to under the kerb, and in it two bands of paler stone round the water. */
+/** A bed with its frame, as `ring` lays it. */
+const bedOutline = ([from, to]: readonly [number, number]): Vector2[] => {
+  const side = (r: number): Vector2[] => Array.from({ length: 11 }, (_, i) => on(POND, r, MathUtils.lerp(from - 0.3, to + 0.3, i / 10), 0)).map(([x, , z]) => new Vector2(x, -z));
+  return [...side(BED.from - 0.25), ...side(BED.to + 0.25).reverse()];
+};
+
+/** The paving of the island, from the rim of the basin to the kerb, round the beds, and in it two bands of paler stone round the water. */
 export const islandFlats = (): Flat[] =>
   (
     [
-      ['#85827A', circle(ISLAND, ISLAND.r - 0.1), POND.r + 0.5],
-      ['#9E9B91', circle(POND, POND.r + 2.6), POND.r + 0.5],
-      ['#9E9B91', circle(POND, POND.r + 7.7), POND.r + 7.2],
+      ['#85827A', circle(ISLAND, ISLAND.r - KERB_M), POND.r + 1, BEDS.map(bedOutline)],
+      ['#9E9B91', circle(POND, POND.r + 2.6), POND.r + 1, []],
+      ['#9E9B91', circle(POND, POND.r + 7.7), POND.r + 7.2, []],
     ] as const
-  ).map(([color, outline, inner]) => ({ color, surface: SURFACE.slabs, rings: [outline, circle(POND, inner)], y: () => ISLAND_Y }));
+  ).map(([color, outline, inner, holes]) => ({ color, surface: SURFACE.slabs, rings: [outline, circle(POND, inner), ...holes], y: () => ISLAND_Y }));
 
 /** The kerb of the island, the basin and the flower beds. In the middle a plain round column that copies nothing: the monument there is a work of art (decision 603). `light` as in `thamrinSolids`. */
 export function island(s: Solid, light = false): void {
   const edge = circle(ISLAND, ISLAND.r).map((p): [number, number] => [p.x, -p.y]);
-  kerb(s, edge, 0, () => ISLAND_Y + 0.06, { piece: light ? 3 : 1 });
+  kerb(s, edge, 0, () => ISLAND_Y, { piece: light ? 3 : 1 });
   ring(s, POND, POND.r - 0.1, POND.r + 1, 0, RIM_Y, 96, PALE);
   for (const [from, to] of BEDS) {
     ring(s, POND, BED.from - 0.25, BED.to + 0.25, 0, BED.y, 10, PALE, from - 0.3, to + 0.3);

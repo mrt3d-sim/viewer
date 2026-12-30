@@ -1,5 +1,6 @@
 import { Matrix4 } from 'three';
 import { inRect, type Rect } from '../scene/layout';
+import { ISLAND, ISLAND_Y } from './fountain';
 import { kerb, KERB_M, planter, plantIn, STONE } from './furniture';
 import { SHINE, uneven, type P3, type Solid } from './solid';
 import { SURFACE } from './surfaces';
@@ -246,8 +247,9 @@ const BARS = { z: 31.2, posts: [[75.2, 1], [82.8, -1]], long: 3.5 } as const;
 
 const raised = [...LAWNS, ...TERRACES];
 
-/** Height of what lies under a place, over the ground of the streets: of the street over the station and of all that is raised beside it. */
+/** Height of what lies under a place, over the ground of the streets: of the street over the station, of all that is raised beside it and of the island round the pond. */
 export function heightAt(x: number, z: number): number {
+  if (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND.r) return ISLAND_Y;
   const edge = WALKS[z < 0 ? 0 : 1];
   const out = Math.abs(z) - Math.abs(edge);
   if (out <= 0) return groundAt(x, z);

@@ -9,7 +9,7 @@ import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
 import { bush, foliageMaterial, hedgeLeaves, leafyTree, palm } from './foliage';
 import { forecourtBushes, forecourtSolids, forecourtTrees, heightAt, LANTERNS } from './forecourts';
-import { flowers, island, ISLAND_Y, POND, water } from './fountain';
+import { flowers, island, POND, water } from './fountain';
 import { carSignal, lantern, PLANT, roadLamp, shelter, STRIP, walkSignal } from './furniture';
 import { glows, type Glow } from './glow';
 import { fallingLeaves } from './leaves';
@@ -128,10 +128,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   }
   // Farther off, a phone shows only their light: the post is thinner than a pixel there.
   const posts = light ? lamps.filter(([x, z]) => Math.hypot(x - MathUtils.lerp(...ROAD.x, 0.5), z) < 300) : lamps;
-  const lanterns = [...tuples(street.lanterns, 2).map(([x, z]) => [x! / 10, z! / 10] as const), ...LANTERNS].map(([x, z]) => {
-    const onIsland = Math.hypot(x - POND.x, z - POND.z) < POND.r + 6;
-    return [x, onIsland ? ISLAND_Y : heightAt(x, z), z] as const;
-  });
+  const lanterns = [...tuples(street.lanterns, 2).map(([x, z]) => [x! / 10, z! / 10] as const), ...LANTERNS].map(([x, z]) => [x, heightAt(x, z), z] as const);
   for (const [x, y, z] of lanterns) {
     glowing.push({ at: [x, y + 3.75, z], radius: 0.9, pool: false, color: LANTERN_COLOR, power: 0.8 });
     glowing.push({ at: [x, y + POOL_LIFT, z], radius: 6, pool: true, color: LANTERN_COLOR, power: 0.3 });

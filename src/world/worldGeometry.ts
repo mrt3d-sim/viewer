@@ -127,7 +127,7 @@ export function flatGeometry(street: Street): BufferGeometry {
     for (const [i, j, k] of ShapeUtils.triangulateShape(outline!, holes) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
   };
   for (const [layer, [colour, surface]] of Object.entries(FLAT) as [keyof typeof FLAT, readonly [string, Surface]][]) for (const rings of street[layer]) lay(colour, surface, rings.map(corners), () => 0);
-  lay(...FLAT.busway, [circle(ISLAND, BUS_RING), circle(ISLAND, ISLAND.r - 1)], () => 0);
+  lay(...FLAT.busway, [circle(ISLAND, BUS_RING), circle(ISLAND, ISLAND.r)], () => 0);
   for (const bar of paint(street)) lay(PAINT, SURFACE.paint, [bar], () => 0);
   const { low, high } = forecourtFlats();
   const trees = [street.trees, street.palms].flatMap((flat) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i]! / 10, flat[2 * i + 1]! / 10] as const));
