@@ -14,13 +14,14 @@ import { lightFrom, minuteOf } from '../scene/timeOfDay';
 import { forecourtBushes, forecourtSolids, forecourtTrees, heightAt, LANTERNS } from './forecourts';
 import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
+import { POOL_LIFT } from './glow';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { STANDS } from './shopWindows';
 import { SHEEN, SHINE, Solid } from './solid';
-import { createStreetObjects, lampLevel } from './streetObjects';
+import { createStreetObjects, lampLevel, onTheGround } from './streetObjects';
 import { insideOut } from './testSides';
-import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
+import { CROSSING, groundAt, kerbAt, MEDIAN_Y, medianAt, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
 import { PIECES } from './World';
 import { corners, ROAD_ORDER } from './worldGeometry';
 
@@ -410,6 +411,36 @@ describe('the clock', () => {
     expect(order, 'a place three has renamed').toEqual([...order].sort((a, b) => a - b));
     expect(order).not.toContain(-1);
     expect(shader.uniforms['skyHorizon'], 'the one of the dome').toBe(skyUniforms.skyHorizon);
+  });
+
+  it('a pool of light lies on each height it reaches, so it never floats over wheels', () => {
+    const lamp = { radius: 12, pool: true, color: '#FFFFFF', power: 1 } as const;
+    const x = -150;
+    const heights = (z: number, radius: number): string[] => onTheGround({ ...lamp, radius, at: [x, 9, z] }).map(({ at: [, y], cut }) => `${y.toFixed(2)} ${cut!.map((v) => v.toFixed(1)).join(' ')}`);
+    const [west, east] = [-1, 1].map((side) => kerbAt(side as -1 | 1, x).toFixed(1));
+    expect(heights(kerbAt(-1, x) - 1, 8), 'on the pavement as high as it was asked for').toEqual([`9.00 -1000.0 ${west}`, `0.23 ${west} ${medianAt(-1, x).toFixed(1)}`]);
+    expect(heights(kerbAt(1, x) + 1, 0.5)).toEqual([`9.00 ${east} 1000.0`]);
+    expect(heights(0, 4).map((line) => line.slice(0, 4))).toEqual(['0.23', '0.45', '0.23']);
+    for (const one of [{ ...lamp, at: [x, 9, 0], pool: false }, { ...lamp, at: [ROAD.x[0] - 1, 9, 0] }] as const) expect(onTheGround(one)).toEqual([one]);
+    const all = mesh('glow').geometry;
+    const [spot, cut] = ['spot', 'cut'].map((name) => all.getAttribute(name));
+    const floating: string[] = [];
+    let seen = 0;
+    for (let i = 0; i < spot!.count; i++) {
+      const [x, y, z, r] = [spot!.getX(i), spot!.getY(i), spot!.getZ(i), -spot!.getW(i)];
+      for (let a = 0; a < Math.PI * 2 && r > 0; a += 0.3) {
+        for (const share of [0.3, 0.6, 0.9]) {
+          const [px, pz] = [x + Math.cos(a) * r * share, z + Math.sin(a) * r * share];
+          // Not on the slopes at both ends, where a flat pool is a hand off, and not where the median narrows within its reach.
+          if (pz < cut!.getX(i) || pz > cut!.getY(i) || px < ROAD.x[0] + 18 || px > ROAD.x[1] - 18 || pz < kerbAt(-1, px) + 0.1 || pz > kerbAt(1, px) - 0.1) continue;
+          if ([-1, 1].some((side) => Math.abs(pz - medianAt(side as -1 | 1, px)) < 0.6)) continue;
+          seen++;
+          if (y > groundAt(px, pz) + POOL_LIFT + 0.001 && Math.abs(px - CROSSING.x) > CROSSING.half + 0.1) floating.push(`${px.toFixed(1)} ${pz.toFixed(1)}`);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(300);
+    expect(floating).toEqual([]);
   });
 
   it('once whole, only glass, a thin bag and its shadow, light and falling water are mixed with what is behind them', () => {

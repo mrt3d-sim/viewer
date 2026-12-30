@@ -15,7 +15,7 @@ import { glows, POOL_LIFT, type Glow } from './glow';
 import { fallingLeaves } from './leaves';
 import { bagAt, bagCaster, bins, litter, plasticBag } from './litter';
 import { askew, placing, Solid, solidMaterial, tone, type P3 } from './solid';
-import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, MEDIAN_Y, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
+import { CROSSING, ENTRANCE_Y, groundAt, islandPlants, kerbAt, MEDIAN_Y, medianAt, PAVEMENT_Y, ROAD, STOPS, thamrinSolids } from './thamrin';
 import type { Street } from './worldGeometry';
 
 const LAMP_COLOR = '#FFC37A';
@@ -99,6 +99,20 @@ export interface StreetObjects {
   dispose(): void;
 }
 
+/** Farther than any pool of light reaches. */
+const FAR_M = 1000;
+/** A pool of light over the street lies on each height it reaches: median, road, pavement. Flat over all of them, it would cover the wheels of who drives there. */
+export function onTheGround(one: Glow): Glow[] {
+  const { at: [x, y, z], radius, pool } = one;
+  if (!pool || x <= ROAD.x[0] || x >= ROAD.x[1]) return [one];
+  const lines = [-FAR_M, kerbAt(-1, x), medianAt(-1, x), medianAt(1, x), kerbAt(1, x), FAR_M];
+  return lines.slice(1).flatMap((to, i) => {
+    const from = lines[i]!;
+    const beside = i === 0 || i === lines.length - 2;
+    return from >= z + radius || to <= z - radius ? [] : [{ ...one, at: [x, beside ? y : groundAt(x, (from + to) / 2) + POOL_LIFT, z] as const, cut: [from, to] as const }];
+  });
+}
+
 /**
  * What stands in the streets (batch A7), made here and not downloaded. Lamps, plants and jets are drawn as instances; everything else
  * is one mesh. `light`: for a phone, with fewer leaves and jets. `next`: waited for between two pieces.
@@ -144,7 +158,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
       glowing.push({ at: [POND.x + Math.cos(a) * r, pond.mesh.position.y + POOL_LIFT, POND.z + Math.sin(a) * r], radius, pool: true, color: '#8FDCF5', power: 0.4 });
     }
   }
-  const glow = glows(glowing);
+  const glow = glows(glowing.flatMap(onTheGround));
 
   const leafy = foliageMaterial(pond.time);
   const rand = mulberry32(21);

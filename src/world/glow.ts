@@ -13,6 +13,8 @@ export interface Glow {
   color: string;
   /** How bright in its middle. */
   power: number;
+  /** Only what lies between these two z. */
+  cut?: readonly [from: number, to: number];
 }
 
 /** All of them in one draw. `night` (0 … 1) is its only uniform beside the fade. */
@@ -24,6 +26,7 @@ export function glows(list: readonly Glow[]): Mesh<InstancedBufferGeometry, Shad
   // A pool has a radius below zero.
   geometry.setAttribute('spot', new InstancedBufferAttribute(Float32Array.from(list.flatMap((g) => [...g.at, g.pool ? -g.radius : g.radius])), 4));
   geometry.setAttribute('tint', new InstancedBufferAttribute(Float32Array.from(list.flatMap((g) => new Color(g.color).multiplyScalar(g.power).toArray())), 3));
+  geometry.setAttribute('cut', new InstancedBufferAttribute(Float32Array.from(list.flatMap(({ cut = [-1e5, 1e5] }) => [...cut])), 2));
   geometry.instanceCount = list.length;
   const material = new ShaderMaterial({
     uniforms: { ...hazeUniforms(), night: { value: 0 }, opacity: { value: 0 } },
@@ -35,12 +38,15 @@ export function glows(list: readonly Glow[]): Mesh<InstancedBufferGeometry, Shad
     vertexShader: /* glsl */ `
       attribute vec4 spot;
       attribute vec3 tint;
+      attribute vec2 cut;
       varying vec2 vAt;
       varying vec3 vTint;
+      varying vec2 vWithin;
       #include <fog_pars_vertex>
       void main() {
         vAt = position.xy;
         vTint = tint;
+        vWithin = (spot.z - position.y * spot.w - cut) * vec2(1.0, -1.0);
         vec4 p = modelViewMatrix * vec4(spot.xyz + (spot.w < 0.0 ? vec3(position.x, 0.0, position.y) * -spot.w : vec3(0.0)), 1.0);
         if (spot.w > 0.0) p.xyz += vec3(position.xy * spot.w, 0.4);
         gl_Position = projectionMatrix * p;
@@ -51,8 +57,10 @@ export function glows(list: readonly Glow[]): Mesh<InstancedBufferGeometry, Shad
       uniform float opacity;
       varying vec2 vAt;
       varying vec3 vTint;
+      varying vec2 vWithin;
       #include <fog_pars_fragment>
       void main() {
+        if (min(vWithin.x, vWithin.y) < 0.0) discard;
         float d = max(0.0, 1.0 - length(vAt));
         gl_FragColor = vec4(vTint * d * d * night * opacity * ${THROUGH_HAZE}, 1.0);
         #include <colorspace_fragment>
