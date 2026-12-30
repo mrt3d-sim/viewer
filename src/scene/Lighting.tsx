@@ -280,7 +280,7 @@ export function Lighting({ phone }: { phone: boolean }) {
           shadow-camera-far={2 * SUN_DISTANCE}
         />
       ))}
-      <mesh ref={dome} geometry={sky.geometry} material={sky.material} visible={false} frustumCulled={false} renderOrder={-1} raycast={() => {}} />
+      <mesh ref={dome} name="sky" geometry={sky.geometry} material={sky.material} visible={false} frustumCulled={false} renderOrder={-1} raycast={() => {}} />
     </>
   );
 }

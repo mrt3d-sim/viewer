@@ -175,6 +175,11 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   its depth, which the road does not write.
   `landmarks.ts` makes the named buildings and the plain houses between them, which come in five kinds. The glass lies up to 34 cm behind its wall (`DEPTH_M`): it moves against the edge of its window when one walks by, lies
   in the shade of that edge and mirrors the sky; joints at the floors, runs of rain and a dirty foot. No corner is made for any of it. Both turn into the sky towards the edge like the ground.
+- The tall panes beside the start view (`shopWindows.ts`) have no colour of their own. Behind them the shader works out a dim hall for each pixel, 14 m deep: a ceiling with rows of lamps, a floor of polished stone that
+  mirrors them, two rows of columns, and lit rooms with shelves in the back wall. No shop, no brand, no name: all of it is made up (`assumption`). What gets finer than a pixel is averaged (`bars`), so nothing flickers. In the
+  glass one sees the street opposite, from one picture of it all round (1024 px a side, 512 on a phone), taken where the eye of the start view lies in the mirror of these panes: for that view it is exact, for others it is bent
+  to a ball of 45 m round that place. It shows the sky and what stands, but nobody who walks or drives, and is taken again, one side a frame, after five minutes of the simulation. Nothing waits for it: until it is there the
+  glass mirrors nothing. The floors of the station have such pictures too (`FloorMirror.tsx`); `drawOnly` leaves out of a picture what is not in it.
 - Room for a frame (M1, resolution 2; batch A10, 14.2 to 14.8 ms became 6.7 to 7.1 ms in the street views). Whatever is mixed with what lies behind it costs the chip the light of both, so
   the streets are mixed only while they fade in (`comeIn` in `src/scene/warmUp.ts`), and what has soft edges has a material of its own (`moving` in `streetObjects.ts`, `mixed` in `people.ts`).
   From the street the hall and the platform are not drawn, only what one can see down the stairs and lifts (`HIDDEN.street` and `DOWNSTAIRS` in `cutaway.ts`), as found with pictures from about 6,000
