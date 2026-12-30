@@ -26,7 +26,7 @@ const COURTS: readonly Place[] = [
   [-250.8, -246, WALKS[1], 28.5],
   [-154.8, -116.9, WALKS[1], 57],
   [-116.9, -109.4, WALKS[1], 29.8],
-  [-103.4, 31.6, WALKS[1], 33.8],
+  [-103.4, 33.2, WALKS[1], 33.8],
   [-88.4, -80.8, 33.8, 45],
   // Up to the shop windows, and to the two low walls.
   [-228.9, -221.9, -31.7, WALKS[0]],

@@ -8,7 +8,7 @@ import type { P3 } from '../world/solid';
 import street from '../world/street.json';
 import { createStreetObjects, streetPieces } from '../world/streetObjects';
 import { SURFACE } from '../world/surfaces';
-import { GATES, kerbAt, ROAD, WALKS } from '../world/thamrin';
+import { GATES, kerbAt, OPENINGS, PAVEMENT_Y, ROAD, WALKS } from '../world/thamrin';
 import { markDrawn, metres, PER_M } from './drawnCells';
 import { Obstacles } from './obstacles';
 import { stationObstacles } from './stationObstacles';
@@ -106,6 +106,19 @@ describe('what is solid in the street', () => {
       }
     }
     expect(met).toEqual([]);
+  });
+
+  it('has no step down beside a pavement but next to a driveway and at the ends of the street', () => {
+    const open: string[] = [];
+    for (const side of [-1, 1] as const) {
+      const z = (side < 0 ? WALKS[0] : WALKS[1]) + side * 0.4;
+      for (let x = ROAD.x[0] + 7.2; x < ROAD.x[1] - 1; x += 0.5) {
+        // In the house of Entrance B the stairs begin.
+        if (heightAt(x, z) === PAVEMENT_Y || OPENINGS.some((stair) => inRect(stair, x, z)) || GATES.some((gate) => gate.side === side && Math.abs(x - gate.x) < gate.half + 2.4)) continue;
+        if (!all.inTheWay(x, GROUND_Y + PAVEMENT_Y, z, { r: 0.4, tall: 1 })) open.push(`${x.toFixed(1)} ${z}`);
+      }
+    }
+    expect(open).toEqual([]);
   });
 
   it('has the crowns of the trees, for what flies', () => {
