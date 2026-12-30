@@ -1,16 +1,18 @@
 import { act } from '@testing-library/react';
-import { BufferGeometry, Group, NoBlending, type Material, type Mesh } from 'three';
+import { BufferGeometry, Group, NoBlending, WebGLCubeRenderTarget, type Material, type Mesh } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Snapshot } from '../contracts/types';
 import { buildingNames, otherNames, storedSwitch } from '../hud/stored';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { setOutdoors, setShellView, type ShellView } from '../scene/cutaway';
 import { roadOver } from '../scene/Ground';
+import { STREET_Y } from '../scene/layout';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { LABELS, type Label } from './labelPlaces';
+import { shopUniforms } from './shopWindows';
 import { PIECES, World, type WorldProps } from './World';
 
 vi.mock('../scene/warmUp', async (original) => ({
@@ -78,6 +80,7 @@ async function mountWorld(onShow: (on: boolean) => void = () => {}, { bare = fal
   root = await mountScene(
     <StoreProvider store={(store = createStationStore())}>
       <primitive object={model} />
+      <group name="sky" />
       <I18nProvider>
         <Streets light bare={bare} crowd={crowd} onPiece={(done) => pieces.push(done)} onReady={ready} onShow={onShow} onMissing={onMissing} />
       </I18nProvider>
@@ -156,6 +159,32 @@ it('says at once when a shape cannot be made', async () => {
   await mountWorld(undefined, { covered: true, onMissing });
   await vi.waitFor(() => expect(onMissing).toHaveBeenCalledTimes(1), { timeout: 5000, interval: 5 });
   expect(ready).not.toHaveBeenCalled();
+});
+
+it('once they stand whole, the tall panes get their picture of them, but only from the street, whose light they have there', async () => {
+  const { streetPicture, streetSeen } = shopUniforms;
+  document.documentElement.dataset['motion'] = 'less';
+  await mountWorld(undefined, { covered: true });
+  const { camera, gl } = root!.state;
+  const [high, inPicture] = [camera.position.y, new Set<string>()];
+  gl.render = (scene) => scene.traverseVisible((o) => void inPicture.add(o.name));
+  const picture = (): boolean => {
+    for (let i = 0; i < 7; i++) drawn('street', true);
+    return streetPicture.value !== null;
+  };
+  await vi.waitFor(() => expect(drawn('street', true)).toEqual([true, 0]), { timeout: 5000, interval: 5 });
+  expect(picture(), 'under the loading screen').toBe(false);
+  act(() => cover.set(false));
+  camera.position.y = STREET_Y - 1;
+  expect(picture(), 'in the passage of an entrance').toBe(false);
+  camera.position.y = high;
+  expect(picture()).toBe(true);
+  expect(streetSeen.value, 'at once with less motion').toBe(1);
+  expect([...inPicture]).toEqual(expect.arrayContaining(['ground', 'landmarks']));
+  const free = vi.spyOn(WebGLCubeRenderTarget.prototype, 'dispose');
+  root!.unmount();
+  await vi.waitFor(() => expect(free).toHaveBeenCalledTimes(1));
+  expect(streetPicture.value).toBeNull();
 });
 
 it('gives back what it made', async () => {
