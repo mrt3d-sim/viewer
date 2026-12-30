@@ -107,6 +107,7 @@
   "text.trains": "Kereta sekarang",
   "text.trains.none": "Tidak ada kereta di sekitar stasiun.",
   "text.train": "Kereta {id}, jalur {track}: {state}.",
+  "text.train.to": "Tujuan {name}.",
   "text.train.leaves": "Dijadwalkan berangkat pukul {t}.",
   "text.train.late": "Terlambat {n} menit.",
   "text.train.load": "Muatan: {load}, {p}.",

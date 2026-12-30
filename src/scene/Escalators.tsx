@@ -94,7 +94,7 @@ function moveRun(r: Run, seconds: number | null, running: boolean): void {
   for (const map of r.rails) map.offset.x = r.state.rail;
 }
 
-/** The outline shows hidden edges, and the risers of the level steps reach under the floor. So it goes round this flat band along the path, as wide as a step. */
+/** The outline shows hidden edges, and the risers of the level steps reach under the floor. So it leaves out what is `banded` and goes round this flat band along the path, as wide as a step. */
 function outlineBand(path: Path, step: Mesh): Run['band'] {
   const line = path.getPoints();
   const { min, max } = new Box3().setFromObject(step);
@@ -153,6 +153,7 @@ export function placeSteps(prop: Object3D, name: string, ids: readonly FacilityI
     // The steps move within one pitch of their initial place; culling as a whole would need a refit each frame.
     mesh.frustumCulled = false;
     const band = outlineBand(path.path, step);
+    mesh.userData['banded'] = true;
     steps.add(mesh, band);
     const run: Run = {
       ...path,

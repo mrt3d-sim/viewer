@@ -19,8 +19,8 @@ import {
 export const MATERIAL_TOKENS = {
   stainless: { color: '#B8BCC2', metalness: 1, roughness: 0.25 },
   glass: { color: '#2A3237', metalness: 0, roughness: 0.05, opacity: 0.12 },
-  /** Clear, a shaft turns dark from above. */
-  liftGlass: { color: '#DDE6EC', metalness: 0, roughness: 0.05, opacity: 0.25 },
+  /** Clear like the rest, one sees only the bars of a shaft. */
+  liftGlass: { color: '#6E8F9A', metalness: 0, roughness: 0.05, opacity: 0.25 },
   signPanel: { color: '#111721', metalness: 0, roughness: 0.4 },
   baffle: { color: '#D7DADF', metalness: 0.8, roughness: 0.3 },
   floorPlatform: { color: '#B9BCC4', metalness: 0, roughness: 0.5 },
@@ -189,7 +189,7 @@ export function createPlaceholderAssets(): StationAssets {
   };
   const lods = CROWD_LODS.map(figure);
   const crowd = Object.fromEntries(CROWD_IDS.map((id) => [id, lods])) as unknown as StationAssets['crowd'];
-  return { mode: 'placeholder', shell: null, signage: null, props, crowd, lit: true, whole: true, anchors: layoutAnchors() };
+  return { mode: 'placeholder', shell: null, signage: null, props, near: {}, crowd, lit: true, whole: true, anchors: layoutAnchors() };
 }
 
 /** Shell slabs from layout.ts: platform, trackbeds and the public concourse floor (named as in the shell, for the cutaway). */

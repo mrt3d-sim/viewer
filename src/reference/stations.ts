@@ -1,3 +1,4 @@
+import type { Train } from '../contracts/types';
 import data from '../data/stations.json';
 
 export type StationStatus = 'live' | 'not_simulated';
@@ -37,3 +38,9 @@ export const LINE = parseLine(data);
 
 /** The station this viewer shows (Bundaran HI); the others are names only. */
 export const LIVE_STATION = LINE.stations.find((s) => s.status === 'live')!;
+
+/** The line ends here: a train comes until its doors have opened, and from when people get on it is the train back. */
+export const comesIn = (state: Train['state']): boolean => state === 'approaching' || state === 'arriving' || state === 'doors_open';
+
+/** Where a train goes: here, or to the other end of the line. */
+export const goesTo = (state: Train['state']): string => (comesIn(state) ? LIVE_STATION : LINE.stations[0]!).name;

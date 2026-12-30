@@ -1,15 +1,16 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
-import { polishFloors } from '../scene/FloorMirror';
+import { LoadingManager, type BufferGeometry, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { mirrorHall, mirrorPlatform, polishFloors } from '../scene/FloorMirror';
+import { drawOnce, mirrorWhole } from '../scene/glass';
 import { wearWalls } from '../scene/usedWalls';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
-import { prepare } from '../scene/warmUp';
+import { prepare, uploadTextures } from '../scene/warmUp';
 import { readAnchors, type Anchors } from './anchors';
 import { closest } from './closeUp';
 import { applyLightmaps, setLightmaps } from './lightmap';
 import { createGltfLoader, parseLightmap } from './loaders';
-import { CROWD_IDS, FIRST_IDS, LATE_IDS, type CloseId, type CrowdId, type FirstId, type LateId, type StationManifest } from './manifest';
+import { CROWD_IDS, FIRST_IDS, LATE_IDS, type CloseId, type CrowdId, type FirstId, type LateId, type NearId, type StationManifest } from './manifest';
 import { STALL_MS, type StationFiles } from './stationFiles';
 
 type FirstPropId = Exclude<FirstId, 'shell' | 'signage'>;
@@ -22,6 +23,8 @@ export interface StationAssets {
   signage: Object3D | null;
   /** Prototypes in the prop placement convention; place clones (shared geometry/materials). The late ones come one by one. */
   props: Record<FirstPropId, Object3D> & Partial<Record<LateId, Object3D>>;
+  /** Of some props the models for close by (scene/nearAndFar.ts): `props` has those for afar. They come one by one. */
+  near: Partial<Record<NearId, Object3D>>;
   /** Per crowd figure, its LOD 0, 1, 2 roots (one mesh each, in the prop convention); null until they are here. */
   crowd: Record<CrowdId, Object3D[]> | null;
   /** The shell shows its baked lightmaps, no longer the even light that stands in for them. */
@@ -55,7 +58,7 @@ export function disposeObject(root: Object3D): void {
     for (const m of [mesh.material].flat()) materials.add(m);
   });
   for (const m of materials) {
-    // envMap is the scene environment, owned by Lighting.
+    // envMap is the scene environment, owned by Lighting, or a picture of FloorMirror.
     for (const [k, v] of Object.entries(m)) if (isTexture(v) && k !== 'envMap') v.dispose();
     m.dispose();
   }
@@ -70,16 +73,27 @@ function setShadows(root: Object3D, cast: boolean, receive: boolean): void {
   });
 }
 
+/** The gates (also the fences beside the bus gates) keep the pale glass of the station files: a clear flap looks like a shadow on the floor. */
+const PALE: readonly string[] = ['ticket-gate', 'ticket-gate-wide'];
+
 /**
- * The glass of the station files is pale and hides the train behind a shut screen door: here it takes the clear look of the tokens.
- * Gates (also the fences beside the bus gates) and lifts keep the pale glass: a clear flap looks like a shadow on the floor, a clear shaft turns dark from above.
+ * The glass of the station files is pale and mirrors next to nothing. Here all of it mirrors, and it takes the clear look of the tokens, so that one sees the train behind a shut
+ * screen door, or in a lift their cool tint. The screen doors and the ticket machines mirror the room they stand in.
  */
-function clearGlass(root: Object3D): void {
+function setLook(id: string, root: Object3D): void {
+  const doors = id === 'psd-panel';
+  const look = PALE.includes(id) ? null : MATERIAL_TOKENS[id.startsWith('lift') ? 'liftGlass' : 'glass'];
   root.traverse((o) => {
     for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) {
+      if (doors) mirrorPlatform(m);
+      if (id === 'tvm') mirrorHall(m);
       if (m.name !== 'mat.psd-glass') continue;
-      m.color.set(MATERIAL_TOKENS.glass.color);
-      m.opacity = MATERIAL_TOKENS.glass.opacity;
+      if (doors) drawOnce(m);
+      else m.onBeforeCompile = mirrorWhole;
+      // Panes that have colours of their own (a frosted stripe on clear glass) keep them.
+      if (!look || m.vertexColors) continue;
+      m.color.set(look.color);
+      m.opacity = look.opacity;
     }
   });
 }
@@ -99,12 +113,13 @@ const CLOSE_CHECK_MS = 250;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Order of the late files: people from afar (they stand at the entrance too), the light of the rooms, furniture, people from close by. */
+/** Order of the late files: people from afar (they stand at the entrance too), the light of the rooms, furniture, then trains and machines and people from close by. */
 function lateSteps(m: StationManifest): string[][] {
   return [
     CROWD_IDS.flatMap((id) => m.crowdUrls[id].slice(1)),
     Object.values(m.lightmapUrls),
     LATE_IDS.map((id) => m.urls[id]),
+    Object.values(m.nearUrls),
     CROWD_IDS.filter((id) => !m.closeUrls[id]).map((id) => m.crowdUrls[id][0]!),
   ];
 }
@@ -166,14 +181,19 @@ export function useStationAssets(
         const lit = applyLightmaps(shell, get().scene.environment);
         polishFloors(lit);
         wearWalls(lit);
-        for (const root of [shell, props['psd-panel'], props.escalator, props['escalator-concourse']]) clearGlass(root);
+        for (const [id, root] of Object.entries({ shell, ...props })) setLook(id, root);
+        // The beams over the screen doors are of one steel with the railings of both floors.
+        for (const name of ['SHELL-psd-rail-1', 'SHELL-psd-rail-2']) {
+          const beam = shell.getObjectByName(name) as Mesh<BufferGeometry, MeshStandardMaterial> | undefined;
+          if (beam) mirrorPlatform((beam.material = beam.material.clone()));
+        }
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');
         if (street) setShadows(street, true, true);
         setShadows(signage, false, false);
         for (const p of Object.values(props)) setShadows(p, true, true);
-        return { first: { mode: 'manifest', shell, signage, props, crowd: null, lit: false, whole: false, anchors: readAnchors(shell) }, lit };
+        return { first: { mode: 'manifest', shell, signage, props, near: {}, crowd: null, lit: false, whole: false, anchors: readAnchors(shell) }, lit };
       } finally {
         off();
       }
@@ -220,8 +240,21 @@ export function useStationAssets(
         const root = await parse(m.urls[id]);
         await warm([root]);
         if (cancelled) return;
+        setLook(id, root);
         props = { ...props, [id]: root };
         show({ props });
+      }
+
+      let closeBy = first.near;
+      for (const [id, url] of Object.entries(m.nearUrls)) {
+        const root = await parse(url);
+        await uploadTextures(gl, [root]);
+        if (cancelled) return;
+        setLook(id, root);
+        // The model for afar throws the shadow at any distance.
+        setShadows(root, false, true);
+        closeBy = { ...closeBy, [id]: root };
+        show({ near: closeBy });
       }
 
       const near = await Promise.all(CROWD_IDS.filter((id) => !m.closeUrls[id]).map(async (id) => [id, await parse(m.crowdUrls[id][0]!)] as const));
@@ -242,6 +275,7 @@ export function useStationAssets(
           await warm([root]);
           if (cancelled) return;
           waiting.delete(id);
+          setLook(id, root);
           if (id in figures) {
             figures[id as CrowdId] = [root, ...figures[id as CrowdId].slice(1)];
             show({ crowd: { ...figures } });

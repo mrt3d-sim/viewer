@@ -71,9 +71,9 @@ describe('the 3D view in words', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Stasiun Bundaran HI dalam teks');
     expect(document.getElementById('station-summary')).toHaveTextContent('Pukul 07.06 WIB. Hari kerja. Rekaman. Lantai yang terlihat: Peron. Tampilan yang dipilih: Pintu Masuk A.');
     expect(under('Kereta sekarang')).toEqual([
-      'Kereta TS-11, jalur 2: Telah berangkat. Muatan: penuh, 90 %.',
-      'Kereta TS-12, jalur 1: Naik turun penumpang. Dijadwalkan berangkat pukul 07.08. Muatan: masih longgar, 20 %.',
-      'Kereta TS-13, jalur 2: Mendekat. Dijadwalkan berangkat pukul 07.14. Terlambat 3 menit. Muatan: cukup penuh, 70 %.',
+      'Kereta TS-11, jalur 2: Telah berangkat. Tujuan Lebak Bulus. Muatan: penuh, 90 %.',
+      'Kereta TS-12, jalur 1: Naik turun penumpang. Tujuan Lebak Bulus. Dijadwalkan berangkat pukul 07.08. Muatan: masih longgar, 20 %.',
+      'Kereta TS-13, jalur 2: Mendekat. Tujuan Bundaran HI. Dijadwalkan berangkat pukul 07.14. Terlambat 3 menit. Muatan: cukup penuh, 70 %.',
     ]);
     expect(under('Orang di peron')).toEqual([
       'Jalur 1: 48 orang menunggu. Kepadatan: Padat, 90 %. Kereta berikutnya berangkat pukul 07.08.',

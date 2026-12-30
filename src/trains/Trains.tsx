@@ -1,16 +1,22 @@
 import { useFrame } from '@react-three/fiber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Plane, Vector3, type Group, type Material, type Mesh, type Object3D } from 'three';
+import { Plane, Vector3, type Group, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import type { Track } from '../scene/layout';
 import { useStation, useStationStore } from '../state/StoreProvider';
 import type { StoreState } from '../state/store';
 import { useI18n } from '../i18n/I18nProvider';
-import { Consist, setInterior, type Interior } from './Consist';
+import { Consist, setInterior, type CarModels, type Cars } from './Consist';
 import { displayText } from './doorDisplay';
-import { DOOR_SLIDE_MS, placeLeaves, stepDoor, trainDoorsOpen, type DoorLeaf } from './doors';
+import { lampGlow, lampLooks, leadingEnd } from './lamps';
+import { DOOR_SLIDE_MS, placeLeaves, stepDoor, trainDoorsOpen } from './doors';
+import { mirrorPlatform } from '../scene/FloorMirror';
+import { drawOnce } from '../scene/glass';
+import { usePrograms } from '../scene/nearAndFar';
+import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator } from './interpolator';
 import { asTrack, CLIP_X, drawnX, isConsistVisible } from './trackMath';
+import { PAINTED, placePanes, seeInside } from './windows';
 import { TRACK_Z } from '../scene/layout';
 import { psdLeaves } from '../scene/Psd';
 import type { Train } from '../contracts/types';
@@ -37,30 +43,39 @@ function stateKey(s: StoreState): string {
 /** Camera on the platform level beside the consist (decision 135 "camera near"): the interior shows without open doors. */
 const NEAR = { below: 5, across: 12, along: 70 };
 
-interface Prototypes {
-  head: Object3D;
-  middle: Object3D;
+interface Prototypes extends CarModels {
   materials: Material[];
 }
 
+/** Nothing of a train is drawn beyond the end walls of the box. */
+const BOX_ENDS = [new Plane(new Vector3(-1, 0, 0), CLIP_X[1]), new Plane(new Vector3(1, 0, 0), -CLIP_X[0])];
+
 /** Clones of the loaded cars whose materials (cloned once, shared by every consist) clip at the box end walls. */
 function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
-  const planes = [new Plane(new Vector3(-1, 0, 0), CLIP_X[1]), new Plane(new Vector3(1, 0, 0), -CLIP_X[0])];
-  const cache = new Map<Material, Material>();
+  const cache = new Map<Material, MeshStandardMaterial>();
   const clip = (m: Material): Material => {
     let c = cache.get(m);
     if (!c) {
-      c = m.clone();
-      c.clippingPlanes = planes;
+      c = (m as MeshStandardMaterial).clone();
+      c.clippingPlanes = BOX_ENDS;
       c.clipShadows = true;
-      // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap.
-      if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+      mirrorPlatform(c);
+      // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap. As bright as the outside, the lining was white.
+      if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4, envMapIntensity: 1 });
+      if (m.name === 'interior.screen_glass') {
+        // Pale as in the files, a row of these panes was a milky wall in the open doors.
+        drawOnce(c);
+        c.color.set(MATERIAL_TOKENS.glass.color);
+        c.opacity = MATERIAL_TOKENS.glass.opacity;
+      }
+      if (PAINTED.includes(m.name)) c.onBeforeCompile = seeInside;
       cache.set(m, c);
     }
     return c;
   };
   const proto = (src: Object3D): Object3D => {
     const root = src.clone(true);
+    placePanes(root);
     root.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
@@ -68,14 +83,15 @@ function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
     });
     return root;
   };
-  return { head: proto(head), middle: proto(middle), materials: [...cache.values()] };
+  const cars = { head: proto(head), middle: proto(middle) };
+  const looks = lampLooks([...cache.values()]);
+  return { ...cars, looks, materials: [...cache.values(), ...Object.values(looks).flatMap(({ lit, dark }) => [lit, dark])] };
 }
 
 interface Placed {
   group: Group;
-  /** Platform-side door leaves (Consist). */
-  doors: DoorLeaf[];
-  interior: Interior | undefined;
+  /** Once, or for afar and for close by. */
+  cars: readonly Cars[];
   track: Track;
 }
 
@@ -84,8 +100,16 @@ function place(group: Group, x: number | undefined): void {
   group.visible = x !== undefined && isConsistVisible(x);
 }
 
+interface TrainsProps {
+  head: Object3D;
+  middle: Object3D;
+  /** The models for the cars by the camera, once they are here. */
+  nearHead?: Object3D | undefined;
+  nearMiddle?: Object3D | undefined;
+}
+
 /** One consist per train at its interpolated x (VIEW-03), braking and pulling away (`drawnX`); positions written per frame, no React state. */
-export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
+export function Trains({ head, middle, nearHead, nearMiddle }: TrainsProps) {
   const store = useStationStore();
   const key = useStation(trainKey);
   const states = useStation(stateKey);
@@ -94,8 +118,8 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
   const groups = useRef(new Map<string, Placed>());
   const open = useRef(new Set<string>());
   const leaving = useRef(new Set<string>());
-  /** Door open fraction 0..1 per train. */
-  const fractions = useRef(new Map<string, number>());
+  /** Door open fraction 0..1 per consist: it stays when the models for close by join it. */
+  const fractions = useRef(new WeakMap<Group, number>());
   const version = useRef(-1);
   const pace = useRef(1);
   const reduced = useReducedMotion();
@@ -111,24 +135,39 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
     [key],
   );
 
-  const displays = useMemo(() => {
+  const shown = useMemo(() => {
     const byId = new Map<string, Train['state']>(
       states === '' ? [] : states.split(',').map((e) => [e.slice(0, e.lastIndexOf(':')), e.slice(e.lastIndexOf(':') + 1) as Train['state']]),
     );
-    return new Map(trains.map((tr) => [tr.id, displayText(byId.get(tr.id) ?? 'approaching', tr.track, t)]));
+    return new Map(
+      trains.map(({ id, track }) => {
+        const state = byId.get(id) ?? 'approaching';
+        return [id, { display: displayText(state, track, t), ahead: leadingEnd(state, track) }];
+      }),
+    );
   }, [states, trains, t]);
 
   const protos = useMemo(() => clippedPrototypes(head, middle), [head, middle]);
   useEffect(() => () => {
     for (const m of protos.materials) m.dispose();
   }, [protos]);
+  const glow = useMemo(() => lampGlow(head, BOX_ENDS), [head]);
+  useEffect(() => () => {
+    glow?.geometry.dispose();
+    (glow?.material as Material | undefined)?.dispose();
+  }, [glow]);
+  const near = useMemo(() => (nearHead && nearMiddle ? clippedPrototypes(nearHead, nearMiddle) : null), [nearHead, nearMiddle]);
+  useEffect(() => () => {
+    for (const m of near?.materials ?? []) m.dispose();
+  }, [near]);
+  // Here, once for all trains.
+  const ready = usePrograms(useMemo(() => (near ? [near.head, near.middle] : []).map((car) => ({ near: car })), [near]));
 
-  const register = useCallback((id: string, group: Group | null, doors: DoorLeaf[] = [], interior?: Interior) => {
-    fractions.current.delete(id);
+  const register = useCallback((id: string, group: Group | null, cars: readonly Cars[] = []) => {
+    if (!group) return void groups.current.delete(id);
     // Consist placed its group on its track before registering.
-    const track: Track = (group?.position.z ?? 0) > 0 ? 2 : 1;
-    if (group) groups.current.set(id, { group, doors, interior, track });
-    else groups.current.delete(id);
+    groups.current.set(id, { group, cars, track: group.position.z > 0 ? 2 : 1 });
+    for (const { doors } of cars) placeLeaves(doors, fractions.current.get(group) ?? 0);
   }, []);
 
   useFrame(({ camera }, delta) => {
@@ -150,22 +189,19 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
     for (const [id, p] of groups.current) {
       const sample = samples.get(id);
       const drawn = sample && drawnX(sample.x, leaving.current.has(id));
-      const prev = fractions.current.get(id) ?? 0;
+      const prev = fractions.current.get(p.group) ?? 0;
       // The picture is a message behind: a train stands only when this frame and the one before have it where the last message has it. Until then it rolls, with its doors shut.
       const rolling = !sample || sample.x !== sample.toX || p.group.position.x !== drawn;
       const next = rolling ? 0 : stepDoor(prev, open.current.has(id), delta * 1000 * pace.current, reduced.current);
       screens[p.track] = Math.max(screens[p.track], next);
       place(p.group, drawn);
       if (drawn !== undefined && p.group.visible && !(Math.abs(drawn) >= Math.abs(trainsNow[p.track]?.x ?? Infinity))) trainsNow[p.track] = { id, x: drawn, open: next };
-      if (p.interior) {
-        const { x, y, z } = camera.position;
-        const near =
-          p.group.visible && y < NEAR.below && Math.abs(z - TRACK_Z[p.track]) < NEAR.across && Math.abs(x - p.group.position.x) < NEAR.along;
-        setInterior(p.interior, p.group.visible && (next > 0 || near));
-      }
+      const { x, y, z } = camera.position;
+      const beside = y < NEAR.below && Math.abs(z - TRACK_Z[p.track]) < NEAR.across && Math.abs(x - p.group.position.x) < NEAR.along;
+      for (const { interior } of p.cars) setInterior(interior, p.group.visible && (next > 0 || beside));
       if (next === prev) continue;
-      fractions.current.set(id, next);
-      placeLeaves(p.doors, next);
+      fractions.current.set(p.group, next);
+      for (const { doors } of p.cars) placeLeaves(doors, next);
     }
     // The screen doors go with the doors of the train behind them.
     for (const track of [1, 2] as const) placeLeaves(psdLeaves[track], screens[track]);
@@ -179,10 +215,12 @@ export function Trains({ head, middle }: { head: Object3D; middle: Object3D }) {
           key={`${tr.id}:${tr.track}`}
           id={tr.id}
           track={tr.track}
-          head={protos.head}
-          middle={protos.middle}
+          models={protos}
+          near={near}
+          ready={ready}
           register={register}
-          display={displays.get(tr.id)}
+          glow={glow}
+          {...shown.get(tr.id)!}
         />
       ))}
     </group>

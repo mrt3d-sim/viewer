@@ -2,11 +2,12 @@ import { useFrame } from '@react-three/fiber';
 import { EffectComposer, Outline, ToneMapping } from '@react-three/postprocessing';
 import { BlendFunction, ToneMappingMode, type EffectComposer as Composer, type OutlineEffect } from 'postprocessing';
 import { useCallback, useRef } from 'react';
-import { RGBFormat, ShaderChunk, UnsignedInt101111Type, Vector3, type InstancedMesh, type Mesh, type Object3D, type ShaderMaterial } from 'three';
+import { RGBFormat, ShaderChunk, UnsignedInt101111Type, Vector3, type Mesh, type Object3D, type ShaderMaterial } from 'three';
 import { targetKey, type SelectionState } from '../selection/selection';
 import { useSelectionStore } from '../selection/SelectionProvider';
 import { insideBox } from '../trains/trackMath';
 import { getShellView, inView, withoutGhosts, type ShellView } from './cutaway';
+import { SHADOW_LAYER } from './nearAndFar';
 import { outlineRegistry, outlineRegistryVersion, pickRegistryVersion } from './picking';
 import { TOKENS } from '../styles/tokens';
 import { useTheme, type ResolvedTheme } from '../theme/theme';
@@ -48,8 +49,8 @@ export function rootsFor(keys: string): OutlineRoot[] {
     (outlineRegistry.get(k) ?? []).map((root) => {
       const meshes: Mesh[] = [];
       root.traverse((o) => {
-        // The only instanced ones are the steps of an escalator: a band stands in for them (Escalators.tsx).
-        if ((o as Mesh).isMesh && !(o as InstancedMesh).isInstancedMesh) meshes.push(o as Mesh);
+        // For the steps of an escalator a band stands in (Escalators.tsx).
+        if ((o as Mesh).isMesh && !o.userData['banded']) meshes.push(o as Mesh);
       });
       return { root, meshes, clip: k.startsWith('train:') };
     }),
@@ -57,6 +58,16 @@ export function rootsFor(keys: string): OutlineRoot[] {
 }
 
 const world = new Vector3();
+
+/** What the outline goes round in this frame. The effect draws all of that itself: so nothing that only throws a shadow. */
+export function outlined(roots: readonly OutlineRoot[]): Set<Mesh> {
+  const meshes = new Set<Mesh>();
+  for (const r of roots) {
+    if (r.clip && !insideBox(r.root.getWorldPosition(world).x, -CAR_HALF_M)) continue;
+    for (const m of r.meshes) if (!m.layers.isEnabled(SHADOW_LAYER)) meshes.add(m);
+  }
+  return meshes;
+}
 
 /** The effect's depth pass must not see the ghosted shell. Returns the undo. */
 function seeThroughGhosts(fx: OutlineEffect): () => void {
@@ -141,11 +152,7 @@ export function SelectionOutline() {
       c.outlineV = outlineV;
       c.roots = rootsFor(keys);
     }
-    const want = new Set<Mesh>();
-    for (const r of c.roots) {
-      if (r.clip && !insideBox(r.root.getWorldPosition(world).x, -CAR_HALF_M)) continue;
-      for (const m of r.meshes) want.add(m);
-    }
+    const want = outlined(c.roots);
     for (const o of [...fx.selection]) if (!want.has(o as Mesh)) fx.selection.delete(o);
     for (const m of want) if (!fx.selection.has(m)) fx.selection.add(m);
   });

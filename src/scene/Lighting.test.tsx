@@ -1,5 +1,6 @@
 import { createRoot, extend } from '@react-three/fiber';
 import { act } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { expect, it, vi } from 'vitest';
 import { dayOfYear } from '../state/simTime';
@@ -8,7 +9,9 @@ import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
 import { STANDS } from '../world/shopWindows';
 import { setOutdoors, setShellView } from './cutaway';
+import { setFloor } from './floors';
 import { ENV_INTENSITY, HAZE, INTERIOR_BG, Lighting } from './Lighting';
+import { SHADOW_LAYER } from './nearAndFar';
 import { skyUniforms } from './skyLook';
 import { isAside, SUN_MAPS } from './sunMaps';
 import { thrownBy } from './thrown';
@@ -44,6 +47,30 @@ it('a thing that moves makes the light draw its shadows again', async () => {
   expect([asks(), asks()]).toEqual([true, false]);
   train.position.x += 1;
   expect(asks()).toBe(true);
+  act(() => root.unmount());
+});
+
+it('every light throws the shadow of what is drawn, and of what is there for its shadow alone', async () => {
+  const { root, scene } = await mount();
+  const lights = scene.getObjectsByProperty('isDirectionalLight', true) as THREE.DirectionalLight[];
+  expect(lights.map(({ shadow }) => [0, SHADOW_LAYER].map((layer) => shadow.camera.layers.isEnabled(layer)))).toEqual(Array(3).fill([true, true]));
+  // three.js leaves out what the camera of the picture does not see, unless the one of the light has layers of its own.
+  expect(readFileSync('node_modules/three/src/renderers/webgl/WebGLShadowMap.js', 'utf8')).toContain('? shadow.camera.layers : camera.layers');
+  act(() => root.unmount());
+});
+
+it('the map of the platform lies along the tracks: the shadow of a train has straight edges', async () => {
+  const { root, scene, frame } = await mount();
+  const light = scene.getObjectByProperty('isDirectionalLight', true) as THREE.DirectionalLight;
+  /** How much of a metre along the tracks goes across the map. */
+  const across = () => (frame(), light.shadow.updateMatrices(light), Math.abs(light.shadow.camera.matrixWorld.elements[0]!));
+  expect(across()).toBeCloseTo(0);
+  setFloor('concourse');
+  expect(across(), 'the hall is longer than the map').toBeCloseTo(0.6);
+  setFloor('street');
+  setOutdoors(true);
+  expect(across(), 'the sun has its own way to lay them').toBeCloseTo(0.6);
+  setOutdoors(false);
   act(() => root.unmount());
 });
 
