@@ -149,6 +149,11 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   (`SECTIONS`: medians, kerbs and the width of the bus lanes along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
   `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for when the
   streets do not come: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
+- What lies between its pavements and the houses is made up (`assumption`), because the map has nothing there: `forecourts.ts` has one table for each kind of thing. Paving as high as the pavement goes up to the fronts; behind it lie
+  lanes, yards with bays and stops for the wheels, lawns and beds behind kerb stones, trees, bushes, planters, low walls, lamps and the hut of a guard with two bars. Six driveways (`GATES` in `thamrin.ts`) go over the pavement as concrete, down over a
+  ramp of 3 m; there the kerb is flush with the road and the planters of the cycle lane leave a gap. `heightAt(x, z)` gives the height under a place here too: whoever stands, lies or falls beyond a pavement asks it. A tree that stands in
+  paving has a square of soil. A phone has every second planter, about half of the trees, simpler lamp posts and no wheel stops. The test asks that no lane goes through a house, that nothing stands on a lane, and that
+  everything raised has a side towards what lies lower.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
   out from the houses, the lift between D and E with its ramp and bicycle rack, and the shelters, so nothing is to be changed when one of them moves.
   The rack before Entrance A stands beside it, with more than 0.6 m free on the side of its bicycle too: there it goes straight on.
@@ -168,7 +173,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   from the time of the page, only the birds on the ground keep a state. It loads when the loading screen has gone; a phone has two thirds of the birds, and with reduced motion there are none and no plane.
 - Under the streets there is nothing, so beside the station a move by mouse, touch, button or key stays over them (`lift` in `CameraRig.tsx`). Over the station it goes in, as without them.
 - One draw for everything flat and one for all buildings, whose windows the shader makes. `flatGeometry` paints everything flat on the plain ground (`Ground.tsx`), in the order pavement, green, road, bus lanes, water, white
-  paint, then the decks and the paint of the street over the station. It writes no depth, so at one height the later shape wins and nothing can
+  paint, then the lanes and lawns of the forecourts, the decks and the paint of the street over the station, and last the paving that lies as high as its pavements. It writes no depth, so at one height the later shape wins and nothing can
   flicker. It is drawn after what stands on it: whatever reaches under the ground would show through it otherwise.
   Between the kerbs of that street the ground goes without light while the streets show whole (`roadOver`): nobody sees it there, also not from far
   off under a pavement, which has a side at its outer edge for that. Its light took 1.5 ms of a frame on the crossing (M1, resolution 2). It keeps
