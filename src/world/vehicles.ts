@@ -36,7 +36,7 @@ export interface ScooterMeasures extends Measures {
 export type AllMeasures = Record<Exclude<Kind, 'scooter'>, Measures> & { scooter: ScooterMeasures };
 
 /** The numbers of the parts, and of what a face is, as in the files. */
-const PART = { frontLeft: 1, frontRight: 2, rearRight: 4, some: 5, others: 6, handlebar: 7 } as const;
+const PART = { frontLeft: 1, frontRight: 2, rearRight: 4, some: 5, others: 6, handlebar: 7, driver: 8 } as const;
 const FINISH = { matt: 0, paint: 1, glass: 2, metal: 3, head: 4, tail: 5, amber: 6, display: 7, inside: 8, jacket: 9, trousers: 10, helmet: 11 } as const;
 /** What only some of a kind have. */
 export const EXTRA = { none: 0, taxi: PART.some, box: PART.some, kota: PART.some, blokM: PART.others } as const;
@@ -173,8 +173,11 @@ const LOOKS = (look: Look): string => /* glsl */ `
     // Bent metal shows a little of everything round it, so hardly any of the blue of the sky; tinted glass takes half of it.
     shines = mix(vec3(dot(shines, vec3(0.3, 0.6, 0.1))), shines, smooth_ ? 1.0 : finish == ${FINISH.glass} ? 0.5 : 0.25);
   }
-  if (finish == ${FINISH.head}) shines += vColor.rgb * max(night, vLook.z);
-  if (finish == ${FINISH.tail}) shines += vColor.rgb * (0.4 * night + 2.4 * vLook.y);
+  // Below 0 it stands parked, with all lamps off.
+  if (vLook.y >= 0.0) {
+    if (finish == ${FINISH.head}) shines += vColor.rgb * max(night, vLook.z);
+    if (finish == ${FINISH.tail}) shines += vColor.rgb * (0.4 * night + 2.4 * vLook.y);
+  }
   if (finish == ${FINISH.display}) shines += vColor.rgb * 1.5;
   if (finish == ${FINISH.inside} && vLook.z < 0.0) shines += 0.2 * night * diffuseColor.rgb * vec3(1.0, 0.9, 0.74);
   diffuseColor.a = opacity * held;`;
@@ -189,7 +192,7 @@ function vehicleMaterial(uniforms: Record<string, IUniform>, look: Look): MeshLa
       .replace('#include <color_vertex>', STARTS)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = driven(looks, kind, part, 0.0);')
       // What this one does not have shrinks to a point, which is not drawn.
-      .replace('#include <begin_vertex>', `vec3 transformed = (part == ${PART.some} || part == ${PART.others}) && part != int(which.y + 0.5) ? vec3(0.0) : driven(vPlace, kind, part, 1.0);`);
+      .replace('#include <begin_vertex>', `vec3 transformed = (part == ${PART.some} || part == ${PART.others}) && part != int(which.y + 0.5) || part == ${PART.driver} && paint.a < 0.0 ? vec3(0.0) : driven(vPlace, kind, part, 1.0);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `uniform float night;\nuniform sampler2D grain;\nvarying vec4 vLook;\nvarying vec3 vPlace;\nvarying vec3 vWheel;\n#include <common>${SKY}${MIRRORED}`)
       .replace('void main() {', `${AROUND}\nvoid main() {`)
@@ -302,7 +305,7 @@ export class Level {
     for (const { mesh } of this.draws) mesh.count = 0;
   }
 
-  add({ kind, tint, extra, dirt, rider }: Looks, place: ArrayLike<number>, { gone, speed, steer, lean, dip, brakes }: Moment): void {
+  add({ kind, tint, extra, dirt, rider, parked }: Looks, place: ArrayLike<number>, { gone, speed, steer, lean, dip, brakes }: Moment): void {
     const put = (model: Kind | Rider, drive: readonly number[], { r, g, b }: Color, lit: number, extra: number, speed: number, dirt: number): void => {
       const k = MODELS.indexOf(model);
       const { mesh, own } = this.draws[k]!;
@@ -310,7 +313,7 @@ export class Level {
       (mesh.instanceMatrix.array as Float32Array).set(place, n * 16);
       (own.array as Float32Array).set([...drive, r, g, b, lit, k, extra, speed, dirt], n * OWN_SIZE);
     };
-    put(kind, [gone, steer, kind === 'scooter' ? 0 : lean, dip], tint, brakes, extra, speed, dirt);
+    put(kind, [gone, steer, kind === 'scooter' ? 0 : lean, dip], tint, parked ? -1 : brakes, extra, speed, dirt);
     if (rider) put(rider.who, [rider.trousers, rider.helmet, 0, 0], rider.jacket, 0, EXTRA.none, 0, 0);
   }
 
@@ -339,6 +342,8 @@ export interface Looks {
   extra: number;
   /** 0: washed today, 1: not for weeks. */
   dirt: number;
+  /** Nobody is in it, and no lamp is on. */
+  parked?: true;
   /** On a scooter. The two colours as numbers: 0xRRGGBB. */
   rider?: { who: Rider; jacket: Color; trousers: number; helmet: number };
 }

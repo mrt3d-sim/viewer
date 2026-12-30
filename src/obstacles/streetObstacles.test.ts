@@ -112,7 +112,9 @@ describe('what is solid in the street', () => {
     const since = Array.from({ length: 200 }, (_, i) => i).find((seconds) => standing(seconds))!;
     const { now: { x, z } } = standing(since)!;
     const now = vehiclesNow(road);
-    expect(now.filter(({ name }) => name !== 'bus' && name !== 'scooter').length).toBeGreaterThan(25);
+    expect(now.filter(({ name }) => name !== 'bus' && name !== 'scooter').length).toBeGreaterThan(25 + road.parked.length);
+    all.passing = now;
+    for (const { kind, now: { x, y, z } } of road.parked) expect(all.inTheWay(x, GROUND_Y + y, z)?.name, 'nobody walks through one that stands parked').toBe(kind);
     all.passing = now.filter(({ name }) => name === 'bus');
     const y = all.ground(x, z, STREET_Y);
     expect(all.inTheWay(x, y, z)?.name).toBe('bus');

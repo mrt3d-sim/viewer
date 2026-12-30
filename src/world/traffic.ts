@@ -1,9 +1,10 @@
-import { Color, DynamicDrawUsage, Group, type Camera, type InstancedBufferAttribute, type IUniform, type Object3D } from 'three';
+import { Color, DynamicDrawUsage, Group, MathUtils, type Camera, type InstancedBufferAttribute, type IUniform, type Object3D } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
 import { nextFrame } from '../scene/warmUp';
 import { ARCHES } from './busStation';
 import { Drive, moment, type Manner, type Moment } from './drive';
 import { Exhaust, type Smoke } from './exhaust';
+import { BAYS } from './forecourts';
 import { glows, POOL_LIFT, type Glow } from './glow';
 import { lane, type Across } from './lanes';
 import { Turns } from './turns';
@@ -62,15 +63,23 @@ export interface Driver extends Looks {
   size: number;
 }
 
+/** Somebody's car that stands in a bay of the forecourts. */
+export interface Parked extends Looks {
+  now: Moment;
+}
+/** So many of the bays are taken, on a computer and on a phone (`assumption`), at any hour the same ones: nobody sees one come or go. */
+const TAKEN = [0.45, 0.22] as const;
+
 export interface Traffic {
   group: Group;
   measures: AllMeasures;
   everybody: readonly Driver[];
+  parked: readonly Parked[];
   /** Of the file with the finest models, which comes last and never on a phone; `show`: from now on it is drawn, or no longer. */
   finest(root: Object3D): Level;
   show(finest: Level | null): void;
   setOpacity(opacity: number): void;
-  /** Everybody drives to where he is `seconds` after the start; null: nobody is there. `open`: cars may come, else those on the road drive out; `atOnce`: the clock has jumped, nobody saw them drive. Whether a car or a scooter is on the road. */
+  /** Everybody drives to where he is `seconds` after the start; null: nobody is there but who stands parked. `open`: cars may come, else those on the road drive out; `atOnce`: the clock has jumped, nobody saw them drive. Whether a car or a scooter is on the road. */
   move(seconds: number | null, camera: Camera, open?: boolean, atOnce?: boolean): boolean;
   dispose(): void;
 }
@@ -108,14 +117,31 @@ export async function drivers(light: boolean, next: () => Promise<void> = nextFr
   return out;
 }
 
+/** Who stands in the bays: about every second one has come in backwards, some of them with their front wheels still turned. */
+export function parked(light: boolean): Parked[] {
+  const rand = mulberry32(75);
+  const pick = <T,>(list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
+  const own = CARS.filter(({ extra }) => extra === undefined);
+  const some = (most: number): number => most * (2 * rand() - 1);
+  return BAYS.flatMap(([x, z, turn]): Parked[] => {
+    const { kind, tint = pick(TINTS) } = pick(own);
+    const [stop, way] = [turn, turn + (rand() < 0.5 ? 180 : 0) + some(1.2)].map(MathUtils.degToRad) as [number, number];
+    // Never over the stop for its wheels.
+    const [back, aside] = [0.25 * rand(), some(0.07)];
+    const now = { ...moment(), x: x - back * Math.cos(stop) + aside * Math.sin(stop), z: z - back * Math.sin(stop) + aside * Math.cos(stop), dx: Math.cos(way), dz: Math.sin(way), gone: 2 * rand(), steer: some(0.3) };
+    const one = { kind, tint, extra: EXTRA.none, dirt: rand(), parked: true, now } as const;
+    return rand() < TAKEN[light ? 1 : 0] ? [one] : [];
+  });
+}
+
 /**
  * Cars, buses and scooters in the streets: decoration, not data (`assumption`). Everybody's place is a formula of the time, so nothing is kept from frame to frame. `files`: the second and the third size
  * of the models.
  */
 export async function traffic(files: readonly [Object3D, Object3D], night: IUniform<number>, light: boolean, next: () => Promise<void> = nextFrame): Promise<Traffic> {
-  const everybody = await drivers(light, next);
+  const [everybody, inBays] = [await drivers(light, next), parked(light)];
   await next();
-  const many = Object.fromEntries([...KINDS, ...RIDERS].map((model) => [model, everybody.filter(({ kind, rider }) => kind === model || rider?.who === model).length])) as Many;
+  const many = Object.fromEntries([...KINDS, ...RIDERS].map((model) => [model, [...everybody, ...inBays].filter(({ kind, rider }) => kind === model || rider?.who === model).length])) as Many;
   const fleet = new Fleet(files, many, night, light);
   await next();
 
@@ -151,6 +177,7 @@ export async function traffic(files: readonly [Object3D, Object3D], night: IUnif
     group,
     measures: fleet.measures,
     everybody,
+    parked: inBays,
     finest: (root) => fleet.finest(root),
     show: (finest) => fleet.show(finest),
     setOpacity(opacity) {
@@ -158,14 +185,15 @@ export async function traffic(files: readonly [Object3D, Object3D], night: IUnif
       for (const mesh of [lights, ...smokes.map(({ smoke }) => smoke.mesh)]) mesh.material.uniforms['opacity']!.value = opacity;
     },
     move(seconds, camera, open = true, atOnce = false) {
-      group.visible = seconds !== null;
+      fleet.look(camera);
+      for (const one of inBays) fleet.add(one, one.now, 1);
+      lights.visible = seconds !== null && night.value > 0;
       if (seconds === null) {
         for (const { smoke } of smokes) smoke.show(null);
         for (const one of everybody) one.size = 0;
+        fleet.send();
         return false;
       }
-      fleet.look(camera);
-      lights.visible = night.value > 0;
       let cars = false;
       everybody.forEach((one, i) => {
         const bus = one.kind === 'bus';

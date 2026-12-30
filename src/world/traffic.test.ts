@@ -6,12 +6,13 @@ import { ARCHES } from './busStation';
 import { moment, type Moment } from './drive';
 import { PUFFS, type Exhaust } from './exhaust';
 import { SKIN } from './figures';
+import { BAYS, heightAt } from './forecourts';
 import { above } from './testFigures';
 import { onRoad } from './testRoad';
 import { trail } from './testSmoke';
 import { MEASURES, vehicleFile, widest } from './testVehicles';
 import { ROAD } from './thamrin';
-import { drivers, STOP_S, traffic, type Driver, type Traffic } from './traffic';
+import { drivers, parked, STOP_S, traffic, type Driver, type Traffic } from './traffic';
 import { EXTRA, KINDS, type Kind } from './vehicles';
 import { ROAD_ORDER } from './worldGeometry';
 
@@ -153,12 +154,12 @@ describe('the traffic', () => {
 describe('the drawing of the traffic', () => {
   it('draws each one once, with its shadow, after the road, which that darkens', () => {
     made.move(7, camera);
-    const there = everybody.filter(({ size }) => size > 0).length;
+    const there = everybody.filter(({ size }) => size > 0).length + made.parked.length;
     const meshes = (group.children[0]!.children as InstancedMesh[]);
     const levels = meshes.filter(({ name }) => name === '').flatMap(({ children }) => children as InstancedMesh[]).filter(({ name }) => name.startsWith('drive-'));
     const [riders, vehicles] = [true, false].map((rides) => levels.filter(({ name }) => name.startsWith('drive-rider-') === rides)) as [InstancedMesh[], InstancedMesh[]];
     const count = (list: InstancedMesh[]): number => list.reduce((sum, mesh) => sum + mesh.count, 0);
-    expect(there).toBeGreaterThan(60);
+    expect(there).toBeGreaterThan(60 + made.parked.length);
     expect([count(vehicles), count(riders)]).toEqual([there, everybody.filter(({ size, rider }) => size > 0 && rider).length]);
     const shades = named<InstancedMesh>('traffic-shades');
     expect(shades.count).toBe(there);
@@ -223,13 +224,31 @@ describe('the drawing of the traffic', () => {
     other.dispose();
   });
 
-  it('is not there where people ask for less motion', () => {
+  it('in the bays of the forecourts stand cars, each between its lines with nobody at the wheel; a phone has some of them', () => {
+    const [all, some] = [parked(false), parked(true)];
+    expect([all.length > 0.35 * BAYS.length, all.length < 0.55 * BAYS.length, some.length < 0.6 * all.length]).toEqual([true, true, true]);
+    expect(some.every((one) => all.some((other) => JSON.stringify(other) === JSON.stringify(one)))).toBe(true);
+    const bays = all.map(({ kind, extra, parked, now }) => {
+      expect([kind === 'bus' || kind === 'scooter', extra === EXTRA.taxi, parked, now.speed, now.y]).toEqual([false, false, true, 0, heightAt(now.x, now.z)]);
+      const bay = BAYS.findIndex(([x, z]) => Math.hypot(now.x - x, now.z - z) < 0.6);
+      const [x, z, turn] = BAYS[bay]!;
+      // Its lines are 2.5 m apart and 4.8 m long.
+      const [half, long] = turn % 180 ? [1.25, 2.6] : [2.6, 1.25];
+      for (const [cx, cz] of boxes(kind).flatMap((box) => corners(now, box))) expect([Math.abs(cx - x) < half, Math.abs(cz - z) < long], `${kind} in bay ${bay}`).toEqual([true, true]);
+      return bay;
+    });
+    expect(new Set(bays).size).toBe(all.length);
+    const backwards = all.filter(({ now }, i) => Math.cos((BAYS[bays[i]!]![2] * Math.PI) / 180) * now.dx + Math.sin((BAYS[bays[i]!]![2] * Math.PI) / 180) * now.dz < 0).length;
+    expect(backwards / all.length, 'some have come in backwards').toBeCloseTo(0.5, 0);
+  });
+
+  it('is not there where people ask for less motion, but for who stands parked', () => {
+    const drawn = (): number => named<InstancedMesh>('traffic-shades').count;
     made.move(7, camera);
-    expect(group.visible).toBe(true);
+    expect(drawn()).toBeGreaterThan(made.parked.length + 60);
     expect(made.move(null, camera)).toBe(false);
-    expect([group.visible, everybody.every(({ size }) => size === 0)]).toEqual([false, true]);
-    made.move(7, camera);
-    expect(group.visible).toBe(true);
+    expect([everybody.every(({ size }) => size === 0), drawn()]).toEqual([true, made.parked.length]);
+    expect(['traffic-lights', 'car-smoke', 'bus-smoke', 'scooter-smoke'].map((name) => named<InstancedMesh>(name).visible)).toEqual([false, false, false, false]);
   });
 
   describe('when the road is closed to cars', () => {

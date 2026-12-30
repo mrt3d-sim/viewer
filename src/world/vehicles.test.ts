@@ -160,6 +160,10 @@ describe('the vehicles', () => {
     }
     expect(['drive', 'paint', 'which'].map((name) => row('rider-woman', name)), 'his colours').toEqual([[0x272c3a, 0xc9cacb, 0, 0], [0.25, 0.5, 0.75, 0], [MODELS.indexOf('rider-woman'), EXTRA.none, 0, 0]]);
     const place = (model: string): number[] => Array.from(mesh(model).instanceMatrix.array.slice(0, 16));
+    look(fleet, [40, 0.9, 0]);
+    fleet.add(some('van', { parked: true }), now, 1);
+    expect(row('van', 'paint')[3], 'below 0: no lamp is on, and nobody sits in it').toBe(-1);
+    fleet.add(some('scooter', { rider }), now, 1);
     expect(place('rider-woman')).toEqual(place('scooter'));
     expect(mesh('rider-man').count).toBe(0);
   });
@@ -173,8 +177,8 @@ describe('the vehicles', () => {
       const { vertexShader, fragmentShader } = ShaderLib.lambert;
       const shader = { uniforms: {}, vertexShader, fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
       material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
-      for (const code of ['attribute vec4 drive', 'vLook = ', 'objectNormal = driven(', 'transformed = ']) expect(shader.vertexShader).toContain(code);
-      for (const code of ['varying vec3 vWheel', 'vec3 around(', 'int finish', 'reflectedLight.directDiffuse /', 'totalEmissiveRadiance += shines']) expect(shader.fragmentShader).toContain(code);
+      for (const code of ['attribute vec4 drive', 'vLook = ', 'objectNormal = driven(', 'transformed = ', 'part == 8 && paint.a < 0.0']) expect(shader.vertexShader).toContain(code);
+      for (const code of ['varying vec3 vWheel', 'vec3 around(', 'int finish', 'reflectedLight.directDiffuse /', 'totalEmissiveRadiance += shines', 'if (vLook.y >= 0.0)']) expect(shader.fragmentShader).toContain(code);
       expect(shader.fragmentShader, 'its glow is the lamps').not.toContain('#include <emissivemap_fragment>');
       const look = material.customProgramCacheKey().split(' ')[1];
       expect([shader.fragmentShader.includes('held = 0.93'), shader.fragmentShader.includes('held = 1.0 - 0.75'), material.alphaToCoverage]).toEqual([look === 'glass', look === 'spokes', look === 'spokes']);

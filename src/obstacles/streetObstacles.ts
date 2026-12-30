@@ -44,10 +44,10 @@ const placesIn = (objects: Group, name: string): Matrix4[] => {
   });
 };
 
-/** Everybody who is on the road now, as `Obstacles.passing` takes it: as large as its model, mirrors and all. */
-export function vehiclesNow({ everybody, measures }: Pick<Traffic, 'everybody' | 'measures'>): Obstacle[] {
+/** Everybody who is on the road now or stands parked beside it, as `Obstacles.passing` takes it: as large as its model, mirrors and all. */
+export function vehiclesNow({ everybody, parked, measures }: Pick<Traffic, 'everybody' | 'parked' | 'measures'>): Obstacle[] {
   // Who only comes in at the far end of the road is not whole yet.
-  return everybody.filter(({ size }) => size > 0.99).map(({ kind, now: { x, y, z, dx, dz }, rider }): Obstacle => {
+  return [...everybody.filter(({ size }) => size > 0.99), ...parked].map(({ kind, now: { x, y, z, dx, dz }, rider }): Obstacle => {
     const { size: [long, wide, high], wheels: [wheel] } = measures[kind];
     // The middle of a scooter is under its rider and not under half its length.
     const front = rider ? wheel![0] + wheel![3] : long / 2;
