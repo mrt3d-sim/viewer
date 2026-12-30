@@ -86,7 +86,7 @@ async function build(gl: WebGLRenderer, light: boolean, turn: () => Promise<void
     inPanes,
     objects: objects.group,
     setOpacity(opacity: number): void {
-      for (const material of [paint, landmarks.material]) comeIn(material, opacity);
+      for (const material of [paint, ...landmarks.map((walls) => walls.material)]) comeIn(material, opacity);
       objects.setOpacity(opacity);
     },
     night: objects.night,
@@ -97,10 +97,10 @@ async function build(gl: WebGLRenderer, light: boolean, turn: () => Promise<void
       // The road belongs to cars or to people: who comes waits until the others have gone.
       const cars = traffic?.move(seconds, camera, !road.closed && (road.jump || !people?.busy), road.jump) ?? false;
       people?.move(seconds, road, cars, camera);
-      landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
+      for (const { material } of landmarks) material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
     },
     dispose(): void {
-      for (const part of [fade, windows, lanes, flat, landmarks.geometry, landmarks.material, inPanes, objects, paint]) part.dispose();
+      for (const part of [fade, windows, lanes, flat, ...landmarks.flatMap(({ geometry, material }) => [geometry, material]), inPanes, objects, paint]) part.dispose();
     },
   };
 }
@@ -283,7 +283,9 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
       {parts ? (
         <>
           <mesh name="ground" geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
-          <primitive object={parts.landmarks} />
+          {parts.landmarks.map((walls) => (
+            <primitive key={walls.id} object={walls} />
+          ))}
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />
           {people ? <primitive object={people.group} /> : null}
