@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react';
-import { AdditiveBlending, BoxGeometry, FrontSide, Group, Mesh, MeshStandardMaterial, Object3D, Vector3, type MeshBasicMaterial } from 'three';
+import { BoxGeometry, CustomBlending, FrontSide, Group, Mesh, MeshStandardMaterial, Object3D, OneFactor, OneMinusSrcAlphaFactor, Vector3, type MeshBasicMaterial } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
@@ -58,22 +58,20 @@ function lit(): string[] {
     .sort();
 }
 
-/** Where the light is strongest: its colour, place and the way it shines. */
-function lights() {
+/** What is painted round the train, corner by corner: its place, the way it looks, the light that it adds and how much it darkens. */
+function painted() {
   const { scene } = root!.state;
-  const glow = (scene.getObjectsByProperty('isMesh', true) as Mesh[]).find(({ material }) => (material as MeshBasicMaterial).blending === AdditiveBlending)!;
-  const { position, color, normal } = glow.geometry.attributes as Record<string, Mesh['geometry']['attributes'][string]>;
-  const found = new Map<string, { color: string; at: Vector3; way: number }>();
-  for (let i = 0; i < position!.count; i++) {
-    if (color!.getX(i) < 1.99) continue;
-    const at = new Vector3().fromBufferAttribute(position!, i).applyMatrix4(glow.matrixWorld);
-    found.set(at.toArray().map((v) => v.toFixed(2)).join(), {
-      color: color!.getY(i) > 1 ? 'white' : 'red',
-      at,
-      way: Math.round(new Vector3().fromBufferAttribute(normal!, i).transformDirection(glow.matrixWorld).x),
-    });
-  }
-  return { material: glow.material as MeshBasicMaterial, found: [...found.values()] };
+  scene.updateMatrixWorld(true);
+  const paint = (scene.getObjectsByProperty('isMesh', true) as Mesh<BoxGeometry, MeshBasicMaterial>[]).find(({ material }) => material.blending === CustomBlending)!;
+  const { position, color, normal } = paint.geometry.attributes as Record<string, Mesh['geometry']['attributes'][string]>;
+  const corners = Array.from({ length: position!.count }, (_, i) => ({
+    at: new Vector3().fromBufferAttribute(position!, i).applyMatrix4(paint.matrixWorld),
+    way: new Vector3().fromBufferAttribute(normal!, i).transformDirection(paint.matrixWorld).round(),
+    light: color!.getX(i),
+    color: color!.getY(i) > color!.getX(i) / 2 ? 'white' : 'red',
+    dark: color!.getW(i),
+  }));
+  return { paint, corners };
 }
 
 describe('a train comes from -x, stops at the end of the line and leaves the way it came', () => {
@@ -93,16 +91,33 @@ describe('a train comes from -x, stops at the end of the line and leaves the way
   it.each([['arriving', 1], ['departing', -1]] as const)('%s: each lit lamp has its light before it, which shines away from the train and ends at the walls with it', async (state, ahead) => {
     await mount(2, state);
     const inside = lit();
-    const { material, found } = lights();
+    const { paint: { material }, corners } = painted();
+    // The middle of a disc has many corners.
+    const found = [...new Map(corners.filter(({ light }) => light > 1.99).map((corner) => [corner.at.toArray().map((v) => v.toFixed(2)).join(), corner])).values()];
     expect(found).toHaveLength(4);
     for (const { color, at, way } of found) {
       const end = color === 'white' ? ahead : -ahead;
-      expect(way, color).toBe(end);
+      expect(way.x, color).toBe(end);
       expect(at.x * end, color).toBeCloseTo(50 + LENS.x + 0.05 + 0.2);
       expect(Math.abs(at.z - TRACK_Z[2]), color).toBeCloseTo(LENS[color as 'white' | 'red']);
     }
     expect(inside).toHaveLength(4);
-    expect(material).toMatchObject({ side: FrontSide, depthWrite: false, transparent: true });
+    expect(material).toMatchObject({ side: FrontSide, depthWrite: false, transparent: true, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
     expect(material.clippingPlanes).toHaveLength(2);
+  });
+
+  it.each([['arriving', 1], ['departing', -1]] as const)('%s: the lamps light the track before them, white where it goes and red behind it, and under the train it is dark', async (state, ahead) => {
+    await mount(1, state);
+    const { paint, corners } = painted();
+    expect(paint.renderOrder, 'before the thin walls of the overview').toBeLessThan(0);
+    const track = corners.filter(({ way }) => way.y === 1);
+    const from = (color: string) => track.filter((corner) => corner.light > 0.02 && corner.color === color).map(({ at }) => at.x * (color === 'white' ? ahead : -ahead));
+    for (const color of ['white', 'red']) {
+      expect(Math.min(...from(color)), color).toBeGreaterThan(60);
+      expect(Math.max(...from(color)), color).toBeGreaterThan(65);
+    }
+    const dark = (inside: boolean) => track.filter(({ at, light }) => light === 0 && inside === (Math.abs(at.x) < 59.6 && Math.abs(at.z - TRACK_Z[1]) < 1.3)).map((corner) => corner.dark);
+    expect(Math.min(...dark(true))).toBeCloseTo(0.8);
+    expect(Math.min(...dark(false)), 'and it ends softly').toBe(0);
   });
 });

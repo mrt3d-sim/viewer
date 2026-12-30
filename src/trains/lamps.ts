@@ -1,13 +1,19 @@
-import { AdditiveBlending, Box3, BufferAttribute, Mesh, MeshBasicMaterial, RingGeometry, Vector3, type Material, type MeshStandardMaterial, type Object3D, type Plane } from 'three';
+import { Box3, CustomBlending, Float32BufferAttribute, MathUtils, Mesh, MeshBasicMaterial, OneFactor, PlaneGeometry, RingGeometry, Vector3, type BufferGeometry, type Material, type MeshStandardMaterial, type Object3D, type Plane } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Train } from '../contracts/types';
+import { comesIn } from '../reference/stations';
 import type { Track } from '../scene/layout';
-import { CAR_OFFSETS } from './trackMath';
+import { CAR_OFFSETS, CONSIST_HALF_M } from './trackMath';
 
-/** The lenses of the model by the name of their material: white where the train leads, red at its other end. Colour and radius (m) of their light by eye (`assumption`). */
-const LAMPS: Readonly<Record<string, { leads: boolean; color: readonly [number, number, number]; radius: number }>> = {
-  'livery.headlight': { leads: true, color: [1, 0.95, 0.85], radius: 0.45 },
-  'livery.taillight': { leads: false, color: [1, 0.1, 0.06], radius: 0.4 },
+type Color = readonly [number, number, number];
+
+/**
+ * The lenses of the model by the name of their material: white where the train leads, red at its other end. Colour and radius (m) of their light, and how much of it lies on the
+ * track, by eye (`assumption`).
+ */
+const LAMPS: Readonly<Record<string, { leads: boolean; color: Color; radius: number; onTrack: number }>> = {
+  'livery.headlight': { leads: true, color: [1, 0.95, 0.85], radius: 0.45, onTrack: 0.28 },
+  'livery.taillight': { leads: false, color: [1, 0.1, 0.06], radius: 0.4, onTrack: 0.1 },
 };
 /** Metres before the lens, or the slant of the nose hides the lower half of its light. */
 const BEFORE_M = 0.2;
@@ -19,8 +25,7 @@ export type End = 1 | -1;
 
 /** Both tracks end here, so a train leaves the way it came: its driver changes ends before people get on. The train on track 2 is turned round. */
 export function leadingEnd(state: Train['state'], track: Track): End {
-  const comes = state === 'approaching' || state === 'arriving' || state === 'doors_open';
-  return comes === (track === 1) ? 1 : -1;
+  return comesIn(state) === (track === 1) ? 1 : -1;
 }
 
 /** By the name of the lens. */
@@ -51,12 +56,47 @@ export function setLamps(cars: readonly Object3D[], looks: LampLooks, ahead: End
   }
 }
 
+/** Light that is added at each corner of a shape, and how much of what lies behind it is taken away. */
+function painted<T extends BufferGeometry>(shape: T, at: (i: number) => readonly [...Color, number]): T {
+  const { count } = shape.getAttribute('position');
+  shape.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, (_, i) => at(i)).flat(), 4));
+  return shape;
+}
+const light = ([r, g, b]: Color, strength: number) => [r * strength, g * strength, b * strength, 0] as const;
+
+/** Painted flat over the rails, metres along the train and across it. */
+function onTrack(y: number, xs: readonly number[], zs: readonly number[], paint: (x: number, z: number) => readonly [...Color, number]): BufferGeometry {
+  const flat = new PlaneGeometry(1, 1, xs.length - 1, zs.length - 1).rotateX(-Math.PI / 2);
+  const at = flat.getAttribute('position');
+  for (let i = 0; i < at.count; i++) at.setXYZ(i, xs[i % xs.length]!, y, zs[Math.floor(i / xs.length)]!);
+  return painted(flat, (i) => paint(at.getX(i), at.getZ(i)));
+}
+
+const { smoothstep } = MathUtils;
+const bothWays = (half: readonly number[]): number[] => [...half.map((v) => -v).reverse(), ...half];
+/** Under the train it is dark, or it seems to hover: no lamp of the tunnel throws a shadow. */
+const shade = (): BufferGeometry =>
+  onTrack(0.012, bothWays([59.5, 60, 60.4, 60.7, 61]), bothWays([1.2, 1.5, 1.7, 1.9, 2.1]), (x, z) => [0, 0, 0, 0.8 * (1 - smoothstep(Math.abs(x), 59.5, 61)) * (1 - smoothstep(Math.abs(z), 1.2, 2.1))]);
+
+/** The light of a lamp on each side on the track before them: it gets wider and weaker, and ends after `BEAM_M`. */
+const BEAM_M = 17.6;
+function beams(color: Color, strength: number, side: number): BufferGeometry {
+  const xs = Array.from({ length: 13 }, (_, i) => CONSIST_HALF_M + 0.6 + (BEAM_M - 0.6) * (i / 12) ** 1.4);
+  const zs = Array.from({ length: 13 }, (_, i) => 0.4 * (i - 6));
+  return onTrack(0.02, xs, zs, (x, z) => {
+    const far = x - CONSIST_HALF_M;
+    const width = 0.35 + 0.09 * far;
+    const both = Math.exp(-((z - side) ** 2) / (2 * width ** 2)) + Math.exp(-((z + side) ** 2) / (2 * width ** 2));
+    return light(color, strength * both * smoothstep(far, 0.6, 4) * Math.min(1, (BEAM_M - far) / 12.6) ** 2 * (1 - smoothstep(Math.abs(z), 1.6, 2.4)));
+  });
+}
+
 /**
- * Soft light before the lamps of a train that leads with its first car, as round those of the street and no real one. It lies across the train, so that nobody sees it from the
- * side, and ends where the train does. null: this model has no lamps.
+ * What is painted round a train that leads with its first car, as one mesh: soft light before its lamps and on the track, as round those of the street and no real one, and the dark
+ * under it. The light before the lamps lies across the train, so that nobody sees it from the side. All of it ends where the train does. null: this model has no lamps.
  */
 export function lampGlow(head: Object3D, clippingPlanes: Plane[]): Mesh | null {
-  const discs: RingGeometry[] = [];
+  const lights: BufferGeometry[] = [];
   const at = new Vector3();
   head.updateMatrixWorld(true);
   head.traverse((o) => {
@@ -67,20 +107,18 @@ export function lampGlow(head: Object3D, clippingPlanes: Plane[]): Mesh | null {
     const corners = (o as Mesh).geometry.getAttribute('position');
     for (let i = 0; i < corners.count; i++) if (at.fromBufferAttribute(corners, i).applyMatrix4(o.matrixWorld).z > 0) right.expandByPoint(at);
     const { y, z } = right.getCenter(at);
-    for (const side of [z, -z]) {
+    const discs = [z, -z].map((side) => {
       const disc = new RingGeometry(0, lamp.radius, 24, 6);
       const uv = disc.getAttribute('uv');
-      const colors = new BufferAttribute(new Float32Array(3 * uv.count), 3);
-      for (let i = 0; i < uv.count; i++) {
-        // More than white in the middle, or nobody sees from 40 m that they are lit.
-        const strength = 2 * (1 - Math.min(1, Math.hypot(2 * uv.getX(i) - 1, 2 * uv.getY(i) - 1))) ** 3;
-        colors.setXYZ(i, ...(lamp.color.map((c) => c * strength) as [number, number, number]));
-      }
-      disc.setAttribute('color', colors);
-      disc.rotateY(Math.PI / 2).translate(CAR_OFFSETS[0] + right.max.x + BEFORE_M, y, side);
-      discs.push(lamp.leads ? disc : disc.rotateY(Math.PI));
-    }
+      // More than white in the middle, or nobody sees from 40 m that they are lit.
+      painted(disc, (i) => light(lamp.color, 2 * (1 - Math.min(1, Math.hypot(2 * uv.getX(i) - 1, 2 * uv.getY(i) - 1))) ** 3));
+      return disc.rotateY(Math.PI / 2).translate(CAR_OFFSETS[0] + right.max.x + BEFORE_M, y, side);
+    });
+    lights.push(...[...discs, beams(lamp.color, lamp.onTrack, z)].map((shape) => (lamp.leads ? shape : shape.rotateY(Math.PI))));
   });
-  if (discs.length === 0) return null;
-  return new Mesh(mergeGeometries(discs), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, clippingPlanes }));
+  if (lights.length === 0) return null;
+  const mesh = new Mesh(mergeGeometries([shade(), ...lights]), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, clippingPlanes }));
+  // Before the thin walls of the overview, or it darkens them.
+  mesh.renderOrder = -1;
+  return mesh;
 }
