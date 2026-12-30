@@ -1,8 +1,9 @@
+import { BufferGeometry, Group, Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import en from '../i18n/en.json';
 import id from '../i18n/id.json';
 import { makeT } from '../i18n/message';
-import { displayText, doorSide } from './doorDisplay';
+import { createDisplays, displayText, doorSide } from './doorDisplay';
 import { leadingEnd } from './lamps';
 
 describe('what the screens of a train say (decision 135)', () => {
@@ -26,5 +27,11 @@ describe('what the screens of a train say (decision 135)', () => {
     for (const state of states) for (const track of [1, 2] as const) {
       expect(displayText(state, track, tId).to === 'Bundaran HI', state).toBe(leadingEnd(state, track) === (track === 1 ? 1 : -1));
     }
+  });
+
+  it('throw no shadow: that of the wall they lie on is there', () => {
+    const [nose, side, door, wall] = ['destination', 'destination', 'door-indicator', undefined].map((display) => Object.assign(new Mesh(new BufferGeometry()), { castShadow: true, userData: { display } }));
+    createDisplays([new Group().add(nose!, side!, door!), new Group().add(wall!)]);
+    expect([nose, side, door, wall].map((mesh) => mesh!.castShadow)).toEqual([false, false, false, true]);
   });
 });

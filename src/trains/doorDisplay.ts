@@ -9,7 +9,7 @@ export interface DisplayText {
   name: string;
   /** Door side or destination; empty for none. */
   note: string;
-  /** Where the train goes, on both ends of it. */
+  /** Where the train goes, on both ends of it and on its sides. */
   to: string;
 }
 
@@ -85,7 +85,7 @@ function drawDestination(ctx: CanvasRenderingContext2D, { to }: DisplayText): vo
   ctx.fillText(to, DISPLAY_W / 2, 38);
 }
 
-/** The screens of the cars by what the model says of them, as wide as the canvas: 4 : 1 over the doors, 7.2 : 1 on the nose. Generic amber-on-black indicators, no operator styling. */
+/** The screens of the cars by what the model says of them, as wide as the canvas: 4 : 1 over the doors, 7.2 : 1 on the nose and on the sides. Generic amber-on-black indicators, no operator styling. */
 const SCREENS: Readonly<Record<string, { height: number; draw: (ctx: CanvasRenderingContext2D, text: DisplayText) => void }>> = {
   'door-indicator': { height: 128, draw: drawDoors },
   destination: { height: 71, draw: drawDestination },
@@ -110,7 +110,10 @@ function createDisplay(cars: readonly Object3D[], kind: string): Displays | null
   const screens: Mesh[] = [];
   for (const car of cars) {
     car.traverse((o) => {
-      if ((o as Mesh).isMesh && (o.userData['display'] ?? o.parent?.userData['display']) === kind) screens.push(o as Mesh);
+      if (!(o as Mesh).isMesh || (o.userData['display'] ?? o.parent?.userData['display']) !== kind) return;
+      // Flat on a wall: its shadow is that of the wall, and would be one more draw in each map.
+      o.castShadow = false;
+      screens.push(o as Mesh);
     });
   }
   const { height, draw: write } = SCREENS[kind]!;
