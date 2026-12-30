@@ -9,12 +9,13 @@ import { lateUrls, useStationAssets, type LoadStep } from './useStationAssets';
 
 const { three } = vi.hoisted(() => ({ three: { gl: { initTexture: () => undefined }, get: () => ({ camera: { position: { x: 0, y: 0, z: 0 } }, scene: { environment: null } }) } }));
 vi.mock('@react-three/fiber', () => ({ useThree: (select: (s: unknown) => unknown) => select(three) }));
-/** Every file holds a floor with a light map, a pane of glass and a wall with a light map. */
+/** Every file holds a floor with a light map, a pane of glass, a wall with a light map and a pane with colours of its own. */
 const scene = () =>
   new Group().add(
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.floor-platform@platform' }), { userData: { lightMap: 'l' } })),
     new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name: 'mat.psd-glass', color: '#DDE6EC', opacity: 0.25, transparent: true, side: DoubleSide })),
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.wall-white@concourse' }), { userData: { lightMap: 'l' } })),
+    new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name: 'mat.psd-glass', color: '#DDE6EC', opacity: 0.25, transparent: true, side: DoubleSide, vertexColors: true })),
   );
 vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: scene() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
 vi.mock('../scene/warmUp', () => ({ prepare: async () => undefined, uploadTextures: async () => undefined }));
@@ -44,8 +45,8 @@ describe('lateUrls', () => {
 });
 
 /** Its colour and how much it hides, that it mirrors, and that one sees one side of it. */
-function lookOfGlass(root: Object3D): string {
-  const { color, opacity, onBeforeCompile, side } = (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
+function lookOfGlass(root: Object3D, pane = 1): string {
+  const { color, opacity, onBeforeCompile, side } = (root.children[pane] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
   return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}${side === FrontSide ? ' once' : ''}`;
 }
 const [CLEAR, TINTED] = [MATERIAL_TOKENS.glass, MATERIAL_TOKENS.liftGlass].map(({ color, opacity }) => `${color.toLowerCase()} ${opacity} mirrors`);
@@ -90,6 +91,7 @@ describe('useStationAssets', () => {
       ['ticket-gate', '#dde6ec 0.25 mirrors'],
       ['ticket-gate-wide', '#dde6ec 0.25 mirrors'],
     ]);
+    expect(lookOfGlass(props['psd-panel'], 3), 'a frosted stripe on clear glass stays').toBe('#dde6ec 0.25 mirrors once');
     const before = asked.length;
     expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
     unmount();
@@ -123,8 +125,8 @@ describe('useStationAssets', () => {
     expect(Object.keys(near)).toEqual([...ONCE_LOADED, 'tvm']);
     const shadows = (root: Object3D) => root.children.map(({ castShadow, receiveShadow }) => [castShadow, receiveShadow]);
     for (const id of ONCE_LOADED) {
-      expect(shadows(near[id]!), id).toEqual(Array(3).fill([false, true]));
-      expect(shadows(props[id]), id).toEqual(Array(3).fill([true, true]));
+      expect(shadows(near[id]!), id).toEqual(Array(4).fill([false, true]));
+      expect(shadows(props[id]), id).toEqual(Array(4).fill([true, true]));
     }
     for (const id of ONCE_LOADED) expect(lookOfGlass(near[id]!), id).toBe(lookOfGlass(props[id]));
     unmount();

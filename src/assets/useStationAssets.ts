@@ -88,7 +88,8 @@ function setGlass(id: string, root: Object3D): void {
       m.onBeforeCompile = mirrorWhole;
       // Their panes are closed all round: seen from both sides each counts twice, and they are a grey film.
       if (id === 'psd-panel') m.side = FrontSide;
-      if (!look) continue;
+      // Panes that have colours of their own (a frosted stripe on clear glass) keep them.
+      if (!look || m.vertexColors) continue;
       m.color.set(look.color);
       m.opacity = look.opacity;
     }
