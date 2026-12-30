@@ -7,6 +7,7 @@ import { dayOfYear } from '../state/simTime';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
+import { STANDS } from '../world/shopWindows';
 import { setOutdoors, setShellView } from './cutaway';
 import { setFloor } from './floors';
 import { ENV_INTENSITY, HAZE, INTERIOR_BG, Lighting } from './Lighting';
@@ -83,6 +84,7 @@ it('the haze is there before the first picture, and has a strength only over the
   store.receive(makeSnapshot(100, { sim_time: '12:00:00' }));
   expect(strength()).toBeCloseTo(HAZE, 6);
   const dome = scene.getObjectByProperty('renderOrder', -1) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  expect(dome.name, 'by it the tall panes find it').toMatch(STANDS);
   const noon = fog.color.getHex();
   expect(noon).toBe(dome.material.uniforms['skyHorizon']!.value.getHex());
   store.receive(makeSnapshot(101, { sim_time: '18:05:00' }));

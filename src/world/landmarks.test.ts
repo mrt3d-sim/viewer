@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import data from './landmarks.json';
 import { LANDMARK_PARTS, landmarkGeometry, landmarks, plainParts, type LandmarkId } from './landmarks';
+import { shopUniforms } from './shopWindows';
 import street from './street.json';
 import { ROAD, WALKS } from './thamrin';
 import { corners } from './worldGeometry';
@@ -61,6 +62,15 @@ describe('the named buildings', () => {
     }
   });
 
+  it('only the ground floor of the mall beside the start view has tall panes with a hall behind them', () => {
+    for (const part of LANDMARK_PARTS) {
+      const { glass, position } = landmarkGeometry(() => 1, [part]).attributes;
+      const tall = Array.from({ length: glass!.count }, (_, i) => i).filter((i) => glass!.getW(i) < 0);
+      expect(tall.length > 0, part.id).toBe(part.id === 'plaza-indonesia');
+      expect(Math.max(0, ...tall.map((i) => position!.getY(i)))).toBeLessThanOrEqual(5);
+    }
+  });
+
   it('stay light enough for a phone', () => {
     expect(landmarkGeometry(() => 1).index!.count / 3).toBeLessThan(3000);
     expect(landmarkGeometry(() => 1, plainParts(street)).index!.count / 3).toBeLessThan(7000);
@@ -75,6 +85,7 @@ describe('the named buildings', () => {
     const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
     landmarks(new Texture(), () => 1, street).material.onBeforeCompile(shader, {} as WebGLRenderer);
     for (const line of ['attribute vec4 glass;', 'attribute vec4 open;', 'vGlass = glass;', 'vOnWall = ']) expect(shader.vertexShader).toContain(line);
-    for (const line of ['varying vec4 vGlass;', 'float pane = ', 'weathered() *', 'roughnessFactor = mix(', 'vec4 inGlass = pane * vGlass.a * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane']) expect(shader.fragmentShader).toContain(line);
+    for (const line of ['varying vec4 vGlass;', 'float pane = ', 'weathered() *', 'roughnessFactor = mix(', 'vec4 inGlass = pane * glazed * mirrored(', 'inGlass.rgb = pane * shopWindow(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane']) expect(shader.fragmentShader).toContain(line);
+    expect(shader.uniforms).toMatchObject(shopUniforms);
   });
 });
