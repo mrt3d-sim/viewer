@@ -76,16 +76,19 @@ function setShadows(root: Object3D, cast: boolean, receive: boolean): void {
 /** The gates (also the fences beside the bus gates) keep the pale glass of the station files: a clear flap looks like a shadow on the floor. */
 const PALE: readonly string[] = ['ticket-gate', 'ticket-gate-wide'];
 
-/** The glass of the station files is pale and hides the train behind a shut screen door: here it takes the clear look of the tokens, or in a lift their cool tint, and mirrors. */
-function clearGlass(id: string, root: Object3D): void {
-  if (PALE.includes(id)) return;
-  const { color, opacity } = MATERIAL_TOKENS[id.startsWith('lift') ? 'liftGlass' : 'glass'];
+/**
+ * The glass of the station files is pale and mirrors next to nothing. Here all of it mirrors, and it takes the clear look of the tokens, so that one sees the train behind a shut
+ * screen door, or in a lift their cool tint.
+ */
+function setGlass(id: string, root: Object3D): void {
+  const look = PALE.includes(id) ? null : MATERIAL_TOKENS[id.startsWith('lift') ? 'liftGlass' : 'glass'];
   root.traverse((o) => {
     for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) {
       if (m.name !== 'mat.psd-glass') continue;
-      m.color.set(color);
-      m.opacity = opacity;
       m.onBeforeCompile = mirrorWhole;
+      if (!look) continue;
+      m.color.set(look.color);
+      m.opacity = look.opacity;
     }
   });
 }
@@ -173,7 +176,7 @@ export function useStationAssets(
         const lit = applyLightmaps(shell, get().scene.environment);
         polishFloors(lit);
         wearWalls(lit);
-        for (const [id, root] of Object.entries({ shell, ...props })) clearGlass(id, root);
+        for (const [id, root] of Object.entries({ shell, ...props })) setGlass(id, root);
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');
@@ -236,7 +239,7 @@ export function useStationAssets(
         const root = await parse(url);
         await uploadTextures(gl, [root]);
         if (cancelled) return;
-        clearGlass(id, root);
+        setGlass(id, root);
         // The model for afar throws the shadow at any distance.
         setShadows(root, false, true);
         closeBy = { ...closeBy, [id]: root };

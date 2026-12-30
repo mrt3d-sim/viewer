@@ -86,8 +86,8 @@ describe('useStationAssets', () => {
     expect(looks.filter(([, look]) => look !== CLEAR), 'and the train shows behind a shut screen door, while the gates keep their pale glass').toEqual([
       ['lift', TINTED],
       ['lift-street', TINTED],
-      ['ticket-gate', '#dde6ec 0.25'],
-      ['ticket-gate-wide', '#dde6ec 0.25'],
+      ['ticket-gate', '#dde6ec 0.25 mirrors'],
+      ['ticket-gate-wide', '#dde6ec 0.25 mirrors'],
     ]);
     const before = asked.length;
     expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
