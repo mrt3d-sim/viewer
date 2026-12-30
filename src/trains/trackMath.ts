@@ -5,7 +5,7 @@ export const STOP_POSITION_M = 150;
 /** Box end walls at x = BOX_CENTRE_X ± BOX_LENGTH / 2 (−256.8 and 143.2): train materials clip there. */
 export const CLIP_X: readonly [min: number, max: number] = [BOX_CENTRE_X - BOX_LENGTH / 2, BOX_CENTRE_X + BOX_LENGTH / 2];
 /** Half a consist (60 m): a consist whose centre is further out than this past an end wall is outside the box. */
-const CONSIST_HALF_M = 60;
+export const CONSIST_HALF_M = 60;
 /** Car origins in the consist frame, leading head car first (assets README "Stopping datum"). */
 export const CAR_OFFSETS = [50, 30, 10, -10, -30, -50] as const;
 

@@ -191,11 +191,11 @@ function sceneArea(page: Page): Area {
 }
 
 /**
- * Upper body of a stopped train, clear of the gaps between cars. Track 1: its outer half, because behind the middle lies the
- * platform, as pale as the train. Track 2: its south end, the only part that the track 1 train and group 1 do not stand in front of.
+ * A stopped train, clear of the gaps between cars. Track 1: its outer side under the windows, because the roof is as dark as the
+ * track. Track 2, upper body: its south end, the only part that the track 1 train and group 1 do not stand in front of.
  */
 const TRAIN_BODY: Record<1 | 2, Vec3[]> = {
-  1: [-16, -12, -7, 5, 12, 27].map((x) => [x, 1.9, -7.3]),
+  1: [-16, -12, -7, 5, 12, 27].map((x) => [x, 0.4, -8.1]),
   2: [-59, -57, -55, -53, -51, -49].map((x) => [x, 2.5, 5.9]),
 };
 /** Cabinets off the outage marker. */

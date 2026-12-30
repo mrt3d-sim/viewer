@@ -31,15 +31,15 @@ export function startPrograms(gl: WebGLRenderer, object: Object3D, camera: Camer
 }
 
 /**
- * Cast shadows the way furniture does, one-sided and two-sided. That takes programs that `compile` leaves out, and the furniture
- * itself comes after the first view: without these the first flight into the station stops for them. Each instanced mesh follows a
- * plain one, because three asks for the program of a side only where instancing begins.
+ * Cast shadows the way furniture does, one-sided and two-sided, and the way the bench and the screen doors do, which have no texture. That takes programs that
+ * `compile` leaves out, and the furniture itself comes after the first view: without these the first flight into the station stops for them. Each instanced mesh
+ * follows a plain one, because three asks for the program of a side only where instancing begins.
  */
 export function furnitureLike(): Group {
   const group = new Group();
-  for (const side of [FrontSide, DoubleSide]) {
-    const map = new DataTexture(new Uint8Array(4), 1, 1);
-    map.needsUpdate = true;
+  for (const [side, textured] of [[FrontSide, true], [DoubleSide, true], [DoubleSide, false]] as const) {
+    const map = textured ? new DataTexture(new Uint8Array(4), 1, 1) : null;
+    if (map) map.needsUpdate = true;
     const geometry = new PlaneGeometry(0.01, 0.01);
     const material = new MeshBasicMaterial({ map, side });
     for (const mesh of [new Mesh(geometry, material), new InstancedMesh(geometry, material, 1)]) {

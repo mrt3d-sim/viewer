@@ -1,10 +1,11 @@
 import { act } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { BoxGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
+import { ROOMS } from '../scene/FloorMirror';
 import { TRACK_Z, type Track } from '../scene/layout';
-import { createPlaceholderAssets } from '../scene/Placeholders';
+import { createPlaceholderAssets, MATERIAL_TOKENS } from '../scene/Placeholders';
 import { Psd, psdLeaves } from '../scene/Psd';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -16,6 +17,7 @@ import { createStationStore, type StationStore } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { DOOR_SLIDE_MS } from './doors';
 import { Trains, trainsNow } from './Trains';
+import { seeInside } from './windows';
 
 let reduced = false;
 beforeEach(() => {
@@ -121,11 +123,11 @@ async function mount(trains: Train[]): Promise<Mounted> {
   };
 }
 
-it('the inside of a car gives way where it lies in one plane with the body: the ends flickered in the gap between two cars', async () => {
+it('the inside of a car gives way where it lies in one plane with the body: the ends flickered in the gap between two cars; its panes show it', async () => {
   const car = (prefix: string): Object3D => {
     const car = fakeCar(prefix);
-    for (const name of ['mat.train-body', 'interior.lining']) {
-      const material = new MeshStandardMaterial();
+    for (const name of ['mat.train-body', 'interior.lining', 'interior.screen_glass', 'interior.floor', 'interior.window', 'livery.glass', 'livery.door-leaf']) {
+      const material = new MeshStandardMaterial({ side: DoubleSide, transparent: name === 'interior.screen_glass', opacity: 0.35 });
       material.name = name;
       car.add(new Mesh(new BoxGeometry(19.6, 3, 2.8), material));
     }
@@ -141,13 +143,57 @@ it('the inside of a car gives way where it lies in one plane with the body: the 
     [0, 0, 0],
   );
   cleanups.push(root.unmount);
-  const offsets = (name: string) =>
-    (root.state.scene.getObjectsByProperty('isMesh', true) as Mesh[])
-      .map((mesh) => mesh.material as MeshStandardMaterial)
-      .filter((material) => material.name === name)
-      .map((material) => (material.polygonOffset ? Math.sign(material.polygonOffsetFactor) : 0));
+  const all = (name: string) => (root.state.scene.getObjectsByProperty('isMesh', true) as Mesh<BoxGeometry, MeshStandardMaterial>[]).filter(({ material }) => material.name === name);
+  const offsets = (name: string) => all(name).map(({ material }) => (material.polygonOffset ? Math.sign(material.polygonOffsetFactor) : 0));
   expect(offsets('interior.lining')).toEqual(Array(6).fill(1));
   expect(offsets('mat.train-body')).toEqual(Array(6).fill(0));
+  const lit = (name: string) => all(name).map(({ material, geometry }) => material.onBeforeCompile === seeInside && geometry.hasAttribute('along'));
+  expect(['livery.glass', 'livery.door-leaf', 'interior.floor', 'interior.window'].flatMap(lit)).toEqual(Array(24).fill(true));
+  expect(lit('mat.train-body')).toEqual(Array(6).fill(false));
+  expect(all('interior.screen_glass').map(({ material: { side, opacity } }) => [side, opacity]), 'and one looks through the panes in it as through the screen doors').toEqual(Array(6).fill([FrontSide, MATERIAL_TOKENS.glass.opacity]));
+  expect(all('interior.lining')[0]!.material.side).toBe(DoubleSide);
+  const { picture } = ROOMS[1]!;
+  const mirrors = (name: string) => all(name).map(({ material }) => material.envMap === picture.value);
+  expect(all('mat.train-body')[0]!.material.envMap).toBeNull();
+  picture.value = new Texture();
+  expect(['mat.train-body', 'livery.glass', 'interior.lining'].flatMap(mirrors), 'it mirrors the platform, once its picture is there').toEqual(Array(18).fill(true));
+  expect(all('interior.lining')[0]!.material.envMapIntensity, 'less inside').toBeLessThan(all('mat.train-body')[0]!.material.envMapIntensity);
+  picture.value = null;
+});
+
+it('the models for close by join a train whose doors stand open: theirs stand as far open, and the train does not move', async () => {
+  const [far, near] = [0, 1].map(() => ({ head: fakeCar('ratangga-head-body'), middle: fakeCar('ratangga-middle') }));
+  for (const car of [far!.head, near!.head]) car.add(new Mesh(new BoxGeometry(19.6, 3, 2.8), new MeshStandardMaterial()));
+  const panel = createPlaceholderAssets().props['psd-panel'];
+  const store = withTrain();
+  const scene = (close: boolean) => (
+    <I18nProvider initialLang="id">
+      <StoreProvider store={store}>
+        <Trains head={far!.head} middle={far!.middle} {...(close ? { nearHead: near!.head, nearMiddle: near!.middle } : {})} />
+        <Psd panel={panel} />
+      </StoreProvider>
+    </I18nProvider>
+  );
+  const root = await mountScene(scene(false), [0, 10, 60], [0, 0, 0]);
+  cleanups.push(root.unmount);
+  const frame = (ms: number) => (act(() => vi.advanceTimersByTime(ms)), root.state.advance(performance.now() / 1000));
+  frame(DOOR_SLIDE_MS / 2);
+  const consist = root.state.scene.getObjectByName('consist-TS-01')!;
+  consist.position.x = 1;
+  const open = () => {
+    const leaves: number[] = [];
+    consist.traverse((o) => void (/-door-(left|right)-\d[ab]$/.test(o.name) && o.position.x !== 0 && leaves.push(Math.abs(o.position.x))));
+    return leaves;
+  };
+  expect(open()).toEqual(Array(48).fill(expect.closeTo(0.315)));
+  root.render(scene(true));
+  expect(open()).toEqual(Array(96).fill(expect.closeTo(0.315)));
+  expect([consist.position.x, consist.visible]).toEqual([1, true]);
+  consist.position.x = 0;
+  frame(DOOR_SLIDE_MS / 2);
+  expect(open()).toEqual(Array(96).fill(expect.closeTo(0.63)));
+  const inside = consist.children.flatMap((car) => car.children.filter(({ name }) => name.endsWith('-interior')));
+  expect(inside.map(({ visible }) => visible)).toEqual(Array(12).fill(true));
 });
 
 it.each<[Train['state'], metres: number]>([

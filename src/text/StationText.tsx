@@ -6,6 +6,7 @@ import type { Train } from '../contracts/types';
 import { useMode } from '../hud/mode';
 import { useI18n } from '../i18n/I18nProvider';
 import { resolveMsg } from '../i18n/message';
+import { goesTo } from '../reference/stations';
 import { useFloor } from '../scene/floors';
 import { facilityNameMsg } from '../selection/facilities';
 import { formatHm, formatPercent } from '../selection/format';
@@ -25,6 +26,7 @@ function TrainLine({ train }: { train: Train }) {
   const late = Math.round(train.delay_s / 60);
   const parts = [
     t('text.train', { id: train.id, track: train.track, state: t(`train.state.${train.state}`) }),
+    t('text.train.to', { name: goesTo(train.state) }),
     phaseOf(train) === 'gone' ? null : t('text.train.leaves', { t: formatHm(train.scheduled_departure, lang) }),
     late > 0 ? t('text.train.late', { n: late }) : null,
     t('text.train.load', { load: t(loadWord(train.load)), p: formatPercent(train.load) }),

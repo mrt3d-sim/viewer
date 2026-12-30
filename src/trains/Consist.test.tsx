@@ -1,8 +1,8 @@
-import { Raycaster, Vector3, type Group, type Mesh } from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Mesh, MeshStandardMaterial, PlaneGeometry, Raycaster, Vector3, type Group } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setShellView } from '../scene/cutaway';
 import { TRACK_Z, type Track, type Vec3 } from '../scene/layout';
-import { choosePick } from '../scene/picking';
+import { choosePick, outlineRegistry } from '../scene/picking';
 import { createPlaceholderAssets } from '../scene/Placeholders';
 import { mountScene } from '../scene/testRoot';
 import { Consist } from './Consist';
@@ -31,7 +31,7 @@ async function consistAt(track: Track, centre: number, doubleSided = false) {
     group ??= g;
   };
   const root = await mountScene(
-    <Consist id="TS-11" track={track} head={head} middle={middle} register={register} />,
+    <Consist id="TS-11" track={track} models={{ head, middle, looks: {} }} near={null} ready={{ current: false }} register={register} display={{ caption: '', name: '', note: '', to: '' }} ahead={1} glow={null} />,
     [0, 10, 60],
     [0, 0, 0],
   );
@@ -47,6 +47,36 @@ async function consistAt(track: Track, centre: number, doubleSided = false) {
 }
 
 const TRAIN = { kind: 'train', id: 'TS-11' };
+
+it('the cars close by are outlined with the others and say the same on their screens; the nose says where the train goes', async () => {
+  const said = new Map<HTMLCanvasElement, string[]>();
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    const words: string[] = [];
+    said.set(this, words);
+    return { fillRect: () => (words.length = 0), measureText: () => ({ width: 0 }), fillText: (word: string) => words.push(word) } as never;
+  });
+  cleanups.push(() => canvas.mockRestore());
+  const models = () => {
+    const { props } = createPlaceholderAssets();
+    const screen = (display: string) => Object.assign(new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ polygonOffset: true })), { userData: { display } });
+    return { head: props['ratangga-head'].add(screen('destination')), middle: props['ratangga-middle'].add(screen('door-indicator')), looks: {} };
+  };
+  const [far, near, ready, register] = [models(), models(), { current: true }, () => undefined];
+  const train = (name: string, to: string) => <Consist id="TS-11" track={1} models={far} near={near} ready={ready} register={register} display={{ caption: 'Next', name, note: '', to }} ahead={1} glow={null} />;
+  const root = await mountScene(train('A', 'B'), [0, 10, 60], [0, 0, 0]);
+  cleanups.push(root.unmount);
+  const cars = outlineRegistry.get('train:TS-11')!;
+  expect(cars).toHaveLength(12);
+  const screens = (display: string) =>
+    cars.flatMap((car) => car.getObjectsByProperty('isMesh', true) as Mesh<PlaneGeometry, MeshStandardMaterial>[]).filter(({ userData }) => userData['display'] === display).map(({ material }) => material);
+  const words = (display: string) => screens(display).map(({ map }) => said.get(map!.image as HTMLCanvasElement));
+  expect(screens('destination').filter(({ polygonOffset }) => polygonOffset), 'it does not go behind its glass').toEqual([]);
+  expect(words('destination')).toEqual(Array(4).fill(['B']));
+  expect(words('door-indicator')).toEqual(Array(8).fill(['Next', 'A']));
+  root.render(train('C', 'D'));
+  expect(words('destination')).toEqual(Array(4).fill(['D']));
+  expect(words('door-indicator')).toEqual(Array(8).fill(['Next', 'C']));
+});
 
 describe.each(['all', 'platform', 'solid'] as const)('Consist picking, view %s', (view) => {
   describe.each([1, 2] as const)('track %s', (track) => {

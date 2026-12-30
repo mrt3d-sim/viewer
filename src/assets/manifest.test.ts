@@ -6,7 +6,7 @@ import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, loadManifest, parseManifest,
 const distManifest = resolve(process.cwd(), '../assets/dist/manifest.json');
 
 function lod0(id: string, kind: string, path: string, bytes: number) {
-  return { id, kind, lods: [{ level: 0, path, bytes }, { level: 1, path: path.replace('lod0', 'lod1'), bytes: 1 }] };
+  return { id, kind, lods: [{ level: 0, path, bytes }, ...[1, 2].map((level) => ({ level, path: path.replace('lod0', `lod${level}`), bytes: 1 }))] };
 }
 
 const trimmed = {
@@ -47,8 +47,8 @@ describe('parseManifest', () => {
     expect(m?.urls.shell).toBe('/assets/shell.glb');
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
     expect(m?.urls['escalator-concourse']).toBe('/assets/props/escalator-concourse.lod0.glb');
-    expect(m?.urls.lift).toBe('/assets/props/lift.lod0.glb');
-    expect(m?.urls['lift-street']).toBe('/assets/props/lift-street.lod0.glb');
+    expect(m?.urls.lift).toBe('/assets/props/lift.lod1.glb');
+    expect(m?.nearUrls.lift).toBe('/assets/props/lift.lod0.glb');
     for (const id of ASSET_IDS) expect(m?.urls[id], id).toMatch(/^\/assets\/.+\.glb$/);
     expect(Object.keys(m?.crowdUrls ?? {})).toHaveLength(6);
     expect(m?.crowdUrls['crowd-woman-casual'][2]).toBe('/assets/props/crowd-woman-casual.lod2.glb');
@@ -56,25 +56,49 @@ describe('parseManifest', () => {
     expect(m?.bytes[m.urls.shell]).toBeGreaterThan(0);
   });
 
-  it('parses a trimmed copy with level-0 urls and the size of each file', () => {
+  it('parses a trimmed copy with the urls and the size of each file', () => {
     const m = parseManifest(trimmed);
     expect(m?.urls.shell).toBe('/assets/shell.glb');
     expect(m?.urls.escalator).toBe('/assets/props/escalator.lod0.glb');
     expect(m?.urls['platform-bench']).toBe('/assets/props/platform-bench.lod0.glb');
-    expect(m?.urls.tvm).toBe('/assets/props/tvm.lod0.glb');
     expect(m?.crowdUrls['crowd-hijab']).toEqual([0, 1, 2].map((l) => `/assets/props/crowd-hijab.lod${l}.glb`));
     expect(m?.bytes['/assets/shell.glb']).toBe(100);
-    expect(Object.keys(m?.bytes ?? {})).toHaveLength(ASSET_IDS.length + LATE_IDS.length + 3 * CROWD_IDS.length);
+    const [threeLevels, twoLevels] = [['ratangga-head', 'ratangga-middle', 'psd-panel'], ['ticket-gate', 'ticket-gate-wide', 'lift', 'lift-street']];
+    expect(Object.keys(m?.bytes ?? {})).toHaveLength(ASSET_IDS.length + LATE_IDS.length + 2 * threeLevels.length + twoLevels.length + 3 * CROWD_IDS.length);
     expect(m?.closeUrls).toEqual({});
     expect(m?.lightmapUrls, 'none: they are still inside the shell').toEqual({});
   });
 
+  /** The level of each file, by kind. */
+  const levels = (urls: Partial<Record<string, string>>) => Object.fromEntries(Object.entries(urls).map(([id, url]) => [id, Number(/lod(\d)/.exec(url!)?.[1] ?? 0)]));
+
+  it('starts with the train, the gates, the lifts and the screen doors for afar; LOD 0 of them comes later on a desktop and never on a phone', () => {
+    const [desktop, phone] = [parseManifest(trimmed)!, parseManifest(trimmed, '/assets', true)!];
+    const afar = { 'ratangga-head': 2, 'ratangga-middle': 2, 'psd-panel': 2, 'ticket-gate': 1, 'ticket-gate-wide': 1, lift: 1, 'lift-street': 1 };
+    for (const { urls } of [desktop, phone]) {
+      const first = Object.fromEntries(FIRST_IDS.map((id) => [id, urls[id]]));
+      expect(levels(first)).toEqual({ shell: 0, signage: 0, escalator: 0, 'escalator-concourse': 0, ...afar });
+    }
+    expect(levels(desktop.nearUrls)).toEqual({ ...Object.fromEntries(Object.keys(afar).map((id) => [id, 0])), tvm: 0 });
+    expect(desktop.urls.tvm).toBe('/assets/props/tvm.lod1.glb');
+    expect(levels(phone.nearUrls)).toEqual({ 'ratangga-head': 1, 'ratangga-middle': 1, 'psd-panel': 1 });
+  });
+
+  it('starts all the same with a station from before, which has LOD 0 alone of those', () => {
+    const before = { ...trimmed, assets: trimmed.assets.map((a) => (FIRST_IDS.some((id) => id === a.id) ? { ...a, lods: a.lods.slice(0, 1) } : a)) };
+    for (const phone of [false, true]) {
+      const { urls, nearUrls } = parseManifest(before, '/assets', phone) as StationManifest;
+      for (const id of FIRST_IDS) expect(urls[id], id).not.toMatch(/lod[12]/);
+      expect(Object.keys(nearUrls)).toEqual(phone ? [] : ['tvm']);
+    }
+  });
+
   it('starts a phone with LOD 1 of the late assets and keeps LOD 0 of them and of the figures for close by', () => {
     const [desktop, phone] = [parseManifest(trimmed)!, parseManifest(trimmed, '/assets', true)!];
-    for (const id of FIRST_IDS) expect(phone.urls[id], id).toBe(desktop.urls[id]);
     for (const id of LATE_IDS) {
       expect(phone.urls[id], id).toBe(`/assets/props/${id}.lod1.glb`);
-      expect(phone.closeUrls[id], id).toBe(desktop.urls[id]);
+      expect(phone.closeUrls[id], id).toBe(`/assets/props/${id}.lod0.glb`);
+      if (id !== 'tvm') expect(desktop.urls[id], id).toBe(phone.closeUrls[id]);
     }
     for (const id of CROWD_IDS) expect(phone.closeUrls[id], id).toBe(phone.crowdUrls[id][0]);
     // prune keeps what `bytes` names.

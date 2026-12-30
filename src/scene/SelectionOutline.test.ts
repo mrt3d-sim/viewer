@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { OutlineEffect, ToneMappingMode, type EffectComposer } from 'postprocessing';
-import { HalfFloatType, PerspectiveCamera, RGBFormat, Scene, ShaderChunk, ShaderLib, UnsignedInt101111Type, WebGLRenderTarget, type ShaderMaterial } from 'three';
-import { cutWithFloor, OUTLINE_COLOR, OUTLINE_HIDDEN_COLOR, outlinedKeys, slimBuffer, toneMappingFor } from './SelectionOutline';
+import { BoxGeometry, Group, HalfFloatType, InstancedMesh, Mesh, MeshBasicMaterial, PerspectiveCamera, RGBFormat, Scene, ShaderChunk, ShaderLib, UnsignedInt101111Type, WebGLRenderTarget, type ShaderMaterial } from 'three';
+import { SHADOW_LAYER } from './nearAndFar';
+import { registerOutline } from './picking';
+import { cutWithFloor, OUTLINE_COLOR, OUTLINE_HIDDEN_COLOR, outlined, outlinedKeys, rootsFor, slimBuffer, toneMappingFor } from './SelectionOutline';
 
 describe('SelectionOutline', () => {
   it('draws occluded edges clearly dimmer than visible ones', () => {
@@ -13,6 +15,16 @@ describe('SelectionOutline', () => {
     const train = { kind: 'train', id: 'TS-01' } as const;
     expect(outlinedKeys({ open: [train], hovered: train })).toBe('train:TS-01');
     expect(outlinedKeys({ open: [], hovered: { kind: 'platform', track: 2 } })).toBe('platform:2');
+  });
+
+  it('goes round what is drawn, one or many of a kind, and not round what only throws a shadow', () => {
+    const [geometry, material] = [new BoxGeometry(), new MeshBasicMaterial()];
+    const [gate, doors] = [new Mesh(geometry, material), new InstancedMesh(geometry, material, 24)];
+    const off = registerOutline('facility:GATE-1', [new Group().add(gate, doors)]);
+    expect([...outlined(rootsFor('facility:GATE-1'))]).toEqual([gate, doors]);
+    gate.layers.set(SHADOW_LAYER);
+    expect([...outlined(rootsFor('facility:GATE-1'))]).toEqual([doors]);
+    off();
   });
 
   it('is cut by the plane that cuts the floor', () => {

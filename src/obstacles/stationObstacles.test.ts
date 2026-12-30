@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GATE_LANES } from '../scene/gateLanes';
 import { CONCOURSE_Y, FACILITY_LAYOUT, facilityRect, PLATFORM_HEIGHT, PLATFORM_Y, PSD_Z, STREET_Y } from '../scene/layout';
 import drawn from './drawn.json';
 import { metres } from './drawnCells';
@@ -47,6 +48,12 @@ describe('what has no field in the record', () => {
     const { x: [, foot], z } = facilityRect('STR-C1');
     const steps = (from: number): number => Math.round((all.ground(foot - from, (z[0] + z[1]) / 2, STREET_Y) - CONCOURSE_Y) * 6);
     expect([0.1, 3.2, 3.4, 4.4, 4.6, 21.2, 21.4].map(steps)).toEqual([1, 11, 12, 12, 13, 59, 60]);
+  });
+
+  it('the flaps of the gates close a lane from 25 to 71 cm over the floor, as the model has them', () => {
+    const { gate, line, z } = GATE_LANES[3]!;
+    const through = (y: number): number => all.reach([line - 0.5, CONCOURSE_Y + y, z], [line + 0.5, CONCOURSE_Y + y, z], 0.01);
+    expect([0.15, 0.35, 0.65, 0.8].map((y) => through(y) === 1), gate).toEqual([true, false, false, true]);
   });
 
   it('platform and hall have a ceiling', () => {

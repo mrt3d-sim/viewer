@@ -91,6 +91,9 @@ export function glowOn(roots: readonly Object3D[]): Glow {
     let c = clones.get(m);
     if (!c) {
       c = (m as MeshStandardMaterial).clone();
+      // A copy leaves this out: glass would look another way, and take another program in the middle of the picture. And what it mirrors may come later (FloorMirror.tsx).
+      c.onBeforeCompile = m.onBeforeCompile;
+      Object.defineProperty(c, 'envMap', Object.getOwnPropertyDescriptor(m, 'envMap')!);
       c.emissive.set(SIGNAL);
       c.emissiveIntensity = 0;
       // Emissive alone washes to white on the bright, env-lit scene (V3): lean the base colour red too.
@@ -123,11 +126,13 @@ export function glowOn(roots: readonly Object3D[]): Glow {
 interface MarkerProps {
   id: StationFacilityId;
   severity: Severity;
+  /** When this is another one, the facility may be drawn with more models than before. */
+  models: object;
   icon: CanvasTexture;
   ring: CanvasTexture;
 }
 
-function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
+function OutageMarker({ id, severity, models, icon, ring }: MarkerProps) {
   const reduced = useReducedMotion();
   const onConcourse = useFloor() === 'concourse';
   const root = useRef<Group>(null);
@@ -157,7 +162,7 @@ function OutageMarker({ id, severity, icon, ring }: MarkerProps) {
       setGlow.current = noGlow;
       g.restore();
     };
-  }, [id]);
+  }, [id, models]);
 
   useFrame(() => {
     if (root.current) root.current.visible = inView({ kind: 'facility', id });
@@ -236,7 +241,7 @@ function WarmMarker({ icon, ring }: { icon: CanvasTexture; ring: CanvasTexture }
 }
 
 /** One marker per out-of-service facility, mounted on the store version that carries the change (NFR-07). */
-export function OutageMarkers() {
+export function OutageMarkers({ models }: Pick<MarkerProps, 'models'>) {
   const key = useStation((s) => (s.station ? outageKey(s.station.snapshot) : ''));
   const outages = useMemo(() => parseOutageKey(key), [key]);
   const textures = useMemo(() => ({ icon: canvasTexture(drawIcon), ring: canvasTexture(drawRing) }), []);
@@ -251,7 +256,7 @@ export function OutageMarkers() {
     <group name="outage-markers">
       <WarmMarker icon={textures.icon} ring={textures.ring} />
       {outages.map(({ id, severity }) => (
-        <OutageMarker key={id} id={id} severity={severity} icon={textures.icon} ring={textures.ring} />
+        <OutageMarker key={id} id={id} severity={severity} models={models} icon={textures.icon} ring={textures.ring} />
       ))}
     </group>
   );
