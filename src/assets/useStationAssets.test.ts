@@ -1,11 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
-import { BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mirrorWhole } from '../scene/glass';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, parseManifest } from './manifest';
 import { createStationFiles } from './stationFiles';
-import { lateUrls, useStationAssets } from './useStationAssets';
+import { lateUrls, useStationAssets, type LoadStep } from './useStationAssets';
 
 const { three } = vi.hoisted(() => ({ three: { gl: { initTexture: () => undefined }, get: () => ({ camera: { position: { x: 0, y: 0, z: 0 } }, scene: { environment: null } }) } }));
 vi.mock('@react-three/fiber', () => ({ useThree: (select: (s: unknown) => unknown) => select(three) }));
@@ -13,7 +13,7 @@ vi.mock('@react-three/fiber', () => ({ useThree: (select: (s: unknown) => unknow
 const scene = () =>
   new Group().add(
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.floor-platform@platform' }), { userData: { lightMap: 'l' } })),
-    new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name: 'mat.psd-glass', color: '#DDE6EC', opacity: 0.25, transparent: true })),
+    new Mesh(new BufferGeometry(), new MeshStandardMaterial({ name: 'mat.psd-glass', color: '#DDE6EC', opacity: 0.25, transparent: true, side: DoubleSide })),
     new Mesh(new BufferGeometry(), Object.assign(new MeshStandardMaterial({ name: 'mat.wall-white@concourse' }), { userData: { lightMap: 'l' } })),
   );
 vi.mock('./loaders', () => ({ createGltfLoader: () => ({ parseAsync: async () => ({ scene: scene() }), ktx2Loader: null }), parseLightmap: async () => ({ dispose: () => undefined }) }));
@@ -43,10 +43,10 @@ describe('lateUrls', () => {
   });
 });
 
-/** Its colour and how much it hides, and that it mirrors. */
+/** Its colour and how much it hides, that it mirrors, and that one sees one side of it. */
 function lookOfGlass(root: Object3D): string {
-  const { color, opacity, onBeforeCompile } = (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-  return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}`;
+  const { color, opacity, onBeforeCompile, side } = (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
+  return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}${side === FrontSide ? ' once' : ''}`;
 }
 const [CLEAR, TINTED] = [MATERIAL_TOKENS.glass, MATERIAL_TOKENS.liftGlass].map(({ color, opacity }) => `${color.toLowerCase()} ${opacity} mirrors`);
 
@@ -86,6 +86,7 @@ describe('useStationAssets', () => {
     expect(looks.filter(([, look]) => look !== CLEAR), 'and the train shows behind a shut screen door, while the gates keep their pale glass').toEqual([
       ['lift', TINTED],
       ['lift-street', TINTED],
+      ['psd-panel', `${CLEAR} once`],
       ['ticket-gate', '#dde6ec 0.25 mirrors'],
       ['ticket-gate-wide', '#dde6ec 0.25 mirrors'],
     ]);
@@ -109,10 +110,12 @@ describe('useStationAssets', () => {
     });
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     const files = createStationFiles('/a', false);
-    const loading = { until: 'first', onStep: () => undefined, opened: Promise.resolve(), retry: { current: () => undefined } } as const;
+    const steps: LoadStep[] = [];
+    const loading = { until: 'first', onStep: (step: LoadStep) => steps.push(step), opened: Promise.resolve(), retry: { current: () => undefined } } as const;
     const { result, unmount } = renderHook(() => useStationAssets(files, loading));
     await settle();
     expect(result.current).toMatchObject({ status: 'ready', assets: { near: {}, whole: false } });
+    expect(steps.at(-1), 'the bar does not count them').toEqual({ step: 'decode', done: 1 });
     release();
     await settle();
     const { near, props, whole } = result.current.assets!;

@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { FrontSide, LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { polishFloors } from '../scene/FloorMirror';
 import { mirrorWhole } from '../scene/glass';
 import { wearWalls } from '../scene/usedWalls';
@@ -86,6 +86,8 @@ function setGlass(id: string, root: Object3D): void {
     for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) {
       if (m.name !== 'mat.psd-glass') continue;
       m.onBeforeCompile = mirrorWhole;
+      // Their panes are closed all round: seen from both sides each counts twice, and they are a grey film.
+      if (id === 'psd-panel') m.side = FrontSide;
       if (!look) continue;
       m.color.set(look.color);
       m.opacity = look.opacity;
