@@ -218,6 +218,11 @@ const WORN = /* glsl */ `
     float fine = texture2D(grain, over / 1.9).r - 0.5;
     float runs = 3.0 * (textureLod(grain, vec2(at.x * 0.13, at.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
     float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
+    if (kind == ${SHINE.no}) {
+      // Real buildings are kept clean: on a high wall short, faint runs under its upper edge, under a roof nothing.
+      runs *= 0.6 * smoothstep(0.4, 1.9, vSide.w) * (1.0 - smoothstep(0.0, 0.9, vSide.w - vSide.y + 1.2 * spots));
+      spots *= 0.5 * smoothstep(-0.9, 0.0, level);
+    }
     float near = clamp(1.4 - px / 0.02, 0.0, 1.0);
     float off = toEdge();
     if (kind == ${SHINE.stone} && near > 0.0) {
