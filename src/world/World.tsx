@@ -9,6 +9,7 @@ import { outdoorsActive } from '../scene/cutaway';
 import { grainMap } from '../scene/grain';
 import { fadeMap, GROUND_Y, groundFade, roadOver } from '../scene/Ground';
 import { later } from '../scene/later';
+import { DOWN } from '../scene/Lighting';
 import { shown as isDrawn } from '../scene/pickPoint';
 import { minuteOf } from '../scene/timeOfDay';
 import { useReducedMotion } from '../scene/useReducedMotion';
@@ -252,7 +253,10 @@ export function World({ light, bare, covered, crowd, onPiece, onReady, onShow, o
         s.since ||= now;
         s.opacity = reduced.current || !s.late ? 1 : Math.min(1, (now - s.since) / COME_MS);
         parts.setOpacity(s.opacity);
-      } else if (!covered) parts.inPanes.take(get().scene, minute, now, !reduced.current);
+      } else if (!covered && get().camera.position.y > DOWN[1]) {
+        // Farther down everything has the light of the station.
+        parts.inPanes.take(get().scene, minute, now, !reduced.current);
+      }
     }
     setWhole(shown && s.opacity === 1);
   });
