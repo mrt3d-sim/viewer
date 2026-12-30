@@ -64,7 +64,7 @@ barriers, planters and hedges begin and end, the yellow strip in the pavement, a
 | Pond, flower beds | The pond is a circle that covers the shape in the map. The four beds have the directions of the map; they lie 3.5 m nearer to the water, because our road is wider |
 | Lamps, lanterns | `assumption`: every 30 to 34 m along the roads, every 24 m on our pavements, 12 round the pond, none among the people before Entrance A |
 | Jets, hedges, flowers, kerbs, paint | `assumption` |
-| Everything between the pavements of our street and the houses (`forecourts.ts`): driveways, lanes, car parks, lawns, trees, planters, walls, the hut of a guard | `assumption`: the map has nothing there. It is laid out so that no lane goes through a house of the map, and stands for no real place |
+| Everything between the pavements of our street and the houses (`forecourts.ts`): driveways, lanes, car parks, lawns, trees, planters, walls, the hut of a guard | `assumption`: the map has only one green area there, beside the avenue in the west, and it is not followed. It is laid out so that no lane goes through a house of the map, and stands for no real place |
 
 The things themselves are made in code (`furniture.ts`, `trees.ts`, `fountain.ts`): plain forms of no maker and no operator, with no name, logo or colours of one.
 In the middle of the pond stands a plain round column on a low step, 24 m high (`assumption`), with no figure and no ornament: it marks the place of the

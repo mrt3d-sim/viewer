@@ -2,13 +2,14 @@ import { gzipSync } from 'node:zlib';
 import { Box2, Color, ShapeUtils, Triangle, Vector2, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
+import { forecourtTrees, heightAt } from './forecourts';
 import { ISLAND as ROUNDABOUT, ISLAND_Y, POND } from './fountain';
 import { KERB_M } from './furniture';
 import { guideStrip, TILE_M } from './guideStrip';
 import { landmarkGeometry, plainParts } from './landmarks';
 import street from './street.json';
 import { SURFACE } from './surfaces';
-import { busLaneAt, CROSSING, DIVIDER, EDGE_M, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
+import { busLaneAt, CROSSING, DIVIDER, EDGE_M, GATES, groundAt, ISLAND, kerbAt, MEDIAN_Y, medianAt, ROAD, WALKS } from './thamrin';
 import { corners, flatGeometry } from './worldGeometry';
 
 /** The street that is made in code, with its pavements. */
@@ -168,6 +169,13 @@ describe('the shapes of the streets', () => {
       const right = stone ? last === undefined : last !== undefined && Math.abs(last - here) < 0.02;
       if (!right) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${last}, not ${stone ? 'a kerb stone' : here}`);
     });
+    // Beside it too the last one over a place is the one that one stands on.
+    over({ x: [-293, 99], z: [-60, 60] }, [3.1, 0.37], (x, z, heights) => {
+      if (z > WALKS[0] && z < WALKS[1]) return;
+      const here = heightAt(x, z);
+      const edges = [[KERB_M, 0], [-KERB_M, 0], [0, KERB_M], [0, -KERB_M]].some(([dx, dz]) => Math.abs(heightAt(x + dx!, z + dz!) - here) > 0.05);
+      if (!edges && Math.abs((heights.at(-1) ?? 0) - here) > 0.02) wrong.push(`${x.toFixed(1)} ${z.toFixed(1)}: ${heights.at(-1)}, not ${here}`);
+    });
     expect(wrong).toEqual([]);
   });
 
@@ -183,6 +191,10 @@ describe('the shapes of the streets', () => {
       const over = [kerbAt(side, x) + side, kerbAt(side, x) - side * 0.8, busLaneAt(side, x) + side * 1.2, busLaneAt(side, x) - side].map((z) => at(x, z));
       expect(over).toEqual([SURFACE.slabs, SURFACE.worn, SURFACE.asphalt, SURFACE.concrete]);
     }
+    expect(GATES.map(({ side, x: gate }) => at(gate, (side < 0 ? WALKS[0] : WALKS[1]) - side)), 'the driveways over the pavement').toEqual(GATES.map(() => SURFACE.concrete));
+    const trees = [...Array.from({ length: street.trees.length / 2 }, (_, i) => [street.trees[i * 2]! / 10, street.trees[i * 2 + 1]! / 10] as const), ...forecourtTrees(false)];
+    const beside: Rect = { x: [...ROAD.x], z: [WALKS[0] - 8, WALKS[1] + 8] };
+    expect(trees.filter((tree) => inRect(beside, ...tree) && at(...tree) !== SURFACE.grass), 'every tree by the street stands in soil or grass').toEqual([]);
     const strip = guideStrip();
     expect(new Set(strip.map(({ x: [x0, x1], z: [z0, z1] }) => at((x0 + x1) / 2, (z0 + z1) / 2))), 'the strip for blind people').toEqual(new Set([SURFACE.tactile]));
     expect(at(CROSSING.x, kerbAt(-1, CROSSING.x) + 1), 'the first bar of the crossing').toBe(SURFACE.paint);

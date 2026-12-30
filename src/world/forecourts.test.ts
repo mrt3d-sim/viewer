@@ -97,6 +97,11 @@ describe('the forecourts', () => {
     expect(open).toEqual([]);
   });
 
+  it('no lamp stands beside what lies higher: its light would lie under that', () => {
+    const beside = Array.from({ length: 24 }, (_, i) => [2.5 * Math.cos((i * Math.PI) / 12), 2.5 * Math.sin((i * Math.PI) / 12)] as const);
+    expect(LANTERNS.filter(([x, z]) => beside.some(([dx, dz]) => heightAt(x + dx, z + dz) > heightAt(x, z) + 0.05))).toEqual([]);
+  });
+
   it('a phone has about half of the trees, among them all that stand in paving, where one sees their soil', () => {
     const [all, some] = [forecourtTrees(false), forecourtTrees(true)];
     const has = ([x, z]: readonly [number, number]): boolean => some.some((at) => at[0] === x && at[1] === z);

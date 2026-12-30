@@ -6,7 +6,7 @@ import { SURFACE } from './surfaces';
 import { ASPHALT, box, GATES, GRASS, groundAt, PAINT, PAVEMENT_Y, PAVING, WALKS, type Flat } from './thamrin';
 
 /**
- * Between the pavements and the houses the map has nothing. What lies and stands there is made up (`assumption`), as before the houses of any city, and stands for no real place: a table for each kind of it,
+ * Between the pavements and the houses the map has next to nothing. What lies and stands there is made up (`assumption`), as before the houses of any city, and stands for no real place: a table for each kind of it,
  * from which it is drawn and known as solid (`src/obstacles`).
  */
 type Place = readonly [x0: number, x1: number, z0: number, z1: number];
@@ -23,16 +23,27 @@ const alongZ = (x: number, from: number, to: number, every: number): Spot[] => s
 
 /** Paved as high as the pavement beside them, up to the houses and a little under them. */
 const COURTS: readonly Place[] = [
+  [-250.8, -246, WALKS[1], 28.5],
   [-154.8, -116.9, WALKS[1], 57],
-  [-103.4, 31.6, WALKS[1], 33.8],
+  [-116.9, -109.4, WALKS[1], 29.8],
+  [-103.4, 33.2, WALKS[1], 33.8],
   [-88.4, -80.8, 33.8, 45],
+  // Up to the shop windows, and to the two low walls.
+  [-228.9, -221.9, -31.7, WALKS[0]],
+  [-71.9, -43.2, -28.15, WALKS[0]],
+  [-26.2, -1, -28.15, WALKS[0]],
   [-194.2, -118.2, -54, WALKS[0]],
   [-118.2, -109.4, -45.6, WALKS[0]],
   [-43.2, -26.2, -31.8, WALKS[0]],
+  // From a driveway to the hedge beside it: the light of the lamps on the pavement lies on them.
+  [-104.6, -103, -28.1, WALKS[0]],
+  [53.9, 56.4, -28.1, WALKS[0]],
+  [-163.4, -161.9, WALKS[1], 27.6],
+  [-258.4, -257.6, WALKS[1], 27.6],
   // Round the house of Entrance B, which has a floor of its own.
   [-1, 23.2, -53.2, WALKS[0]],
   [23.2, 39.2, -53.2, -51.3],
-  [39.2, 45.8, -53.2, WALKS[0]],
+  [39.2, 46.1, -53.2, WALKS[0]],
 ];
 
 /** Paved on the ground of the streets. */
@@ -62,7 +73,7 @@ const LANES: readonly Place[] = [
 /** A hand high behind kerb stones: lawns and beds, and what is paved for people beside the lanes. */
 const LAWNS: readonly Place[] = [
   [-288.5, -259.4, 28.4, 43.6],
-  [-249.4, -163.2, 28.2, 37.8],
+  [-249.4, -163.2, 26.9, 37.8],
   [-228.2, -225.7, 45.6, 50.6],
   [-180.7, -178.2, 45.6, 50.6],
   [-116.2, -110.6, 29.8, 95.5],
@@ -82,7 +93,7 @@ const LAWNS: readonly Place[] = [
   [-26, -1.4, -48.6, -28.8],
   [17.6, 45.6, -81.6, -58.6],
   [60.4, 68.6, -81.4, -45],
-  [55.4, 68.6, -43, -28.8],
+  [55.4, 70, -43, -28.8],
   [70, 99.6, -40.6, -28.8],
   [-97.5, 28.6, -139.5, -91.3],
   [36.9, 92, -139.5, -91.3],
@@ -226,8 +237,8 @@ export const LANTERNS: readonly Spot[] = [
   [84.4, 64],
   [-103, -42],
   [-103, -64],
-  [-44.2, -32],
-  [-25.2, -32],
+  [-42.5, -28.1],
+  [-26.9, -28.1],
   [10.6, -36.6],
   [10.6, -46.6],
   [44.8, -66.4],

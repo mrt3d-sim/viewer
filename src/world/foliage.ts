@@ -12,7 +12,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const CORNERS = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const;
 
 /**
- * Cards with leaves cut out of them, and wood, as one geometry. `loose`: how much a corner flutters: 0 is wood, which has no leaves cut out, and below 0 a leaf keeps its colour, whatever that of the
+ * Cards with leaves cut out of them, and wood, as one geometry. `loose`: how much a corner flutters: up to 0.01 is wood, which has no leaves cut out, and below 0 a leaf keeps its colour, whatever that of the
  * whole plant is.
  */
 class Plant {
@@ -153,7 +153,7 @@ export function palm(): BufferGeometry {
   const bend = (y: number): P3 => [0.0072 * y * y, y, 0];
   for (let i = 0; i < 4; i++) s.wood(bend(i * 1.9), bend((i + 1) * 1.9), TRUNK.palm - i * 0.016, TRUNK.palm - (i + 1) * 0.016, 8, '#877B6D', RINGED);
   const [hx, hy] = bend(7.6);
-  s.wood([hx, hy, 0], [hx + 0.02, hy + 0.7, 0], 0.1, 0.05, 6, '#6C7F45');
+  s.wood([hx, hy, 0], [hx + 0.02, hy + 0.7, 0], 0.1, 0.05, 6, '#6C7F45', RINGED);
   const rand = mulberry32(3);
   const top = new Vector3(hx, hy + 0.45, 0);
   const STEPS = 5;
@@ -269,7 +269,7 @@ export function foliageMaterial(wind: IUniform<number>): MeshLambertMaterial {
         float cracks(vec2 often, float aside, float wide, float mean) {
           vec2 at = vBark * often + aside;
           vec2 pixel = fwidth(at);
-          return mix(1.0 - smoothstep(0.01, wide, abs(texture2D(grain, at).g - 0.5)), mean, smoothstep(0.02, 0.06, max(pixel.x, pixel.y)));
+          return mix(1.0 - smoothstep(0.01, wide, abs(texture2D(grain, at).g - 0.5)), mean, smoothstep(0.04, 0.12, max(pixel.x, pixel.y)));
         }
         #include <common>`,
       )
