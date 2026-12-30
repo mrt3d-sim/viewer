@@ -7,11 +7,13 @@ import { createSelectionStore } from '../selection/selection';
 import { createStationStore } from '../state/store';
 import { StoreProvider } from '../state/StoreProvider';
 import { makeSnapshot } from '../state/testMessages';
+import { TOKENS } from '../styles/tokens';
 import { setShellView } from './cutaway';
 import { CONCOURSE_Y, PLATFORM_HEIGHT, SIDE_EXIT_RECT } from './layout';
 import { fineness, NEAR_M, type NearKind } from './nearAndFar';
 import { outlineRegistry } from './picking';
 import { createPlaceholderAssets } from './Placeholders';
+import { psdLeaves } from './Psd';
 import { shadowWatch } from './shadowWatch';
 import { StationModel } from './StationModel';
 import { mountScene, type TestRoot } from './testRoot';
@@ -73,6 +75,21 @@ it('shows from the street what one sees down its stairs and lifts, and nothing e
   for (const name of ['escalator', 'lift', 'gates', 'security-checks', 'sorted-bins', 'psd', 'tvm']) expect(shown(name), name).toBe(0);
   const { material } = root.state.scene.getObjectByName('SHELL-street') as Mesh<PlaneGeometry, MeshStandardMaterial>;
   expect([material.blending, material.customProgramCacheKey()]).toEqual([NoBlending, expect.stringContaining('ends in the sky')]);
+});
+
+it('when the models for close by come, the screen doors stay as they stand and a lift out of order is red in them too', async () => {
+  const store = createStationStore();
+  store.receive(makeSnapshot(1, { facilities: [{ id: 'LFT-1', status: 'out_of_service' }] }));
+  const assets = { ...createPlaceholderAssets(), crowd: null };
+  root = await mountScene(model(assets, store), [0, 10, 0], [0, 8, 5]);
+  const leaves = [...psdLeaves[1]];
+  expect(leaves).toHaveLength(48);
+  root.render(model({ ...assets, near: createPlaceholderAssets().props }, store));
+  expect(psdLeaves[1].filter((leaf, i) => leaf !== leaves[i])).toEqual([]);
+  const red = outlineRegistry.get('facility:LFT-1')!.map((lift) =>
+    (lift.getObjectsByProperty('isMesh', true) as Mesh<PlaneGeometry, MeshStandardMaterial>[]).every(({ material }) => `#${material.emissive.getHexString()}` === TOKENS.light['crit-signal'].toLowerCase()),
+  );
+  expect(red).toEqual([true, true]);
 });
 
 it('draws each car, door, gate, lift and ticket machine once at any distance, close by with the model for close by; the shadows of all stay as they are', async () => {

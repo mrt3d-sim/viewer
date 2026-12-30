@@ -1,6 +1,7 @@
+import { act } from '@testing-library/react';
 import { BoxGeometry, Group, Matrix4, Mesh, Object3D, Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
-import { GATE_LANES } from './gateLanes';
+import { GATE_LANES, openLanes } from './gateLanes';
 import { closeGateParts, Gates, laneFlaps, moveFlaps, sideExit } from './Gates';
 import { gateCabinets, inRect, SIDE_EXIT_RECT } from './layout';
 import { outlineRegistry } from './picking';
@@ -92,6 +93,20 @@ describe('laneFlaps', () => {
       const flaps = outlineRegistry.get(`facility:${gate}`)!.flatMap((o) => o.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]);
       expect(flaps.map(({ count }) => count)).toEqual(Array(2).fill(GATE_LANES.filter((lane) => lane.gate === gate).length));
     }
+    root.unmount();
+  });
+
+  it('of the model for close by stand as those of the other one do', async () => {
+    const { name, gate, z } = GATE_LANES[3]!;
+    const root = await mountScene(<Gates cabinet={cabinet()} wide={new Group()} nearCabinet={cabinet()} nearWide={new Group()} />, [0, 10, 0], [0, 8, 1]);
+    openLanes.set(name, 1);
+    act(() => root.state.advance(0.01));
+    openLanes.clear();
+    const [far, near] = outlineRegistry.get(`facility:${gate}`)!.map((line) =>
+      (line.getObjectsByProperty('isInstancedMesh', true) as InstancedMesh[]).flatMap((mesh) => Array.from({ length: mesh.count }, (_, i) => +(mesh.instanceMatrix.array[16 * i + 14]! - z).toFixed(3))),
+    );
+    expect(far).toEqual(expect.arrayContaining([-0.45, 0.45]));
+    expect(near).toEqual(far);
     root.unmount();
   });
 
