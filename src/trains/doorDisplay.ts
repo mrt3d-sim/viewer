@@ -2,6 +2,7 @@ import { CanvasTexture, SRGBColorSpace, type Material, type Mesh, type MeshStand
 import type { Train } from '../contracts/types';
 import type { MessageKey, MessageParams } from '../i18n/I18nProvider';
 import { goesTo, LINE, LIVE_STATION } from '../reference/stations';
+import { mirrorPlatform } from '../scene/FloorMirror';
 import type { Track } from '../scene/layout';
 
 export interface DisplayText {
@@ -127,6 +128,8 @@ function createDisplay(cars: readonly Object3D[], kind: string): Displays | null
   tex.colorSpace = SRGBColorSpace;
   const source = screens[0]!.material as MeshStandardMaterial;
   const material = source.clone();
+  // A copy has none of it: beside the parts round it a sign was grey.
+  mirrorPlatform(material);
   material.map = tex;
   material.emissiveMap = tex;
   material.emissive.set(0xffffff);

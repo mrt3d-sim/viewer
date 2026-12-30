@@ -6,7 +6,7 @@ import { shadowWatch } from './shadowWatch';
 
 /** A door 2 m wide: a post, and a leaf whose panel is half a metre beside its middle. */
 function door(name: string): Object3D {
-  const mesh = (part: string) => Object.assign(new Mesh(new BoxGeometry(0.2, 2, 0.1), new MeshBasicMaterial()), { name: `${name}-${part}` });
+  const mesh = (part: string) => Object.assign(new Mesh(new BoxGeometry(0.2, 2, 0.1), new MeshBasicMaterial()), { name: `${name}-${part}`, castShadow: true });
   const [post, panel] = [mesh('post'), mesh('panel')];
   post.position.x = -1;
   panel.position.x = 0.5;
@@ -88,6 +88,13 @@ describe('Many', () => {
     const alone = new Many('door', door('far'), undefined, [new Matrix4()]);
     alone.update(before(0), 1, true);
     expect(Object.keys(standing(alone))).toEqual(['far-post', 'far-panel']);
+  });
+
+  it('throws no shadow of a part that throws none', () => {
+    const flat = door('far');
+    flat.children[0]!.castShadow = false;
+    const many = new Many('door', flat, undefined, [new Matrix4()]);
+    expect([standing(many), standing(many, SHADOW_LAYER)].map(Object.keys)).toEqual([['far-post', 'far-panel'], ['far-panel']]);
   });
 
   it('is sorted among what one sees through by the place nearest to the camera', () => {

@@ -52,7 +52,7 @@ export class Many {
     for (const box of this.boxes) this.all.union(box);
     this.drawnFar = this.parts(far, this.group);
     this.drawnNear = near ? this.parts(near, this.near) : [];
-    this.thrown = this.parts(far, this.group);
+    this.thrown = this.parts(far, this.group, true);
     for (const { mesh } of this.thrown) {
       mesh.castShadow = true;
       mesh.layers.set(SHADOW_LAYER);
@@ -63,9 +63,11 @@ export class Many {
     this.fill(this.drawnNear, true);
   }
 
-  private parts(model: Object3D, into: Group): Part[] {
+  /** All of a model, or only what throws a shadow. */
+  private parts(model: Object3D, into: Group, thrown = false): Part[] {
     model.updateMatrixWorld(true);
-    return (model.getObjectsByProperty('isMesh', true) as Mesh[]).map(({ name, geometry, material, matrixWorld, parent }) => {
+    const meshes = (model.getObjectsByProperty('isMesh', true) as Mesh[]).filter(({ castShadow }) => castShadow || !thrown);
+    return meshes.map(({ name, geometry, material, matrixWorld, parent }) => {
       const mesh = Object.assign(new InstancedMesh(geometry, material, this.places.length), { name, receiveShadow: true, boundingSphere: this.front });
       mesh.intersectsFrustum = (frustum) => frustum.intersectsBox(this.all);
       into.add(mesh);

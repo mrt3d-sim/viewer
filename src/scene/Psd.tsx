@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { Matrix4, type Object3D } from 'three';
 import { registerOutline } from './picking';
+import { useI18n } from '../i18n/I18nProvider';
+import { createDisplays, displayText } from '../trains/doorDisplay';
 import type { DoorLeaf } from '../trains/doors';
 import { PSD_YAW, PSD_Z, psdBayCentres, type Track } from './layout';
 import { Many, useMany, type Leaves } from './many';
@@ -22,8 +24,22 @@ const leavesOf = (panel: Object3D): Leaves =>
     }),
   );
 
+/** Over each doorway stands where the trains go: back along the line, which ends here. */
+function useSign(panel: Object3D | undefined): void {
+  const { t } = useI18n();
+  const sign = useMemo(() => createDisplays(panel ? [panel] : []), [panel]);
+  useEffect(() => () => sign.dispose(), [sign]);
+  useEffect(() => {
+    const back = displayText('boarding', 1, t);
+    sign.show({ ...back, to: t('display.to', { name: back.to }) });
+  }, [sign, t]);
+}
+
 /** 24 psd-panels per platform edge at the PSD bay centres; `near`: the model for those by the camera. */
 export function Psd({ panel, near }: { panel: Object3D; near?: Object3D | undefined }) {
+  // Before the parts are taken from the models: they come with the screen on them.
+  useSign(panel);
+  useSign(near);
   // Not anew when `near` comes: the doors may stand open then.
   const edges = useMemo(
     () =>
