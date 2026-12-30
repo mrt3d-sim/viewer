@@ -276,6 +276,11 @@ describe('a platform whose count changes', () => {
     expect(spots(people)).toEqual(at(7, 3, 12));
     expect(spots(rings)).toEqual(at(7, 3, 12, 7, 3, 12));
     expect(spots(({ name }) => name === 'shades')).toEqual(at(7, 3, 12));
+    // The next two places are taken by others, whom `walking.ts` draws.
+    places[1] = { order, many: 3, others: 2 };
+    await standing(5000);
+    expect(spots(people)).toEqual(at(7, 3, 12));
+    expect(spots(rings)).toEqual(at(7, 3, 12, 0, 1, 7, 3, 12, 0, 1));
     // One goes and another one comes: as many as before.
     places[1] = { order: [7, 20, 3, ...order.filter((place) => ![7, 3, 20].includes(place))], many: 3 };
     await standing(5000);

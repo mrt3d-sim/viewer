@@ -8,7 +8,7 @@ import { stationObstacles } from '../obstacles/stationObstacles';
 import { trainObstacles } from '../obstacles/trainObstacles';
 import { PLATFORM_EDGE, PLATFORM_HEIGHT, PLATFORM_Y, PSD_BAYS, psdBayCentres, STAIR_GROUPS, TRACK_Z, VOIDS, WHEELCHAIRS, type Track } from '../scene/layout';
 import type { P3 } from '../world/solid';
-import { eyeBlocks, type CrowdLook } from './crowdMath';
+import { CROWD_FULL, eyeBlocks, type CrowdLook } from './crowdMath';
 import { mulberry32 } from './mulberry32';
 import { flightOf, PACE, ROW, ROW_S, STRAIGHT, walkOf, type Flight, type Leg, type Walk } from './walk';
 
@@ -51,20 +51,27 @@ const UP: readonly Lanes[] = [
   { id: 'ESC-P2', group: 1, lanes: [0.25, 0.25] },
   { id: 'STR-P3', group: 2, lanes: [0.55, 1.25] },
 ];
+/** Of a full train more get off than these take: they also climb the stairs beside the escalators, on the left. */
+const UP_FROM_TRAIN: readonly Lanes[] = [...UP, { id: 'STR-P1', group: 0, lanes: [0.45, 0.45] }, { id: 'STR-P2', group: 1, lanes: [0.45, 0.45] }];
 /** Who goes up is gone at this height, and nobody begins higher: that is the floor of the hall, as good as. */
 export const TOP = 7.6;
 
 /** Where one stands in a train, from the middle of a door: along the train, and across it, away from the platform. The deepest places first, so that nobody stands in the way of the next one. */
 const INSIDE: readonly Spot[] = [[1.95, 0.42], [-1.95, 0.42], [1.95, -0.42], [-1.95, -0.42], [1.25, 0.42], [-1.25, 0.42], [1.25, -0.42], [-1.25, -0.42], [0.35, 1], [-0.35, 1]];
-/** So many come with a train and get out, and each finds an escalator no farther off than this. */
-const [OUT_LEAST, OUT_MOST, OUT_M] = [3, 8, 17];
+/** Figures for each of the people of the messages, and for a full train (`assumption`, as the simulator has it): 100 people fill a platform, and 1,950 a train. */
+export const PER_HEAD = CROWD_FULL / 100;
+const TRAIN_FULL = 1950 * PER_HEAD;
+/** So many of them stand at each door when it opens, at most. Any others come from farther inside, not at the doors that are so near to the eye that one looks in there. */
+const [AT_DOOR, LOOK_IN_M] = [6, 14];
+/** So many metres before the foot of a stair is the middle of those who stand there until it is their turn on it; and so many seconds more than the straight way his own takes at most: farther round nobody goes. */
+const [QUEUE_M, ROUND_S] = [3, 8];
 
 /** Whose looks somebody has. His habits come from a place, as in `living.ts`. */
 export interface Who {
   figure: number;
   tall: number;
   home: Spot;
-  /** He only walks along, or gets out: he is never one of the published number. */
+  /** He has looks of his own, not those of a place: he only walks along, or has come with a train. */
   other?: boolean;
 }
 
@@ -76,11 +83,11 @@ export interface Goer {
   start: number;
   /** He stands there before that. */
   stood?: boolean;
-  /** At the end he waits at a place, or rides with the train on a track, where `place` is his in it; else he is gone. */
+  /** At the end he waits at a place, or rides with the train on a track, where `place` is his in it; else he is gone. Who has both is about to get off. */
   waits?: { track: Track; place: number };
   rides?: { track: Track; place: number };
-  /** So often he has looked for a way out of the train in vain; undefined for whoever stays in it. */
-  leaving?: number;
+  /** He has come with a train, and goes to a place before a stair, where he stands until it is his turn to go up. Until then he is one of the published number. */
+  off?: 'goes' | 'stands';
   /** He has found no way: he comes (1) or goes (−1) where he stands. */
   fades?: 1 | -1;
   /** His escalator has stopped: how far he has begun to climb it, 0 to 1 (`walking.ts`). */
@@ -89,11 +96,13 @@ export interface Goer {
 
 interface Side {
   track: Track;
-  /** The places of `crowdSlots` where somebody stands and waits; `version` counts up whenever somebody comes to stand there or leaves. */
+  /** The places of `crowdSlots` where somebody stands and waits for a train; `version` counts up whenever somebody comes to stand on the platform or leaves. */
   stands: number[];
   version: number;
   /** So many of those who are on the way to a place count no longer: they go on as soon as they are there. */
   early: number;
+  /** So many of `stands` have come with the train: after a jump in time nobody knows who. */
+  off: number;
   train: string | null;
   /** Looks for a way in vain, one after the other, and the row of the last one; and all looks for a place. */
   tries: number;
@@ -103,13 +112,23 @@ interface Side {
   shut: Set<number>;
 }
 
+export interface TrainNow {
+  id: string;
+  /** Its doors stand open. */
+  open: boolean;
+  /** People get off, and it takes nobody yet. */
+  off: boolean;
+  /** How full it is of those who have come with it, 0 to 1 in whole hundredths. */
+  load: number;
+}
+
 export interface PlatformNow {
-  /** So many wait. */
+  /** So many are there. */
   counts: Record<Track, number>;
-  /** The train at each platform, and whether its doors stand open. */
-  trains: Record<Track, { id: string; open: boolean } | null>;
+  /** The train at each platform. */
+  trains: Record<Track, TrainNow | null>;
   out: ReadonlySet<FacilityId>;
-  /** Somebody walks along after so many seconds; Infinity: nobody does. */
+  /** Somebody walks along after so many seconds, unless people get off just now; Infinity: nobody does. */
   every: number;
   eye: P3;
   /** Seen from over the open station people on the stairs fade at this height. */
@@ -117,7 +136,7 @@ export interface PlatformNow {
 }
 
 const TRACKS: readonly Track[] = [1, 2];
-const sideOf = (track: Track, stands: number[] = [], version = 0): Side => ({ track, stands, version, early: 0, train: null, tries: 0, looked: NaN, turn: 0, shut: new Set() });
+const sideOf = (track: Track, stands: number[] = [], version = 0, off = 0): Side => ({ track, stands, version, early: 0, off, train: null, tries: 0, looked: NaN, turn: 0, shut: new Set() });
 const DOORS = psdBayCentres();
 const rowsIn = ({ rows }: Walk): number => rows.length / ROW - 1;
 const nearestOf = <T>(list: readonly T[], far: (one: T) => number): T[] => list.map((one) => ({ one, far: far(one) })).sort((a, b) => a.far - b.far).map(({ one }) => one);
@@ -155,6 +174,12 @@ const still = ([x, z]: Spot, yaw: number, rows = 1): Walk => ({
 /** Where a way over a platform begins or ends at a flight, right before it. */
 const before = ({ foot: [x, , z], way: [ux, uz] }: Flight, up: boolean, left: number): Spot => [x - ux * STRAIGHT + uz * (up ? left : -left), z - uz * STRAIGHT - ux * (up ? left : -left)];
 
+/** The way up that is nearest to a place along the platform: of those in service, if there are any. */
+const upFrom = (x: number, out: ReadonlySet<FacilityId>): Flight => {
+  const inService = UP.filter(({ id }) => !out.has(id));
+  return nearestOf((inService.length ? inService : UP).map(({ id }) => flightOf(id)), ({ foot }) => Math.abs(foot[0] - x))[0]!;
+};
+
 /** From this height of a stair on one is hidden from an eye on the platform: by the walls beside it, or by the ceiling before its opening. */
 export function hiddenFrom([ex, ey, ez]: P3, group: 0 | 1 | 2, { foot: [foot], way: [ux], long, rise }: Flight): number {
   const [front, edge, half] = [STAIR_GROUPS[group]!.x[ux > 0 ? 0 : 1], VOIDS[group]!.x[ux > 0 ? 0 : 1], STAIR_GROUPS[group]!.z[1]];
@@ -170,8 +195,9 @@ export function hiddenFrom([ex, ey, ez]: P3, group: 0 | 1 | 2, { foot: [foot], w
 }
 
 /**
- * Those who come to a platform, wait there and get on the train, and a few who walk along behind them. So many wait as the messages say, at every moment: who comes and who goes
- * follows from that number. The ways are found when somebody sets out, round everything solid and round everybody else, those who are under way too. Nothing in here draws.
+ * Those who come to a platform, wait there and get on the train; those who come with one and go up; and a few who walk along behind them. So many are there as the messages say, at every
+ * moment: who comes and who goes follows from that number. While a train lets people off the new ones come out of its doors, else down the stairs. When it falls, those who have waited get on
+ * first; everybody else goes up. The ways are found when somebody sets out, round everything solid and round everybody else, those who are under way too. Nothing in here draws.
  */
 export class PlatformLife {
   readonly sides: Readonly<Record<Track, Side>> = { 1: sideOf(1), 2: sideOf(2) };
@@ -184,6 +210,8 @@ export class PlatformLife {
   private readonly rand = mulberry32(934);
   /** The second at which the next one walks along. */
   private next = NaN;
+  /** Those in a train and all others look for their ways in turn. */
+  private odd = false;
 
   constructor(
     private readonly places: Record<Track, Float32Array>,
@@ -200,13 +228,13 @@ export class PlatformLife {
   }
 
   /** Everybody stands at his place at once, as after a jump in time. */
-  reset(stands: Record<Track, number[]>): void {
+  reset(stands: Record<Track, number[]>, off: Record<Track, number> = { 1: 0, 2: 0 }): void {
     this.going = [];
     this.next = NaN;
-    for (const track of TRACKS) Object.assign(this.sides[track], sideOf(track, stands[track], this.sides[track].version + 1));
+    for (const track of TRACKS) Object.assign(this.sides[track], sideOf(track, stands[track], this.sides[track].version + 1, off[track]));
   }
 
-  /** So many wait: who stands there and who is on the way to his place. */
+  /** So many are there: who stands there, and who is on the way to his place, be it down a stair or out of a train. */
   waiting(track: Track): number {
     const { stands, early } = this.sides[track];
     return stands.length + this.going.filter(({ waits }) => waits?.track === track).length - early;
@@ -216,36 +244,49 @@ export class PlatformLife {
   update(seconds: number, now: PlatformNow): void {
     const n = Math.ceil(seconds / ROW_S);
     this.settle(n);
-    for (const track of TRACKS) this.trainAt(this.sides[track], now.trains[track], n);
-    const leaving = this.going.find(({ leaving: tries, rides }) => tries !== undefined && now.trains[rides!.track]?.open);
+    for (const track of TRACKS) {
+      const side = this.sides[track];
+      this.trainAt(side, now.trains[track], n);
+      for (let more = now.counts[track] - this.waiting(track); more > 0; more--) {
+        if (side.early) side.early--;
+        else if (!now.trains[track]?.off || !this.getOff(track, now)) break;
+      }
+    }
+    const leaving = this.going.find(({ waits, rides }) => waits && rides && now.trains[rides.track]?.open);
     const uneven = TRACKS.map((track) => ({ side: this.sides[track], more: now.counts[track] - this.waiting(track) })).filter(({ more }) => more);
-    if (leaving) this.getOut(leaving, n, now);
+    this.odd = !this.odd;
+    if (leaving && (this.odd || !uneven.length)) this.getOut(leaving, n, now);
     else if (uneven.length) {
       const [first] = nearestOf(uneven.filter(({ side: { tries, looked } }) => tries < QUICK || looked !== n), ({ more }) => -Math.abs(more));
       if (!first) return;
       first.side.looked = n;
       if (first.more > 0) this.come(first.side, n, now);
       else this.go(first.side, n, now);
-    } else if (now.every < Infinity) {
+    } else if (now.every < Infinity && !TRACKS.some((track) => now.trains[track]?.off)) {
       this.next ||= seconds + this.rand() * now.every;
       if (seconds > this.next && this.along(n, now)) this.next = seconds + now.every * (0.6 + 0.8 * this.rand());
     }
   }
 
-  /** Whose way is over waits, rides along or is gone. */
+  /** Whose way is over waits, rides along, stands before a stair or is gone. */
   private settle(n: number): void {
-    this.going = this.going.filter(({ walk, start, waits, rides }) => {
-      if (rides || n <= start + rowsIn(walk) + (waits ? PHONE : 0)) return true;
+    this.going = this.going.filter((goer) => {
+      const { walk, start, waits, rides, off } = goer;
+      if (rides || off === 'stands' || n <= start + rowsIn(walk) + (waits ? PHONE : 0)) return true;
       if (!waits) return false;
       const side = this.sides[waits.track];
-      side.stands.push(waits.place);
       side.early = Math.max(0, side.early - 1);
       side.version++;
+      if (off) {
+        goer.off = 'stands';
+        return true;
+      }
+      side.stands.push(waits.place);
       return false;
     });
   }
 
-  /** With a train come a few who get out here; whoever has got on leaves with it; and nobody goes through doors that are not open. */
+  /** With a train come those who get off here; whoever has got on leaves with it; and nobody goes through doors that are not open. */
   private trainAt(side: Side, train: PlatformNow['trains'][Track], n: number): void {
     const { track } = side;
     if (!train?.open) {
@@ -264,15 +305,36 @@ export class PlatformLife {
     if (id === side.train) return;
     side.train = id;
     this.going = this.going.filter(({ rides }) => rides?.track !== track);
-    // Nobody saw a train come whose doors are open already.
-    if (!train || train.open) return;
-    const doors = this.inside[track].flatMap((places, door) => (places.length > 5 && UP.some(({ id: up }) => Math.abs(flightOf(up).foot[0] - DOORS[door]!) < OUT_M) ? [{ door, places }] : []));
-    for (let many = OUT_LEAST + Math.floor(this.rand() * (OUT_MOST - OUT_LEAST + 1)); many > 0 && doors.length; many--) {
-      const [{ door, places }] = doors.splice(Math.floor(this.rand() * doors.length), 1) as [(typeof doors)[number]];
-      const place = places.length - 1 - Math.floor(this.rand() * 4);
-      const at = places[place]!;
-      this.going.push({ who: this.somebody(), walk: still(at, at[1] > 0 ? Math.PI : 0), start: 0, stood: true, rides: { track, place: door * INSIDE.length + place }, leaving: 0 });
+    if (!train) return;
+    const doors = this.inside[track].flatMap((places, door) => (places.length > 5 ? [{ door, places, turn: this.rand() }] : [])).sort((a, b) => a.turn - b.turn);
+    // Rather one too few by a load of whole hundredths than one who stays in.
+    const many = Math.min(Math.floor((train.load - 0.005) * TRAIN_FULL), AT_DOOR * doors.length);
+    for (let i = 0; i < many; i++) {
+      const { door, places } = doors[i % doors.length]!;
+      this.aboard(track, door, places.length - 1 - Math.floor(i / doors.length), true);
     }
+  }
+
+  /** Somebody who has come with a train, at a place in it. Unless he is `seen` there, he comes in sight when he sets out. */
+  private aboard(track: Track, door: number, place: number, seen: boolean): Goer {
+    const at = this.inside[track][door]![place]!;
+    const goer: Goer = { who: this.somebody(), walk: still(at, at[1] > 0 ? Math.PI : 0), start: seen ? 0 : Infinity, stood: seen, rides: { track, place: door * INSIDE.length + place } };
+    this.going.push(goer);
+    return goer;
+  }
+
+  /** At each door of a train the deepest place where nobody stands. */
+  private room(track: Track): { x: number; door: number; place: number }[] {
+    return DOORS.flatMap((x, door) => {
+      const place = this.inside[track][door]!.findIndex((_, i) => !this.going.some(({ rides }) => rides?.track === track && rides.place === door * INSIDE.length + i));
+      return place < 0 ? [] : [{ x, door, place }];
+    });
+  }
+
+  /** The places of a platform where nobody stands and to which nobody is on the way. */
+  private free(track: Track): number[] {
+    const taken = new Set([...this.sides[track].stands, ...this.going.flatMap(({ waits }) => (waits?.track === track ? [waits.place] : []))]);
+    return Array.from({ length: this.places[track].length / 2 }, (_, place) => place).filter((place) => !taken.has(place));
   }
 
   private somebody(): Who {
@@ -312,6 +374,8 @@ export class PlatformLife {
     const shut = new Uint8Array(most + 1);
     let open = Math.floor(most / step) + 1;
     for (const other of this.going) {
+      // The way has been found round those who stand.
+      if (other.off === 'stands') continue;
       const { walk: { rows }, start, stood } = other;
       const stays = other.waits ?? other.rides;
       const theirs = rows.length / ROW - 1;
@@ -361,15 +425,10 @@ export class PlatformLife {
     return { leg: { flight, up: true, left: lanes[lane]!, under: TOP }, to: before(flight, true, lanes[lane]!) };
   }
 
-  /** One more waits: he comes down a stair and goes to one of the first free places. */
+  /** One more is there: he comes down a stair and goes to one of the first free places. */
   private come(side: Side, n: number, now: PlatformNow): void {
-    if (side.early) {
-      side.early--;
-      return;
-    }
-    const { track, stands, shut } = side;
-    const taken = new Set([...stands, ...this.going.flatMap(({ waits }) => (waits?.track === track ? [waits.place] : []))]);
-    const all = Array.from({ length: this.places[track].length / 2 }, (_, place) => place).filter((place) => !taken.has(place));
+    const { track, shut } = side;
+    const all = this.free(track);
     const free = all.filter((place) => !shut.has(place));
     const open = DOWN.filter(({ id }) => !now.out.has(id));
     const yaw = (place: number): number => this.looks[track].yaw[place]!;
@@ -398,25 +457,29 @@ export class PlatformLife {
     if (this.start({ who: this.one(track, place), walk, start: n, waits: { track, place } }, n)) side.tries = 0;
   }
 
-  /** One less waits: he gets on the train by the nearest door, or goes up while no door is open. */
+  /** One less is there: who has waited gets on the train by the nearest door while that takes people. Else somebody goes up, first of those who have come with it. */
   private go(side: Side, n: number, { trains, out }: PlatformNow): void {
     const { track, stands } = side;
-    if (!stands.length) {
+    const train = trains[track];
+    const boards = train?.open && !train.off && stands.length > side.off;
+    const queue = boards ? [] : this.going.filter(({ waits, off }) => off === 'stands' && waits!.track === track);
+    if (!stands.length && !queue.length) {
       side.early++;
       return;
     }
-    const open = trains[track]?.open;
-    const goals: { x: number; door?: number; place?: number; flight?: Lanes }[] = open
-      ? DOORS.flatMap((x, door) => {
-          const place = this.inside[track][door]!.findIndex((_, i) => !this.going.some(({ rides }) => rides?.track === track && rides.place === door * INSIDE.length + i));
-          return place < 0 ? [] : [{ x, door, place }];
-        })
-      : UP.filter(({ id }) => !out.has(id)).map((flight) => ({ x: flightOf(flight.id).foot[0], flight }));
-    const far = ([x, z]: Spot, goal: { x: number }): number => Math.hypot(x - goal.x, open ? DOOR_Z - Math.abs(z) : z);
-    const nearest = nearestOf(stands, (place) => Math.min(...goals.map((goal) => far(this.spot(track, place), goal))));
+    const goals: { x: number; door?: number; place?: number; flight?: Lanes }[] = boards
+      ? this.room(track)
+      : (queue.length ? UP_FROM_TRAIN : UP).filter(({ id }) => !out.has(id)).map((flight) => ({ x: flightOf(flight.id).foot[0], flight }));
+    const far = ([x, z]: Spot, goal: { x: number }): number => Math.hypot(x - goal.x, boards ? DOOR_Z - Math.abs(z) : z);
+    const nearest = nearestOf(queue.length ? queue.map(({ waits }) => waits!.place) : stands, (place) => Math.min(...goals.map((goal) => far(this.spot(track, place), goal))));
     const tries = side.tries++;
     const place = nearest[tries >= TRIES || !goals.length ? 0 : Math.floor(tries / 2) % nearest.length]!;
-    const [who, home, from] = [this.one(track, place), this.spot(track, place), this.looks[track].yaw[place]!];
+    const goer = queue.find(({ waits }) => waits!.place === place);
+    const [who, home] = [goer?.who ?? this.one(track, place), this.spot(track, place)];
+    const from = goer ? Math.atan2(goer.walk.rows.at(3 - ROW)!, goer.walk.rows.at(4 - ROW)!) : this.looks[track].yaw[place]!;
+    const all = this.going;
+    // He is not in his own way.
+    if (goer) this.going = all.filter((one) => one !== goer);
     const goal = nearestOf(goals, (one) => far(home, one))[tries % Math.min(2, goals.length)];
     if (tries >= TRIES || !goal) {
       this.faded++;
@@ -424,36 +487,66 @@ export class PlatformLife {
     } else {
       const { x, door, flight } = goal;
       const up = flight && this.up(flight, tries >> 1 & 1);
+      const step = flight && !flightOf(flight.id).treads ? STEP : 1;
       const found = this.find(home, up?.to ?? [x, Math.sign(TRACK_Z[track]) * DOOR_Z]);
-      if (!found) return;
-      const first = up ? Math.ceil((n + PHONE) / STEP) * STEP : n + PHONE;
+      if (!found) {
+        this.going = all;
+        return;
+      }
+      const first = Math.ceil((n + PHONE) / step) * step;
       const inside = up ? [up.leg] : through(x, this.inside[track][door!]![goal.place!]!);
       const walk = walkOf({ y: PLATFORM_Y, legs: [this.pace(), ...found.way, ...inside], from, start: first * ROW_S, ...(up ? {} : { to: this.rand() * 6 }), free: found.free });
-      if (!this.start({ who, walk, start: n, stood: true, ...(up ? {} : { rides: { track, place: door! * INSIDE.length + goal.place! } }) }, first, up ? STEP : 1)) return;
+      if (!this.start({ who, walk, start: n, stood: true, ...(up ? {} : { rides: { track, place: door! * INSIDE.length + goal.place! } }) }, first, step)) {
+        this.going = all;
+        return;
+      }
     }
-    stands.splice(stands.indexOf(place), 1);
-    side.shut.clear();
+    if (!goer) {
+      stands.splice(stands.indexOf(place), 1);
+      if (!boards) side.off = Math.max(0, side.off - 1);
+    }
     side.version++;
+    side.shut.clear();
     side.tries = 0;
   }
 
-  /** Who has come with a train gets out and walks to an escalator. After a few looks in vain he stays in. */
+  /** One more gets off: first who stands at a door, then somebody from farther inside. False when there is nobody or no place. */
+  private getOff(track: Track, { out, eye }: PlatformNow): boolean {
+    const rooms = this.room(track).filter(({ x }) => Math.abs(x - eye[0]) > LOOK_IN_M);
+    const far = rooms[Math.floor(this.rand() * rooms.length)];
+    const goer = this.going.find(({ who, waits, rides }) => who.other && rides?.track === track && !waits) ?? (far && this.aboard(track, far.door, far.place, false));
+    return !!goer && this.toStair(goer, out);
+  }
+
+  /** Who gets off goes to one of the free places near the stair that is nearest to his door, rather on his side of it. False when there is none. */
+  private toStair(goer: Goer, out: ReadonlySet<FacilityId>): boolean {
+    const { track, place: from } = goer.rides!;
+    const door = DOORS[Math.floor(from / INSIDE.length)]!;
+    const { foot: [x, , z], way: [ux] } = upFrom(door, out);
+    const near = nearestOf(this.free(track), (one) => {
+      const [ax, az] = this.spot(track, one);
+      // Between these and their neighbours nobody comes through.
+      return Math.hypot(ax - x + ux * QUEUE_M, az - z) + Math.abs(ax - door) / 2 + (one < CROWD_FULL ? 0 : 1000);
+    });
+    const place = near[Math.floor(this.rand() * Math.min(CHOICE, near.length))];
+    if (place !== undefined) Object.assign(goer, { waits: { track, place }, off: 'goes' });
+    return place !== undefined;
+  }
+
+  /** Who gets off sets out once he finds a way; until then he looks for one to another place each time. */
   private getOut(goer: Goer, n: number, { out }: PlatformNow): void {
-    const { walk: { rows }, rides } = goer;
+    const { who, walk: { rows }, stood, rides, waits } = goer;
+    this.going = this.going.filter((one) => one !== goer);
     const door = DOORS[Math.floor(rides!.place / INSIDE.length)]!;
-    const tries = goer.leaving!++;
-    const flight = nearestOf(UP.filter(({ id }) => !out.has(id)), ({ id }) => Math.abs(flightOf(id).foot[0] - door))[tries & 1];
-    if (tries > 7 || !flight) {
-      delete goer.leaving;
-      return;
-    }
-    const up = this.up(flight, tries >> 1 & 1);
-    const found = this.find([door, Math.sign(rows[2]!) * DOOR_Z], up.to);
-    if (!found) return;
-    const first = Math.ceil((n + PHONE + 6 * this.rand()) / STEP) * STEP;
-    const walk = walkOf({ y: PLATFORM_Y, legs: [this.pace(), ...through(door, [rows[0]!, rows[2]!]).reverse(), ...found.way, up.leg], from: Math.atan2(rows[3]!, rows[4]!), start: first * ROW_S, free: found.free });
-    this.going.splice(this.going.indexOf(goer), 1);
-    if (!this.start({ who: goer.who, walk, start: n, stood: true }, first, STEP)) this.going.push(goer);
+    const home = this.spot(waits!.track, waits!.place);
+    const found = this.find(home, [door, Math.sign(rows[2]!) * DOOR_Z]);
+    const { foot: [x, , z] } = upFrom(home[0], out);
+    const legs = found && [this.pace(), ...through(door, [rows[0]!, rows[2]!]).reverse(), ...found.way.reverse()];
+    const walk = legs && walkOf({ y: PLATFORM_Y, legs, from: Math.atan2(rows[3]!, rows[4]!), to: Math.atan2(x - home[0], z - home[1]) + this.rand() - 0.5, free: found.free });
+    const near = walk && walk.takes < Math.hypot(home[0] - rows[0]!, home[1] - rows[2]!) / PACE + ROUND_S;
+    if (near && this.start({ who, walk, start: n, ...(stood ? { stood } : {}), waits: waits!, off: 'goes' }, n + 1 + Math.floor(6 * this.rand()))) return;
+    this.going.push(goer);
+    this.toStair(goer, out);
   }
 
   /** Somebody comes down one stair and goes up at another place. True when he has found a way. */

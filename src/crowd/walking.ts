@@ -125,8 +125,8 @@ const STEPS_OFF_S = 0.4;
 const NEAR_EYE = [0.35, 0.8] as const;
 /** So many seconds somebody takes to come at the beginning of his way, and to go at its end: from the hall one sees as far down the stairs as that. */
 const ENDS_S = 1;
-/** So many are on their way over both platforms and in their trains, with every place in these taken: no more than a quarter of them has the same body in the same size. */
-const PLATFORM_MOST = 600;
+/** So many are on their way over both platforms, stand there since they have got off, and are in the trains, with every place in these taken: no more than a quarter of them has the same body in the same size. */
+const PLATFORM_MOST = 900;
 /** Between two pictures the platforms are looked at for so long, before anybody walks there. */
 const LOOK_MS = 6;
 

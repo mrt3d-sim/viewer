@@ -3,12 +3,13 @@ import type { FacilityId, Platform } from '../contracts/types';
 import { cutawayActive, cutPlane, drawnOn } from '../scene/cutaway';
 import { PLATFORM_HEIGHT, type Track } from '../scene/layout';
 import { asTrack } from '../trains/trackMath';
+import { trainDoorsOpen } from '../trains/doors';
 import { trainsNow } from '../trains/Trains';
 import type { RoadNow } from '../world/carFree';
 import { CHANGE_MS, crowdMarkerCount, platformCrowd } from './crowdMath';
 import { CUT_M } from './journeys';
 import { shareOf } from './passers';
-import { PlatformLife, TOP } from './platformLife';
+import { PER_HEAD, PlatformLife, TOP, type TrainNow } from './platformLife';
 import { IN_ROW, standing } from './standing';
 
 const TRACKS: readonly Track[] = [1, 2];
@@ -40,6 +41,8 @@ export class Platforms {
   private last = NaN;
   private minute = NaN;
   private counts: Record<Track, number> = { 1: 0, 2: 0 };
+  /** So many of them wait for a train. */
+  private wait: Record<Track, number> = { 1: 0, 2: 0 };
   /** The second of the last change of these. */
   private since = NaN;
   private seen: Record<Track, number> = { 1: NaN, 2: NaN };
@@ -60,7 +63,9 @@ export class Platforms {
     const counts = { 1: 0, 2: 0 };
     for (const platform of platforms) {
       const track = asTrack(platform.track);
-      if (track) counts[track] = crowdMarkerCount(platform);
+      if (!track) continue;
+      counts[track] = crowdMarkerCount(platform);
+      this.wait[track] = Math.round(platform.waiting * PER_HEAD);
     }
     if (Number.isNaN(this.since) || TRACKS.some((track) => counts[track] !== this.counts[track])) this.since = now;
     this.counts = counts;
@@ -73,7 +78,7 @@ export class Platforms {
     const drawn = seconds !== null && drawnOn(['platform']);
     const may = drawn && !fast && !shut;
     if (!may) {
-      if (this.live) for (const track of TRACKS) standing[track] = { ...standing[track], many: null };
+      if (this.live) for (const track of TRACKS) standing[track] = { order: standing[track].order, many: null };
       this.live = false;
       this.there = drawn ? Math.max(0, this.there - passed / GO_S) || 0 : 0;
       if (!this.there) this.life.going = [];
@@ -94,9 +99,10 @@ export class Platforms {
     this.tell();
   }
 
-  /** Everybody stands there at once. */
+  /** Everybody stands there at once. Who does not wait for the train whose doors are open has come with it. */
   private place(places: typeof standing): void {
-    this.life.reset({ 1: places[1].order.slice(0, this.counts[1]), 2: places[2].order.slice(0, this.counts[2]) });
+    const off = (track: Track): number => (trainDoorsOpen(trainsNow[track]?.state ?? 'departed') ? Math.max(0, this.counts[track] - this.wait[track]) : 0);
+    this.life.reset({ 1: places[1].order.slice(0, this.counts[1]), 2: places[2].order.slice(0, this.counts[2]) }, { 1: off(1), 2: off(2) });
     this.tell();
   }
 
@@ -105,8 +111,8 @@ export class Platforms {
       const { version, stands } = this.life.sides[track];
       if (version === this.seen[track]) continue;
       this.seen[track] = version;
-      const taken = new Set(stands);
-      standing[track] = { order: [...stands, ...IN_ROW.order.filter((place) => !taken.has(place))], many: stands.length };
+      const taken = new Set([...stands, ...this.life.going.flatMap(({ waits, off }) => (off === 'stands' && waits!.track === track ? [waits!.place] : []))]);
+      standing[track] = { order: [...taken, ...IN_ROW.order.filter((place) => !taken.has(place))], many: stands.length, others: taken.size - stands.length };
     }
   }
 
@@ -115,7 +121,8 @@ export class Platforms {
   }
 }
 
-const trainAt = (track: Track): { id: string; open: boolean } | null => {
+const trainAt = (track: Track): TrainNow | null => {
   const train = trainsNow[track];
-  return train && { id: train.id, open: train.open === 1 };
+  // Once it takes people, those have come from here.
+  return train && { id: train.id, open: train.open === 1, off: train.state === 'doors_open', load: train.state === 'boarding' ? 0 : train.load };
 };

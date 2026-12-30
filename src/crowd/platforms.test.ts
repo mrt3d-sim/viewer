@@ -94,11 +94,29 @@ describe('on the platforms people come and go on foot', () => {
     const t = begin();
     const update = vi.spyOn(made.life, 'update');
     for (const open of [0, 0.5, 1]) {
-      trainsNow[1] = { id: 'A', x: 0, open };
+      trainsNow[1] = { id: 'A', x: 0, open, state: 'doors_open', load: 0.03 };
       pictures(t, 1, RUSH, waiting(10, 4));
-      expect((update.mock.lastCall![1] as PlatformNow).trains).toEqual({ 1: { id: 'A', open: open === 1 }, 2: null });
+      expect((update.mock.lastCall![1] as PlatformNow).trains).toEqual({ 1: { id: 'A', open: open === 1, off: true, load: 0.03 }, 2: null });
     }
     trainsNow[1] = null;
+  });
+
+  it('who has got off stands at one of the next places, also once the clock runs fast; and after a jump in time those who wait for the train are known', () => {
+    let t = begin();
+    trainsNow[1] = { id: 'A', x: 0, open: 1, state: 'doors_open', load: 0.01 };
+    t = pictures(t, 300, RUSH, waiting(16, 4));
+    const { order } = standing[1];
+    expect(standing[1]).toEqual({ order, many: 10, others: 6 });
+    expect([...order].sort((a, b) => a - b), 'each place once').toEqual(IN_ROW.order);
+    expect(made.life.going.flatMap(({ off, waits }) => (off ? [waits!.place] : []))).toEqual(order.slice(10, 16));
+    t = pictures(t, 1, FAST, waiting(16, 4));
+    expect(standing[1]).toEqual({ order, many: null });
+    const people = [{ track: 1, waiting: 20, occupancy: 0.4 } as Platform];
+    t = pictures(t, 20, RUSH, people);
+    expect(made.life.sides[1]).toMatchObject({ off: 30, stands: { length: 60 } });
+    trainsNow[1] = null;
+    pictures(t, 1, { ...RUSH, jump: true }, people);
+    expect(made.life.sides[1].off).toBe(0);
   });
 
   it('but not with less motion, nor while the station is closed, nor where one sees only the hall', () => {
