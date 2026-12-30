@@ -1,11 +1,13 @@
 import { Matrix4, MeshBasicMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CLIMB_M } from '../obstacles/obstacles';
+import { CLIMB_M, Obstacles } from '../obstacles/obstacles';
 import { forecourtTrees, heightAt } from './forecourts';
+import { solidHouses } from './landmarks';
 import { CLOSED, fallingLeaves } from './leaves';
 import street from './street.json';
 import { GUSTS_S } from './wind';
 
+const houses = new Obstacles(solidHouses(street));
 const TREES = [...Array.from({ length: street.trees.length / 2 }, (_, i) => [street.trees[i * 2]! / 10, street.trees[i * 2 + 1]! / 10] as const), ...forecourtTrees(false)];
 const PLACES = [['on a forecourt', [-205, 2, 36]], ['the start view', [-192, 2.5, -22]], ['under a tree', [-90, 2.5, -18.5]], ['at the roundabout', [-345, 2, -20]]] as const;
 
@@ -47,7 +49,7 @@ describe('leaves that come off', () => {
         const [was, which] = [before[i]!, `leaf ${i}, second ${t}`];
         if (size > 0.05 && was.size > 0.05) expect(at.distanceTo(was.at), which).toBeLessThan(0.12);
         if (Math.hypot(was.at.x - eye.x, was.at.z - eye.z) < 30) expect(was.size - size, which).toBeLessThan(0.1);
-        if (size > 0) expect(CLOSED.inTheWay(at.x, at.y - CLIMB_M, at.z, { r: 0.01, tall: CLIMB_M + 0.01 }), which).toBeNull();
+        if (size > 0) for (const closed of [CLOSED, houses]) expect(closed.inTheWay(at.x, at.y - CLIMB_M, at.z, { r: 0.01, tall: CLIMB_M + 0.01 }), which).toBeNull();
       });
       before = now;
     }

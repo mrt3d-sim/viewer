@@ -106,9 +106,9 @@ const PATTERNS = /* glsl */ `
         vec2 at = vec2(0.5) + 0.3 * vec2(anyOf(floor(spot) + 7.0), anyOf(floor(spot) + 3.0));
         tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.035, 0.035 + px / 0.47, distance(fract(spot), at))) * (1.0 - smoothstep(0.02, 0.05, px));
       }
-      // Grass comes up in the joints where nobody walks: along walls and hedges, and here and there.
+      // Grass comes up in the joints where nobody walks: along the walls and hedges of the street, not on the round island of the pond, and here and there.
       vec2 joint = (0.5 - abs(fract(cell) - 0.5)) * vec2(0.8, 0.4);
-      float wild = soft + 0.7 * mid + 0.16 * smoothstep(24.0, 26.5, abs(vAt.y)) - 0.2;
+      float wild = soft + 0.7 * mid + 0.16 * smoothstep(24.0, 26.5, abs(vAt.y)) * step(-330.0, vAt.x) - 0.2;
       float grass = smoothstep(0.0, 0.06, wild) * (1.0 - smoothstep(0.0, 0.01 + px, min(joint.x, joint.y) - 0.004 - 0.045 * max(0.0, bits + 0.5 * fine))) * clamp(1.5 - px / 0.03, 0.0, 1.0);
       return mix(color * tone, vec3(0.05, 0.085, 0.02) * (1.0 + 1.6 * speck + fine), 0.85 * grass);
     }

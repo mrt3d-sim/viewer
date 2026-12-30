@@ -3,7 +3,7 @@ import { Box2, Color, ShapeUtils, Triangle, Vector2, Vector3, type BufferGeometr
 import { describe, expect, it } from 'vitest';
 import { facilityRect, inRect, WELLS, type Rect } from '../scene/layout';
 import { forecourtTrees, heightAt } from './forecourts';
-import { ISLAND as ROUNDABOUT } from './fountain';
+import { ISLAND as ROUNDABOUT, ISLAND_Y, POND } from './fountain';
 import { KERB_M } from './furniture';
 import { guideStrip, TILE_M } from './guideStrip';
 import { landmarkGeometry, plainParts } from './landmarks';
@@ -125,10 +125,24 @@ describe('the shapes of the streets', () => {
     const geometry = flatGeometry(street);
     const { position } = geometry.attributes;
     for (let i = 0; i < position!.count; i++) {
-      if (inRect(THAMRIN, position!.getX(i), position!.getZ(i))) expect(position!.getY(i)).toBeLessThanOrEqual(MEDIAN_Y);
-      else if (position!.getX(i) < -330 || position!.getX(i) > ROAD.x[1]) expect(position!.getY(i)).toBe(0);
+      const [x, y, z] = [position!.getX(i), position!.getY(i), position!.getZ(i)];
+      if (inRect(THAMRIN, x, z)) expect(y).toBeLessThanOrEqual(MEDIAN_Y);
+      else if (x < -330 || x > ROAD.x[1]) expect(Math.hypot(x - ROUNDABOUT.x, z - ROUNDABOUT.z) < ROUNDABOUT.r ? [0, Math.fround(ISLAND_Y)] : [0]).toContain(y);
     }
     expect(Math.min(...facing(geometry))).toBeGreaterThanOrEqual(0);
+  });
+
+  it('pave the island of the pond from its basin to its kerb', () => {
+    const faces = facesOf(flatGeometry(street));
+    for (let turn = 0; turn < 360; turn += 11.25) {
+      const [dx, dz] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+      for (const { x, z, r } of [{ ...POND, r: POND.r + 1.01 }, { ...ROUNDABOUT, r: ROUNDABOUT.r - KERB_M - 0.01 }]) {
+        const heights = faces.map((face) => heightOver(face, x + r * dx, z + r * dz)).filter((y) => y !== null);
+        expect(heights.at(-1), `${turn} degrees, ${r} m`).toBeCloseTo(ISLAND_Y, 4);
+      }
+      const under = [ROUNDABOUT.x + (ROUNDABOUT.r - KERB_M / 2) * dx, ROUNDABOUT.z + (ROUNDABOUT.r - KERB_M / 2) * dz] as const;
+      expect(Math.max(0, ...faces.map((face) => heightOver(face, ...under) ?? 0)), 'it would be painted over the kerb').toBe(0);
+    }
   });
 
   it('end with the strip for blind people, so that nothing is painted over it', () => {
@@ -187,7 +201,7 @@ describe('the shapes of the streets', () => {
     expect(new Set(strip.map(({ x: [x0, x1], z: [z0, z1] }) => at((x0 + x1) / 2, (z0 + z1) / 2))), 'the strip for blind people').toEqual(new Set([SURFACE.tactile]));
     expect(at(CROSSING.x, kerbAt(-1, CROSSING.x) + 1), 'the first bar of the crossing').toBe(SURFACE.paint);
     // On the streets of the map: round the roundabout go the buses on concrete, then the rest.
-    expect([2, 10].map((out) => at(ROUNDABOUT.x, ROUNDABOUT.z + ROUNDABOUT.r + out))).toEqual([SURFACE.concrete, SURFACE.asphalt]);
+    expect([-2, 2, 10].map((out) => at(ROUNDABOUT.x, ROUNDABOUT.z + ROUNDABOUT.r + out))).toEqual([SURFACE.slabs, SURFACE.concrete, SURFACE.asphalt]);
   });
 
   it('lay whole tiles on the strip for blind people', () => {

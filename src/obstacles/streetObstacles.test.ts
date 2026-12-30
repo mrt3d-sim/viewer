@@ -91,7 +91,7 @@ describe('what is solid in the street', () => {
   });
 
   it('has the forecourts at their heights, and nothing on their lanes, bays and driveways but two bars', () => {
-    for (const [x, z] of [[-135, 30], [-200, 33], [-107, 60]] as const) expect(all.ground(x, z, STREET_Y), `${x} ${z}`).toBeCloseTo(GROUND_Y + heightAt(x, z));
+    for (const [x, z] of [[-135, 30], [-200, 33], [-107, 60], [-338, 0], [-347, 3]] as const) expect(all.ground(x, z, STREET_Y), `${x} ${z}`).toBeCloseTo(GROUND_Y + heightAt(x, z));
     const asphalt = forecourtFlats().low.filter(({ surface }) => surface === SURFACE.asphalt).map(({ rings: [ring] }) => ring!);
     // From the lanes of the road on, over the cycle lane with its planters and over the pavement.
     const over = GATES.map(({ side, x, half }) => [new Vector2(x - half, -WALKS[side < 0 ? 0 : 1]), new Vector2(x + half, side * 3 - kerbAt(side, x))]);
