@@ -84,9 +84,10 @@ const PATTERNS = /* glsl */ `
     if (kind == ${SURFACE.grass}) {
       // Dry in patches, and bare where too many walk.
       float worn = mid + 0.9 * soft;
-      vec3 turf = mix(color, vec3(0.155, 0.155, 0.065), 0.6 * smoothstep(-0.02, 0.14, worn));
+      vec3 turf = mix(color, vec3(0.15, 0.145, 0.05), 0.6 * smoothstep(-0.02, 0.14, worn));
       turf = mix(turf, vec3(0.135, 0.115, 0.085), 0.75 * smoothstep(0.13, 0.17, worn + 0.5 * bits));
-      return turf * (1.0 + 1.1 * (texture2D(grain, vAt / 3.1).b - 0.5) + 0.6 * bits);
+      // Tufts, and for who stands on it blades.
+      return turf * (1.0 + 1.1 * (texture2D(grain, vAt / 3.1).b - 0.5) + 1.2 * (texture2D(grain, askew / vec2(0.7, 1.6)).b - 0.5) + 0.6 * bits);
     }
 
     if (kind == ${SURFACE.slabs}) {

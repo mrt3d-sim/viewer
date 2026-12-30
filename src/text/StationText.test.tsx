@@ -110,7 +110,7 @@ describe('the 3D view in words', () => {
       mount(DAY, <StationText config={config} view="ent-a" {...props} />);
       return screen.getAllByRole('region').at(-1)!.textContent;
     };
-    expect(words({})).toMatch(/Jalan: trotoar .* bundaran dengan kolam air mancur\. Mobil, .*orang-orang di jalan dan di stasiun hanya hiasan, bukan data\. Hanya jumlah yang menunggu .* mengikuti data\. Sinematik bundaran: /);
+    expect(words({})).toMatch(/Jalan: trotoar .* bundaran dengan kolam air mancur\. Di antara trotoar dan gedung .* tempat parkir\. Mobil, .*orang-orang di jalan dan di stasiun hanya hiasan, bukan data\. Hanya jumlah yang menunggu .* mengikuti data\. Sinematik bundaran: /);
     for (const props of [{ world: false }, { config: readConfig({ VITE_MOCK_MODE: 'true' }, '?world=0') }]) {
       expect(words(props)).toMatch(/Jalan: trotoar (?!.*bundaran dengan)/);
     }

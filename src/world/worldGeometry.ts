@@ -1,10 +1,11 @@
 import { BufferGeometry, Color, Float32BufferAttribute, MathUtils, ShapeUtils, Vector2 } from 'three';
+import { forecourtFlats, forecourtTrees, pits } from './forecourts';
 import { ISLAND } from './fountain';
 import { TACTILE } from './furniture';
 import { PLATES } from './entranceHouses';
 import { guideStrip, TILE_M } from './guideStrip';
 import { SURFACE, type Surface } from './surfaces';
-import { box, PAVEMENT_Y, thamrinFlats } from './thamrin';
+import { box, GRASS, PAVEMENT_Y, thamrinFlats } from './thamrin';
 
 /** Corners of a closed line as x, z in tenths of a metre; each pair after the first is the step from the corner before. */
 type Ring = readonly number[];
@@ -35,7 +36,7 @@ export const ROAD_ORDER = -0.35;
 /** Painted in this order, all at one height. */
 const FLAT = {
   paving: ['#55534E', SURFACE.slabs],
-  green: ['#4A6340', SURFACE.grass],
+  green: [GRASS, SURFACE.grass],
   road: ['#3C3D40', SURFACE.asphalt],
   busway: ['#8B8A84', SURFACE.concrete],
   water: ['#4F7486', SURFACE.plain],
@@ -119,17 +120,19 @@ function paint(street: Street): Vector2[][] {
 /** Roads, pavements, green, water and the paint on the roads: texture coordinates in metres, as the ground has them. */
 export function flatGeometry(street: Street): BufferGeometry {
   const b = new Builder();
-  const lay = (colour: string, surface: Surface, [outline, ...holes]: Vector2[][], y: (x: number) => number, from: readonly [number, number] = [0, 0]): void => {
+  const lay = (colour: string, surface: Surface, [outline, ...holes]: Vector2[][], y: (x: number, z: number) => number, from: readonly [number, number] = [0, 0]): void => {
     const c = [...new Color(colour).toArray(), 1 + surface];
     const first = b.position.length / 3;
-    for (const p of [outline!, ...holes].flat()) b.vertex(p, y(p.x), UP, c, p.x - from[0], p.y - from[1]);
+    for (const p of [outline!, ...holes].flat()) b.vertex(p, y(p.x, -p.y), UP, c, p.x - from[0], p.y - from[1]);
     for (const [i, j, k] of ShapeUtils.triangulateShape(outline!, holes) as [number, number, number][]) b.index.push(first + i, first + j, first + k);
   };
   for (const [layer, [colour, surface]] of Object.entries(FLAT) as [keyof typeof FLAT, readonly [string, Surface]][]) for (const rings of street[layer]) lay(colour, surface, rings.map(corners), () => 0);
   const ring = (r: number): Vector2[] => Array.from({ length: 96 }, (_, i) => new Vector2(r, 0).rotateAround(new Vector2(), (i / 48) * Math.PI).add(new Vector2(ISLAND.x, -ISLAND.z)));
   lay(...FLAT.busway, [ring(BUS_RING), ring(ISLAND.r - 1)], () => 0);
   for (const bar of paint(street)) lay(PAINT, SURFACE.paint, [bar], () => 0);
-  for (const { color, surface = SURFACE.plain, rings, y } of thamrinFlats()) lay(color, surface, rings, y);
+  const { low, high } = forecourtFlats();
+  const trees = [street.trees, street.palms].flatMap((flat) => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i]! / 10, flat[2 * i + 1]! / 10] as const));
+  for (const { color, surface = SURFACE.plain, rings, y } of [...low, ...thamrinFlats(), ...high, ...pits([...trees, ...forecourtTrees(false)])]) lay(color, surface, rings, y);
   // Its tiles begin at its own edge: less than one of them off the measure of the ground, which goes for all else.
   for (const piece of [...PLATES, ...guideStrip()]) lay(TACTILE, SURFACE.tactile, [box(piece)], () => PAVEMENT_Y, [MathUtils.euclideanModulo(piece.x[0], TILE_M), MathUtils.euclideanModulo(-piece.z[1], TILE_M)]);
   return b.build(4);
