@@ -101,7 +101,7 @@ describe('on the platforms people come and go on foot', () => {
     trainsNow[1] = null;
   });
 
-  it('who has got off stands at one of the next places, also once the clock runs fast; and after a jump in time those who wait for the train are known', () => {
+  it('who has got off stands at one of the next places, also once the clock runs fast; and after a jump in time it is known how many wait', () => {
     let t = begin();
     trainsNow[1] = { id: 'A', x: 0, open: 1, state: 'doors_open', load: 0.01 };
     t = pictures(t, 300, RUSH, waiting(16, 4));
@@ -115,8 +115,8 @@ describe('on the platforms people come and go on foot', () => {
     t = pictures(t, 20, RUSH, people);
     expect(made.life.sides[1]).toMatchObject({ off: 30, stands: { length: 60 } });
     trainsNow[1] = null;
-    pictures(t, 1, { ...RUSH, jump: true }, people);
-    expect(made.life.sides[1].off).toBe(0);
+    pictures(t, 1, { ...RUSH, jump: true }, [{ track: 1, waiting: 40, occupancy: 0.4 } as Platform]);
+    expect(made.life.sides[1]).toMatchObject({ off: 0, stands: { length: 60 } });
   });
 
   it('but not with less motion, nor while the station is closed, nor where one sees only the hall', () => {

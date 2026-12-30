@@ -3,7 +3,6 @@ import type { FacilityId, Platform } from '../contracts/types';
 import { cutawayActive, cutPlane, drawnOn } from '../scene/cutaway';
 import { PLATFORM_HEIGHT, type Track } from '../scene/layout';
 import { asTrack } from '../trains/trackMath';
-import { trainDoorsOpen } from '../trains/doors';
 import { trainsNow } from '../trains/Trains';
 import type { RoadNow } from '../world/carFree';
 import { CHANGE_MS, crowdMarkerCount, platformCrowd } from './crowdMath';
@@ -99,9 +98,9 @@ export class Platforms {
     this.tell();
   }
 
-  /** Everybody stands there at once. Who does not wait for the train whose doors are open has come with it. */
+  /** Everybody stands there at once. Who does not wait for a train has come with one. */
   private place(places: typeof standing): void {
-    const off = (track: Track): number => (trainDoorsOpen(trainsNow[track]?.state ?? 'departed') ? Math.max(0, this.counts[track] - this.wait[track]) : 0);
+    const off = (track: Track): number => Math.max(0, this.counts[track] - this.wait[track]);
     this.life.reset({ 1: places[1].order.slice(0, this.counts[1]), 2: places[2].order.slice(0, this.counts[2]) }, { 1: off(1), 2: off(2) });
     this.tell();
   }

@@ -63,6 +63,7 @@ function trainsOf({ trains }: Snapshot, opened: Map<string, number>, second: num
   return { 1: at(1), 2: at(2) };
 }
 
+// The last number: so many wait for a train when it comes. In the morning nobody does.
 describe.each([
   ['bhi-weekday-am-peak', '07:01:00', 180, 0],
   // The fullest trains of the recordings: 131 and 120 of them get off, each within a minute.
@@ -80,7 +81,7 @@ describe.each([
   let [second, onTheWay, boarded, camedown, gotOff, wentUp, along, more, less] = [-1, 0, 0, 0, 0, 0, 0, 0, 0];
   let before: Record<Track, number> | undefined;
   const late: Record<Track, number> = { 1: 0, 2: 0 };
-  let [lately, inside] = [0, 0];
+  let [lately, inside, stay] = [0, 0, 0];
   const begins = seconds(from);
   const met = new Set<Goer>();
   const beside = facilityRect('ESC-P2');
@@ -106,7 +107,9 @@ describe.each([
     for (const id of now.out) out.add(id);
     for (let frame = 0; frame < 30; frame++) {
       life.update(1000 + second + frame / 30, now);
-      inside = Math.max(inside, life.going.filter(({ waits, rides }) => waits && rides).length);
+      const called = life.going.filter(({ waits, rides }) => waits && rides).length;
+      inside = Math.max(inside, called);
+      stay += called / 30;
       if (frame % 6) continue;
       const n = Math.round((1000 + second + frame / 30) / ROW_S);
       const all = everybody(life, n);
@@ -158,7 +161,8 @@ describe.each([
     expect([...wrong]).toEqual([]);
     expect(life.faded).toBe(0);
     expect(lately, 'seconds with a number that is not right yet').toBeLessThan(6);
-    expect(inside, 'who counts already and is still in the train').toBeLessThan(10);
+    expect(inside, 'so many count already and are still in the train').toBeLessThan(10);
+    expect(stay / gotOff, 'seconds until one of them sets out').toBeLessThan(1);
   });
 
   it('all of it happens: they get off, stand there and go up, who has waited gets on, and some walk along', () => {
@@ -284,6 +288,21 @@ describe('who comes and who goes', () => {
     }
     life.reset({ 1: first(10), 2: [] });
     expect(play(1, { counts: { 1: 10, 2: 0 }, trains: open }).size, 'nobody saw this train come').toBe(0);
+  });
+
+  it('who has come with the train and stays in it leaves room for all who have waited', () => {
+    for (const load of [0.02, 0.03, 0.05, 0.3]) {
+      const train = { id: 'A', open: true, off: true, load };
+      life.reset({ 1: first(60), 2: [] });
+      life.faded = 0;
+      play(3, { counts: { 1: 60, 2: 0 }, trains: { 1: train, 2: null } });
+      for (let many = 59; many >= 0; many--) {
+        play(0.5, { counts: { 1: many, 2: 0 }, trains: { 1: { ...train, off: false }, 2: null } });
+        expect(life.waiting(1), `with a load of ${load}`).toBe(many);
+      }
+      expect(life.going.filter(({ who, rides }) => rides && !who.other)).toHaveLength(60);
+      expect(life.faded).toBe(0);
+    }
   });
 
   it('after a jump in time so many of those who stand there get on as have waited, and the others go up', () => {

@@ -306,12 +306,13 @@ export class PlatformLife {
     side.train = id;
     this.going = this.going.filter(({ rides }) => rides?.track !== track);
     if (!train) return;
-    const doors = this.inside[track].flatMap((places, door) => (places.length > 5 ? [{ door, places, turn: this.rand() }] : [])).sort((a, b) => a.turn - b.turn);
+    const doors = this.inside[track].flatMap((places, door) => (places.length === INSIDE.length ? [{ door, turn: this.rand() }] : [])).sort((a, b) => a.turn - b.turn);
     // Rather one too few by a load of whole hundredths than one who stays in.
     const many = Math.min(Math.floor((train.load - 0.005) * TRAIN_FULL), AT_DOOR * doors.length);
     for (let i = 0; i < many; i++) {
-      const { door, places } = doors[i % doors.length]!;
-      this.aboard(track, door, places.length - 1 - Math.floor(i / doors.length), true);
+      const nth = Math.floor(i / doors.length);
+      // First the two places right opposite the door, then the deepest ones: whoever stands at these is in nobody's way, be it out or in.
+      this.aboard(track, doors[i % doors.length]!.door, nth < 2 ? INSIDE.length - 1 - nth : nth - 2, true);
     }
   }
 

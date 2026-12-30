@@ -611,7 +611,7 @@ the traffic. On the platforms the published number decides who comes and who goe
 
 ### On the platforms
 
-When the number of a platform rises while a train lets people off (`doors_open`), the new ones come out of its doors: first those who stand there, up to six at each, then a few from farther inside. Each
+When the number of a platform rises while a train lets people off (`doors_open`), the new ones come out of its doors: first those who stand there, up to six at each (never where they close the way for those who get on), then a few from farther inside. Each
 walks to a free place before the stair that is nearest to his door, and stands there. At any other time the new ones come down a stair and walk to a free place.
 
 When the number falls while a train takes people (`boarding`), those who have waited get on: they walk through the nearest open door and stand in the car. Once none of them is left, and whenever no train
@@ -629,7 +629,7 @@ In the rush hours somebody walks along about every 12 s from one stair to anothe
 | `trainsNow` in `../trains/Trains.tsx` | Which train is at each platform, how far its doors stand open, and its state and load. From the load of a train that comes follows how many stand at its doors: 1,950 people are a full one, 100 a full platform (`assumption`, as the simulator has it) |
 
 - **The number is right at every moment.** Whoever is on his way to his place counts, whoever is on his way to the train or to a stair does not. In the recordings it is right within the second of the message. Who
-  gets off counts from the message on that has him: he sets out 0.3 to 0.8 s later on average, two of 595 only after 5 to 6 s, when others were in his way. The stairs take about five people a second: 40 more at once are all on their way after 4 s, 140 more after half a minute.
+  gets off counts from the message on that has him: he sets out 0.3 to 0.7 s later on average, one of 595 only after 39 s, when others closed all ways from his door. The stairs take about five people a second: 40 more at once are all on their way after 4 s, 140 more after half a minute.
 - `platformLife.test.ts` plays four times ten minutes of the recordings, also the fullest trains, and looks five times a second: nobody is in anything solid or in a door that is not open, nobody comes nearer than 0.59 m to somebody who walks or
   0.45 m to somebody who stands or 1 m to the eye of a view, and nobody comes or goes on the floor or where the view of the platform sees him. From no place on the platform one sees somebody begin halfway up a stair. `walking.test.ts` follows everybody who is drawn, from the stair to his place and into the train, and out of it.
 - **In one frame somebody either stands or walks.** The camera moves first (−0.5), then the trains (−0.3), then those who walk (−0.2), then the rest. Both drawings take the place where he waits for his habits, so he breathes on
