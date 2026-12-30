@@ -78,26 +78,29 @@ describe('the named buildings', () => {
 
   it('are drawn together with the plain houses between them, and only the strips with tall panes by themselves', () => {
     const corners = (geometry: BufferGeometry): string[] => Array.from(geometry.index!.array, (i) => ['position', 'normal', 'color', 'uv', 'glass', 'open'].map((name) => geometry.attributes[name]!).flatMap((a) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))).join());
-    const [houses, panes] = landmarks(new Texture(), () => 1, street).map((mesh) => corners(mesh.geometry)) as [string[], string[]];
+    const { houses, strips, panes } = landmarks(new Texture(), () => 1, street);
     const all = [LANDMARK_PARTS, plainParts(street)].flatMap((parts) => corners(landmarkGeometry(() => 1, parts)));
-    expect([...houses, ...panes].sort()).toEqual(all.sort());
-    const tall = landmarks(new Texture(), () => 1, street).map(({ geometry: { attributes: { glass } } }) => new Set(Array.from({ length: glass!.count }, (_, i) => glass!.getW(i) < 0)));
+    expect([houses, strips].flatMap(({ geometry }) => corners(geometry)).sort()).toEqual(all.sort());
+    const tall = [houses, strips].map(({ geometry: { attributes: { glass } } }) => new Set(Array.from({ length: glass!.count }, (_, i) => glass!.getW(i) < 0)));
     expect(tall).toEqual([new Set([false]), new Set([true])]);
+    expect([panes.geometry, strips.material], 'the same strips, until the hall comes with the program of the houses').toEqual([strips.geometry, houses.material]);
   });
 
   it('get their windows in the shader, where three has the places for them, and the hall only where the tall panes are', () => {
-    const [houses, panes] = landmarks(new Texture(), () => 1, street).map(({ material }) => {
+    const made = landmarks(new Texture(), () => 1, street);
+    const [houses, panes] = [made.houses, made.panes].map(({ material }) => {
       const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
       material.onBeforeCompile(shader, {} as WebGLRenderer);
       const tall = 'TALL_PANES' in material.defines!;
-      return { ...shader, tall, fragmentShader: shader.fragmentShader.replace(/#ifdef TALL_PANES\n([^#]*)#endif/g, tall ? '$1' : '') };
+      return { ...shader, tall, fragmentShader: shader.fragmentShader.replace(/#ifdef TALL_PANES\n([^#]*)(?:#else\n([^#]*))?#endif/g, tall ? '$1' : '$2') };
     }) as [WebGLProgramParametersWithUniforms & { tall: boolean }, WebGLProgramParametersWithUniforms & { tall: boolean }];
     for (const { vertexShader, fragmentShader } of [houses, panes]) {
       for (const line of ['attribute vec4 glass;', 'attribute vec4 open;', 'vGlass = glass;', 'vOnWall = ']) expect(vertexShader).toContain(line);
-      for (const line of ['varying vec4 vGlass;', 'float pane = ', 'weathered() *', 'roughnessFactor = mix(', 'vec4 inGlass = pane * glazed * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane']) expect(fragmentShader).toContain(line);
+      for (const line of ['varying vec4 vGlass;', 'float pane = ', 'weathered() *', 'roughnessFactor = mix(', 'vec4 inGlass = pane * glazed * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane * max(vGlass.a, 0.0)']) expect(fragmentShader).toContain(line);
     }
     expect([houses.tall, panes.tall]).toEqual([false, true]);
-    for (const line of ['vec3 shopWindow(', 'inGlass.rgb = pane * shopWindow(', 'uniform samplerCube streetPicture;']) expect([houses, panes].map(({ fragmentShader }) => fragmentShader.includes(line)), line).toEqual([false, true]);
+    expect(houses.fragmentShader, 'dark glass').toContain('float glazed = abs(vGlass.a);');
+    for (const line of ['float glazed = 1.0 - streetSeen;', 'vec3 shopWindow(', 'inGlass.rgb += pane * streetSeen * shopWindow(', 'uniform samplerCube streetPicture;']) expect([houses, panes].map(({ fragmentShader }) => fragmentShader.includes(line)), line).toEqual([false, true]);
     expect(panes.uniforms).toMatchObject(shopUniforms);
     for (const name of Object.keys(shopUniforms)) expect(houses.uniforms).not.toHaveProperty(name);
   });

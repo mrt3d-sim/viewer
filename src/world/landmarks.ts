@@ -204,14 +204,25 @@ const WINDOWS = /* glsl */ `
 
 /**
  * All buildings. The shader draws their windows: sharp from near by, one even tone from afar. `lit`: which are lit at night. The strips of wall with tall panes are a draw of their own: with the
- * hall behind them in the same program every pixel of every house paid for it, 3 to 5 ms of a frame on the street (M1, resolution 2).
+ * hall behind them in the same program every pixel of every house paid for it, 3 to 5 ms of a frame on the street (M1, resolution 2). That program is a long one, too: `panes` take the place of
+ * `strips`, the same walls with dark glass and the program of the houses, once it is there.
  */
-export const landmarks = (lit: Texture, clear: (x: number, z: number) => number, street: Pick<Street, 'blocks'>): Mesh<BufferGeometry, MeshStandardMaterial>[] => [
-  drawn(landmarkGeometry(clear, [...LANDMARK_PARTS, ...plainParts(street)], false), lit, false),
-  drawn(landmarkGeometry(clear, LANDMARK_PARTS.filter(({ look }) => look.foot), true), lit, true),
-];
+export function landmarks(lit: Texture, clear: (x: number, z: number) => number, street: Pick<Street, 'blocks'>): Record<'houses' | 'strips' | 'panes', Mesh<BufferGeometry, MeshStandardMaterial>> {
+  const houses = drawn(landmarkGeometry(clear, [...LANDMARK_PARTS, ...plainParts(street)], false), wallMaterial(lit, false));
+  const strips = drawn(landmarkGeometry(clear, LANDMARK_PARTS.filter(({ look }) => look.foot), true), houses.material);
+  return { houses, strips, panes: drawn(strips.geometry, wallMaterial(lit, true)) };
+}
 
-function drawn(geometry: BufferGeometry, lit: Texture, tall: boolean): Mesh<BufferGeometry, MeshStandardMaterial> {
+function drawn(geometry: BufferGeometry, material: MeshStandardMaterial): Mesh<BufferGeometry, MeshStandardMaterial> {
+  const mesh = new Mesh(geometry, material);
+  mesh.name = 'landmarks';
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.renderOrder = -0.5;
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+function wallMaterial(lit: Texture, tall: boolean): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: '#FFFFFF', emissiveMap: lit, emissiveIntensity: 0, transparent: true });
   // By this three.js tells the two programs apart, too.
   if (tall) material.defines!['TALL_PANES'] = '';
@@ -232,8 +243,12 @@ function drawn(geometry: BufferGeometry, lit: Texture, tall: boolean): Mesh<Buff
         float pane = hole;
         float inSun = 1.0;
         vec2 at = vBay;
-        // How much of it is glass with nothing to see behind it.
-        float glazed = max(vGlass.a, 0.0);
+        // How much of it is glass with nothing to see behind it: a tall pane until the hall has come.
+        #ifdef TALL_PANES
+        float glazed = 1.0 - streetSeen;
+        #else
+        float glazed = abs(vGlass.a);
+        #endif
         if (close > 0.0 && vOpen.z > 0.0) {
           vec3 upwards = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
           vec3 aside = cross(upwards, outwards);
@@ -256,18 +271,13 @@ function drawn(geometry: BufferGeometry, lit: Texture, tall: boolean): Mesh<Buff
         vec4 inGlass = pane * glazed * mirrored(toEye, normalize(outwards + 0.035 * close * vec3(blind, fract(blind * 57.3) - 0.5, 0.0)), 0.24);
         diffuseColor.rgb *= 1.0 - inGlass.a;
         #ifdef TALL_PANES
-        if (pane > 0.0) inGlass.rgb = pane * shopWindow(at, wide, outwards);
+        if (pane > 0.0) inGlass.rgb += pane * streetSeen * shopWindow(at, wide, outwards);
         #endif`,
       )
       .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${WINDOWS}\n${MIRRORED}\n#ifdef TALL_PANES\n${SHOP_WINDOW}\n#endif`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * glazed);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// The lamps of a room hang at its ceiling.\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * glazed * mix(1.0, 0.45 + 0.8 * fract(vBay.y), close) + inGlass.rgb;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// The lamps of a room hang at its ceiling; the hall behind the tall panes has its own.\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * max(vGlass.a, 0.0) * mix(1.0, 0.45 + 0.8 * fract(vBay.y), close) + inGlass.rgb;');
   };
   endInSky(material);
-  const mesh = new Mesh(geometry, material);
-  mesh.name = 'landmarks';
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.renderOrder = -0.5;
-  mesh.raycast = () => {};
-  return mesh;
+  return material;
 }
