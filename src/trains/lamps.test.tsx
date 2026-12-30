@@ -115,9 +115,9 @@ describe('a train comes from -x, stops at the end of the line and leaves the way
     for (const color of ['white', 'red']) expect(Math.min(...from(color)), color).toBeGreaterThan(60);
     const [white, red] = [Math.max(...from('white')), Math.max(...from('red'))];
     expect([white > 68, red > 63, red < 66], 'the weak ones less far').toEqual([true, true, true]);
-    const dark = (inside: boolean) => track.filter(({ at, light }) => light === 0 && inside === (Math.abs(at.x) < 58.9 && Math.abs(at.z - TRACK_Z[1]) < 1.3)).map((corner) => corner.dark);
-    expect(Math.min(...dark(true))).toBeCloseTo(0.8);
-    expect(Math.min(...dark(false)), 'and it ends softly').toBe(0);
+    const dark = (from: number, to: number) => track.filter(({ at, light }) => light === 0 && Math.abs(at.x) > from && Math.abs(at.x) < to && Math.abs(at.z - TRACK_Z[1]) < 1.3).map((corner) => corner.dark);
+    expect(Math.min(...dark(0, 58.9))).toBeCloseTo(0.8);
+    expect(Math.max(...dark(59.9, 70)), 'and it ends softly with the nose').toBeLessThan(0.1);
     const top = -1.15;
     for (const { at } of track.filter((corner) => corner.dark > 0)) expect([at.y > top - 0.174, at.y < top - 0.05], 'on the slab: the rails stand out of it').toEqual([true, true]);
   });
