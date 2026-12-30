@@ -140,6 +140,8 @@ describe('the shapes of the streets', () => {
         const heights = faces.map((face) => heightOver(face, x + r * dx, z + r * dz)).filter((y) => y !== null);
         expect(heights.at(-1), `${turn} degrees, ${r} m`).toBeCloseTo(ISLAND_Y, 4);
       }
+      const under = [ROUNDABOUT.x + (ROUNDABOUT.r - KERB_M / 2) * dx, ROUNDABOUT.z + (ROUNDABOUT.r - KERB_M / 2) * dz] as const;
+      expect(Math.max(0, ...faces.map((face) => heightOver(face, ...under) ?? 0)), 'it would be painted over the kerb').toBe(0);
     }
   });
 

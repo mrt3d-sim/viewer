@@ -214,7 +214,7 @@ const WORN = /* glsl */ `
     float flat_ = smoothstep(0.7, 0.95, level);
     // On a roof larger and turned, or one sees from above how the noise comes round again.
     vec2 at = abs(level) > 0.7 ? mat2(0.29, 0.11, -0.11, 0.29) * vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
-    // Slanted, for tops and sides alike. The other way round on a side that looks between +x and -z: there both ways over it would go along one line of the noise, and a post looked like a twisted cable.
+    // Slanted, for tops and sides alike. The other way round where vTwist says so, as on a side that looks between +x and -z: there both ways over it would go along one line of the noise, and a post looked like a twisted cable.
     vec2 over = vPlace.xz + vPlace.y * vec2(0.7, vTwist < -0.05 ? -0.7 : 0.7);
     float spots = texture2D(grain, at / 3.7).g - 0.5;
     float fine = texture2D(grain, over / 1.9).r - 0.5;
@@ -304,7 +304,8 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vPlace = position;
-        vTwist = normal.x * normal.z;
+        // Over 0 where the slant to +x and +z goes across more of the noise, below 0 where the one to -z does.
+        vTwist = normal.z * (normal.x - normal.y / 0.7);
         vSide = vec4(step(0.0, side) * side, abs(side));
         if (color.a > ${SHINE.litter}.5) {
           vSide = vec4(0.0);
