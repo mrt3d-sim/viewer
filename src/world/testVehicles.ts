@@ -7,12 +7,12 @@ const four = (front: number, rear: number, radius: number, beside: number, rearB
 ];
 /** What the files of the vehicles say of themselves (`assets`, docs/specification.md "Vehicles"); `vehicles.test.ts` compares it with them where they are. */
 export const MEASURES: AllMeasures = {
-  van: { size: [4.399, 2.198, 1.722], body: [4.399, 1.734], wheels: four(1.365, -1.385, 0.31, 0.745), rim: 0.671, pipe: [-2.12, 0.27, -0.45] },
-  hatch: { size: [3.815, 2.138, 1.49], body: [3.815, 1.703], wheels: four(1.115, -1.325, 0.29, 0.735), rim: 0.6655, pipe: [-1.86, 0.25, -0.42] },
-  suv: { size: [4.615, 2.283, 1.732], body: [4.615, 1.864], wheels: four(1.365, -1.325, 0.358, 0.785), rim: 0.6564, pipe: [-2.24, 0.33, -0.55] },
-  sedan: { size: [4.437, 2.161, 1.471], body: [4.437, 1.722], wheels: four(1.345, -1.205, 0.3, 0.745), rim: 0.6767, pipe: [-2.15, 0.25, -0.45] },
-  delivery: { size: [4.078, 2.169, 1.904], body: [4.078, 1.695], wheels: four(1.325, -1.325, 0.293, 0.725), rim: 0.6143, pipe: [-1.96, 0.27, -0.4] },
-  bus: { size: [12.252, 2.986, 3.407], body: [12.041, 2.508], wheels: four(3.4, -2.55, 0.525, 1.065, 0.925), rim: 0.5429, pipe: [-5.95, 0.42, -0.85] },
+  van: { size: [4.399, 2.197, 1.722], body: [4.399, 1.731], wheels: four(1.365, -1.385, 0.31, 0.745), rim: 0.671, pipe: [-2.13, 0.225, -0.45] },
+  hatch: { size: [3.815, 2.137, 1.49], body: [3.815, 1.698], wheels: four(1.115, -1.325, 0.29, 0.735), rim: 0.6655, pipe: [-1.84, 0.215, -0.42] },
+  suv: { size: [4.615, 2.281, 1.732], body: [4.615, 1.865], wheels: four(1.365, -1.325, 0.358, 0.785), rim: 0.6564, pipe: [-2.22, 0.285, -0.55] },
+  sedan: { size: [4.437, 2.16, 1.471], body: [4.437, 1.717], wheels: four(1.345, -1.205, 0.3, 0.745), rim: 0.6767, pipe: [-2.15, 0.205, -0.45] },
+  delivery: { size: [4.078, 2.167, 1.904], body: [4.078, 1.694], wheels: four(1.325, -1.325, 0.293, 0.725), rim: 0.6143, pipe: [-1.99, 0.225, -0.4] },
+  bus: { size: [12.287, 2.986, 3.407], body: [12.076, 2.557], wheels: four(3.4, -2.55, 0.525, 1.065, 0.925), rim: 0.5429, pipe: [-6, 0.345, -0.85] },
   scooter: {
     ...{ size: [1.946, 0.736, 1.286], body: [1.946, 0.687], wheels: [[0.79, 0.25, 0, 0.25], [-0.48, 0.26, 0, 0.26]], rim: 0.7154, pipe: [-0.775, 0.392, 0.168] },
     ...{ steer: { at: [0.755, 0.25, 0], axis: [-0.4462, 0.8949, 0] } },
