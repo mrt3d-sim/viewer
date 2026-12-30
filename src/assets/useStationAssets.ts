@@ -243,7 +243,8 @@ export function useStationAssets(
       if (until === 'lit') await light();
       if (until !== 'whole') await opened;
       // All to their end: one that still shows its part after the other has failed would take back the notice of the failure.
-      for (const part of await Promise.allSettled([people(), traffic(), ...(until === 'lit' ? [] : [light()])])) if (part.status === 'rejected') throw part.reason;
+      const [cars, ...rest] = await Promise.allSettled([traffic(), people(), ...(until === 'lit' ? [] : [light()])]);
+      for (const part of rest) if (part.status === 'rejected') throw part.reason;
       if (cancelled) return;
 
       let props = first.props;
@@ -272,9 +273,12 @@ export function useStationAssets(
       await warm(near.map(([, root]) => root));
       if (cancelled) return;
       for (const [id, root] of near) figures[id] = [root, ...figures[id].slice(1)];
+      show({ crowd: { ...figures } });
+      // Vehicles are decoration: all of the station is there before the notice that they are missing.
+      if (cars.status === 'rejected') throw cars.reason;
       const finest = m.vehicleUrls?.finest ? await parse(m.vehicleUrls.finest) : null;
       if (cancelled) return;
-      show({ crowd: { ...figures }, vehicles: vehicles && { ...vehicles, finest }, whole: true });
+      show({ vehicles: vehicles && { ...vehicles, finest }, whole: true });
       await files.prune();
 
       // Phones: LOD 0 one at a time, the nearest first, and it stays.

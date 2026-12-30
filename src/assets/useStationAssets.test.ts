@@ -146,6 +146,24 @@ describe('useStationAssets', () => {
     files.stop();
   });
 
+  it('vehicles whose file is broken keep nothing of the station back', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.endsWith('manifest.json')
+        ? new Response(JSON.stringify(raw), { headers: { 'content-type': 'application/json' } })
+        : new Response(new Uint8Array([1]), { status: url.includes('vehicles.lod1') ? 404 : 200 }),
+    );
+    const files = createStationFiles('/a', false);
+    const loading = { until: 'first', onStep: () => undefined, opened: Promise.resolve(), retry: { current: () => undefined } } as const;
+    const { result, unmount } = renderHook(() => useStationAssets(files, loading));
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', lateFailed: true }));
+    const { near, props, crowd, vehicles } = result.current.assets!;
+    expect(vehicles).toBeNull();
+    expect([Object.keys(near), LATE_IDS.filter((id) => !props[id])]).toEqual([[...ONCE_LOADED, 'tvm'], []]);
+    expect(CROWD_IDS.filter((id) => crowd![id][0] === crowd![id][1]), 'whose finest model is missing').toEqual([]);
+    unmount();
+    files.stop();
+  });
+
   it('the first view waits for no late file; then the models for close by come, throw no shadow of their own, and have the same glass', async () => {
     const m = parseManifest(raw, '/a', false)!;
     const first: string[] = FIRST_IDS.map((id) => m.urls[id]);
