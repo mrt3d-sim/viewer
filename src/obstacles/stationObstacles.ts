@@ -57,7 +57,7 @@ import { PERSON, rectangle, type Height, type Obstacle, type Spot } from './obst
 /** Read off the model where no table has them (`assumption` there): the ceilings of corridors and hall, how thick a wall and a floor count here. */
 const [CORRIDOR_M, HALL_M, WALL_M, SLAB_M] = [3.2, 3.1, 0.3, 0.3];
 /** A cabinet of the ticket gates, the wide one's two and the leaves between them; the flaps close the middle of a lane from … to over the floor. */
-const GATE = { long: 1.6, wide: 0.3, high: 1, flap: [0.25, 0.96] } as const;
+const GATE = { long: 1.6, wide: 0.3, high: 1, flap: [0.25, 0.71] } as const;
 const WIDE_GATE = { long: 2, across: 1.5, wide: 0.3 } as const;
 /** The way through a screen door and through a lift door, how high the doors of a lift are, and how thick its wall is with that of its car. */
 const [PSD_WAY, LIFT_WAY, LIFT_DOOR, LIFT_WALL] = [2, 0.9, 2.1, 0.2];
