@@ -122,6 +122,7 @@ describe('the vehicles', () => {
     for (const [far, level] of steps) expect(levelAt(far), `${far} m`).toBe(level);
     fleet.show(null);
     expect(levelAt(10)).toBe(1);
+    expect(fleet.group.children, 'both files, and the shadows').toHaveLength(3);
   });
 
   it('a bus is as near as its nearest end', () => {
@@ -165,6 +166,8 @@ describe('the vehicles', () => {
     expect(row('van', 'paint')[3], 'below 0: no lamp is on, and nobody sits in it').toBe(-1);
     fleet.add(some('scooter', { rider }), now, 1);
     expect(place('rider-woman')).toEqual(place('scooter'));
+    const upwards = (model: string): number[] => place(model).slice(4, 7).map((v) => +v.toFixed(3) + 0);
+    expect([upwards('scooter'), upwards('van')], 'to its right; of a car only the body leans').toEqual([[0, 0.995, 0.1], [0, 1, 0]]);
     expect(mesh('rider-man').count).toBe(0);
   });
 
