@@ -1,8 +1,8 @@
-import { Mesh, Raycaster, ShaderLib, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { Mesh, Raycaster, ShaderLib, Vector2, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PRESETS } from '../camera/presets';
 import { kerbAt, RAMP_M, ROAD } from '../world/thamrin';
-import { darkUnderRoad, fadeMap, forecourts, groundGeometry, roadOver, UNDER_ROAD } from './Ground';
+import { darkUnderRoad, fadeMap, groundGeometry, groundMaterial, roadOver, UNDER_ROAD } from './Ground';
 import { grainMap } from './grain';
 import { WELLS } from './layout';
 
@@ -29,11 +29,11 @@ describe('groundGeometry', () => {
 });
 
 it('beside the roads it has joints and stains, in metres, whatever the fade does', () => {
-  const shader = { uniforms: {}, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
-  forecourts(shader);
-  expect(shader.uniforms.grain!.value).toBe(grainMap());
-  const metres = Number(/diffuseColor\.rgb \*= forecourt\(vAlphaMapUv \* ([\d.]+)\);/.exec(shader.fragmentShader)![1]);
   const fade = fadeMap();
+  const shader = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader } as WebGLProgramParametersWithUniforms;
+  groundMaterial(fade).onBeforeCompile(shader, {} as WebGLRenderer);
+  expect([shader.uniforms.grain!.value, shader.uniforms.roadOver]).toEqual([grainMap(), roadOver]);
+  const metres = Number(/diffuseColor\.rgb \*= forecourt\(vAlphaMapUv \* ([\d.]+)\);/.exec(shader.fragmentShader)![1]);
   fade.updateMatrix();
   const [a, b] = [new Vector2(0, 0), new Vector2(3, 4)].map((at) => fade.transformUv(at));
   expect(a!.distanceTo(b!) * metres).toBeCloseTo(5);
