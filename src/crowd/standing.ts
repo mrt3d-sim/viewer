@@ -8,6 +8,8 @@ import { CROWD_MAX } from './crowdMath';
 export interface Standing {
   order: readonly number[];
   many: number | null;
+  /** So many of the next places are taken by those who have come with a train (`walking.ts` draws them). */
+  others?: number;
 }
 export const IN_ROW: Standing = { order: Array.from({ length: CROWD_MAX }, (_, place) => place), many: null };
 export const standing: Record<Track, Standing> = { 1: IN_ROW, 2: IN_ROW };

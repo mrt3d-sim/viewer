@@ -209,7 +209,7 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
       last.current = snapshot;
     }
     const places = track === undefined ? IN_ROW : standing[track];
-    const { order, many } = places;
+    const { order, many, others = 0 } = places;
     const next = many === null ? nextChange(change.current, count.current, now, softly) : places === before.current ? change.current : { from: many, to: many, since: now };
     before.current = places;
     const { stay, drawn, there } = duringChange(next, now);
@@ -237,9 +237,9 @@ function Figures({ group, parts, rim, ink, since }: FiguresProps) {
     drawnWith.current = wanted;
     for (const r of [rims.current, inks.current]) {
       if (!r) continue;
-      for (let i = 0; i < stay; i++) r.setMatrixAt(i, scratch.makeRotationX(-Math.PI / 2).setPosition(slots[order[i]! * 2]!, y + RIM_Y, slots[order[i]! * 2 + 1]!));
+      for (let i = 0; i < stay + others; i++) r.setMatrixAt(i, scratch.makeRotationX(-Math.PI / 2).setPosition(slots[order[i]! * 2]!, y + RIM_Y, slots[order[i]! * 2 + 1]!));
       r.instanceMatrix.needsUpdate = true;
-      r.count = stay;
+      r.count = stay + others;
     }
     shades.mesh.count = 0;
     for (const at of order.slice(0, drawn)) shades.add(placed[at]!.elements, STANDING.pose, STANDING.joints);

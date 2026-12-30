@@ -21,8 +21,11 @@ import { TRACK_Z } from '../scene/layout';
 import { psdLeaves } from '../scene/Psd';
 import type { Train } from '../contracts/types';
 
-/** The train at each platform, or the one that comes there or leaves: metres from its stop, and how far its doors stand open, 0 to 1. For those who get on and off (`platforms.ts`), in the same frame. */
-export const trainsNow: Record<Track, { id: string; x: number; open: number } | null> = { 1: null, 2: null };
+/**
+ * The train at each platform, or the one that comes there or leaves: metres from its stop, and how far its doors stand open, 0 to 1; its state and its load as the last message has them.
+ * For those who get on and off (`platforms.ts`), in the same frame.
+ */
+export const trainsNow: Record<Track, ({ x: number; open: number } & Pick<Train, 'id' | 'state' | 'load'>) | null> = { 1: null, 2: null };
 /** After the camera, and before who walks and who waits. */
 const TRAINS_PRIORITY = -0.3;
 
@@ -116,7 +119,7 @@ export function Trains({ head, middle, nearHead, nearMiddle }: TrainsProps) {
   const { t } = useI18n();
   const [interpolator] = useState(() => new TrainInterpolator());
   const groups = useRef(new Map<string, Placed>());
-  const open = useRef(new Set<string>());
+  const told = useRef(new Map<string, Train>());
   const leaving = useRef(new Set<string>());
   /** Door open fraction 0..1 per consist: it stays when the models for close by join it. */
   const fractions = useRef(new WeakMap<Group, number>());
@@ -178,7 +181,7 @@ export function Trains({ head, middle, nearHead, nearMiddle }: TrainsProps) {
       const snapshot = store.getState().station?.snapshot;
       const trains = snapshot?.trains ?? [];
       interpolator.update(trains, now, snapshot?.clock.paused ?? false);
-      open.current = new Set(trains.filter((t) => trainDoorsOpen(t.state)).map((t) => t.id));
+      told.current = new Map(trains.map((t) => [t.id, t]));
       leaving.current = new Set(trains.filter((t) => t.state === 'departing' || t.state === 'departed').map((t) => t.id));
       // The simulator shuts the doors 30 simulated seconds before a train leaves: from 11× on they slide faster, to be shut after 24 of them.
       pace.current = Math.max(1, ((snapshot?.clock.multiplier ?? 1) * DOOR_SLIDE_MS) / 24_000);
@@ -192,10 +195,11 @@ export function Trains({ head, middle, nearHead, nearMiddle }: TrainsProps) {
       const prev = fractions.current.get(p.group) ?? 0;
       // The picture is a message behind: a train stands only when this frame and the one before have it where the last message has it. Until then it rolls, with its doors shut.
       const rolling = !sample || sample.x !== sample.toX || p.group.position.x !== drawn;
-      const next = rolling ? 0 : stepDoor(prev, open.current.has(id), delta * 1000 * pace.current, reduced.current);
+      const { state = 'departed', load = 0 } = told.current.get(id) ?? {};
+      const next = rolling ? 0 : stepDoor(prev, trainDoorsOpen(state), delta * 1000 * pace.current, reduced.current);
       screens[p.track] = Math.max(screens[p.track], next);
       place(p.group, drawn);
-      if (drawn !== undefined && p.group.visible && !(Math.abs(drawn) >= Math.abs(trainsNow[p.track]?.x ?? Infinity))) trainsNow[p.track] = { id, x: drawn, open: next };
+      if (drawn !== undefined && p.group.visible && !(Math.abs(drawn) >= Math.abs(trainsNow[p.track]?.x ?? Infinity))) trainsNow[p.track] = { id, x: drawn, open: next, state, load };
       const { x, y, z } = camera.position;
       const beside = y < NEAR.below && Math.abs(z - TRACK_Z[p.track]) < NEAR.across && Math.abs(x - p.group.position.x) < NEAR.along;
       for (const { interior } of p.cars) setInterior(interior, p.group.visible && (next > 0 || beside));

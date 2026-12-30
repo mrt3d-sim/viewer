@@ -248,8 +248,7 @@ describe('those who come to a platform and get on a train', async () => {
   let t = 9000;
 
   it('one sees each of them from the stairs to his place and into the train, and whoever comes to stand there or sets out does not change', () => {
-    const [far, turned]: [number[], number[]] = [[], []];
-    let changes = 0;
+    let [far, turned, changes] = [0, 0, 0];
     const run = (many: number, seconds: number): void => {
       for (const until = t + seconds; t < until; t += 0.1) {
         const before = everybody();
@@ -265,14 +264,14 @@ describe('those who come to a platform and get on a train', async () => {
               expect(one.y > 3.8 || Math.abs(one.z) > PLATFORM_EDGE, `${what} at ${one.x} ${one.y} ${one.z}`).toBe(true);
               if (one.y > 3.8) expect(one.there, `${what} softly`).toBeLessThan(0.2);
             } else {
-              far.push(Math.hypot(same.x - one.x, same.y - one.y, same.z - one.z));
+              far = Math.max(far, Math.hypot(same.x - one.x, same.y - one.y, same.z - one.z));
               if (one.stands === same.stands || what === 'appears') continue;
               changes++;
               const [walks, waits] = one.stands ? [same, one] : [one, same];
               expect(walks.walks).toBeCloseTo(0, 6);
               expect(walks.phone).toBeGreaterThan(0.85);
               expect([walks.body, walks.shirt]).toEqual([waits.body, waits.shirt]);
-              turned.push(Math.hypot(walks.dx - waits.dx, walks.dz - waits.dz));
+              turned = Math.max(turned, Math.hypot(walks.dx - waits.dx, walks.dz - waits.dz));
             }
           }
         }
@@ -282,30 +281,33 @@ describe('those who come to a platform and get on a train', async () => {
     expect(everybody().filter(({ stands }) => stands)).toHaveLength(12);
     run(40, 60);
     expect(everybody().filter(({ stands }) => stands), 'all have come').toHaveLength(40);
-    trainsNow[1] = { id: 'TS-1', x: 0, open: 0 };
+    trainsNow[1] = { id: 'TS-1', x: 0, open: 0, state: 'doors_open', load: 0.01 };
     run(40, 1);
     expect(everybody().filter(({ z }) => z < -PLATFORM_EDGE), 'one does not see who is in a train that is shut').toEqual([]);
-    trainsNow[1] = { id: 'TS-1', x: 0, open: 1 };
+    trainsNow[1] = { ...trainsNow[1], open: 1 };
     run(40, 1);
-    expect(everybody().filter(({ z }) => z < -PLATFORM_EDGE).length, 'some want to get out').toBeGreaterThan(2);
-    run(6, 40);
+    expect(everybody().filter(({ z }) => z < -PLATFORM_EDGE), 'some want to get off').toHaveLength(14);
+    run(52, 30);
+    expect(everybody().filter(({ y, z, stands, walks }) => y < 0.1 && z > -PLATFORM_EDGE && !stands && walks < 0.01), 'and stand before a stair').toHaveLength(12);
+    trainsNow[1] = { ...trainsNow[1], state: 'boarding' };
+    run(18, 40);
     expect(everybody().filter(({ z }) => z < -PLATFORM_EDGE).length, 'and others get on').toBeGreaterThan(33);
     expect(everybody().filter(({ stands }) => stands)).toHaveLength(6);
     expect(changes).toBe(28 + 34);
-    expect(Math.max(...far)).toBeLessThan(0.25);
-    expect(Math.max(...turned)).toBeLessThan(0.02);
+    expect(far).toBeLessThan(0.25);
+    expect(turned).toBeLessThan(0.02);
 
     // It leaves with them: that one sees from within only.
-    trainsNow[1] = { id: 'TS-1', x: 30, open: 0 };
-    made.move((t += 0.1), RUSH, false, NONE, ALL, 1, people(6));
+    trainsNow[1] = { ...trainsNow[1], x: 30, open: 0 };
+    made.move((t += 0.1), RUSH, false, NONE, ALL, 1, people(18));
     expect(everybody().filter(({ z }) => z < -PLATFORM_EDGE)).toEqual([]);
     const inside = lookFrom([-30, 1.6, TRACK_Z[1]], [60, 1.4, TRACK_Z[1]]);
-    trainsNow[1] = { id: 'TS-1', x: 0, open: 0 };
-    made.move((t += 0.1), RUSH, false, NONE, inside, 1, people(6));
+    trainsNow[1] = { ...trainsNow[1], x: 0 };
+    made.move((t += 0.1), RUSH, false, NONE, inside, 1, people(18));
     const stood = seen(made).map(({ x }) => x);
     expect(stood.length).toBeGreaterThan(5);
-    trainsNow[1] = { id: 'TS-1', x: 3, open: 0 };
-    made.move((t += 0.1), RUSH, false, NONE, inside, 1, people(6));
+    trainsNow[1] = { ...trainsNow[1], x: 3 };
+    made.move((t += 0.1), RUSH, false, NONE, inside, 1, people(18));
     const gone = seen(made).map(({ x }) => x);
     expect(gone.filter((x) => stood.some((before) => Math.abs(before + 3 - x) < 0.01)).length).toBeGreaterThan(5);
   });
@@ -333,12 +335,12 @@ describe('those who come to a platform and get on a train', async () => {
         known.add(home);
       }
     }
-    expect(first.length).toBeGreaterThan(10);
+    expect(first.length).toBeGreaterThan(5);
     expect(Math.max(...first)).toBeLessThan(0.2);
   });
 
   it('there is room to draw all who can be under way at once, and at the end the platform is as nobody had walked there', () => {
-    for (const mesh of made.group.children as InstancedMesh[]) expect(mesh.instanceMatrix.count, mesh.name).toBeGreaterThanOrEqual(mesh.name === 'walkers-shades' ? 600 : 150);
+    for (const mesh of made.group.children as InstancedMesh[]) expect(mesh.instanceMatrix.count, mesh.name).toBeGreaterThanOrEqual(mesh.name === 'walkers-shades' ? 900 : 225);
     expect(standing[1].many).not.toBeNull();
     made.dispose();
     expect(standing[1].many).toBeNull();

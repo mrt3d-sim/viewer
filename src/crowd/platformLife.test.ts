@@ -14,7 +14,7 @@ import { trainCentreX } from '../trains/trackMath';
 import type { P3 } from '../world/solid';
 import { crowdMarkerCount, platformCrowd } from './crowdMath';
 import { hiddenFrom, PlatformLife, TOP, type Goer, type PlatformNow } from './platformLife';
-import { flightOf, ROW, ROW_S } from './walk';
+import { flightOf, PACE, ROW, ROW_S } from './walk';
 
 const TRACKS = [1, 2] as const;
 const [one, two] = [platformCrowd(1), platformCrowd(2)];
@@ -58,16 +58,19 @@ function trainsOf({ trains }: Snapshot, opened: Map<string, number>, second: num
     if (!train) return null;
     if (!trainDoorsOpen(train.state)) opened.delete(train.id);
     else if (!opened.has(train.id)) opened.set(train.id, second);
-    return { id: train.id, open: second - (opened.get(train.id) ?? Infinity) > 2 };
+    return { id: train.id, open: second - (opened.get(train.id) ?? Infinity) > 2, off: train.state === 'doors_open', load: train.state === 'boarding' ? 0 : train.load };
   };
   return { 1: at(1), 2: at(2) };
 }
 
+// The last number: so many wait for a train when it comes. In the morning nobody does.
 describe.each([
-  ['bhi-weekday-am-peak', '07:01:00', 180],
-  ['bhi-weekday-pm-1630', '16:28:30', 60],
-  ['bhi-sunday-car-free', '06:55:00', 35],
-])('ten minutes of %s from %s on', (recording, from, many) => {
+  ['bhi-weekday-am-peak', '07:01:00', 180, 0],
+  // The fullest trains of the recordings: 131 and 120 of them get off, each within a minute.
+  ['bhi-weekday-am-peak', '07:36:00', 240, 0],
+  ['bhi-weekday-pm-1630', '16:28:30', 60, 2],
+  ['bhi-sunday-car-free', '06:55:00', 35, 18],
+])('ten minutes of %s from %s on', (recording, from, many, waited) => {
   const store = createStationStore();
   const life = made();
   const opened = new Map<string, number>();
@@ -75,10 +78,10 @@ describe.each([
   /** What somebody would see who looks closely at every fifth of a second. */
   const wrong = new Map<string, number>();
   const note = (what: string): void => void wrong.set(what, (wrong.get(what) ?? 0) + 1);
-  let [second, onTheWay, boarded, camedown, along, more, less] = [-1, 0, 0, 0, 0, 0, 0];
+  let [second, onTheWay, boarded, camedown, gotOff, wentUp, along, more, less] = [-1, 0, 0, 0, 0, 0, 0, 0, 0];
   let before: Record<Track, number> | undefined;
   const late: Record<Track, number> = { 1: 0, 2: 0 };
-  let lately = 0;
+  let [lately, inside, stay] = [0, 0, 0];
   const begins = seconds(from);
   const met = new Set<Goer>();
   const beside = facilityRect('ESC-P2');
@@ -104,6 +107,9 @@ describe.each([
     for (const id of now.out) out.add(id);
     for (let frame = 0; frame < 30; frame++) {
       life.update(1000 + second + frame / 30, now);
+      const called = life.going.filter(({ waits, rides }) => waits && rides).length;
+      inside = Math.max(inside, called);
+      stay += called / 30;
       if (frame % 6) continue;
       const n = Math.round((1000 + second + frame / 30) / ROW_S);
       const all = everybody(life, n);
@@ -127,11 +133,16 @@ describe.each([
         if (met.has(goer)) continue;
         met.add(goer);
         const [first, last] = [rowOf(goer, 0), rowOf(goer, rowsOf(goer))];
-        if (goer.rides && !goer.who.other) boarded++;
+        const inTrain = Math.abs(first[2]) > PLATFORM_EDGE;
+        if (goer.rides) boarded += goer.who.other ? 0 : 1;
+        else if (goer.off) gotOff++;
         else if (goer.waits) camedown++;
-        else if (goer.who.other && !goer.rides) along++;
+        else if (!goer.stood) along++;
+        else wentUp++;
+        if (goer.waits && !goer.off && trains[goer.waits.track]?.off) note('somebody comes down a stair while a train lets people off');
+        if (goer.off && !goer.rides && goer.walk.takes > Math.hypot(first[0] - last[0], first[2] - last[2]) / PACE + 8) note('somebody walks a long way round');
         // Nobody comes or goes on the floor.
-        if (!goer.stood && first[1] < 0.8) note(`somebody appears at ${first.map((v) => v.toFixed(1)).join(' ')}`);
+        if (!goer.stood && !inTrain && first[1] < 0.8) note(`somebody appears at ${first.map((v) => v.toFixed(1)).join(' ')}`);
         if (!goer.waits && !goer.rides && last[1] < 7) note(`somebody vanishes at ${last.map((v) => v.toFixed(1)).join(' ')}`);
         if (!goer.stood && sees(EYE, first)) note('somebody appears where one sees him');
         if (now.out.has('ESC-P2') && !goer.waits && inRect(beside, last[0], last[2])) note('somebody takes an escalator that stands');
@@ -150,16 +161,20 @@ describe.each([
     expect([...wrong]).toEqual([]);
     expect(life.faded).toBe(0);
     expect(lately, 'seconds with a number that is not right yet').toBeLessThan(6);
+    expect(inside, 'so many count already and are still in the train').toBeLessThan(10);
+    expect(stay / gotOff, 'seconds until one of them sets out').toBeLessThan(1);
   });
 
-  it('all of it happens: they come, get on, get out and walk along', () => {
+  it('all of it happens: they get off, stand there and go up, who has waited gets on, and some walk along', () => {
     expect(more).toBeGreaterThan(many);
     expect(less).toBeGreaterThan(many);
-    // Some have not come yet in the last second, and some of those who go take an escalator while no door is open.
-    expect(camedown).toBeGreaterThan(more - 3);
-    expect(boarded).toBeGreaterThan(less - 25);
+    // Some have not come yet in the last second.
+    expect(gotOff + camedown).toBeGreaterThan(more - 3);
+    expect(gotOff).toBeGreaterThan(more - 10);
+    expect(boarded).toBe(waited);
+    expect(boarded + wentUp).toBeGreaterThan(less - 3);
     expect(along).toBeGreaterThan(20);
-    expect(onTheWay).toBeGreaterThan(30);
+    expect(onTheWay).toBeGreaterThan(25);
     if (recording.endsWith('1630')) expect(out, 'an escalator stands meanwhile').toContain('ESC-P2');
   });
 });
@@ -200,12 +215,14 @@ describe('who comes and who goes', () => {
   /** Where somebody's way ends: at the top of a flight, or on a track. */
   const endsAt = (goer: Goer): string => {
     const [x, y, z] = rowOf(goer, rowsOf(goer));
-    if (y > 7) return (['ESC-P1', 'ESC-P2', 'STR-P3'] as const).find((id) => inRect(facilityRect(id), x, z)) ?? `nowhere: ${x} ${z}`;
+    if (y > 7) return (['ESC-P1', 'ESC-P2', 'STR-P1', 'STR-P2', 'STR-P3'] as const).find((id) => inRect(facilityRect(id), x, z)) ?? `nowhere: ${x} ${z}`;
     return Math.abs(z) > PLATFORM_EDGE ? 'train' : goer.waits ? 'place' : `nowhere: ${x} ${z}`;
   };
   const ends = (goers: Iterable<Goer>): string[] => [...new Set([...goers].map(endsAt))].sort();
-  const shut = { 1: { id: 'A', open: false }, 2: null };
-  const open = { 1: { id: 'A', open: true }, 2: null };
+  const shut = { 1: { id: 'A', open: false, off: false, load: 0.02 }, 2: null };
+  /** People get off; and it takes people. */
+  const off = { 1: { id: 'A', open: true, off: true, load: 0.02 }, 2: null };
+  const open = { 1: { id: 'A', open: true, off: false, load: 0 }, 2: null };
 
   it.each<[string, Partial<PlatformNow>, string[]]>([
     ['no train is there', {}, ['ESC-P1', 'ESC-P2', 'STR-P3']],
@@ -239,24 +256,61 @@ describe('who comes and who goes', () => {
     }
   });
 
-  it('a few get out of each train and take an escalator that runs, or stay in it when none does; and all in it leave with it', () => {
-    for (const [out, expected] of [[[], ['ESC-P1', 'ESC-P2', 'STR-P3']], [['ESC-P1'], ['ESC-P2', 'STR-P3']], [['ESC-P1', 'ESC-P2', 'STR-P3'], ['train']]] as const) {
-      const others = new Set<Goer>();
-      for (let n = 0; n < 6; n++) {
-        life.reset({ 1: first(10), 2: [] });
-        play(1, { counts: { 1: 10, 2: 0 } });
-        const came = play(1, { counts: { 1: 10, 2: 0 }, trains: shut });
-        expect(came.size).toBeGreaterThanOrEqual(3);
-        expect(came.size).toBeLessThanOrEqual(8);
-        play(6, { counts: { 1: 10, 2: 0 }, trains: open, out: new Set<FacilityId>(out) });
-        for (const goer of life.going) others.add(goer);
-        play(0.2, { counts: { 1: 10, 2: 0 } });
-        expect(life.going.filter(({ rides }) => rides)).toEqual([]);
-      }
-      expect(ends([...others].filter(({ leaving }) => leaving === undefined))).toEqual(expected);
+  it('while a train lets people off the new ones come out of it and stand before a stair; then who has waited gets on, and they go up', () => {
+    for (const [out, expected] of [[[], ['ESC-P1', 'ESC-P2', 'STR-P1', 'STR-P2', 'STR-P3']], [['ESC-P1', 'STR-P2'], ['ESC-P2', 'STR-P1', 'STR-P3']]] as const) {
+      /** From one number evenly to another one, two more or two less a second. */
+      const change = (from: number, to: number, trains: PlatformNow['trains']): Goer[] => {
+        const met = new Set<Goer>();
+        for (let many = from; many !== to; ) {
+          many += Math.sign(to - from);
+          for (const goer of play(0.5, { counts: { 1: many, 2: 0 }, trains, out: new Set<FacilityId>(out) })) met.add(goer);
+          expect(life.waiting(1)).toBe(many);
+        }
+        return [...met];
+      };
+      life.reset({ 1: first(10), 2: [] });
+      life.faded = 0;
+      expect(play(1, { counts: { 1: 10, 2: 0 }, trains: shut }).size, 'so many stand at its doors').toBe(43);
+      const came = change(10, 70, off).filter(({ rides }) => !rides);
+      expect(came.every((goer) => Math.abs(rowOf(goer, 0)[2]) > PLATFORM_EDGE)).toBe(true);
+      expect(ends(came)).toEqual(['place']);
+      play(40, { counts: { 1: 70, 2: 0 }, trains: off });
+      expect(life.going.filter((goer) => goer.off === 'stands')).toHaveLength(60);
+      expect(life.sides[1].stands).toEqual(first(10));
+
+      expect(ends(change(70, 60, open))).toEqual(['place', 'train']);
+      expect(life.sides[1].stands).toEqual([]);
+      expect(ends(change(60, 0, open).filter(({ waits, rides }) => !waits && !rides))).toEqual(expected);
+      expect(life.faded).toBe(0);
+      expect(life.going.some(({ rides }) => rides)).toBe(true);
+      play(0.2, {});
+      expect(life.going.filter(({ rides }) => rides), 'all in it leave with it').toEqual([]);
     }
     life.reset({ 1: first(10), 2: [] });
     expect(play(1, { counts: { 1: 10, 2: 0 }, trains: open }).size, 'nobody saw this train come').toBe(0);
+  });
+
+  it('who has come with the train and stays in it leaves room for all who have waited', () => {
+    for (const load of [0.02, 0.03, 0.05, 0.3]) {
+      const train = { id: 'A', open: true, off: true, load };
+      life.reset({ 1: first(60), 2: [] });
+      life.faded = 0;
+      play(3, { counts: { 1: 60, 2: 0 }, trains: { 1: train, 2: null } });
+      for (let many = 59; many >= 0; many--) {
+        play(0.5, { counts: { 1: many, 2: 0 }, trains: { 1: { ...train, off: false }, 2: null } });
+        expect(life.waiting(1), `with a load of ${load}`).toBe(many);
+      }
+      expect(life.going.filter(({ who, rides }) => rides && !who.other)).toHaveLength(60);
+      expect(life.faded).toBe(0);
+    }
+  });
+
+  it('after a jump in time so many of those who stand there get on as have waited, and the others go up', () => {
+    life.reset({ 1: first(40), 2: [] }, { 1: 30, 2: 0 });
+    const gone = [...play(20, { counts: { 1: 20, 2: 0 }, trains: open })];
+    expect(gone.filter(({ rides }) => rides)).toHaveLength(10);
+    expect(ends(gone.filter(({ rides }) => !rides))).toEqual(['ESC-P1', 'ESC-P2']);
+    expect(life.waiting(1)).toBe(20);
   });
 
   it('nobody goes on through a door that shuts', () => {
