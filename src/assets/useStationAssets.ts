@@ -1,8 +1,8 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { FrontSide, LoadingManager, type BufferGeometry, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { LoadingManager, type BufferGeometry, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { mirrorHall, mirrorPlatform, polishFloors } from '../scene/FloorMirror';
-import { mirrorTwice, mirrorWhole } from '../scene/glass';
+import { drawOnce, mirrorWhole } from '../scene/glass';
 import { wearWalls } from '../scene/usedWalls';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { prepare, uploadTextures } from '../scene/warmUp';
@@ -88,9 +88,8 @@ function setLook(id: string, root: Object3D): void {
       if (doors) mirrorPlatform(m);
       if (id === 'tvm') mirrorHall(m);
       if (m.name !== 'mat.psd-glass') continue;
-      m.onBeforeCompile = doors ? mirrorTwice : mirrorWhole;
-      // Their panes are closed all round: seen from both sides each counts twice, and they are a grey film. Smoother, the picture of the platform shows its corners in them.
-      if (doors) Object.assign(m, { side: FrontSide, roughness: 0.2 });
+      if (doors) drawOnce(m);
+      else m.onBeforeCompile = mirrorWhole;
       // Panes that have colours of their own (a frosted stripe on clear glass) keep them.
       if (!look || m.vertexColors) continue;
       m.color.set(look.color);

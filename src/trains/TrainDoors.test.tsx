@@ -1,11 +1,11 @@
 import { act } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from 'three';
+import { BoxGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Object3D, Texture, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Train } from '../contracts/types';
 import { ROOMS } from '../scene/FloorMirror';
 import { TRACK_Z, type Track } from '../scene/layout';
-import { createPlaceholderAssets } from '../scene/Placeholders';
+import { createPlaceholderAssets, MATERIAL_TOKENS } from '../scene/Placeholders';
 import { Psd, psdLeaves } from '../scene/Psd';
 import { mountScene, type TestRoot } from '../scene/testRoot';
 import { I18nProvider } from '../i18n/I18nProvider';
@@ -126,8 +126,8 @@ async function mount(trains: Train[]): Promise<Mounted> {
 it('the inside of a car gives way where it lies in one plane with the body: the ends flickered in the gap between two cars; its panes show it', async () => {
   const car = (prefix: string): Object3D => {
     const car = fakeCar(prefix);
-    for (const name of ['mat.train-body', 'interior.lining', 'livery.glass', 'livery.door-leaf']) {
-      const material = new MeshStandardMaterial();
+    for (const name of ['mat.train-body', 'interior.lining', 'interior.screen_glass', 'livery.glass', 'livery.door-leaf']) {
+      const material = new MeshStandardMaterial({ side: DoubleSide, transparent: name === 'interior.screen_glass', opacity: 0.35 });
       material.name = name;
       car.add(new Mesh(new BoxGeometry(19.6, 3, 2.8), material));
     }
@@ -150,6 +150,8 @@ it('the inside of a car gives way where it lies in one plane with the body: the 
   const lit = (name: string) => all(name).map(({ material, geometry }) => material.onBeforeCompile === seeInside && geometry.hasAttribute('along'));
   expect([...lit('livery.glass'), ...lit('livery.door-leaf')]).toEqual(Array(12).fill(true));
   expect(lit('mat.train-body')).toEqual(Array(6).fill(false));
+  expect(all('interior.screen_glass').map(({ material: { side, opacity } }) => [side, opacity]), 'and one looks through the panes in it as through the screen doors').toEqual(Array(6).fill([FrontSide, MATERIAL_TOKENS.glass.opacity]));
+  expect(all('interior.lining')[0]!.material.side).toBe(DoubleSide);
   const { picture } = ROOMS[1]!;
   const mirrors = (name: string) => all(name).map(({ material }) => material.envMap === picture.value);
   expect(all('mat.train-body')[0]!.material.envMap).toBeNull();

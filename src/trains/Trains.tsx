@@ -10,7 +10,9 @@ import { displayText } from './doorDisplay';
 import { lampGlow, lampLooks, leadingEnd } from './lamps';
 import { DOOR_SLIDE_MS, placeLeaves, stepDoor, trainDoorsOpen } from './doors';
 import { mirrorPlatform } from '../scene/FloorMirror';
+import { drawOnce } from '../scene/glass';
 import { usePrograms } from '../scene/nearAndFar';
+import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator } from './interpolator';
 import { asTrack, CLIP_X, drawnX, isConsistVisible } from './trackMath';
@@ -50,17 +52,22 @@ const BOX_ENDS = [new Plane(new Vector3(-1, 0, 0), CLIP_X[1]), new Plane(new Vec
 
 /** Clones of the loaded cars whose materials (cloned once, shared by every consist) clip at the box end walls. */
 function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
-  const cache = new Map<Material, Material>();
+  const cache = new Map<Material, MeshStandardMaterial>();
   const clip = (m: Material): Material => {
     let c = cache.get(m);
     if (!c) {
-      c = m.clone();
+      c = (m as MeshStandardMaterial).clone();
       c.clippingPlanes = BOX_ENDS;
       c.clipShadows = true;
-      // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap.
-      // And it has the light of the platform too, a little less: in that of the environment it was white, with pale seats.
-      mirrorPlatform(c as MeshStandardMaterial);
+      mirrorPlatform(c);
+      // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap. As bright as the outside, the lining was white.
       if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4, envMapIntensity: 1 });
+      if (m.name === 'interior.screen_glass') {
+        // Pale as in the files, a row of these panes was a milky wall in the open doors.
+        drawOnce(c);
+        c.color.set(MATERIAL_TOKENS.glass.color);
+        c.opacity = MATERIAL_TOKENS.glass.opacity;
+      }
       if (PANES.includes(m.name)) c.onBeforeCompile = seeInside;
       cache.set(m, c);
     }
