@@ -13,6 +13,7 @@ import { usePrograms } from '../scene/nearAndFar';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator } from './interpolator';
 import { asTrack, CLIP_X, drawnX, isConsistVisible } from './trackMath';
+import { PANES, placePanes, seeInside } from './windows';
 import { TRACK_Z } from '../scene/layout';
 import { psdLeaves } from '../scene/Psd';
 import type { Train } from '../contracts/types';
@@ -57,12 +58,14 @@ function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
       c.clipShadows = true;
       // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap.
       if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+      if (PANES.includes(m.name)) c.onBeforeCompile = seeInside;
       cache.set(m, c);
     }
     return c;
   };
   const proto = (src: Object3D): Object3D => {
     const root = src.clone(true);
+    placePanes(root);
     root.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;

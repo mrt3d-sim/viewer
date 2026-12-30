@@ -16,6 +16,7 @@ import { createStationStore, type StationStore } from '../state/store';
 import { makeDelta, makeSnapshot } from '../state/testMessages';
 import { DOOR_SLIDE_MS } from './doors';
 import { Trains, trainsNow } from './Trains';
+import { seeInside } from './windows';
 
 let reduced = false;
 beforeEach(() => {
@@ -121,10 +122,10 @@ async function mount(trains: Train[]): Promise<Mounted> {
   };
 }
 
-it('the inside of a car gives way where it lies in one plane with the body: the ends flickered in the gap between two cars', async () => {
+it('the inside of a car gives way where it lies in one plane with the body: the ends flickered in the gap between two cars; its panes show it', async () => {
   const car = (prefix: string): Object3D => {
     const car = fakeCar(prefix);
-    for (const name of ['mat.train-body', 'interior.lining']) {
+    for (const name of ['mat.train-body', 'interior.lining', 'livery.glass', 'livery.door-leaf']) {
       const material = new MeshStandardMaterial();
       material.name = name;
       car.add(new Mesh(new BoxGeometry(19.6, 3, 2.8), material));
@@ -141,13 +142,13 @@ it('the inside of a car gives way where it lies in one plane with the body: the 
     [0, 0, 0],
   );
   cleanups.push(root.unmount);
-  const offsets = (name: string) =>
-    (root.state.scene.getObjectsByProperty('isMesh', true) as Mesh[])
-      .map((mesh) => mesh.material as MeshStandardMaterial)
-      .filter((material) => material.name === name)
-      .map((material) => (material.polygonOffset ? Math.sign(material.polygonOffsetFactor) : 0));
+  const all = (name: string) => (root.state.scene.getObjectsByProperty('isMesh', true) as Mesh<BoxGeometry, MeshStandardMaterial>[]).filter(({ material }) => material.name === name);
+  const offsets = (name: string) => all(name).map(({ material }) => (material.polygonOffset ? Math.sign(material.polygonOffsetFactor) : 0));
   expect(offsets('interior.lining')).toEqual(Array(6).fill(1));
   expect(offsets('mat.train-body')).toEqual(Array(6).fill(0));
+  const lit = (name: string) => all(name).map(({ material, geometry }) => material.onBeforeCompile === seeInside && geometry.hasAttribute('along'));
+  expect([...lit('livery.glass'), ...lit('livery.door-leaf')]).toEqual(Array(12).fill(true));
+  expect(lit('mat.train-body')).toEqual(Array(6).fill(false));
 });
 
 it('the models for close by join a train whose doors stand open: theirs stand as far open, and the train does not move', async () => {
