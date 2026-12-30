@@ -202,6 +202,7 @@ const WORN = /* glsl */ `
   uniform sampler2D grain;
   varying vec3 vPlace;
   varying vec4 vSide;
+  varying float vTwist;
   /** How far the next edge of this side is, in metres. */
   float toEdge() {
     vec2 off = min(vSide.xy, vSide.zw - vSide.xy) + 1.0 - step(1e-4, vSide.zw);
@@ -213,7 +214,8 @@ const WORN = /* glsl */ `
     float flat_ = smoothstep(0.7, 0.95, level);
     // On a roof larger and turned, or one sees from above how the noise comes round again.
     vec2 at = abs(level) > 0.7 ? mat2(0.29, 0.11, -0.11, 0.29) * vPlace.xz : vec2(vPlace.x + vPlace.z, vPlace.y);
-    vec2 over = vec2(vPlace.x + 0.7 * vPlace.y, vPlace.z + 0.7 * vPlace.y);
+    // Slanted, for tops and sides alike. The other way round on a side that looks between +x and -z: there both ways over it would go along one line of the noise, and a post looked like a twisted cable.
+    vec2 over = vPlace.xz + vPlace.y * vec2(0.7, vTwist < -0.05 ? -0.7 : 0.7);
     float spots = texture2D(grain, at / 3.7).g - 0.5;
     float fine = texture2D(grain, over / 1.9).r - 0.5;
     // Straight down on a flat side that leans, too: along it goes whichever way it does not face.
@@ -296,12 +298,13 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
     if (vehicle) withSky(shader.uniforms);
     // The tint of a car is that of its paint: its lamps stay as bright as they are. A plant has it on its leaves.
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', 'attribute vec2 side;\nvarying vec3 vPlace;\nvarying vec4 vSide;\n#include <common>')
+      .replace('#include <common>', 'attribute vec2 side;\nvarying vec3 vPlace;\nvarying vec4 vSide;\nvarying float vTwist;\n#include <common>')
       .replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (color.a > 1.5 && color.a < ${SHINE.gloss}.5) vColor = color;\n#endif`)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vPlace = position;
+        vTwist = normal.x * normal.z;
         vSide = vec4(step(0.0, side) * side, abs(side));
         if (color.a > ${SHINE.litter}.5) {
           vSide = vec4(0.0);
