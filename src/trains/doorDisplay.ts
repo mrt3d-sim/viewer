@@ -128,6 +128,8 @@ function createDisplay(cars: readonly Object3D[], kind: string): Displays | null
   material.emissiveMap = tex;
   material.emissive.set(0xffffff);
   material.emissiveIntensity = 1;
+  // `Trains` pushes the inside of a car back a little: with that the sign on the nose went behind the glass it lies on.
+  material.polygonOffset = false;
   const originals = new Map<Mesh, Material | Material[]>();
   for (const s of screens) {
     originals.set(s, s.material);

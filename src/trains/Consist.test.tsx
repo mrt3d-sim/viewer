@@ -58,7 +58,7 @@ it('the cars close by are outlined with the others and say the same on their scr
   cleanups.push(() => canvas.mockRestore());
   const models = () => {
     const { props } = createPlaceholderAssets();
-    const screen = (display: string) => Object.assign(new Mesh(new PlaneGeometry(), new MeshStandardMaterial()), { userData: { display } });
+    const screen = (display: string) => Object.assign(new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ polygonOffset: true })), { userData: { display } });
     return { head: props['ratangga-head'].add(screen('destination')), middle: props['ratangga-middle'].add(screen('door-indicator')), looks: {} };
   };
   const [far, near, ready, register] = [models(), models(), { current: true }, () => undefined];
@@ -67,8 +67,10 @@ it('the cars close by are outlined with the others and say the same on their scr
   cleanups.push(root.unmount);
   const cars = outlineRegistry.get('train:TS-11')!;
   expect(cars).toHaveLength(12);
-  const words = (display: string) =>
-    cars.flatMap((car) => car.getObjectsByProperty('isMesh', true) as Mesh<PlaneGeometry, MeshStandardMaterial>[]).filter(({ userData }) => userData['display'] === display).map(({ material }) => said.get(material.map!.image as HTMLCanvasElement));
+  const screens = (display: string) =>
+    cars.flatMap((car) => car.getObjectsByProperty('isMesh', true) as Mesh<PlaneGeometry, MeshStandardMaterial>[]).filter(({ userData }) => userData['display'] === display).map(({ material }) => material);
+  const words = (display: string) => screens(display).map(({ map }) => said.get(map!.image as HTMLCanvasElement));
+  expect(screens('destination').filter(({ polygonOffset }) => polygonOffset), 'it does not go behind its glass').toEqual([]);
   expect(words('destination')).toEqual(Array(4).fill(['B']));
   expect(words('door-indicator')).toEqual(Array(8).fill(['Next', 'A']));
   root.render(train('C', 'D'));
