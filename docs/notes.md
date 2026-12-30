@@ -152,7 +152,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - What lies between its pavements and the houses is made up (`assumption`), because the map has nothing there: `forecourts.ts` has one table for each kind of thing. Paving as high as the pavement goes up to the fronts; behind it lie
   lanes, yards with bays and stops for the wheels, lawns and beds behind kerb stones, trees, bushes, planters, low walls, lamps and the hut of a guard with two bars. Six driveways (`GATES` in `thamrin.ts`) go over the pavement as concrete, down over a
   ramp of 3 m; there the kerb is flush with the road and the planters of the cycle lane leave a gap. `heightAt(x, z)` gives the height under a place here too: whoever stands, lies or falls beyond a pavement asks it. A tree that stands in
-  paving has a square of soil. A phone has every second planter, about half of the trees, simpler lamp posts and no wheel stops. The test asks that no lane goes through a house, that nothing stands on a lane, and that
+  paving has a square of soil. `BAYS` says where a car may stand. A phone has every second planter, about half of the trees, simpler lamp posts and no wheel stops. The test asks that no lane goes through a house, that nothing stands on a lane, and that
   everything raised has a side towards what lies lower.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
   out from the houses, the lift between D and E with its ramp and bicycle rack, and the shelters, so nothing is to be changed when one of them moves.
@@ -243,6 +243,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   check that every corner stays on a road, that nobody touches another wherever the two are on their lines, mirrors included, and that nobody touches anything solid. Where each is follows from the time alone, which is the clock
   of the page: like the water they go on while the simulation is paused, and they are no faster at 60x. A bus stands for ten seconds behind the arch of the bus station that lies farthest ahead; the next one comes
   more than ten seconds after it has left. With reduced motion there are none, nor before their models are here (`vehicles` in the manifest).
+  In the bays of the forecourts stand cars (`parked`), on a phone half as many, at any hour the same ones, so nobody sees one come or go. They are vehicles like the others, but no lamp is on and nobody sits in one, and people who ask for less motion see them too.
 - How they drive (`drive.ts`) is worked out once for each line, one row for each tenth of a second, and all on a line follow the same table. The rear axle is pulled along and never slides to its side; the front wheels are turned as
   that asks for, and every wheel turns by the metres it has rolled. In a bend they go as fast as the push to the side allows, scooters more slowly than cars. On its springs the body leans out of a bend and dips when it
   brakes, a scooter leans into it; the brake lamps come on where more than the foot goes off the pedal. The numbers are an `assumption`, by eye.
