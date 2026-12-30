@@ -1,12 +1,14 @@
-import { InstancedMesh, Matrix4, Mesh, Vector3 } from 'three';
+import { Box2, InstancedMesh, Matrix4, Mesh, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUND_Y } from '../scene/Ground';
 import { inRect, STREET_Y, type Rect } from '../scene/layout';
+import { forecourtFlats, heightAt } from '../world/forecourts';
 import { landmarkGeometry, plainParts } from '../world/landmarks';
 import type { P3 } from '../world/solid';
 import street from '../world/street.json';
 import { createStreetObjects, streetPieces } from '../world/streetObjects';
-import { ROAD } from '../world/thamrin';
+import { SURFACE } from '../world/surfaces';
+import { GATES, kerbAt, ROAD, WALKS } from '../world/thamrin';
 import { markDrawn, metres, PER_M } from './drawnCells';
 import { Obstacles } from './obstacles';
 import { stationObstacles } from './stationObstacles';
@@ -86,6 +88,24 @@ describe('what is solid in the street', () => {
       return levels[levelOf(y)] ? y : NaN;
     };
     expect(unseen(all, list, floorAt, (y) => levels[levelOf(y)]!, NEAR)).toEqual([]);
+  });
+
+  it('has the forecourts at their heights, and nothing on their lanes, bays and driveways but two bars', () => {
+    for (const [x, z] of [[-135, 30], [-200, 33], [-107, 60]] as const) expect(all.ground(x, z, STREET_Y), `${x} ${z}`).toBeCloseTo(GROUND_Y + heightAt(x, z));
+    const asphalt = forecourtFlats().low.filter(({ surface }) => surface === SURFACE.asphalt).map(({ rings: [ring] }) => ring!);
+    // From the lanes of the road on, over the cycle lane with its planters and over the pavement.
+    const over = GATES.map(({ side, x, half }) => [new Vector2(x - half, -WALKS[side < 0 ? 0 : 1]), new Vector2(x + half, side * 3 - kerbAt(side, x))]);
+    const met: string[] = [];
+    for (const { min, max } of [...asphalt, ...over].map((points) => new Box2().setFromPoints(points))) {
+      for (let x = min.x + 0.2; x < max.x; x += 0.5) for (let z = 0.2 - max.y; z < -min.y; z += 0.5) {
+        const up = heightAt(x, z);
+        const one = all.inTheWay(x, GROUND_Y + up, z, { r: 0.15, tall: 1.5 });
+        // Some yards have beds, which lie a hand high.
+        const [bed, bars] = [up === 0.12, Math.abs(z - 31.2) < 0.4 && x > 75 && x < 83];
+        if (one && !bed && !bars) met.push(`${one.name} ${x.toFixed(1)} ${z.toFixed(1)}`);
+      }
+    }
+    expect(met).toEqual([]);
   });
 
   it('has the crowns of the trees, for what flies', () => {

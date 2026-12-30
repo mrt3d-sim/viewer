@@ -11,12 +11,13 @@ import { CONCOURSE_Y, ENTRANCE_PEOPLE, facilityRect, inRect, PASSAGES, WELLS, ty
 import { skyUniforms } from '../scene/skyLook';
 import { MIDDLE, SUN_DISTANCE, SUN_MAPS } from '../scene/sunMaps';
 import { lightFrom, minuteOf } from '../scene/timeOfDay';
+import { forecourtBushes, forecourtSolids, forecourtTrees, heightAt, LANTERNS } from './forecourts';
 import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
 import { STANDS } from './shopWindows';
-import { SHEEN, SHINE, type Solid } from './solid';
+import { SHEEN, SHINE, Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { insideOut } from './testSides';
 import { CROSSING, groundAt, kerbAt, MEDIAN_Y, PAVEMENT_Y, ROAD, WALKS } from './thamrin';
@@ -24,14 +25,16 @@ import { PIECES } from './World';
 import { corners, ROAD_ORDER } from './worldGeometry';
 
 const objects = await createStreetObjects(street, false);
-const mesh = (name: string): InstancedMesh => objects.group.getObjectByName(name) as InstancedMesh;
+let pieces = 4;
+const phone = await createStreetObjects(street, true, async () => void pieces++);
+const mesh = (name: string, { group } = objects): InstancedMesh => group.getObjectByName(name) as InstancedMesh;
 const triangles = (g: BufferGeometry): number => g.index!.count / 3;
 
 /** Where the instances of a mesh stand. */
-function places(name: string): Vector3[] {
+function places(name: string, on = objects): Vector3[] {
   const m = new Matrix4();
-  return Array.from({ length: mesh(name).count }, (_, i) => {
-    mesh(name).getMatrixAt(i, m);
+  return Array.from({ length: mesh(name, on).count }, (_, i) => {
+    mesh(name, on).getMatrixAt(i, m);
     return new Vector3().setFromMatrixPosition(m);
   });
 }
@@ -111,6 +114,8 @@ describe('what stands in the streets', () => {
     // Kerb stones and barriers stand a little higher or lower than their neighbours.
     ['the kerb of the median', -140.3, -2.8, MEDIAN_Y + 0.006],
     ['the hut in it', -102, -0.4, MEDIAN_Y + 4],
+    ['the kerb of the pavement', -120.4, kerbAt(1, -120.4) + 0.1, PAVEMENT_Y],
+    ['the lip of the same at a driveway', -106.6, kerbAt(1, -106.6) + 0.01, ROAD.y + 0.02],
     ['the barrier of the bus lane in the west', -149.4, -7.05, 0.95],
     ['the barrier of the bus lane in the east', -149.4, 6.25, 0.95],
     ['the island', -390.5, -43, 0.24],
@@ -179,9 +184,21 @@ describe('what stands in the streets', () => {
     expect(falls(null)).toBe(0);
   });
 
-  it('stays light enough for a phone', async () => {
-    let pieces = 4;
-    const phone = await createStreetObjects(street, true, async () => void pieces++);
+  it.each([['a computer', false], ['a phone', true]] as const)('%s draws what grows and shines on the forecourts, each on its own ground', async (_, light) => {
+    const troughs = await forecourtSolids(new Solid(), new Solid(), light, async () => {});
+    for (const [names, wanted] of [
+      [TREES, forecourtTrees(light).map(([x, z]) => new Vector3(x, heightAt(x, z) - 0.05, z))],
+      [['lanterns'], LANTERNS.map(([x, z]) => new Vector3(x, heightAt(x, z), z))],
+      [['bushes', 'flowers'], forecourtBushes(light).map(({ at }) => new Vector3(...at))],
+      [['planters'], troughs.map((place) => new Vector3().setFromMatrixPosition(place))],
+    ] as const) {
+      const there = names.flatMap((name) => places(name, light ? phone : objects));
+      expect(wanted.length).toBeGreaterThan(10);
+      expect(wanted.filter((p) => !there.some((q) => p.distanceTo(q) < 0.05)), names[0]).toEqual([]);
+    }
+  });
+
+  it('stays light enough for a phone', () => {
     expect(pieces, 'with the four of World.tsx: the bar of the loading screen ends full').toBe(PIECES);
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
@@ -189,7 +206,6 @@ describe('what stands in the streets', () => {
     expect(drawn(phone.group)).toBeLessThan(220_000);
     expect(drawn(objects.group)).toBeLessThan(370_000);
     expect(TREES.slice(0, 4).reduce((sum, name) => sum + mesh(name).count, 0)).toBeGreaterThan(150);
-    phone.dispose();
   });
 
   it('nothing stands on a road, in a block, in a stairwell or among the people at the entrance', () => {

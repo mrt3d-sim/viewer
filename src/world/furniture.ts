@@ -197,10 +197,10 @@ export const STRIP = { long: 2, high: 1.15, half: 0.55 } as const;
 /** So far behind its leaves the hedge itself ends. */
 const BEHIND = 0.1;
 
-/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips, which hang no lower than it stands. */
+/** A clipped hedge along x between two lines, in pieces of slightly different greens. Its leaves lie on it in strips, which hang down to its foot. */
 export function hedge(s: Solid, from: number, to: number, west: (x: number) => number, east: (x: number) => number, y: number, high: number): Matrix4[] {
   const count = Math.max(1, Math.round((to - from) / STRIP.long));
-  const low = Math.min(1, high / STRIP.high);
+  const low = high / STRIP.high;
   // Leaves at both ends too: strips across the hedge, most of them inside.
   const across = [from, to].flatMap((x, i) => {
     const wide = east(x) - west(x);
