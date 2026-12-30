@@ -99,6 +99,6 @@ describe('the named buildings', () => {
     expect([houses.tall, panes.tall]).toEqual([false, true]);
     for (const line of ['vec3 shopWindow(', 'inGlass.rgb = pane * shopWindow(', 'uniform samplerCube streetPicture;']) expect([houses, panes].map(({ fragmentShader }) => fragmentShader.includes(line)), line).toEqual([false, true]);
     expect(panes.uniforms).toMatchObject(shopUniforms);
-    expect(Object.keys(houses.uniforms)).not.toEqual(expect.arrayContaining(Object.keys(shopUniforms)));
+    for (const name of Object.keys(shopUniforms)) expect(houses.uniforms).not.toHaveProperty(name);
   });
 });
