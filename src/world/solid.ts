@@ -216,7 +216,10 @@ const WORN = /* glsl */ `
     vec2 over = vec2(vPlace.x + 0.7 * vPlace.y, vPlace.z + 0.7 * vPlace.y);
     float spots = texture2D(grain, at / 3.7).g - 0.5;
     float fine = texture2D(grain, over / 1.9).r - 0.5;
-    float runs = 3.0 * (textureLod(grain, vec2(at.x * 0.13, at.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
+    // Straight down on a flat side that leans, too: along it goes whichever way it does not face.
+    vec3 faces = abs(cross(dFdx(vPlace), dFdy(vPlace)));
+    float along = vSide.z == 0.0 ? vPlace.x + vPlace.z : faces.x > faces.z ? vPlace.z : vPlace.x;
+    float runs = 3.0 * (textureLod(grain, vec2(along * 0.13, vPlace.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
     float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
     float near = clamp(1.4 - px / 0.02, 0.0, 1.0);
     float off = toEdge();
@@ -230,9 +233,7 @@ const WORN = /* glsl */ `
       float rubber = smoothstep(0.6, 0.66, texture2D(grain, vec2(at.x / 13.0, at.y / 0.17)).g) * smoothstep(-0.25, 0.25, texture2D(grain, vec2(at.x / 0.9, at.y / 0.3)).r - 0.5) * (1.0 - flat_) * (1.0 - smoothstep(0.5, 0.75, vPlace.y));
       color = mix(color, bare, near * max(0.75 * gone, 0.85 * chip)) * (1.0 - 0.4 * near * rubber);
     }
-    // A high wall is washed more evenly than a kerb.
-    float tall = smoothstep(1.0, 2.2, vPlace.y) * (1.0 - flat_);
-    color *= 1.0 + much * (0.14 * fine - (1.0 - 0.5 * tall) * (0.2 * smoothstep(0.02, 0.4, runs) + 0.3 * max(0.0, spots)));
+    color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
     if (kind == ${SHINE.steel} && near > 0.0 && flat_ < 0.5) {
       vec2 cell = at / vec2(0.83, 1.07);
       float which = anyAt(floor(cell));
