@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, DataUtils, DoubleSide, Euler, Float16BufferAttribute, Float32BufferAttribute, MathUtils, Matrix4, MeshLambertMaterial, Quaternion, Vector3, type ColorRepresentation, type IUniform } from 'three';
-import { grainMap } from '../scene/grain';
+import { grainMap, SLABS } from '../scene/grain';
 import { MIRRORED, SKY, withSky } from '../scene/skyLook';
 
 export type P3 = readonly [number, number, number];
@@ -206,7 +206,6 @@ const WORN = /* glsl */ `
     vec2 off = min(vSide.xy, vSide.zw - vSide.xy) + 1.0 - step(1e-4, vSide.zw);
     return min(off.x, off.y);
   }
-  float anyAt(vec2 cell) { return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453); }
 
   vec3 worn(vec3 color, int kind, float level, float px) {
     float much = kind == ${SHINE.gloss} ? 0.4 : 1.0;
@@ -220,12 +219,15 @@ const WORN = /* glsl */ `
     vec3 faces = abs(cross(dFdx(vPlace), dFdy(vPlace)));
     float along = vSide.z == 0.0 ? vPlace.x + vPlace.z : faces.x > faces.z ? vPlace.z : vPlace.x;
     float runs = 3.0 * (textureLod(grain, vec2(along * 0.13, vPlace.y * 0.014), 1.5).r - 0.5) * (1.0 - smoothstep(0.7, 0.95, abs(level)));
-    float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
     if (kind == ${SHINE.no}) {
-      // Real buildings are kept clean: on a high wall short, faint runs under its upper edge, under a roof nothing.
+      // Real buildings are kept clean: on a high wall short, faint runs under its upper edge, under a roof nothing, on a roof only even dust.
       runs *= 0.6 * smoothstep(0.4, 1.9, vSide.w) * (1.0 - smoothstep(0.0, 0.9, vSide.w - vSide.y + 1.2 * spots));
-      spots *= 0.5 * smoothstep(-0.9, 0.0, level);
+      spots *= 0.5 * smoothstep(-0.9, 0.0, level) * (1.0 - flat_);
+      // A high roof is made of sheets 1.2 m wide, with seams.
+      float sheet = vPlace.x / 1.2;
+      color *= mix(1.0, laid(vec2(sheet, 0.5), vec2(fwidth(sheet), 0.01), vec2(0.012, 0.0), 0.09, 0.5), flat_ * step(2.5, vPlace.y));
     }
+    float foot = max(1.0 - smoothstep(0.02, 0.6, vPlace.y - 0.25 + 0.8 * spots), 0.45 * flat_ * smoothstep(-0.25, 0.25, spots));
     float near = clamp(1.4 - px / 0.02, 0.0, 1.0);
     float off = toEdge();
     if (kind == ${SHINE.stone} && near > 0.0) {
@@ -241,9 +243,9 @@ const WORN = /* glsl */ `
     color *= 1.0 + much * (0.14 * fine - 0.2 * smoothstep(0.02, 0.4, runs) - 0.3 * max(0.0, spots));
     if (kind == ${SHINE.steel} && near > 0.0 && flat_ < 0.5) {
       vec2 cell = at / vec2(0.83, 1.07);
-      float which = anyAt(floor(cell));
-      if (which > 0.9) {
-        vec2 from = (fract(cell) - vec2(0.2 + 6.0 * (which - 0.9), 0.75)) * vec2(0.83, 1.07);
+      float which = anyOf(floor(cell));
+      if (which > 0.4) {
+        vec2 from = (fract(cell) - vec2(0.2 + 6.0 * (which - 0.4), 0.75)) * vec2(0.83, 1.07);
         float width = 0.006 + 0.02 * min(1.0, -from.y / 0.3);
         float rust = max(step(length(from), 0.009), (1.0 - smoothstep(0.3 * width, width + px, abs(from.x + 0.03 * fine * from.y))) * (1.0 - smoothstep(-0.01, 0.012, from.y)) * smoothstep(-0.55, -0.02, from.y));
         color = mix(color, vec3(0.19, 0.075, 0.025), 0.55 * near * rust);
@@ -310,7 +312,7 @@ export function solidMaterial(night: IUniform<number>, vehicle = false): MeshLam
         }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${WORN}${LEAFY}${vehicle ? SKY + MIRRORED : ''}`)
+      .replace('#include <common>', `uniform float night;\n#include <common>${PUNCHED}${SLABS}${WORN}${LEAFY}${vehicle ? SKY + MIRRORED : ''}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
