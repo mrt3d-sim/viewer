@@ -5,7 +5,7 @@ import { nextFrame } from '../scene/warmUp';
 import { PLANT_FORMS } from '../world/foliage';
 import { heightAt } from '../world/forecourts';
 import { lantern, roadLamp } from '../world/furniture';
-import { LANDMARK_PARTS, plainParts } from '../world/landmarks';
+import { solidHouses } from '../world/landmarks';
 import type { P3 } from '../world/solid';
 import { streetPieces } from '../world/streetObjects';
 import { OPENINGS } from '../world/thamrin';
@@ -86,8 +86,6 @@ export async function streetObstacles(street: Street, objects: Group, next: () =
       await add([{ name, at: [[x, z]], r: trunk * size, low: y, high: y + low * size }, { name, at: [[x, z]], r: r * size, low: y + low * size, high: y + high * size }]);
     }
   }
-  for (const [name, parts] of [['building', LANDMARK_PARTS], ['house', plainParts(street)]] as const) {
-    for (const { from, top, outline } of parts) await add([{ name, at: outline.map(({ x, y }) => [x, -y]), low: GROUND_Y + from, high: GROUND_Y + top }]);
-  }
+  for (const house of solidHouses(street, GROUND_Y)) await add([house]);
   return out;
 }

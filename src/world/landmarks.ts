@@ -1,4 +1,5 @@
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShapeUtils, type BufferGeometry, type Texture, type Vector2 } from 'three';
+import type { Obstacle, Spot } from '../obstacles/obstacles';
 import { endInSky, MIRRORED } from '../scene/skyLook';
 import data from './landmarks.json';
 import { SHOP_WINDOW, shopUniforms } from './shopWindows';
@@ -104,6 +105,10 @@ export const plainParts = ({ blocks }: Pick<Street, 'blocks'>): Walls[] =>
     const look = PLAIN[(n * 3) % PLAIN.length]!;
     return { from: 0, top: top!, outline: outlineOf(ring), look: { ...look, wall: `#${new Color(look.wall).multiplyScalar(0.92 + ((n * 0.618) % 1) * 0.16).getHexString()}` } };
   });
+
+/** All of them as something solid, on ground at the height `y`. */
+export const solidHouses = (street: Pick<Street, 'blocks'>, y = 0): Obstacle[] =>
+  ([['building', LANDMARK_PARTS], ['house', plainParts(street)]] as const).flatMap(([name, parts]) => parts.map(({ from, top, outline }) => ({ name, at: outline.map(({ x, y: z }): Spot => [x, -z]), low: y + from, high: y + top })));
 
 const FOOT_M = 5;
 const FOOT_SHADE = 0.62;
