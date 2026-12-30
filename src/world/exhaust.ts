@@ -124,7 +124,7 @@ export class Exhaust {
           float away = length(vec2(max(abs(vAt.x) - max(vLong - 0.3, 0.0), 0.0), vAt.y));
           float wisps = texture2D(grain, vAt * 0.28 + vPuff.y * vec2(7.0, 3.0)).g;
           float soft = 1.0 - smoothstep(0.1, 1.0, away + 1.5 * (0.5 - wisps));
-          // By day in the light of the road under it, so in the shade of a house it is as faint as in the sun; by night as the lamps make it, all of it alike.
+          // By day in the light of the road under it, so it is not pale in the shade of a house; by night as the lamps make it, all of it alike.
           vec3 look = mix(vec3(0.05, 0.046, 0.042), 0.09 * pale * (around + sun * sunShadow()), skyDay);
           gl_FragColor = vec4(look * (0.85 + 0.3 * vPuff.y), opacity * vPuff.x * soft * (1.0 - smoothstep(0.8, 1.0, away)));
           #include <colorspace_fragment>
