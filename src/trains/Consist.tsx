@@ -5,7 +5,7 @@ import { RAIL_Y, TRACK_Z, type Track } from '../scene/layout';
 import { useNearAndFar, type Pair } from '../scene/nearAndFar';
 import { Pickable } from '../scene/Pickable';
 import { registerOutline } from '../scene/picking';
-import { createDoorDisplay, type DisplayText, type DoorDisplay } from './doorDisplay';
+import { createDisplays, type Displays, type DisplayText } from './doorDisplay';
 import { platformLeaves, platformSide, type DoorLeaf } from './doors';
 import { setLamps, type End, type LampLooks } from './lamps';
 import { CAR_OFFSETS, insideBox } from './trackMath';
@@ -73,7 +73,7 @@ export interface Cars {
   /** Platform-side door leaves. */
   doors: DoorLeaf[];
   interior: Interior;
-  displays: DoorDisplay | null;
+  displays: Displays;
 }
 
 function carsOf({ head, middle, looks }: CarModels, track: Track): Cars {
@@ -88,7 +88,7 @@ function carsOf({ head, middle, looks }: CarModels, track: Track): Cars {
     });
     return car;
   });
-  return { cars, looks, doors: cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), interior: interiorOf(cars), displays: createDoorDisplay(cars) };
+  return { cars, looks, doors: cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), interior: interiorOf(cars), displays: createDisplays(cars) };
 }
 
 interface ConsistProps {
@@ -99,11 +99,11 @@ interface ConsistProps {
   near: CarModels | null;
   ready: RefObject<boolean>;
   register(id: string, group: Group | null, cars?: readonly Cars[]): void;
-  /** Door indicator text; redrawn only when it changes. */
+  /** What its screens say; redrawn only when it changes. */
   display: DisplayText;
   /** The end with the white lamps. */
   ahead: End;
-  /** Their light, and that of the red ones, for a train that leads with its first car. */
+  /** Their light, that of the red ones and the dark under the train, for one that leads with its first car. */
   glow: Mesh | null;
 }
 
@@ -114,10 +114,10 @@ export const Consist = memo(function Consist({ id, track, models, near, ready, r
   const far = useMemo(() => carsOf(models, track), [models, track]);
   const close = useMemo(() => near && carsOf(near, track), [near, track]);
   const drawn = useMemo(() => (close ? [far, close] : [far]), [far, close]);
-  useEffect(() => () => far.displays?.dispose(), [far]);
-  useEffect(() => () => close?.displays?.dispose(), [close]);
+  useEffect(() => () => far.displays.dispose(), [far]);
+  useEffect(() => () => close?.displays.dispose(), [close]);
   useEffect(() => {
-    for (const { displays } of drawn) displays?.show(display);
+    for (const { displays } of drawn) displays.show(display);
   }, [drawn, display]);
   useLayoutEffect(() => {
     for (const { cars, looks } of drawn) setLamps(cars, looks, ahead);

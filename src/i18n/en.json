@@ -107,6 +107,7 @@
   "text.trains": "Trains now",
   "text.trains.none": "No train near the station.",
   "text.train": "Train {id}, track {track}: {state}.",
+  "text.train.to": "To {name}.",
   "text.train.leaves": "Due to leave at {t}.",
   "text.train.late": "{n} min late.",
   "text.train.load": "Load: {load}, {p}.",
