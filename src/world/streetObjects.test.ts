@@ -186,8 +186,8 @@ describe('what stands in the streets', () => {
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
     expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(26);
-    expect(drawn(phone.group)).toBeLessThan(200_000);
-    expect(drawn(objects.group)).toBeLessThan(300_000);
+    expect(drawn(phone.group)).toBeLessThan(220_000);
+    expect(drawn(objects.group)).toBeLessThan(370_000);
     expect(TREES.slice(0, 4).reduce((sum, name) => sum + mesh(name).count, 0)).toBeGreaterThan(150);
     phone.dispose();
   });
