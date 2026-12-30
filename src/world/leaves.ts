@@ -1,13 +1,13 @@
 import { Color, Euler, InstancedMesh, MathUtils, Matrix4, Quaternion, Vector3, type Material } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
-import { grow, inRect } from '../scene/layout';
+import { CLIMB_M, Obstacles, rectangle, type Obstacle } from '../obstacles/obstacles';
 import { WIND } from '../scene/skyLook';
 import { STATION_BOXES } from './busStation';
 import { heightAt } from './forecourts';
-import type { Box } from './furniture';
 import { STANDING } from './guideStrip';
+import { solidHouses } from './landmarks';
 import { SHINE, Solid } from './solid';
-import { ROAD, WALKS } from './thamrin';
+import street from './street.json';
 import { gustAt } from './wind';
 
 /** So many leaves at most, in the air and on the ground. */
@@ -27,17 +27,11 @@ const GROWS_S = 0.4;
 /** The camera has jumped, and the picture before says nothing. */
 const JUMP_M = 12;
 
-/** Houses and roofs, through which none may be seen to fall, and the rows of buildings behind both pavements (`assumption`: without a gap). */
-export const CLOSED: readonly Box[] = [
-  ...STANDING,
-  ...STATION_BOXES,
-  { x: [...ROAD.x], z: [WALKS[0] - 40, WALKS[0] - 1.1], top: 40 },
-  { x: [...ROAD.x], z: [WALKS[1] + 1.1, WALKS[1] + 40], top: 40 },
-];
+/** Houses and roofs, through which none may be seen to fall. */
+export const CLOSED = new Obstacles([...[...STANDING, ...STATION_BOXES].map((box): Obstacle => ({ name: 'roof', at: rectangle(box), low: 0, high: box.top })), ...solidHouses(street)]);
 /** As far as a gust takes one while it goes: so far before a wall or a roof it begins to. */
 const CLEAR_M = GROWS_S * (DRIFTS[1] + 0.8);
-const TOO_NEAR = CLOSED.map((box): Box => ({ ...grow(box, CLEAR_M), top: box.top + CLEAR_M }));
-const tooNear = ({ x, y, z }: Vector3): boolean => TOO_NEAR.some((box) => y < box.top && inRect(box, x, z));
+const tooNear = ({ x, y, z }: Vector3): boolean => CLOSED.inTheWay(x, y - CLEAR_M - CLIMB_M, z, { r: CLEAR_M, tall: CLEAR_M + CLIMB_M }) !== null;
 
 const NONE = new Matrix4().makeScale(0, 0, 0);
 const TINTS = ['#8C7A36', '#6F7A38', '#A08A45', '#77562D', '#5D7034'].map((c) => new Color(c));
@@ -138,11 +132,14 @@ export function fallingLeaves(material: Material, trees: readonly (readonly [num
         const blows = gustAt(leaf.at.x, leaf.at.z, seconds);
         const drift = step * MathUtils.lerp(...DRIFTS, blows);
         const swing = leaf.swing + leaf.age * 2.7;
+        const { x, z } = leaf.at;
         leaf.at.x += WIND.x * drift + step * 0.55 * Math.cos(swing);
         leaf.at.z += WIND.y * drift + step * 0.55 * Math.sin(swing * 0.83);
         // It glides: slower where it swings to the side, and a gust holds it up.
         leaf.at.y -= step * leaf.sinks * (1 - 0.45 * Math.sin(swing) - 0.35 * blows);
         if (tooNear(leaf.at)) leaf.ends = Math.min(leaf.ends, leaf.age + GROWS_S);
+        // The side of what is paved higher holds it up: it comes down along that.
+        if (heightAt(leaf.at.x, leaf.at.z) > leaf.at.y + 0.1) [leaf.at.x, leaf.at.z] = [x, z];
         const ground = heightAt(leaf.at.x, leaf.at.z) + 0.006;
         if (leaf.at.y > ground) continue;
         leaf.at.y = ground;

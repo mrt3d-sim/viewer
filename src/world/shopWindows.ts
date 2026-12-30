@@ -28,8 +28,8 @@ const BALL_M = 45;
 const NEAR_M = 6;
 /** Of the simulation: so long the light in the panes may be behind that of the street. */
 const EVERY_MIN = 5;
-/** What the picture shows: what stands. Not who walks and drives, whom one picture cannot follow. */
-export const STANDS = /^(sky|ground|landmarks|street|lamps|lanterns|trees.*|palms|hedges|planters|bushes|flowers|panes|pond|jets|glow)$/;
+/** What the picture shows: what stands, and what it stands on. Not who walks and drives, whom one picture cannot follow. */
+export const STANDS = /^(sky|ground|SHELL-street|landmarks|street|lamps|lanterns|trees.*|palms|hedges|planters|bushes|flowers|panes|pond|jets|glow)$/;
 
 /** `streetSeen`: how much of the street is in the panes, 0 … 1. */
 export const shopUniforms = { streetPicture: { value: null as Texture | null }, streetSeen: { value: 0 } } satisfies Record<string, IUniform>;
@@ -42,7 +42,7 @@ export class StreetPicture {
   private since = 0;
 
   constructor(private readonly gl: WebGLRenderer, phone: boolean) {
-    // 4 bytes for each point, where the graphics chip can draw into them: 34 MB, on a phone 8.
+    // 4 bytes for each point, where the graphics chip can draw into them, and 4 more for its depth: 59 MB, on a phone 15.
     const slim = gl.extensions.has('EXT_color_buffer_float') ? ({ type: UnsignedInt101111Type, format: RGBFormat } as const) : { type: HalfFloatType };
     this.eyes = new CubeCamera(NEAR_M, 1600, new WebGLCubeRenderTarget(phone ? 512 : 1024, { ...slim, generateMipmaps: true, minFilter: LinearMipmapLinearFilter }));
     this.eyes.position.set(...BEHIND_PANES);
@@ -53,23 +53,40 @@ export class StreetPicture {
 
   /** `minute` of the simulation; `now` in ms, `soft`: it comes in softly. */
   take(scene: Scene, minute: number, now: number, soft: boolean): void {
-    const { gl } = this;
     const time = Math.floor(minute / EVERY_MIN);
-    if (time !== this.taken) this.side = 0;
-    this.taken = time;
-    if (this.side < 6) {
-      // Nobody can read it while it is drawn on.
-      shopUniforms.streetPicture.value = null;
-      const before = gl.getRenderTarget();
-      drawOnly(gl, scene, (o) => o.visible && STANDS.test(o.name), () => {
-        gl.setRenderTarget(this.eyes.renderTarget, this.side);
-        gl.render(scene, this.eyes.children[this.side] as PerspectiveCamera);
-      });
-      gl.setRenderTarget(before);
-      shopUniforms.streetPicture.value = this.eyes.renderTarget.texture;
-      if (++this.side === 6) this.since ||= now;
+    if (time !== this.taken) {
+      // Not yet in this frame: the maps of the sun are drawn anew at its end.
+      this.taken = time;
+      this.side = 0;
+    } else if (this.side < 6) {
+      this.draw(scene, this.side++);
+      if (this.side === 6) this.since ||= now;
     }
     if (this.since) shopUniforms.streetSeen.value = soft ? Math.min(1, (now - this.since) / COME_MS) : 1;
+  }
+
+  private draw(scene: Scene, side: number): void {
+    const { gl } = this;
+    const { position, children, renderTarget } = this.eyes;
+    const before = gl.getRenderTarget();
+    // The sky goes with the visitor, who may be far away; in the picture it belongs round the place where that is taken.
+    const sky = scene.getObjectByName('sky')!;
+    const was = sky.position.clone();
+    sky.position.copy(position);
+    // Its smaller sizes are made once, from all six sides.
+    renderTarget.texture.mipmapsAutoUpdate = side === 5;
+    // Nobody can read it while it is drawn on.
+    shopUniforms.streetPicture.value = null;
+    try {
+      drawOnly(gl, scene, (o) => o.visible && STANDS.test(o.name), () => {
+        gl.setRenderTarget(renderTarget, side);
+        gl.render(scene, children[side] as PerspectiveCamera);
+      });
+    } finally {
+      sky.position.copy(was);
+      gl.setRenderTarget(before);
+      shopUniforms.streetPicture.value = renderTarget.texture;
+    }
   }
 
   dispose(): void {
@@ -100,11 +117,11 @@ export const SHOP_WINDOW = /* glsl */ `
     return (upTo.x - upTo.y) * period / foot;
   }
 
-  /** The ceiling, and the back wall under it. \`at\`: metres along, up and in. */
+  /** The ceiling, and the back wall under it. \`at\`: metres along, up and in. No row of lamps hangs where that wall is: of it one would see a line of dashes. */
   vec3 hallAt(vec3 at, vec2 foot) {
     if (at.z < ${DEEP} - 0.01) {
-      float lamps = bars(at.z + 1.0, 3.0, 0.13, foot.y) * (1.0 - bars(at.x, 3.5, 0.45, foot.x));
-      return vec3(0.12, 0.115, 0.105) * (1.0 + 0.9 * bars(at.z + 1.0, 3.0, 1.0, foot.y + 1.2)) + vec3(1.7, 1.55, 1.25) * lamps;
+      float lamps = bars(at.z + 0.5, 3.0, 0.13, foot.y) * (1.0 - bars(at.x, 3.5, 0.45, foot.x));
+      return vec3(0.12, 0.115, 0.105) * (1.0 + 0.9 * bars(at.z + 0.5, 3.0, 1.0, foot.y + 1.2)) + vec3(1.7, 1.55, 1.25) * lamps;
     }
     vec2 room = vec2(floor(at.x / ${STEP} + 0.5), 3.0);
     float front = bars(at.x, ${STEP}, 5.9, foot.x) * clamp((3.1 - at.y) / foot.y + 0.5, 0.0, 1.0);
@@ -141,8 +158,9 @@ export const SHOP_WINDOW = /* glsl */ `
       if (row > level) continue;
       float x = on.x + row * way.x + 0.35 * row;
       float slim = pixel.x * (1.0 + row / off);
-      float side = min(0.7 * abs(way.x), ${STEP});
-      look = mix(look, vec3(0.07, 0.065, 0.06), bars(x + sign(way.x) * (0.35 + 0.5 * side), ${STEP}, side, slim));
+      // Its side begins under the front: where they only met, light from behind would come through.
+      float side = min(0.35 + 0.7 * abs(way.x), ${STEP});
+      look = mix(look, vec3(0.07, 0.065, 0.06), bars(x + sign(way.x) * 0.5 * side, ${STEP}, side, slim));
       look = mix(look, vec3(0.15, 0.143, 0.13) + daylight * exp(-0.4 * row), bars(x, ${STEP}, 0.7, slim));
     }
     return look;

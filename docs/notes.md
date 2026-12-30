@@ -149,9 +149,9 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   (`SECTIONS`: medians, kerbs and the width of the bus lanes along x); `groundAt(x, z)` gives the height under a place, `kerbAt` the kerb. Stairs, lifts and entrances come from
   `src/scene/layout.ts`. The station file has a narrower street of its own, without bus lanes, for `?world=0` and for when the
   streets do not come: `World.tsx` hides those parts (`STAND_INS`) from the moment the streets show whole, and gives them back when they go.
-- What lies between its pavements and the houses is made up (`assumption`), because the map has nothing there: `forecourts.ts` has one table for each kind of thing. Paving as high as the pavement goes up to the fronts; behind it lie
+- What lies between its pavements and the houses is made up (`assumption`), because the map has next to nothing there: `forecourts.ts` has one table for each kind of thing. Paving as high as the pavement goes up to the fronts; behind it lie
   lanes, yards with bays and stops for the wheels, lawns and beds behind kerb stones, trees, bushes, planters, low walls, lamps and the hut of a guard with two bars. Six driveways (`GATES` in `thamrin.ts`) go over the pavement as concrete, down over a
-  ramp of 3 m; there the kerb is flush with the road and the planters of the cycle lane leave a gap. `heightAt(x, z)` gives the height under a place here too: whoever stands, lies or falls beyond a pavement asks it. A tree that stands in
+  ramp of 3 m; there the kerb is flush with the road and the planters of the cycle lane leave a gap. `heightAt(x, z)` gives the height under a place here too: whoever stands, lies or falls beyond a pavement asks it. A lamp stands on the highest ground beside it, or the paving would lie over its light. A tree that stands in
   paving has a square of soil. A phone has every second planter, about half of the trees, simpler lamp posts and no wheel stops. The test asks that no lane goes through a house, that nothing stands on a lane, and that
   everything raised has a side towards what lies lower.
 - The yellow strip for blind people (`guideStrip.ts`) goes round what stands on the pavements, behind it, and to the steps of the entrances. It works that
@@ -183,7 +183,7 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
 - The tall panes beside the start view (`shopWindows.ts`) have no colour of their own. Behind them the shader works out a dim hall for each pixel, 14 m deep: a ceiling with rows of lamps, a floor of polished stone that
   mirrors them, two rows of columns, and lit rooms with shelves in the back wall. No shop, no brand, no name: all of it is made up (`assumption`). What gets finer than a pixel is averaged (`bars`), so nothing flickers. In the
   glass one sees the street opposite, from one picture of it all round (1024 px a side, 512 on a phone), taken where the eye of the start view lies in the mirror of these panes: for that view it is exact, for others it is bent
-  to a ball of 45 m round that place. It shows the sky and what stands, but nobody who walks or drives, and is taken again, one side a frame, after five minutes of the simulation. Nothing waits for it: until it is there the
+  to a ball of 45 m round that place. It shows the sky and what stands, but nobody who walks or drives, and is taken again, one side a frame, after five minutes of the simulation, only while the visitor is on the street or above it: in the passages everything has the light of the station. Nothing waits for it: until it is there the
   glass mirrors nothing. The floors of the station have such pictures too (`FloorMirror.tsx`); `drawOnly` leaves out of a picture what is not in it.
 - Room for a frame (M1, resolution 2; batch A10, 14.2 to 14.8 ms became 6.7 to 7.1 ms in the street views). Whatever is mixed with what lies behind it costs the chip the light of both, so
   the streets are mixed only while they fade in (`comeIn` in `src/scene/warmUp.ts`), and what has soft edges has a material of its own (`moving` in `streetObjects.ts`, `mixed` in `people.ts`).
