@@ -143,6 +143,9 @@ describe('the vehicles', () => {
     // Not there yet.
     fleet.add(some('van'), at(-5), 0);
     expect([drawn(fleet, 1), fleet.shades.mesh.count]).toEqual([['1 drive-van'], 1]);
+    look(fleet, [0, 0.9, 28]);
+    fleet.add(some('scooter', { rider: { who: 'rider-man', jacket: WHITE, trousers: 0, helmet: 0 } }), at(0), 1);
+    expect(fleet.shades.mesh.geometry.getAttribute('high').getW(0), 'one shadow, as high as who rides it').toBeCloseTo(1.7, 1);
   });
 
   it('keep for the shader how far they have rolled, how they steer, lean and dip, their paint, lamps, kind, extra, speed and dirt; a scooter leans with all it has, and its rider with it', () => {
