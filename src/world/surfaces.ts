@@ -81,7 +81,14 @@ const PATTERNS = /* glsl */ `
     float soft = texture2D(grain, vAt / 58.0).g - 0.5;
     // The grain of the stone itself, for who stands on it.
     float speck = px < 0.012 ? (texture2D(grain, vAt / 0.9).r - 0.5) * (1.0 - smoothstep(0.004, 0.012, px)) : 0.0;
-    if (kind == ${SURFACE.grass}) return color * (1.0 + 1.1 * (texture2D(grain, vAt / 3.1).b - 0.5) + 0.5 * mid + 0.4 * soft);
+    if (kind == ${SURFACE.grass}) {
+      // Dry in patches, and bare where too many walk.
+      float worn = mid + 0.9 * soft;
+      vec3 turf = mix(color, vec3(0.15, 0.145, 0.05), 0.6 * smoothstep(-0.02, 0.14, worn));
+      turf = mix(turf, vec3(0.135, 0.115, 0.085), 0.75 * smoothstep(0.13, 0.17, worn + 0.5 * bits));
+      // Tufts, and for who stands on it blades.
+      return turf * (1.0 + 1.1 * (texture2D(grain, vAt / 3.1).b - 0.5) + 1.2 * (texture2D(grain, askew / vec2(0.7, 1.6)).b - 0.5) + 0.6 * bits);
+    }
 
     if (kind == ${SURFACE.slabs}) {
       vec2 cell = slabAt(vAt);
@@ -116,7 +123,8 @@ const PATTERNS = /* glsl */ `
       return mix(color * (0.94 + 0.1 * up + 0.25 * fine), vec3(0.16, 0.13, 0.08), dirt * mix(0.16, 0.34, near * (1.0 - up))) * laid(cell, fwidth(cell), vec2(0.012), 0.12, 0.4);
     }
 
-    if (kind == ${SURFACE.worn}) return mix(color * (1.0 + 0.3 * fine + 0.3 * speck), vec3(0.05), 0.62 * smoothstep(0.02, 0.1, 0.5 * mid + 0.55 * bits + 0.4 * fine));
+    // Where its coat has gone lies the asphalt itself, with an edge of flakes: if the colour came through it would look like a shadow.
+    if (kind == ${SURFACE.worn}) return mix(color * (1.0 + 0.3 * fine + 0.3 * speck), vec3(0.075, 0.077, 0.08) * (1.0 + 0.5 * fine + 0.55 * speck), 0.95 * smoothstep(0.1, 0.14, 0.4 * mid + 0.4 * bits + 0.9 * fine));
 
     vec3 rolled = wheels();
     if (kind == ${SURFACE.paint}) {
@@ -124,21 +132,23 @@ const PATTERNS = /* glsl */ `
       return mix(color * (0.92 + 0.2 * fine - 0.1 * rolled.x), mix(vec3(0.052, 0.054, 0.06), vec3(0.258, 0.254, 0.23), rolled.z), 0.85 * gone);
     }
 
-    // Oil has dripped in rows of spots, some of them ran together; most of it where they stand and wait.
-    float drops = texture2D(grain, askew / 2.1 + 0.53).g - 0.5;
-    float oil = smoothstep(0.0, 0.03, 0.6 * rolled.y - 0.7 + drops + 0.6 * mid + 0.4 * soft + 0.25 * fine);
+    // What tyres leave runs along the lane: in round spots it would look like the shadow of something.
+    float along = texture2D(grain, vec2(vAt.x / 41.0, vAt.y / 1.3)).g - 0.5;
+    // Oil has dripped in rows of spots, each no wider than a hand; where many cars stood and waited they ran together.
+    float drops = texture2D(grain, askew / 0.7 + 0.53).g - 0.5;
+    float oil = smoothstep(0.0, 0.08, drops - 0.5 + 0.28 * rolled.y + 0.55 * mid + 0.45 * soft + 0.2 * fine);
     if (kind == ${SURFACE.concrete}) {
       // Poured in fields of five metres, each with a tone of its own, their joints filled with tar.
       float field = vAt.x / 5.0;
       float tone = 1.0 + 0.2 * fine + 0.4 * speck + 0.18 * mid + 0.1 * soft + 0.12 * anyOf(vec2(floor(field), step(0.0, vAt.y)));
-      tone *= 1.0 - (0.2 + 0.5 * bits) * rolled.x;
+      tone *= 1.0 - (0.2 + 0.5 * along) * rolled.x;
       tone *= 1.0 - 0.36 * oil - 0.08 * rolled.y;
       return mix(color * tone, TAR, 0.75 * lineAt((0.5 - abs(fract(field) - 0.5)) * 5.0, 0.012, px));
     }
 
     float tone = 1.0 + 0.5 * fine + 0.55 * speck + 0.28 * mid + 0.22 * soft;
     // Tyres polish it, oil stays between them.
-    tone *= 1.0 + (0.14 + 0.4 * bits) * rolled.x;
+    tone *= 1.0 + (0.14 + 0.4 * along) * rolled.x;
     tone *= 1.0 - 0.34 * oil - 0.12 * rolled.y;
     // Mended places: cut out along the road, filled with other asphalt, sealed at the edge.
     vec2 cell = vAt / vec2(14.0, 3.4);
@@ -146,14 +156,14 @@ const PATTERNS = /* glsl */ `
     if (which > 0.86) {
       vec2 off = (abs(fract(cell) - 0.5) - vec2(0.1 + 0.28 * fract(which * 37.0), 0.18 + 0.2 * fract(which * 91.0))) * vec2(14.0, 3.4);
       float edge = max(off.x, off.y) + 0.03 * bits;
-      tone *= mix(1.0, (which > 0.93 ? 0.72 : 1.22) + 0.4 * fine, 1.0 - smoothstep(0.0, px, edge));
-      color = mix(color, TAR / tone, 0.7 * lineAt(abs(edge), 0.02, px));
+      tone *= mix(1.0, (which > 0.93 ? 0.86 : 1.2) + 0.5 * fine, 1.0 - smoothstep(0.0, px, edge));
+      color = mix(color, TAR / tone, 0.85 * lineAt(abs(edge), 0.025, px));
     }
     // Where the edge of a lane gave way: gravel a hand deep, its rim dark on the side of the sun and light on the other.
     for (int i = 0; i < ${HOLES.length}; i++) {
       vec2 off = (vAt - HOLES[i].xy) / HOLES[i].z;
       if (max(abs(off.x), abs(off.y)) > 2.4) continue;
-      float out_ = length(off * vec2(0.62, 1.0)) + 1.1 * bits + 0.9 * drops;
+      float out_ = length(off * vec2(0.62, 1.0)) + 1.3 * bits + 0.4 * drops;
       float gravel = 0.7 * texture2D(grain, vAt / 0.57).b + 0.3 * texture2D(grain, vAt / 0.31).r;
       float rim = smoothstep(0.62, 0.95, out_) * (1.0 - smoothstep(1.0, 1.12, out_)) * dot(normalize(off), -toSun());
       color = mix(color, vec3(0.075, 0.069, 0.06) * (0.35 + 1.5 * gravel) / tone, 1.0 - smoothstep(0.86, 0.94, out_));
@@ -162,8 +172,8 @@ const PATTERNS = /* glsl */ `
     // Cracks, filled with tar.
     float crease = abs(texture2D(grain, vAt / 27.0 + 0.7).g - 0.5 + 0.14 * bits + 0.02 * fine);
     float creased = fwidth(crease);
-    float crack = (1.0 - smoothstep(0.0, 0.0022 + creased, crease)) * smoothstep(0.0, 0.05, mid) * min(1.0, 0.004 / creased);
-    return mix(color * tone, TAR, 0.7 * crack);
+    float crack = (1.0 - smoothstep(0.0, 0.0028 + creased, crease)) * smoothstep(-0.03, 0.02, mid) * min(1.0, 0.007 / creased);
+    return mix(color * tone, TAR, 0.75 * crack);
   }`;
 
 /** For the roads, the pavements and the paint on them, one over the other at one height: the later shape wins, so none can flicker. They come after what stands on them; the offset lifts them off the street of the model while they fade in. `lanes` and `wheel`: see `laneMap.ts`. */

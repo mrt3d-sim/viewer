@@ -177,19 +177,20 @@ describe('the drawing of the traffic', () => {
     expect(new Set(riders.map(({ helmet }) => helmet)).size).toBe(3);
   });
 
-  const SMOKES = [['car', 1.7, 10], ['bus', 2.6, 3], ['scooter', 1.7, 20]] as const;
+  const SMOKES = [['car', 8], ['bus', 3], ['scooter', 8]] as const;
   const smoke = (name: string): Exhaust['mesh'] => named(`${name}-smoke`);
   const ofKind = (name: string): Driver[] => everybody.filter(({ kind }) => (kind === 'bus' || kind === 'scooter' ? kind : 'car') === name);
 
-  it.each(SMOKES)('smoke hangs behind about half of the cars and most of the buses and scooters, from their own pipe back to where they were: %s', (name, life, least) => {
+  it.each(SMOKES)('smoke hangs behind about a third of the cars and scooters and most of the buses, from their own pipe back to where they were: %s', (name, least) => {
     made.move(60, camera, true, true);
     const mesh = smoke(name);
     expect([mesh.visible, mesh.geometry.instanceCount, mesh.material.uniforms['now']!.value]).toEqual([true, ofKind(name).length * PUFFS, 60]);
     const smoking = ofKind(name).flatMap(({ kind, now, size }, i) => {
-      const puffs = trail(mesh, i, 60, life);
+      const puffs = trail(mesh, i, 60);
       return size > 0.99 && puffs.length ? { kind, now, puffs: puffs.map(({ x, z }) => own(now, x, z)) } : [];
     });
     expect(smoking.length).toBeGreaterThanOrEqual(least);
+    if (name !== 'bus') expect(smoking.length).toBeLessThanOrEqual(ofKind(name).length / 2);
     for (const { kind, puffs: [newest] } of smoking) {
       const [ahead, , right] = MEASURES[kind].pipe;
       expect(newest![0], kind).toBeLessThan(ahead + 0.01);

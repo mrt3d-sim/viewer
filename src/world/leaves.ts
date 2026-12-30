@@ -3,10 +3,11 @@ import { mulberry32 } from '../crowd/mulberry32';
 import { grow, inRect } from '../scene/layout';
 import { WIND } from '../scene/skyLook';
 import { STATION_BOXES } from './busStation';
+import { heightAt } from './forecourts';
 import type { Box } from './furniture';
 import { STANDING } from './guideStrip';
 import { SHINE, Solid } from './solid';
-import { groundAt, ROAD, WALKS } from './thamrin';
+import { ROAD, WALKS } from './thamrin';
 import { gustAt } from './wind';
 
 /** So many leaves at most, in the air and on the ground. */
@@ -96,7 +97,7 @@ export function fallingLeaves(material: Material, trees: readonly (readonly [num
       const tree = near[Math.floor(rand() * near.length)];
       const [a, r] = [rand() * 2 * Math.PI, 2.2 * Math.sqrt(rand())];
       const [x, z] = tree && rand() < 0.75 ? [tree[0] + r * Math.cos(a), tree[1] + r * Math.sin(a)] : [eye.x + (3 + 6 * r) * Math.cos(a), eye.z + (3 + 6 * r) * Math.sin(a)];
-      const at = new Vector3(x, groundAt(x, z) + some(FROM_M) * (1 - down), z);
+      const at = new Vector3(x, heightAt(x, z) + some(FROM_M) * (1 - down), z);
       if (tooNear(at)) continue;
       list[free] = { at, sinks: some(SINKS), size: some([0.75, 1.3]), age: 0, lies: null, ends: Infinity, swing: rand() * 6.28, turn: rand() * 6.28 };
       return;
@@ -107,7 +108,7 @@ export function fallingLeaves(material: Material, trees: readonly (readonly [num
   return {
     mesh,
     move(seconds, eye) {
-      const high = eye.y - groundAt(eye.x, eye.z);
+      const high = eye.y - heightAt(eye.x, eye.z);
       mesh.visible = seconds !== null && high > -1 && high < NEAR_M;
       if (seconds === null || !mesh.visible) {
         last.seconds = NaN;
@@ -142,7 +143,7 @@ export function fallingLeaves(material: Material, trees: readonly (readonly [num
         // It glides: slower where it swings to the side, and a gust holds it up.
         leaf.at.y -= step * leaf.sinks * (1 - 0.45 * Math.sin(swing) - 0.35 * blows);
         if (tooNear(leaf.at)) leaf.ends = Math.min(leaf.ends, leaf.age + GROWS_S);
-        const ground = groundAt(leaf.at.x, leaf.at.z) + 0.006;
+        const ground = heightAt(leaf.at.x, leaf.at.z) + 0.006;
         if (leaf.at.y > ground) continue;
         leaf.at.y = ground;
         leaf.lies = leaf.age;

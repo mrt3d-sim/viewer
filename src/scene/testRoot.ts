@@ -20,7 +20,7 @@ export async function mountScene(children: ReactNode, eye: Vec3, target: Vec3): 
   extend(THREE as unknown as Parameters<typeof extend>[0]);
   const canvas = document.createElement('canvas');
   const root = createRoot(canvas);
-  const gl = { render() {}, setSize() {}, setPixelRatio() {}, shadowMap: {}, domElement: canvas };
+  const gl = { render() {}, setSize() {}, setPixelRatio() {}, shadowMap: {}, extensions: { has: () => true }, getRenderTarget: () => null, setRenderTarget() {}, domElement: canvas };
   await root.configure({
     gl: gl as unknown as THREE.WebGLRenderer,
     events,

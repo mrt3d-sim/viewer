@@ -1,6 +1,7 @@
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, ShapeUtils, type BufferGeometry, type Texture, type Vector2 } from 'three';
 import { endInSky, MIRRORED } from '../scene/skyLook';
 import data from './landmarks.json';
+import { SHOP_WINDOW, shopUniforms } from './shopWindows';
 import { Builder, corners, type Street } from './worldGeometry';
 
 /** How the walls of a part look. The colours are by eye from public photos (`assumption`); no sign and no picture of a facade. */
@@ -13,7 +14,7 @@ interface Look {
   open: readonly [across: number, up: number];
   /** Metres without windows at both ends of a wall, up to which length of wall, and their colour when it is another one. */
   end?: readonly [metres: number, upTo?: number, wall?: string];
-  /** The ground floor, when it is not just darker: shop windows between columns of this colour. */
+  /** The ground floor, when it is not just darker: tall panes (`shopWindows.ts`) between columns of this colour. */
   foot?: string;
   /** No glass: panels or open floors, dull by day and dark at night. */
   dull?: true;
@@ -106,7 +107,9 @@ export const plainParts = ({ blocks }: Pick<Street, 'blocks'>): Walls[] =>
 
 const FOOT_M = 5;
 const FOOT_SHADE = 0.62;
-const SHOP = { glass: '#6B7A80', open: [0.86, 0.8] } as const;
+const SHOP_OPEN = [0.86, 0.8] as const;
+/** What stands for the glass of a tall pane, which has no colour of its own: black, and a sign for the shader. */
+const SHOP_GLASS = [0, 0, 0, -1] as const;
 const ROOF = '#8B8A85';
 const BLANK = [0, 0] as const;
 
@@ -120,10 +123,9 @@ export function landmarkGeometry(clear: (x: number, z: number) => number, parts:
     const alpha = clear(outline[0]!.x, -outline[0]!.y);
     const paint = (color: string, k: number): number[] => [...new Color(color).multiplyScalar(k).toArray(), alpha];
     const glass = [...new Color(look.glass).toArray(), look.dull ? 0 : 1];
-    const shop = [...new Color(SHOP.glass).toArray(), 1];
     const share = (opening: readonly [number, number], count: number, bays = 0): void => {
       for (let i = 0; i < count; i++) {
-        pane.push(...(opening === SHOP.open ? shop : glass));
+        pane.push(...(opening === SHOP_OPEN ? SHOP_GLASS : glass));
         open.push(...opening, bays, 1 / look.storey);
       }
     };
@@ -145,7 +147,7 @@ export function landmarkGeometry(clear: (x: number, z: number) => number, parts:
         const [p, q] = [a.clone().lerp(c, s / length), a.clone().lerp(c, e / length)];
         const u = Math.max(1, Math.round((e - s) / look.bay));
         const bands = [
-          [foot, street, paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), look.foot && opening !== BLANK ? SHOP.open : opening],
+          [foot, street, paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), paint(look.foot ?? wall, look.foot ? 1 : FOOT_SHADE), look.foot && opening !== BLANK ? SHOP_OPEN : opening],
           [street, top, paint(wall, 0.84), paint(wall, 1), opening],
         ] as const;
         for (const [low, high, dark, light, glazed] of bands) {
@@ -198,6 +200,7 @@ const WINDOWS = /* glsl */ `
 export function landmarks(lit: Texture, clear: (x: number, z: number) => number, street: Pick<Street, 'blocks'>): Mesh<BufferGeometry, MeshStandardMaterial> {
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: '#FFFFFF', emissiveMap: lit, emissiveIntensity: 0, transparent: true });
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shopUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', 'attribute vec4 glass;\nattribute vec4 open;\nvarying vec4 vGlass;\nvarying vec4 vOpen;\nvarying vec2 vBay;\nvarying vec2 vOnWall;\n#include <common>')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlass = glass;\nvOpen = open;\nvBay = uv;\nvOnWall = vec2(position.x * normal.z - position.z * normal.x, position.y);');
@@ -212,12 +215,15 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number,
         float hole = glassAt(vBay, wide);
         float pane = hole;
         float inSun = 1.0;
+        vec2 at = vBay;
+        // How much of it is glass with nothing to see behind it.
+        float glazed = max(vGlass.a, 0.0);
         if (close > 0.0 && vOpen.z > 0.0) {
           vec3 upwards = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
           vec3 aside = cross(upwards, outwards);
           vec2 behind = ${DEPTH_M} * min(1.0, 2.4 * (1.0 - vOpen.y)) * vOpen.zw;
           vec2 most = 1.0 - vOpen.xy;
-          vec2 at = vBay - clamp(behind * vec2(dot(toEye, aside), dot(toEye, upwards)) / max(dot(toEye, outwards), 0.05), -most, most);
+          at -= clamp(behind * vec2(dot(toEye, aside), dot(toEye, upwards)) / max(dot(toEye, outwards), 0.05), -most, most);
           pane = mix(hole, hole * glassAt(at, wide), close);
           vec3 toSun = (viewMatrix * vec4(skySun, 0.0)).xyz;
           inSun = mix(1.0, glassAt(at + clamp(behind * vec2(dot(toSun, aside), dot(toSun, upwards)) / max(dot(toSun, outwards), 0.05), -most, most), wide), close * hole * smoothstep(0.0, 0.1, dot(toSun, outwards)) * smoothstep(0.0, 0.1, skySun.y));
@@ -229,14 +235,15 @@ export function landmarks(lit: Texture, clear: (x: number, z: number) => number,
         diffuseColor.rgb *= weathered() * (1.0 - 0.18 * joint);
         // Between the wall and the glass one sees the depth of the wall, which lies in its own shade.
         diffuseColor.rgb *= 1.0 - 0.42 * (hole - pane);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vGlass.rgb * (1.0 + (0.08 + 0.42 * vGlass.a) * blind * close) * mix(0.55, 1.0, inSun), pane);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vGlass.rgb * (1.0 + (0.08 + 0.42 * glazed) * blind * close) * mix(0.55, 1.0, inSun), pane);
         // No pane hangs quite like the next one.
-        vec4 inGlass = pane * vGlass.a * mirrored(toEye, normalize(outwards + 0.035 * close * vec3(blind, fract(blind * 57.3) - 0.5, 0.0)), 0.24);
-        diffuseColor.rgb *= 1.0 - inGlass.a;`,
+        vec4 inGlass = pane * glazed * mirrored(toEye, normalize(outwards + 0.035 * close * vec3(blind, fract(blind * 57.3) - 0.5, 0.0)), 0.24);
+        diffuseColor.rgb *= 1.0 - inGlass.a;
+        if (vGlass.a < 0.0 && pane > 0.0) inGlass.rgb = pane * shopWindow(at, wide, outwards);`,
       )
-      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${WINDOWS}\n${MIRRORED}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * vGlass.a);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// The lamps of a room hang at its ceiling.\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * vGlass.a * mix(1.0, 0.45 + 0.8 * fract(vBay.y), close) + inGlass.rgb;');
+      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${WINDOWS}\n${MIRRORED}\n${SHOP_WINDOW}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * glazed);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// The lamps of a room hang at its ceiling.\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * glazed * mix(1.0, 0.45 + 0.8 * fract(vBay.y), close) + inGlass.rgb;');
   };
   endInSky(material);
   const mesh = new Mesh(landmarkGeometry(clear, [...LANDMARK_PARTS, ...plainParts(street)]), material);

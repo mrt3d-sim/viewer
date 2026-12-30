@@ -8,6 +8,7 @@ import { comeIn, nextFrame } from '../scene/warmUp';
 import { busStation } from './busStation';
 import { entranceHouses } from './entranceHouses';
 import { bush, foliageMaterial, hedgeLeaves, leafyTree, palm } from './foliage';
+import { forecourtBushes, forecourtSolids, forecourtTrees, heightAt, LANTERNS } from './forecourts';
 import { flowers, island, ISLAND_Y, POND, water } from './fountain';
 import { carSignal, lantern, PLANT, roadLamp, shelter, STRIP, walkSignal } from './furniture';
 import { glows, POOL_LIFT, type Glow } from './glow';
@@ -45,6 +46,7 @@ async function ground(glowing: Glow[], light: boolean, next: () => Promise<void>
   const solid = new Solid();
   const glass = new Solid();
   const { hedges, planters } = await thamrinSolids(solid, light, next);
+  planters.push(...(await forecourtSolids(solid, glass, light, next)));
 
   for (const make of [() => busStation(MEDIAN_Y), entranceHouses]) {
     await next();
@@ -107,6 +109,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const pane = new MeshStandardMaterial({ vertexColors: true, roughness: 0.1, transparent: true, depthWrite: false });
   const glowing: Glow[] = [];
   const trees = tuples(street.trees, 2).map(([x, z]) => [x! / 10, z! / 10] as const);
+  const ofForecourts = forecourtTrees(light);
   const { solid, glass, hedges, planters } = await ground(glowing, light, next);
   await next();
 
@@ -120,9 +123,9 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   }
   // Farther off, a phone shows only their light: the post is thinner than a pixel there.
   const posts = light ? lamps.filter(([x, z]) => Math.hypot(x - MathUtils.lerp(...ROAD.x, 0.5), z) < 300) : lamps;
-  const lanterns = tuples(street.lanterns, 2).map(([x, z]) => {
-    const onIsland = Math.hypot(x! / 10 - POND.x, z! / 10 - POND.z) < POND.r + 6;
-    return [x! / 10, onIsland ? ISLAND_Y : groundAt(x! / 10, z! / 10), z! / 10] as const;
+  const lanterns = [...tuples(street.lanterns, 2).map(([x, z]) => [x! / 10, z! / 10] as const), ...LANTERNS].map(([x, z]) => {
+    const onIsland = Math.hypot(x - POND.x, z - POND.z) < POND.r + 6;
+    return [x, onIsland ? ISLAND_Y : heightAt(x, z), z] as const;
   });
   for (const [x, y, z] of lanterns) {
     glowing.push({ at: [x, y + 3.75, z], radius: 0.9, pool: false, color: LANTERN_COLOR, power: 0.8 });
@@ -148,7 +151,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
 
   const leafy = foliageMaterial(pond.time);
   const rand = mulberry32(21);
-  const stand = (list: readonly (readonly [number, number])[], low: number, high: number): Matrix4[] => list.map(([x, z]) => placing(x, groundAt(x, z) - 0.05, z, rand() * 360, low + rand() * (high - low)));
+  const stand = (list: readonly (readonly [number, number])[], low: number, high: number): Matrix4[] => list.map(([x, z]) => placing(x, heightAt(x, z) - 0.05, z, rand() * 360, low + rand() * (high - low)));
   /** Of plants: some darker, some yellower. All of them have one, or they would need programs of two kinds. */
   const shade = (much: number) => (): Color => {
     const all = 1 + much * (rand() - 0.5);
@@ -158,11 +161,12 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const toned = (i: number): Color => new Color().setScalar(tone(i));
   // Farther trees need fewer leaves.
   const byEntrance = ([x, z]: readonly [number, number]): boolean => Math.min(...NEAR_BY.map((at) => Math.hypot(x - at[0], z - at[1]))) < 110;
-  const [near, far] = [trees.filter(byEntrance), trees.filter((t) => !byEntrance(t))];
+  const [near, far] = [trees.filter(byEntrance), [...trees.filter((t) => !byEntrance(t)), ...ofForecourts]];
 
   const planted: { at: P3; color: string; size?: number }[] = [
     ...islandPlants(),
     ...flowers(),
+    ...forecourtBushes(light),
   ];
   const isLeaf = ({ color }: { color: string }): boolean => new Color(color).g > new Color(color).r;
 
@@ -175,8 +179,8 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
   const panes = new Mesh(glass.geometry(), pane);
   const solids: Mesh[] = [body];
   for (const make of [
-    () => instanced('lamps', roadLamp().geometry(), material, posts.map(([x, z, turn], i) => askew(placing(x, groundAt(x, z), z, turn), i)), toned),
-    () => instanced('lanterns', lantern().geometry(), material, lanterns.map(([x, y, z], i) => askew(placing(x, y, z, i * 40), i + 500)), toned),
+    () => instanced('lamps', roadLamp(light).geometry(), material, posts.map(([x, z, turn], i) => askew(placing(x, groundAt(x, z), z, turn), i)), toned),
+    () => instanced('lanterns', lantern(light).geometry(), material, lanterns.map(([x, y, z], i) => askew(placing(x, y, z, i * 40), i + 500)), toned),
   ]) {
     await next();
     solids.push(make());
@@ -200,7 +204,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     plants.push(make());
   }
   await next();
-  const loose = new Mesh(litter(light, trees).geometry(), material);
+  const loose = new Mesh(litter(light, [...trees, ...ofForecourts]).geometry(), material);
   loose.name = 'litter';
   // Every gust moves it, so it is in no map of the sun.
   const film = solidMaterial(lit);
@@ -213,7 +217,7 @@ export async function createStreetObjects(street: Street, light: boolean, next: 
     mesh.renderOrder = -0.32;
   }
   const bagShade = new ThingShades('bag-shade', 1);
-  const falling = fallingLeaves(material, trees);
+  const falling = fallingLeaves(material, [...trees, ...ofForecourts]);
   falling.mesh.renderOrder = -0.32;
   const foot = new Matrix4();
   const group = new Group();

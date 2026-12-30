@@ -15,6 +15,7 @@ import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
+import { STANDS } from './shopWindows';
 import { SHEEN, SHINE, type Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { insideOut } from './testSides';
@@ -79,6 +80,12 @@ describe('what stands in the streets', () => {
     // What stands there once, lamps, lanterns, and nine meshes of plants.
     expect(solids).toHaveLength(12);
     for (const { name, castShadow, receiveShadow } of solids) expect([castShadow, receiveShadow], name || 'the body').toEqual([true, true]);
+  });
+
+  it('is in the picture of the street that the tall panes mirror; what moves is not', () => {
+    const [standing, moving] = [true, false].map((stands) => (objects.group.children as Mesh[]).filter(({ name }) => STANDS.test(name) === stands).map(({ name }) => name));
+    expect(standing).toEqual(['street', 'lamps', 'lanterns', ...TREES, 'hedges', 'planters', 'bushes', 'flowers', 'pond', 'panes', 'jets', 'glow']);
+    expect(moving).toEqual(expect.arrayContaining(['litter', 'bag', 'leaves', 'cover']));
   });
 
   it('every triangle with an area has a normal: what a shader makes of 0 differs from GPU to GPU, and in software it is black', () => {
@@ -179,8 +186,8 @@ describe('what stands in the streets', () => {
     const drawn = (group: typeof objects.group): number =>
       (group.children as Mesh<BufferGeometry>[]).reduce((sum, m) => sum + triangles(m.geometry) * (m instanceof InstancedMesh ? m.count : ((m.geometry as { instanceCount?: number }).instanceCount ?? 1)), 0);
     expect(objects.group.children.length, 'draws').toBeLessThanOrEqual(26);
-    expect(drawn(phone.group)).toBeLessThan(200_000);
-    expect(drawn(objects.group)).toBeLessThan(300_000);
+    expect(drawn(phone.group)).toBeLessThan(220_000);
+    expect(drawn(objects.group)).toBeLessThan(370_000);
     expect(TREES.slice(0, 4).reduce((sum, name) => sum + mesh(name).count, 0)).toBeGreaterThan(150);
     phone.dispose();
   });

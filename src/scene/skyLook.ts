@@ -39,7 +39,8 @@ export const SKY = /* glsl */ `
   /** How much of what lies behind them the clouds hide, set by the last skyLook. */
   float skyCover;
   vec3 skyAir(float up) {
-    return mix(skyHorizon, skyZenith, pow(clamp(up, 0.0, 1.0), 0.4));
+    // Level at first: a sky that turns blue at once draws a line where the ground ends.
+    return mix(skyHorizon, skyZenith, pow(clamp(up, 0.0, 1.0), 0.4) * smoothstep(0.0, 0.16, up));
   }
   float skyCloudAt(vec2 at, float blur) {
     vec2 gone = vec2(${(WIND.x * 0.0005).toFixed(6)}, ${(WIND.y * 0.0005).toFixed(6)}) * skyTime;

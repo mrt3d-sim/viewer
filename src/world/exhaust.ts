@@ -1,7 +1,8 @@
-import { DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type IUniform } from 'three';
+import { DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, UniformsLib, UniformsUtils, type IUniform } from 'three';
 import { mulberry32 } from '../crowd/mulberry32';
 import { grainMap } from '../scene/grain';
 import { skyUniforms, WIND } from '../scene/skyLook';
+import { thrownBy } from '../scene/thrown';
 import { hazeUniforms } from './haze';
 import type { Spot } from './people';
 import type { P3 } from './solid';
@@ -57,7 +58,9 @@ export class Exhaust {
     card.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setAttribute('born', this.born).setAttribute('way', this.way);
     card.instanceCount = many * PUFFS;
     const material = new ShaderMaterial({
-      uniforms: { ...hazeUniforms(), now: this.now, life: { value: life }, opacity: { value: 0 }, pale: { value: pale }, skyHorizon: skyUniforms.skyHorizon, skyDay: skyUniforms.skyDay, grain: { value: grainMap() } },
+      uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...hazeUniforms(), now: this.now, life: { value: life }, opacity: { value: 0 }, pale: { value: pale }, skyDay: skyUniforms.skyDay, sun: thrownBy.sun, around: thrownBy.around, grain: { value: grainMap() } },
+      // For the maps of the sun.
+      lights: true,
       fog: true,
       transparent: true,
       depthWrite: false,
@@ -70,6 +73,7 @@ export class Exhaust {
         varying float vLong;
         varying vec2 vPuff;
         #include <fog_pars_vertex>
+        #include <shadowmap_pars_vertex>
         ${GUST}
         void main() {
           float age = mod(now - born.w, ${AGAIN_S.toFixed(1)});
@@ -84,14 +88,16 @@ export class Exhaust {
           vec3 at = born.xyz + vec3(gone.x - back.x - way.y * aside, 0.16 * age + 0.22 * age * age, gone.y - back.y + way.x * aside);
           // Drawn out from here to where the next one is born, the newest one to the pipe: so all of them are one trail, from behind too.
           vec3 on = at + vec3(way.x, 0.0, way.y) * way.z * min(age * ${PUFFS.toFixed(1)} / life, 1.0);
-          vec4 p = modelViewMatrix * vec4(position.x > 0.0 ? at : on, 1.0);
+          vec4 worldPosition = modelMatrix * vec4(position.x > 0.0 ? at : on, 1.0);
+          #include <shadowmap_vertex>
+          vec4 p = viewMatrix * worldPosition;
           vec4 other = modelViewMatrix * vec4(position.x > 0.0 ? on : at, 1.0);
           // None before the eye itself.
           there *= smoothstep(0.4, 1.6, -max(p.z, other.z));
           vec2 along = position.x * (p.xy / min(p.z, -0.1) - other.xy / min(other.z, -0.1));
           float far = length(along);
           vec2 axis = far > 0.0001 ? -along / far : vec2(1.0, 0.0);
-          float size = 0.09 + 0.85 * pow(old, 0.75) * (0.8 + 0.4 * own);
+          float size = 0.09 + 0.5 * pow(old, 0.75) * (0.8 + 0.4 * own);
           p.xy += (axis * position.x + vec2(-axis.y, axis.x) * position.y) * size;
           gl_Position = there > 0.0 ? projectionMatrix * p : vec4(2.0, 2.0, 2.0, 1.0);
           vFogDepth = -p.z;
@@ -105,21 +111,24 @@ export class Exhaust {
       fragmentShader: /* glsl */ `
         uniform float opacity;
         uniform float pale;
-        uniform vec3 skyHorizon;
+        uniform vec3 sun;
+        uniform vec3 around;
         uniform float skyDay;
         uniform sampler2D grain;
         varying vec2 vAt;
         varying float vLong;
         varying vec2 vPuff;
+        #include <common>
         #include <fog_pars_fragment>
+        #include <shadowmap_pars_fragment>
         void main() {
           // From the line between both ends, not from its middle: where two puffs meet it is as thick as between.
           float away = length(vec2(max(abs(vAt.x) - max(vLong - 0.3, 0.0), 0.0), vAt.y));
           float wisps = texture2D(grain, vAt * 0.28 + vPuff.y * vec2(7.0, 3.0)).g;
-          float soft = 1.0 - smoothstep(0.0, 1.0, away + 1.1 * (0.5 - wisps));
-          // By day as bright as the air, times its own shade; by night as the lamps make it, all of it alike.
-          vec3 light = mix(vec3(0.05, 0.046, 0.042), mix(vec3(dot(skyHorizon, vec3(0.3, 0.6, 0.1))), skyHorizon, 0.4), skyDay);
-          gl_FragColor = vec4(light * mix(1.0, pale, skyDay) * (0.85 + 0.3 * vPuff.y), opacity * vPuff.x * soft * (1.0 - smoothstep(0.8, 1.0, away)));
+          float soft = 1.0 - smoothstep(0.1, 1.0, away + 1.5 * (0.5 - wisps));
+          // By day in the light of the road under it, so it is not pale in the shade of a house; by night as the lamps make it, all of it alike.
+          vec3 look = mix(vec3(0.05, 0.046, 0.042), 0.09 * pale * (around + sun * sunShadow()), skyDay);
+          gl_FragColor = vec4(look * (0.85 + 0.3 * vPuff.y), opacity * vPuff.x * soft * (1.0 - smoothstep(0.8, 1.0, away)));
           #include <colorspace_fragment>
           #include <fog_fragment>
         }`,

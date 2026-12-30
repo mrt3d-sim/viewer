@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3, type Camera, type Group, type Object3D } from 'three';
+import { DataTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector3, type Camera, type Group, type Object3D, type WebGLRenderer } from 'three';
 import type { CrowdId } from '../assets/manifest';
 import type { StationAssets } from '../assets/useStationAssets';
 import type { Snapshot } from '../contracts/types';
@@ -23,6 +23,7 @@ import { landmarks as makeLandmarks } from './landmarks';
 import { laneMap, WHEELS } from './laneMap';
 import { leafMap } from './leafMap';
 import type { People } from './people';
+import { StreetPicture } from './shopWindows';
 import street from './street.json';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { groundMaterial } from './surfaces';
@@ -49,11 +50,11 @@ function windowMap(): DataTexture {
 }
 
 /** So many are made, one a frame, so that the page stays free. */
-export const PIECES = 29;
+export const PIECES = 31;
 /** Under the loading screen one frame takes so much of them (ms, `assumption`): its drawing still moves, and a slow graphics chip is not waited for after each. */
 const SLICE_MS = 30;
 
-async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: number) => void) {
+async function build(gl: WebGLRenderer, light: boolean, turn: () => Promise<void>, onPiece: (done: number) => void) {
   let made = 0;
   const next = (): Promise<void> => {
     onPiece(++made / PIECES);
@@ -70,6 +71,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
   const lanes = laneMap();
   await next();
   const landmarks = makeLandmarks(windows, groundFade, street);
+  const inPanes = new StreetPicture(gl, light);
   await next();
   const objects = await createStreetObjects(street, light, next);
   const paint = groundMaterial(fade, lanes, WHEELS);
@@ -80,6 +82,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
     flat,
     paint,
     landmarks,
+    inPanes,
     objects: objects.group,
     setOpacity(opacity: number): void {
       for (const material of [paint, landmarks.material]) comeIn(material, opacity);
@@ -96,7 +99,7 @@ async function build(light: boolean, turn: () => Promise<void>, onPiece: (done: 
       landmarks.material.emissiveIntensity = 0.6 * lampLevel(minuteOf(now?.sim_time) ?? 720);
     },
     dispose(): void {
-      for (const part of [fade, windows, lanes, flat, landmarks.geometry, landmarks.material, objects, paint]) part.dispose();
+      for (const part of [fade, windows, lanes, flat, landmarks.geometry, landmarks.material, inPanes, objects, paint]) part.dispose();
     },
   };
 }
@@ -154,7 +157,7 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
   });
   useEffect(() => {
     let live = true;
-    const building = build(light, () => turn(), (done) => live && piece(done));
+    const building = build(get().gl, light, () => turn(), (done) => live && piece(done));
     building.then(
       (made) => {
         if (live) setParts(made);
@@ -168,7 +171,7 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
       live = false;
       building.then((made) => made.dispose(), () => undefined);
     };
-  }, [light]);
+  }, [get, light]);
 
   useEffect(() => {
     if (!parts) return;
@@ -266,7 +269,7 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
         s.since ||= now;
         s.opacity = reduced.current || !s.late ? 1 : Math.min(1, (now - s.since) / COME_MS);
         parts.setOpacity(s.opacity);
-      }
+      } else if (!covered) parts.inPanes.take(get().scene, minute, now, !reduced.current);
     }
     setWhole(shown && s.opacity === 1);
   });
@@ -275,7 +278,7 @@ export function World({ light, bare, covered, crowd, vehicles, onPiece, onReady,
     <group ref={group} name="world" position={[0, GROUND_Y, 0]} visible={false}>
       {parts ? (
         <>
-          <mesh geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
+          <mesh name="ground" geometry={parts.flat} material={parts.paint} renderOrder={ROAD_ORDER} receiveShadow />
           <primitive object={parts.landmarks} />
           {names || others ? <Labels known={names} others={others} gone={bare} /> : null}
           <primitive object={parts.objects} />

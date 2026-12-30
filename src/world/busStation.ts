@@ -58,7 +58,7 @@ const TILES = '#BDBAB0';
 const BOARDS = '#6E4A3A';
 const BRICK = ['#A8704E', '#9C6747'] as const;
 const WHITE = '#DDDEDC';
-const ROOF = '#B7B8B4';
+const ROOF = '#9FA09C';
 const STEEL = '#8C9196';
 const PANE = '#5F7274';
 const MILKY = '#B4C6C1';
@@ -308,7 +308,7 @@ function canopy(solid: Solid, lamps: P3[], from: number, to: number): void {
     for (const side of [1, -1]) {
       band(solid, [x, eaves, side * z], [xb, eaves, side * zb], -0.16, 0, WHITE);
       const [a, b, c, d]: P3[] = [[xb, eaves - 0.06, side * (zb + CANOPY.brim)], [x, eaves - 0.06, side * (z + CANOPY.brim)], [x, ridge + 0.02, 0], [xb, ridge + 0.02, 0]];
-      for (const face of [[a, b, c, d], [d, c, b, a]] as const) solid.quad(face[0]!, face[1]!, face[2]!, face[3]!, '#C6D0CC');
+      for (const face of [[a, b, c, d], [d, c, b, a]] as const) solid.quad(face[0]!, face[1]!, face[2]!, face[3]!, '#9AA5A1');
     }
     solid.add(sheet([[xb, ridge - 0.2, -0.1], [x, ridge - 0.2, -0.1]], [[xb, ridge - 0.2, 0.1], [x, ridge - 0.2, 0.1]]), WARM, SHINE.night);
     if (i % 2) lamps.push([x, DECK, 0]);

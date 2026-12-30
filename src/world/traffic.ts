@@ -16,11 +16,11 @@ const SCOOTER: Omit<Manner, 'speed'> = { brakes: 1.8, gains: 1.6, side: 1.5, rea
 /** A bus stands so many seconds at the bus station. */
 export const STOP_S = 10;
 
-/** Their smoke: about half of the cars have some, and most of the buses, whose is thicker and darker, and of the scooters. */
+/** Their smoke: about a third of the cars and scooters have some, and most of the buses, whose is thicker and darker. Thin enough to be seen only at the second look. */
 const SMOKES = {
-  car: { share: 0.5, thick: 0.4, pale: 0.6, life: 1.7 },
-  bus: { share: 0.8, thick: 0.75, pale: 0.2, life: 2.6 },
-  scooter: { share: 0.8, thick: 0.34, pale: 0.6, life: 1.4 },
+  car: { share: 0.35, thick: 0.3, pale: 0.5, life: 1.4 },
+  bus: { share: 0.8, thick: 0.45, pale: 0.2, life: 2.2 },
+  scooter: { share: 0.35, thick: 0.3, pale: 0.5, life: 1.3 },
 } as const satisfies Record<string, Smoke>;
 
 /** Their light at night, by eye (`assumption`): a haze round the head lamps on each side, and a pool on the road so far before the nose. `night` goes up to 2.4. */
