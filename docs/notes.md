@@ -488,13 +488,13 @@ The scene loads glTF through `/assets/manifest.json`. In dev, preview and build,
 serves `../assets/dist` at `/assets` (override the folder with `ASSETS_DIR`), packed by `packStation.ts`: each model is
 `/assets/h/<name>.<hash>.glb`, and the baked lightmaps of the shell are lifted out into files of their own. Beside each model
 lies a gzip twin (`….glb.gz`): the web server of the image, busybox httpd, sends it to every browser that takes gzip, and the
-first frame waits for 0.56 instead of 1.18 MB of models. Dev and preview send the plain file. Nothing in `assets` changes. The
+first frame waits for 0.57 instead of 1.20 MB of models. Dev and preview send the plain file. Nothing in `assets` changes. The
 `.glb` files there are stored with Git LFS; the README has the download command for the part the viewer needs (`dist/**`).
 
 ### Loading order
 
 1. `station.ts`, the first module of the page, asks through `stationFiles.ts` for the manifest and the files of the first
-   view: shell without lightmaps, signs, escalators, and the models for afar of screen doors, gates, lifts and trains (1.18 MB, 0.56 with
+   view: shell without lightmaps, signs, escalators, and the models for afar of screen doors, gates, lifts and trains (1.20 MB, 0.57 with
    gzip), and the texture decoder. React and three start once these requests are out, because starting them holds the page. Files with a
    hash are kept in Cache Storage (`station`), so a reload downloads none of them; what an older release left there is
    deleted once the station is whole.
@@ -506,14 +506,14 @@ first frame waits for 0.56 instead of 1.18 MB of models. Dev and preview send th
    is drawn, or it would hold that up. A chip says so. `?focus=` also waits for the lightmaps, `?capture=1` and
    `__viewer.ready` for everything.
 4. Phones (`station.ts`: narrower than 600 px, or a touch screen lower than 600 px; decided once, never with
-   `?capture=1`) start with LOD 1 of the furniture, the people in wheelchairs and the figures, about 8.4 instead of 9.7 MB in all.
+   `?capture=1`) start with LOD 1 of the furniture, the people in wheelchairs and the figures, about 8.5 instead of 9.7 MB in all.
    `closeUp.ts` looks for the nearest object: within 6 m its LOD 0 is loaded, put on the GPU, swapped in, and stays.
    `whole` on a phone means that LOD 1 is there.
 
 ### Two models of a thing
 
 Trains, screen doors, gates, lifts and ticket machines have small parts that flicker from afar, so each has one model for afar and one for close by
-(`AFAR` in `manifest.ts`, `src/scene/nearAndFar.ts`). The files for close by are 0.41 MB on a desktop, 0.13 with gzip, and 0.19 MB on a phone.
+(`AFAR` in `manifest.ts`, `src/scene/nearAndFar.ts`). The files for close by are 0.42 MB on a desktop, 0.14 with gzip, and 0.21 MB on a phone.
 
 | Thing | Model for afar | Close by, desktop | Close by, phone | Nearer than (`NEAR_M`) |
 |---|---|---|---|---|
