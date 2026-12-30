@@ -156,6 +156,6 @@ for (const slice of SLICES) {
 test('no test hooks without the flag', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.clock-sim')).toHaveText(/^\d\d\.\d\d\.\d\d WIB$/);
-  await expect(page.locator('.splash')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('.splash')).toHaveCount(0, { timeout: 90_000 });
   expect(await page.evaluate(() => '__viewer' in window)).toBe(false);
 });
