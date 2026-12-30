@@ -276,7 +276,7 @@ function wallMaterial(lit: Texture, tall: boolean): MeshStandardMaterial {
       )
       .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${WINDOWS}\n${MIRRORED}\n#ifdef TALL_PANES\n${SHOP_WINDOW}\n#endif`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.35, pane * glazed);')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// The lamps of a room hang at its ceiling.\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * glazed * mix(1.0, 0.45 + 0.8 * fract(vBay.y), close) + inGlass.rgb;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// The lamps of a room hang at its ceiling; the hall behind the tall panes has its own.\ntotalEmissiveRadiance = totalEmissiveRadiance * pane * max(vGlass.a, 0.0) * mix(1.0, 0.45 + 0.8 * fract(vBay.y), close) + inGlass.rgb;');
   };
   endInSky(material);
   return material;

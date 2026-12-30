@@ -96,7 +96,7 @@ describe('the named buildings', () => {
     }) as [WebGLProgramParametersWithUniforms & { tall: boolean }, WebGLProgramParametersWithUniforms & { tall: boolean }];
     for (const { vertexShader, fragmentShader } of [houses, panes]) {
       for (const line of ['attribute vec4 glass;', 'attribute vec4 open;', 'vGlass = glass;', 'vOnWall = ']) expect(vertexShader).toContain(line);
-      for (const line of ['varying vec4 vGlass;', 'float pane = ', 'weathered() *', 'roughnessFactor = mix(', 'vec4 inGlass = pane * glazed * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane']) expect(fragmentShader).toContain(line);
+      for (const line of ['varying vec4 vGlass;', 'float pane = ', 'weathered() *', 'roughnessFactor = mix(', 'vec4 inGlass = pane * glazed * mirrored(', 'totalEmissiveRadiance = totalEmissiveRadiance * pane * max(vGlass.a, 0.0)']) expect(fragmentShader).toContain(line);
     }
     expect([houses.tall, panes.tall]).toEqual([false, true]);
     expect(houses.fragmentShader, 'dark glass').toContain('float glazed = abs(vGlass.a);');
