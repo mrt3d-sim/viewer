@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mirrorWhole } from '../scene/glass';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { ASSET_IDS, CROWD_IDS, FIRST_IDS, LATE_IDS, parseManifest } from './manifest';
 import { createStationFiles } from './stationFiles';
@@ -42,6 +43,13 @@ describe('lateUrls', () => {
   });
 });
 
+/** Its colour and how much it hides, and that it mirrors. */
+function lookOfGlass(root: Object3D): string {
+  const { color, opacity, onBeforeCompile } = (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
+  return `#${color.getHexString()} ${opacity}${onBeforeCompile === mirrorWhole ? ' mirrors' : ''}`;
+}
+const [CLEAR, TINTED] = [MATERIAL_TOKENS.glass, MATERIAL_TOKENS.liftGlass].map(({ color, opacity }) => `${color.toLowerCase()} ${opacity} mirrors`);
+
 describe('useStationAssets', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -74,10 +82,13 @@ describe('useStationAssets', () => {
     expect(wall.material.customProgramCacheKey(), 'and its walls are used').toBe('used concourse');
     expect(floor.material.color.getHexString(), 'the glass alone changes').toBe('ffffff');
     const { shell, props } = result.current.assets!;
-    const glass = (root: Object3D) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material;
-    const looks = { ...props, shell: shell! };
-    const pale = (Object.keys(looks) as (keyof typeof looks)[]).filter((id) => glass(looks[id]!).opacity !== MATERIAL_TOKENS.glass.opacity || `#${glass(looks[id]!).color.getHexString()}` !== MATERIAL_TOKENS.glass.color.toLowerCase());
-    expect(pale, 'and the train shows behind a shut screen door, while the gates keep their pale glass').toEqual(['ticket-gate', 'ticket-gate-wide']);
+    const looks = Object.entries({ shell: shell!, ...props }).map(([id, root]) => [id, lookOfGlass(root)] as const);
+    expect(looks.filter(([, look]) => look !== CLEAR), 'and the train shows behind a shut screen door, while the gates keep their pale glass').toEqual([
+      ['lift', TINTED],
+      ['lift-street', TINTED],
+      ['ticket-gate', '#dde6ec 0.25'],
+      ['ticket-gate-wide', '#dde6ec 0.25'],
+    ]);
     const before = asked.length;
     expect(before, 'and the late files have begun').toBeLessThan(lateUrls(parseManifest(raw, '/a', false)!).length);
     unmount();
@@ -112,8 +123,7 @@ describe('useStationAssets', () => {
       expect(shadows(near[id]!), id).toEqual(Array(3).fill([false, true]));
       expect(shadows(props[id]), id).toEqual(Array(3).fill([true, true]));
     }
-    const glassOf = (root: Object3D) => (root.children[1] as Mesh<BufferGeometry, MeshStandardMaterial>).material.opacity;
-    for (const id of ONCE_LOADED) expect(glassOf(near[id]!), id).toBe(glassOf(props[id]));
+    for (const id of ONCE_LOADED) expect(lookOfGlass(near[id]!), id).toBe(lookOfGlass(props[id]));
     unmount();
     files.stop();
   });

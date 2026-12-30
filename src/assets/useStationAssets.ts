@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LoadingManager, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { polishFloors } from '../scene/FloorMirror';
+import { mirrorWhole } from '../scene/glass';
 import { wearWalls } from '../scene/usedWalls';
 import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { prepare, uploadTextures } from '../scene/warmUp';
@@ -75,13 +76,16 @@ function setShadows(root: Object3D, cast: boolean, receive: boolean): void {
 /** The gates (also the fences beside the bus gates) keep the pale glass of the station files: a clear flap looks like a shadow on the floor. */
 const PALE: readonly string[] = ['ticket-gate', 'ticket-gate-wide'];
 
-/** The glass of the station files is pale and hides the train behind a shut screen door: here it takes the clear look of the tokens. */
-function clearGlass(root: Object3D): void {
+/** The glass of the station files is pale and hides the train behind a shut screen door: here it takes the clear look of the tokens, or in a lift their cool tint, and mirrors. */
+function clearGlass(id: string, root: Object3D): void {
+  if (PALE.includes(id)) return;
+  const { color, opacity } = MATERIAL_TOKENS[id.startsWith('lift') ? 'liftGlass' : 'glass'];
   root.traverse((o) => {
     for (const m of [(o as Mesh).material ?? []].flat() as MeshStandardMaterial[]) {
       if (m.name !== 'mat.psd-glass') continue;
-      m.color.set(MATERIAL_TOKENS.glass.color);
-      m.opacity = MATERIAL_TOKENS.glass.opacity;
+      m.color.set(color);
+      m.opacity = opacity;
+      m.onBeforeCompile = mirrorWhole;
     }
   });
 }
@@ -169,7 +173,7 @@ export function useStationAssets(
         const lit = applyLightmaps(shell, get().scene.environment);
         polishFloors(lit);
         wearWalls(lit);
-        for (const [id, root] of Object.entries({ shell, ...props })) if (!PALE.includes(id)) clearGlass(root);
+        for (const [id, root] of Object.entries({ shell, ...props })) clearGlass(id, root);
         setShadows(shell, false, true);
         // Entrances and street (D1): the sun's shadows on the pavement; the street is drawn only outdoors.
         const street = shell.getObjectByName('SHELL-street');
@@ -232,7 +236,7 @@ export function useStationAssets(
         const root = await parse(url);
         await uploadTextures(gl, [root]);
         if (cancelled) return;
-        if (!PALE.includes(id)) clearGlass(root);
+        clearGlass(id, root);
         // The model for afar throws the shadow at any distance.
         setShadows(root, false, true);
         closeBy = { ...closeBy, [id]: root };
