@@ -163,15 +163,15 @@ describe('the traffic', () => {
 
   const smokes = ['cars-smoke', 'buses-smoke'].map((name) => group.getObjectByName(name) as Exhaust['mesh']) as [Exhaust['mesh'], Exhaust['mesh']];
 
-  it('half of the cars and most of the buses leave smoke from their own pipe back to where they were', () => {
+  it('a third of the cars and most of the buses leave smoke from their own pipe back to where they were', () => {
     update('12:00:00', 60, true, true);
-    // Of the pipe: metres to the right. A puff is born every 0.12 and 0.19 seconds.
-    for (const [mesh, smoke, half, right, life, least] of [[cars, smokes[0], CAR, 0.42, 1.7, 10], [buses, smokes[1], BUS, -0.8, 2.6, 3]] as const) {
+    // Of the pipe: metres to the right. A puff is born every 0.10 and 0.16 seconds.
+    for (const [mesh, smoke, half, right, least] of [[cars, smokes[0], CAR, 0.42, 10], [buses, smokes[1], BUS, -0.8, 3]] as const) {
       expect([smoke.visible, smoke.geometry.instanceCount, smoke.material.uniforms['now']!.value]).toEqual([true, mesh.count * PUFFS, 60]);
       const own = new Matrix4();
       const smoking = Array.from({ length: mesh.count }, (_, i) => i).flatMap((i) => {
         mesh.getMatrixAt(i, own);
-        const puffs = trail(smoke, i, 60, life);
+        const puffs = trail(smoke, i, 60);
         // Those at the end of the road are not whole yet.
         return own.getMaxScaleOnAxis() > 0.99 && puffs.length ? { name: `${mesh.name} ${i}`, places: puffs.map(({ x, y, z }) => new Vector3(x, y, z).applyMatrix4(own.clone().invert())) } : [];
       });

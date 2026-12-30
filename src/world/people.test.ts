@@ -346,10 +346,11 @@ describe('the drawing', () => {
     };
     expect(seen(501, 720, true)).toBe(true);
     const whole = DESKTOP.motorcycles.flatMap((mover, i) => {
-      const [{ spot: at, size }, puffs] = [markOf(mover, 501, 18, spot()), trail(smoke, i, 501, 1.7)];
+      const [{ spot: at, size }, puffs] = [markOf(mover, 501, 18, spot()), trail(smoke, i, 501)];
       return size === 1 && puffs.length ? { newest: Math.hypot(puffs[0]!.x - at.x, puffs[0]!.z - at.z), oldest: Math.hypot(puffs.at(-1)!.x - at.x, puffs.at(-1)!.z - at.z) } : [];
     });
-    expect(whole.length).toBeGreaterThan(20);
+    // About a third of the 32.
+    expect(whole.length).toBeGreaterThan(8);
     for (const { newest, oldest } of whole) {
       expect(newest).toBeGreaterThan(0.9);
       expect(newest).toBeLessThan(2.6);
