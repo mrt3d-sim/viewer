@@ -82,6 +82,13 @@ describe('plants', () => {
     /** The heights of a ring of eight sides, whose first corner comes twice; of each piece the upper one is the first. */
     const ring = (n: number): number[] => Array.from({ length: 9 }, (_, i) => corner(g, 'position', n * 9 + i).y);
     for (let n = 1; n < pieces; n++) ring(2 * n + 1).forEach((y, i) => expect(y, `piece ${n + 1}, corner ${i}`).toBeLessThan(ring(2 * n - 2)[i]!));
+    // The piece after the trunk is the first branch, or the green top of a palm.
+    const [first, sides] = [pieces * 18, name === 'palm' ? 6 : 5];
+    const bark = g.getAttribute('bark');
+    for (let i = first; i <= first + sides; i++) {
+      expect(bark.getX(i), 'once round it').toBeCloseTo((i - first) / sides, 5);
+      expect(bark.getY(i) - bark.getY(i + sides + 1), 'metres along it').toBeCloseTo(corner(g, 'position', i).distanceTo(corner(g, 'position', i + sides + 1)), 1);
+    }
   });
 
   it.each([['round tree', 0], ['tree in storeys', 1]] as const)('%s: its crown is as wide and as high with few large leaves as with many small ones, and nobody walks into it', (_, kind) => {
@@ -154,5 +161,9 @@ describe('plants', () => {
     for (const often of waves) expect(often, 'whole, or every crown jumps when the gusts begin anew').toBeCloseTo(Math.round(often), 3);
     for (const line of ['clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a)', 'if (vLoose > 0.01) {', 'bool ringed = vLoose > 0.0025;', 'texture2D(grain, vBark', 'vec3 normal = normalize(normalize(vNormal)', '(dotNL + step(0.01, vLoose)']) expect(shader.fragmentShader).toContain(line);
     expect(shader.uniforms['wind'], 'one wind for all').toBe(wind);
+    const turns = [...shader.fragmentShader.matchAll(/(?:vBark \* |cracks\()vec2\(([\d.]+)/g)].map(([, often]) => Number(often));
+    expect(turns).toHaveLength(5);
+    for (const often of turns) expect(often % 1, 'whole, or a seam runs up every trunk').toBe(0);
+    expect(shader.fragmentShader, 'from afar the cracks are their mean').toMatch(/mix\(.+, mean, smoothstep\(/);
   });
 });
