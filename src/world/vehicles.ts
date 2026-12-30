@@ -41,7 +41,7 @@ const FINISH = { matt: 0, paint: 1, glass: 2, metal: 3, head: 4, tail: 5, amber:
 /** What only some of a kind have. */
 export const EXTRA = { none: 0, taxi: PART.some, box: PART.some, kota: PART.some, blokM: PART.others } as const;
 
-const [SCOOTER, BUS] = [KINDS.indexOf('scooter'), KINDS.indexOf('bus')];
+const [SEDAN, SCOOTER, BUS] = (['sedan', 'scooter', 'bus'] as const).map((kind) => KINDS.indexOf(kind));
 /** The body leans and dips about a line so high over the road. */
 const SPRINGS_M = 0.35;
 
@@ -96,21 +96,29 @@ const STARTS = /* glsl */ `
   if (part >= ${PART.frontLeft} && part <= ${PART.rearRight}) {
     vec4 hub = hubs[kind * 4 + part - 1];
     float fast = smoothstep(3.0, 8.0, which.z);
-    vWheel = vec3((vPlace.xy - hub.xy) / (hub.w * rims[kind]), 1.0 + fast);
+    vWheel = vec3(spun(vPlace.xy - hub.xy, -drive.x / hub.w) / (hub.w * rims[kind]), 1.0 + fast);
     looks = normalize(mix(looks, vec3(0.0, 0.0, sign(vPlace.z)), 0.8 * fast * (1.0 - step(1.0, length(vWheel.xy)))));
   }
   int finish = int(_part.y + 0.5);
+  // The plates, all blank: nothing else of a body is matt and so bright. Yellow for who carries passengers, white for private cars, and on some old one still the black of before:
+  // article 45 of regulation 7/2021 of the police, https://peraturan.bpk.go.id/Download/219643/Perpol%20No.%207%20th%202021%20ttg%20regident.pdf
+  if (kind < ${KINDS.length} && part == 0 && finish == ${FINISH.matt} && vColor.g > 0.55) vColor.rgb = kind == ${BUS} || kind == ${SEDAN} && int(which.y + 0.5) == ${EXTRA.taxi} ? vec3(0.55, 0.36, 0.03) : which.w > 0.88 ? vec3(0.02) : vec3(0.42);
   // Of a rider: the jacket, and in the place of what drives the trousers and the helmet.
   if (finish == ${FINISH.paint} || finish == ${FINISH.jacket}) vColor.rgb *= paint.rgb;
   if (finish == ${FINISH.trousers}) vColor.rgb *= dyed(drive.x);
   if (finish == ${FINISH.helmet}) vColor.rgb *= dyed(drive.y);
-  // The bus is the one with lamps inside.
-  vLook = vec4(_part.y, paint.a, kind == ${SCOOTER} ? ${BY_DAY} : kind == ${BUS} ? -1.0 : 0.0, which.w);`;
+  // The bus is the one with lamps inside; a newer car has lamps for the day.
+  vLook = vec4(_part.y, paint.a, kind == ${SCOOTER} ? ${BY_DAY} : kind == ${BUS} ? -1.0 : 0.45 * step(which.w, 0.35), which.w);`;
 
 /** From the middle of the road to the fronts of the houses, metres. */
 const FRONTS_M = 38;
 /** What paint and glass show, seen from where they are: the road, trees and two rows of houses along it, each as high and as bright as its number says, and the sky over their roofs. By eye (`assumption`). */
 const AROUND = /* glsl */ `
+  /** Of stripes from a to b, one in each unit, what a pixel so wide sees; from afar their mean. */
+  float stripes(float x, float a, float b, float px) {
+    float at = fract(x);
+    return mix(smoothstep(a - px, a + px, at) * (1.0 - smoothstep(b - px, b + px, at)), b - a, smoothstep(0.1, 0.5, px));
+  }
   vec3 around(vec3 way, float fine) {
     vec3 here = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
     // Where that way meets the fronts: metres along them and over the road; px: as much of them as a pixel shows.
@@ -123,10 +131,13 @@ const AROUND = /* glsl */ `
     float over = smoothstep(roof - px, roof + px, at.y);
     vec3 street = vec3(0.0);
     if (over < 1.0) {
-      float crowns = 3.0 + 9.0 * textureLod(skyNoise, vec2(at.x / 60.0, 0.3), 1.0).g;
       vec3 wall = mix(vec3(0.24, 0.26, 0.29), vec3(0.62, 0.58, 0.52), mix(fract(which * 7.3), 0.5, vague));
-      street = mix(vec3(0.17 - 0.08 * smoothstep(0.2, 0.9, -way.y)), vec3(0.09, 0.115, 0.06), smoothstep(-px, px, at.y));
-      street = mix(street, wall, smoothstep(crowns - px, crowns + px, at.y));
+      wall *= 1.0 - 0.6 * stripes(at.y / 3.8, 0.25, 0.8, px / 3.8) * stripes(at.x / 3.2, 0.12, 0.88, px / 3.2);
+      // A tree every eleven metres, each as high as its number says, with the houses between them; under them a hedge.
+      float tree = at.x / 11.0, tall = 7.0 + 5.0 * fract(sin(floor(tree) * 78.233 + (way.z > 0.0 ? 2.7 : 0.0)) * 43758.5453);
+      float crown = length(vec2((fract(tree) - 0.5) * 2.4, (at.y / tall - 0.62) * 2.5)) + 0.9 * (textureLod(skyNoise, at / 14.0, 1.0).g - 0.5);
+      float green = max(1.0 - smoothstep(0.95 - 0.2 * px, 1.0 + 0.2 * px, crown), 1.0 - smoothstep(1.3 - px, 1.3 + px, at.y));
+      street = mix(vec3(0.17 - 0.08 * smoothstep(0.2, 0.9, -way.y)), mix(wall, vec3(0.08, 0.105, 0.05), green), smoothstep(-px, px, at.y));
       float far = min(abs(way.x) * off, 1.5 / max(-way.y, 0.001));
       street = mix(dot(skyHorizon, vec3(0.3, 0.6, 0.1)) * street, skyHorizon, 1.0 - exp(-far / 500.0));
     }
@@ -142,29 +153,34 @@ const LOOKS = (look: Look): string => /* glsl */ `
   float held = 1.0;
   vec3 shines = vec3(0.0);
   bool smooth_ = finish == ${FINISH.paint} || finish == ${FINISH.helmet};
-  float share = smooth_ ? 0.08 : finish == ${FINISH.glass} ? 0.13 : finish == ${FINISH.metal} ? 0.4 : finish == ${FINISH.head} || finish == ${FINISH.tail} || finish == ${FINISH.amber} ? 0.08 : 0.0;
+  float share = smooth_ ? 0.13 : finish == ${FINISH.glass} ? 0.18 : finish == ${FINISH.metal} || finish == ${FINISH.head} ? 0.4 : finish == ${FINISH.tail} || finish == ${FINISH.amber} ? 0.08 : 0.0;
   if (finish == ${FINISH.glass}) {
     // Of the window on the far side one sees the inner face: it takes light and mirrors nothing.
-    ${look === 'glass' ? 'held = 0.93 - 0.73 * diffuseColor.r; if (!gl_FrontFacing) share = 0.0;' : ''}
+    ${look === 'glass' ? 'held = 0.93 - (diffuseColor.r > 0.98 ? 0.73 : 0.55) * diffuseColor.r; if (!gl_FrontFacing) share = 0.0;' : ''}
     diffuseColor.rgb = vec3(0.012, 0.014, 0.016);
   } else if (finish != ${FINISH.inside}) {
-    // Spokes that turn fast are one blur: drawn one by one they would seem to stand still or to turn back. From the hub (0) to where the tyre begins (1) less and less of it is metal; then comes the lip.
+    // Spokes that turn fast are one blur: drawn one by one they would seem to stand still or to turn back. From the hub (0) to where the tyre begins (1): the cap, the dark ring of the bolts, the spokes
+    // with the gaps between them, the lip. Turned metal shines towards two sides, wherever its spokes are.
     // Those of a scooter let what is behind them through.
     float rim = length(vWheel.xy);
     float edge = fwidth(rim);
     float fast = max(0.0, vWheel.z - 1.0) * (1.0 - smoothstep(1.0 - edge, 1.0 + edge, rim));
-    if (vLook.z <= 0.0) {
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06 + 0.12 * (1.0 - smoothstep(0.15, 0.8, rim)) + 0.14 * smoothstep(0.86, 0.9, rim)), fast);
+    if (vLook.z < 1.0) {
+      float rings = 0.045 + 0.13 * (1.0 - smoothstep(0.2, 0.24, rim)) + 0.12 * smoothstep(0.3, 0.42, rim) * (1.0 - smoothstep(0.6, 0.84, rim)) + 0.22 * smoothstep(0.87, 0.9, rim);
+      float glint = pow(abs(dot(vWheel.xy, vec2(0.42, 0.9))) / max(rim, 0.01), 8.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(rings * (0.7 + 1.3 * glint)), 0.85 * fast);
       share = mix(share, 0.1, fast);
     }${look === 'spokes' ? ' else held = 1.0 - 0.75 * fast * smoothstep(0.58, 0.62, rim) * (1.0 - smoothstep(0.9, 0.94, rim));' : ''}
     // Dust from the road, on one that has not been washed for long up to the windows, and in traces of rain; all round on wheels. Near the road there is less light too.
     float spots = texture2D(grain, vec2(vPlace.x + 0.6 * vPlace.z, vPlace.y) / 2.3).g - 0.5;
     float traces = texture2D(grain, vec2((vPlace.x + vPlace.z) / 1.1, vPlace.y / 7.0)).g - 0.5;
-    float dirty = finish == ${FINISH.paint} ? vLook.w : 0.6;
-    float foot = 1.0 - smoothstep(0.05, 0.4 + 0.7 * dirty, vPlace.y + 0.8 * spots + 0.5 * traces);
-    foot = mix(max((0.3 + 0.5 * dirty) * foot, 0.3 * dirty * smoothstep(-0.02, 0.2, traces + 0.5 * spots)), 0.12 + 0.5 * spots, min(vWheel.z, 1.0));
+    float dirty = finish == ${FINISH.paint} ? 0.25 + 0.75 * vLook.w : 0.6;
+    float foot = 1.0 - smoothstep(0.1, 0.55 + 0.7 * dirty, vPlace.y + 0.8 * spots + 0.6 * traces);
+    foot = mix(max((0.45 + 0.4 * dirty) * foot, 0.35 * dirty * smoothstep(-0.02, 0.2, traces + 0.5 * spots)), 0.12 + 0.5 * spots, min(vWheel.z, 1.0));
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.06, 0.05, 0.037), clamp(foot, 0.0, 1.0)) * mix(0.68, 1.0, smoothstep(0.08, 0.6, vPlace.y));
   }
+  // Rubber and plastic that stand in the sun for years are no longer black.
+  if (finish == ${FINISH.matt}) diffuseColor.rgb += 0.02;
   vec4 way = mirrorWay(normalize(vViewPosition), normalize(vNormal), share);
   float fine = length(fwidth(way.xyz));
   if (share > 0.0) {

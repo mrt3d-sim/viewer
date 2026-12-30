@@ -31,9 +31,9 @@ const LIGHT = '#FFF3E0';
 
 const colors = (...hex: string[]): Color[] => hex.map((c) => new Color(c));
 /** Everyday ones, none of a brand or an operator. */
-const TINTS = colors('#D3D3CF', '#D3D3CF', '#A9ADB1', '#6B7075', '#33363A', '#33363A', '#8C8375', '#5B2A2C', '#2F3D52');
+const TINTS = colors('#C6C6C1', '#C6C6C1', '#A9ADB1', '#6B7075', '#33363A', '#33363A', '#8C8375', '#5B2A2C', '#2F3D52');
 const PAINTS = colors('#B5342B', '#2C5A94', '#E0DED8', '#24282D', '#24282D', '#4C7F80', '#8A9097');
-const [WHITE, SILVER] = colors('#D3D3CF', '#BDC0C1') as [Color, Color];
+const [WHITE, SILVER] = colors('#C6C6C1', '#B5B8B9') as [Color, Color];
 /** No green, orange or yellow: those would be an operator's. */
 const JACKETS = colors('#343A46', '#565E69', '#713033', '#2F4A73', '#85827A', '#574A44');
 const TROUSERS = [0x272c3a, 0x38475c, 0x4a3d38, 0x1f2023, 0x6b6f76, 0x7f8076];

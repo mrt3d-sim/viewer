@@ -183,7 +183,7 @@ describe('the vehicles', () => {
       const { vertexShader, fragmentShader } = ShaderLib.lambert;
       const shader = { uniforms: {}, vertexShader, fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
       material.onBeforeCompile(shader, null as unknown as WebGLRenderer);
-      for (const code of ['attribute vec4 drive', 'vLook = ', 'objectNormal = driven(', 'transformed = ', 'part == 8 && paint.a < 0.0']) expect(shader.vertexShader).toContain(code);
+      for (const code of ['attribute vec4 drive', 'vLook = ', 'objectNormal = driven(', 'transformed = ', 'part == 8 && paint.a < 0.0', 'finish == 0 && vColor.g > 0.55']) expect(shader.vertexShader).toContain(code);
       for (const code of ['varying vec3 vWheel', 'vec3 around(', 'int finish', 'reflectedLight.directDiffuse /', 'totalEmissiveRadiance += shines', 'if (vLook.y >= 0.0)']) expect(shader.fragmentShader).toContain(code);
       expect(shader.fragmentShader, 'its glow is the lamps').not.toContain('#include <emissivemap_fragment>');
       const look = material.customProgramCacheKey().split(' ')[1];
