@@ -16,7 +16,7 @@ import { MATERIAL_TOKENS } from '../scene/Placeholders';
 import { useReducedMotion } from '../scene/useReducedMotion';
 import { TrainInterpolator } from './interpolator';
 import { asTrack, CLIP_X, drawnX, isConsistVisible } from './trackMath';
-import { PANES, placePanes, seeInside } from './windows';
+import { PAINTED, placePanes, seeInside } from './windows';
 import { TRACK_Z } from '../scene/layout';
 import { psdLeaves } from '../scene/Psd';
 import type { Train } from '../contracts/types';
@@ -68,7 +68,7 @@ function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
         c.color.set(MATERIAL_TOKENS.glass.color);
         c.opacity = MATERIAL_TOKENS.glass.opacity;
       }
-      if (PANES.includes(m.name)) c.onBeforeCompile = seeInside;
+      if (PAINTED.includes(m.name)) c.onBeforeCompile = seeInside;
       cache.set(m, c);
     }
     return c;

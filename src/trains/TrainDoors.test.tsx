@@ -126,7 +126,7 @@ async function mount(trains: Train[]): Promise<Mounted> {
 it('the inside of a car gives way where it lies in one plane with the body: the ends flickered in the gap between two cars; its panes show it', async () => {
   const car = (prefix: string): Object3D => {
     const car = fakeCar(prefix);
-    for (const name of ['mat.train-body', 'interior.lining', 'interior.screen_glass', 'livery.glass', 'livery.door-leaf']) {
+    for (const name of ['mat.train-body', 'interior.lining', 'interior.screen_glass', 'interior.floor', 'interior.window', 'livery.glass', 'livery.door-leaf']) {
       const material = new MeshStandardMaterial({ side: DoubleSide, transparent: name === 'interior.screen_glass', opacity: 0.35 });
       material.name = name;
       car.add(new Mesh(new BoxGeometry(19.6, 3, 2.8), material));
@@ -148,7 +148,7 @@ it('the inside of a car gives way where it lies in one plane with the body: the 
   expect(offsets('interior.lining')).toEqual(Array(6).fill(1));
   expect(offsets('mat.train-body')).toEqual(Array(6).fill(0));
   const lit = (name: string) => all(name).map(({ material, geometry }) => material.onBeforeCompile === seeInside && geometry.hasAttribute('along'));
-  expect([...lit('livery.glass'), ...lit('livery.door-leaf')]).toEqual(Array(12).fill(true));
+  expect(['livery.glass', 'livery.door-leaf', 'interior.floor', 'interior.window'].flatMap(lit)).toEqual(Array(24).fill(true));
   expect(lit('mat.train-body')).toEqual(Array(6).fill(false));
   expect(all('interior.screen_glass').map(({ material: { side, opacity } }) => [side, opacity]), 'and one looks through the panes in it as through the screen doors').toEqual(Array(6).fill([FrontSide, MATERIAL_TOKENS.glass.opacity]));
   expect(all('interior.lining')[0]!.material.side).toBe(DoubleSide);
