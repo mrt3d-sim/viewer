@@ -442,7 +442,8 @@ export async function people(figures: Record<CrowdId, Object3D[]>, night: IUnifo
     const { matrix: out, at: n } = body.add(row, dress);
     const facing = [dz * tall, 0, -dx * tall, 0, 0, tall, 0, 0, dx * tall, 0, dz * tall, 0];
     out.set([...facing, x + dz * side + dx * ahead * tall, y + up, z - dx * side + dz * ahead * tall, 1], n);
-    ofPeople.add([...facing, x, y, z, 1], row, joints[figure]!, ahead);
+    // Who rides a motorcycle throws one shadow with it: two would darken the road twice.
+    if (with_ !== 'motorcycle') ofPeople.add([...facing, x, y, z, 1], row, joints[figure]!, ahead);
     if (with_ === 'bicycle' || with_ === 'motorcycle') {
       put(with_, at, size, tint);
       return;

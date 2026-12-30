@@ -331,8 +331,8 @@ describe('the drawing', () => {
     expect(drawn(made.group, /smoke/)).toBe(0);
     made.move(501, road(720, { jump: true }), false, above());
     expect(drawn(made.group, /^walk-/)).toBe(motorcycles.length);
-    // A rider, what they ride, and the shadow of each; and one draw for the smoke behind all of them.
-    expect(drawn(made.group, /./)).toBe(4 * motorcycles.length + 1);
+    // A rider, what they ride, and one shadow of both; and one draw for the smoke behind all of them.
+    expect(drawn(made.group, /./)).toBe(3 * motorcycles.length + 1);
     for (const { visible, count: used, instanceMatrix } of made.group.children.filter((m) => m instanceof InstancedMesh)) if (visible) expect(instanceMatrix.updateRanges, 'only theirs goes to the graphics chip').toEqual([{ start: 0, count: used * 16 }]);
     made.dispose();
   });
