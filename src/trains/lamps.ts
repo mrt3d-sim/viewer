@@ -74,9 +74,9 @@ function onTrack(y: number, xs: readonly number[], zs: readonly number[], paint:
 
 const { smoothstep } = MathUtils;
 const bothWays = (half: readonly number[]): number[] => [...half.map((v) => -v).reverse(), ...half];
-/** Under the train it is dark, or it seems to hover: no lamp of the tunnel throws a shadow. On the slab, 17 cm under the top of the rails, which stay bright under the wheels. */
+/** Under the train it is dark, or it seems to hover: no lamp of the tunnel throws a shadow. It ends with the nose, whose wheels one sees then. On the slab, 17 cm under the top of the rails, which stay bright under the wheels. */
 const shade = (): BufferGeometry =>
-  onTrack(-0.13, bothWays([59.5, 60, 60.4, 60.7, 61]), bothWays([1.2, 1.5, 1.7, 1.9, 2.1]), (x, z) => [0, 0, 0, 0.8 * (1 - smoothstep(Math.abs(x), 59.5, 61)) * (1 - smoothstep(Math.abs(z), 1.2, 2.1))]);
+  onTrack(-0.13, bothWays([58.8, 59.2, 59.6, 60, 60.3]), bothWays([1.2, 1.5, 1.7, 1.9, 2.1]), (x, z) => [0, 0, 0, 0.8 * (1 - smoothstep(Math.abs(x), 58.8, 60.3)) * (1 - smoothstep(Math.abs(z), 1.2, 2.1))]);
 
 /** The light of a lamp on each side on the track before them: it gets wider and weaker, and ends after `reach`. */
 function beams(color: Color, strength: number, reach: number, side: number): BufferGeometry {
