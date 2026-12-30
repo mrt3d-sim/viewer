@@ -112,12 +112,13 @@ describe('a train comes from -x, stops at the end of the line and leaves the way
     expect(paint.renderOrder, 'before the thin walls of the overview').toBeLessThan(0);
     const track = corners.filter(({ way }) => way.y === 1);
     const from = (color: string) => track.filter((corner) => corner.light > 0.02 && corner.color === color).map(({ at }) => at.x * (color === 'white' ? ahead : -ahead));
-    for (const color of ['white', 'red']) {
-      expect(Math.min(...from(color)), color).toBeGreaterThan(60);
-      expect(Math.max(...from(color)), color).toBeGreaterThan(65);
-    }
+    for (const color of ['white', 'red']) expect(Math.min(...from(color)), color).toBeGreaterThan(60);
+    const [white, red] = [Math.max(...from('white')), Math.max(...from('red'))];
+    expect([white > 68, red > 63, red < 66], 'the weak ones less far').toEqual([true, true, true]);
     const dark = (inside: boolean) => track.filter(({ at, light }) => light === 0 && inside === (Math.abs(at.x) < 59.6 && Math.abs(at.z - TRACK_Z[1]) < 1.3)).map((corner) => corner.dark);
     expect(Math.min(...dark(true))).toBeCloseTo(0.8);
     expect(Math.min(...dark(false)), 'and it ends softly').toBe(0);
+    const top = -1.15;
+    for (const { at } of track.filter((corner) => corner.dark > 0)) expect([at.y > top - 0.174, at.y < top - 0.05], 'on the slab: the rails stand out of it').toEqual([true, true]);
   });
 });

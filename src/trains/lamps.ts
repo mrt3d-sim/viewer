@@ -8,12 +8,12 @@ import { CAR_OFFSETS, CONSIST_HALF_M } from './trackMath';
 type Color = readonly [number, number, number];
 
 /**
- * The lenses of the model by the name of their material: white where the train leads, red at its other end. Colour and radius (m) of their light, and how much of it lies on the
- * track, by eye (`assumption`).
+ * The lenses of the model by the name of their material: white where the train leads, red at its other end. Colour and radius (m) of their light, how much of it lies on the
+ * track and how far (m), by eye (`assumption`).
  */
-const LAMPS: Readonly<Record<string, { leads: boolean; color: Color; radius: number; onTrack: number }>> = {
-  'livery.headlight': { leads: true, color: [1, 0.95, 0.85], radius: 0.45, onTrack: 0.28 },
-  'livery.taillight': { leads: false, color: [1, 0.1, 0.06], radius: 0.4, onTrack: 0.1 },
+const LAMPS: Readonly<Record<string, { leads: boolean; color: Color; radius: number; onTrack: number; reach: number }>> = {
+  'livery.headlight': { leads: true, color: [1, 0.95, 0.85], radius: 0.45, onTrack: 0.28, reach: 17.6 },
+  'livery.taillight': { leads: false, color: [1, 0.1, 0.06], radius: 0.4, onTrack: 0.1, reach: 7 },
 };
 /** Metres before the lens, or the slant of the nose hides the lower half of its light. */
 const BEFORE_M = 0.2;
@@ -64,7 +64,7 @@ function painted<T extends BufferGeometry>(shape: T, at: (i: number) => readonly
 }
 const light = ([r, g, b]: Color, strength: number) => [r * strength, g * strength, b * strength, 0] as const;
 
-/** Painted flat over the rails, metres along the train and across it. */
+/** Painted flat on the track, metres along the train and across it. */
 function onTrack(y: number, xs: readonly number[], zs: readonly number[], paint: (x: number, z: number) => readonly [...Color, number]): BufferGeometry {
   const flat = new PlaneGeometry(1, 1, xs.length - 1, zs.length - 1).rotateX(-Math.PI / 2);
   const at = flat.getAttribute('position');
@@ -74,20 +74,19 @@ function onTrack(y: number, xs: readonly number[], zs: readonly number[], paint:
 
 const { smoothstep } = MathUtils;
 const bothWays = (half: readonly number[]): number[] => [...half.map((v) => -v).reverse(), ...half];
-/** Under the train it is dark, or it seems to hover: no lamp of the tunnel throws a shadow. */
+/** Under the train it is dark, or it seems to hover: no lamp of the tunnel throws a shadow. On the slab, 17 cm under the top of the rails, which stay bright under the wheels. */
 const shade = (): BufferGeometry =>
-  onTrack(0.012, bothWays([59.5, 60, 60.4, 60.7, 61]), bothWays([1.2, 1.5, 1.7, 1.9, 2.1]), (x, z) => [0, 0, 0, 0.8 * (1 - smoothstep(Math.abs(x), 59.5, 61)) * (1 - smoothstep(Math.abs(z), 1.2, 2.1))]);
+  onTrack(-0.13, bothWays([59.5, 60, 60.4, 60.7, 61]), bothWays([1.2, 1.5, 1.7, 1.9, 2.1]), (x, z) => [0, 0, 0, 0.8 * (1 - smoothstep(Math.abs(x), 59.5, 61)) * (1 - smoothstep(Math.abs(z), 1.2, 2.1))]);
 
-/** The light of a lamp on each side on the track before them: it gets wider and weaker, and ends after `BEAM_M`. */
-const BEAM_M = 17.6;
-function beams(color: Color, strength: number, side: number): BufferGeometry {
-  const xs = Array.from({ length: 13 }, (_, i) => CONSIST_HALF_M + 0.6 + (BEAM_M - 0.6) * (i / 12) ** 1.4);
+/** The light of a lamp on each side on the track before them: it gets wider and weaker, and ends after `reach`. */
+function beams(color: Color, strength: number, reach: number, side: number): BufferGeometry {
+  const xs = Array.from({ length: 13 }, (_, i) => CONSIST_HALF_M + 0.6 + (reach - 0.6) * (i / 12) ** 1.4);
   const zs = Array.from({ length: 13 }, (_, i) => 0.4 * (i - 6));
   return onTrack(0.02, xs, zs, (x, z) => {
     const far = x - CONSIST_HALF_M;
     const width = 0.35 + 0.09 * far;
     const both = Math.exp(-((z - side) ** 2) / (2 * width ** 2)) + Math.exp(-((z + side) ** 2) / (2 * width ** 2));
-    return light(color, strength * both * smoothstep(far, 0.6, 4) * Math.min(1, (BEAM_M - far) / 12.6) ** 2 * (1 - smoothstep(Math.abs(z), 1.6, 2.4)));
+    return light(color, strength * both * smoothstep(far, 0.6, 4) * Math.min(1, (1 - far / reach) / 0.716) ** 2 * (1 - smoothstep(Math.abs(z), 1.6, 2.4)));
   });
 }
 
@@ -114,7 +113,7 @@ export function lampGlow(head: Object3D, clippingPlanes: Plane[]): Mesh | null {
       painted(disc, (i) => light(lamp.color, 2 * (1 - Math.min(1, Math.hypot(2 * uv.getX(i) - 1, 2 * uv.getY(i) - 1))) ** 3));
       return disc.rotateY(Math.PI / 2).translate(CAR_OFFSETS[0] + right.max.x + BEFORE_M, y, side);
     });
-    lights.push(...[...discs, beams(lamp.color, lamp.onTrack, z)].map((shape) => (lamp.leads ? shape : shape.rotateY(Math.PI))));
+    lights.push(...[...discs, beams(lamp.color, lamp.onTrack, lamp.reach, z)].map((shape) => (lamp.leads ? shape : shape.rotateY(Math.PI))));
   });
   if (lights.length === 0) return null;
   const mesh = new Mesh(mergeGeometries([shade(), ...lights]), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, clippingPlanes }));
