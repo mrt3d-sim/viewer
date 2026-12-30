@@ -210,6 +210,8 @@ more view into the Views menu, "Bundaran". `?world=0` leaves them out: then noth
   beside a leaf lies the colour of that leaf and not white; the canvas has no alpha through which the page could shine; every smaller picture keeps as much leaf as the first, with the ramp of a soft edge round one half and not above
   it; and the four samples of a pixel are covered by alpha, so nothing is mixed. A card is lit the way its crown faces the light, not the way it lies itself, so all of it is drawn in one pass (`forceSinglePass`): in two, three.js turns
   the light of every second card round. Farther trees and phones have fewer and larger sprays (`LEAVES` in `streetObjects.ts`). Whoever adds an instanced plant gives each one a tint: with and without are two programs.
+  Bark is worked out in the shader too: long plates with cracks where the noise is just one half, and on a palm (`RINGED`) rings a hand apart, where old fronds have been. The noise goes round a trunk in whole turns
+  and is read without the jump where a turn begins anew, or a line would run up every trunk.
 - Now and then a leaf comes off (`leaves.ts`): 6 in the air near the camera in a lull, 15 in a gust. It turns while it falls, drifts with the wind, lies for 6 to 14 s and is gone. One that the wind takes towards a
   house, a shelter, the bus station or a building shrinks away before it is there (`CLOSED`). There are none when the camera is higher than 26 m over the street, and none with less motion. Seven more lie under each tree (`litterPlaces`).
 - All of them read one picture of 256 × 256 that repeats and is made in code (`src/scene/grain.ts`), in a worker, so that the first picture does not wait

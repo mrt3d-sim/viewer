@@ -23,14 +23,16 @@ class Plant {
   private readonly loose: number[] = [];
   private readonly index: number[] = [];
 
-  wood(from: P3, to: P3, r0: number, r1: number, sides: number, color: string): this {
+  /** `loose`: 0 for the bark of a tree, `RINGED` for that of a palm. */
+  wood(from: P3, to: P3, r0: number, r1: number, sides: number, color: string, loose = 0): this {
     const axis = new Vector3(...to).sub(new Vector3(...from));
     const length = axis.length();
-    const part = new CylinderGeometry(r1, r0, length, sides, 1, true).translate(0, length / 2, 0).applyQuaternion(new Quaternion().setFromUnitVectors(UP, axis.divideScalar(length))).translate(...from);
+    // It begins a little inside the piece before it: where two pieces of a bent trunk only met, one saw through between them.
+    const part = new CylinderGeometry(r1, r0, length + 0.02, sides, 1, true).translate(0, length / 2 - 0.01, 0).applyQuaternion(new Quaternion().setFromUnitVectors(UP, axis.divideScalar(length))).translate(...from);
     const first = this.position.length / 3;
     const tone = new Color(color);
     const { position, normal } = part.attributes;
-    for (let i = 0; i < position!.count; i++) this.corner(new Vector3().fromBufferAttribute(position!, i), new Vector3().fromBufferAttribute(normal!, i), tone, ...LEAF_PARTS.tree.map((at) => at + 0.25) as [number, number], 0);
+    for (let i = 0; i < position!.count; i++) this.corner(new Vector3().fromBufferAttribute(position!, i), new Vector3().fromBufferAttribute(normal!, i), tone, ...LEAF_PARTS.tree.map((at) => at + 0.25) as [number, number], loose);
     for (let i = 0; i < part.index!.count; i++) this.index.push(first + part.index!.getX(i));
     return this;
   }
@@ -90,6 +92,10 @@ const CROWNS: readonly (readonly (readonly [at: P3, r: number, flat: number])[])
 /** How thick the trunk of a tree is at its foot, and that of a palm. */
 const TRUNK = { tree: 0.25, palm: 0.18 } as const;
 const BARK = '#5F564B';
+/** Wood that is this `loose` has the rings of a palm. Leaves begin at `LEAF`. */
+const [RINGED, LEAF] = [0.005, 0.01];
+/** How far a palm has bent to its side at a height of one metre; it grows with the square of that. */
+const BEND = 0.0072;
 const DARK_LEAF = new Color('#1C2713');
 
 /** A street tree, about 8 m high. `count`: how many sprays of leaves, `size` metres wide, so how heavy it is. */
@@ -141,8 +147,8 @@ export const PLANT_FORMS: readonly { trunk: number; crown: readonly [r: number, 
 /** A palm, about 9 m high, with two rows of leaflets on each frond. */
 export function palm(): BufferGeometry {
   const s = new Plant();
-  const bend = (y: number): P3 => [0.0072 * y * y, y, 0];
-  for (let i = 0; i < 4; i++) s.wood(bend(i * 1.9), bend((i + 1) * 1.9), TRUNK.palm - i * 0.016, TRUNK.palm - (i + 1) * 0.016, 8, i % 2 ? '#83776A' : '#8B7F70');
+  const bend = (y: number): P3 => [BEND * y * y, y, 0];
+  for (let i = 0; i < 4; i++) s.wood(bend(i * 1.9), bend((i + 1) * 1.9), TRUNK.palm - i * 0.016, TRUNK.palm - (i + 1) * 0.016, 8, '#877B6D', RINGED);
   const [hx, hy] = bend(7.6);
   s.wood([hx, hy, 0], [hx + 0.02, hy + 0.7, 0], 0.1, 0.05, 6, '#6C7F45');
   const rand = mulberry32(3);
@@ -251,26 +257,52 @@ export function foliageMaterial(wind: IUniform<number>): MeshLambertMaterial {
         transformed += transpose(own) * push / dot(own[1], own[1]);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', 'uniform sampler2D grain;\nvarying float vLoose;\nvarying vec3 vPlace;\n#include <common>')
+      .replace(
+        '#include <common>',
+        `uniform sampler2D grain;
+        varying float vLoose;
+        varying vec3 vPlace;
+        /** The noise on a trunk, on: turns round it, and metres up. So many whole turns of the noise, and without the jump where a turn begins anew: each would show as a line. */
+        vec4 around(vec2 on, vec2 often, float aside) {
+          vec2 dx = dFdx(on);
+          vec2 dy = dFdy(on);
+          dx.x -= floor(dx.x + 0.5);
+          dy.x -= floor(dy.x + 0.5);
+          return textureGrad(grain, on * often + aside, dx * often, dy * often);
+        }
+        #include <common>`,
+      )
       // The ramp of three.js begins where a pixel is half leaf, which would then cover nothing: every crown got thinner with the distance.
       .replace('#include <alphatest_fragment>', 'diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 0.0001) + 0.5, 0.0, 1.0);\nif (diffuseColor.a == 0.0) discard;')
       .replace(
         '#include <map_fragment>',
-        `if (vLoose > 0.01) {
+        `if (vLoose > ${LEAF}) {
           #include <map_fragment>
         } else {
-          // Bark: long cracks up the trunk, and pale spots of lichen on it. Whole turns of the noise, or it would show a seam.
-          float turn = atan(vPlace.z, vPlace.x) / 6.283185;
-          float crack = texture2D(grain, vec2(turn * 5.0, vPlace.y * 0.33)).g;
-          float spot = texture2D(grain, vec2(turn * 2.0, vPlace.y * 0.7) + 0.37).g;
-          diffuseColor.rgb *= (0.3 + 1.35 * smoothstep(0.2, 0.75, crack)) * (0.85 + 0.6 * smoothstep(0.55, 0.75, spot));
+          bool ringed = vLoose > ${RINGED / 2};
+          vec2 on = vec2(atan(vPlace.z, vPlace.x - (ringed ? ${BEND} * vPlace.y * vPlace.y : 0.0)) / 6.283185, vPlace.y);
+          // Pale spots of lichen on both kinds.
+          float spot = around(on, vec2(2.0, 0.7), 0.37).g;
+          float rough = around(on, vec2(4.0, 3.0), 0.0).r - 0.5;
+          float dark;
+          if (ringed) {
+            // Where old fronds have been, a hand apart; between them fine fibres.
+            float at = 8.0 * vPlace.y + 0.7 * around(on, vec2(1.0, 0.2), 0.0).g;
+            dark = 0.4 * smoothstep(0.36, 0.48, abs(fract(at) - 0.5)) * (1.0 - smoothstep(0.2, 0.6, fwidth(at)));
+          } else {
+            // Bark in long plates, with cracks between them: where the noise is just one half.
+            float plate = around(on, vec2(5.0, 0.8), 0.0).g;
+            float finer = around(on, vec2(9.0, 2.1), 0.61).g;
+            dark = max(0.75 * (1.0 - smoothstep(0.01, 0.07, abs(plate - 0.5))), 0.5 * (1.0 - smoothstep(0.01, 0.06, abs(finer - 0.5)))) * (1.0 - smoothstep(0.05, 0.25, fwidth(plate)));
+          }
+          diffuseColor.rgb *= (1.12 - dark) * (1.0 + 0.5 * rough) * (0.85 + 0.6 * smoothstep(0.55, 0.75, spot));
         }`,
       )
       // Lit as the crown lies there, not as each card does, and from behind some light comes through.
-      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(normalize(vNormal) + (vLoose > 0.01 ? 0.3 : 0.0) * viewMatrix[1].xyz);\nvec3 nonPerturbedNormal = normal;')
+      .replace('#include <normal_fragment_begin>', `vec3 normal = normalize(normalize(vNormal) + (vLoose > ${LEAF} ? 0.3 : 0.0) * viewMatrix[1].xyz);\nvec3 nonPerturbedNormal = normal;`)
       .replace(
         '#include <lights_lambert_pars_fragment>',
-        ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = (dotNL + step(0.01, vLoose) * 0.4 * saturate(-dot(geometryNormal, directLight.direction)) * vec3(0.95, 1.0, 0.4)) * directLight.color;'),
+        ShaderChunk.lights_lambert_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `vec3 irradiance = (dotNL + step(${LEAF}, vLoose) * 0.4 * saturate(-dot(geometryNormal, directLight.direction)) * vec3(0.95, 1.0, 0.4)) * directLight.color;`),
       );
   };
   return material;
