@@ -15,6 +15,7 @@ import { POND } from './fountain';
 import { carSignal, walkSignal } from './furniture';
 import { LANDMARK_PARTS } from './landmarks';
 import street from './street.json';
+import { STANDS } from './shopWindows';
 import { SHEEN, SHINE, type Solid } from './solid';
 import { createStreetObjects, lampLevel } from './streetObjects';
 import { insideOut } from './testSides';
@@ -79,6 +80,12 @@ describe('what stands in the streets', () => {
     // What stands there once, lamps, lanterns, and nine meshes of plants.
     expect(solids).toHaveLength(12);
     for (const { name, castShadow, receiveShadow } of solids) expect([castShadow, receiveShadow], name || 'the body').toEqual([true, true]);
+  });
+
+  it('is in the picture of the street that the tall panes mirror; what moves is not', () => {
+    const [standing, moving] = [true, false].map((stands) => (objects.group.children as Mesh[]).filter(({ name }) => STANDS.test(name) === stands).map(({ name }) => name));
+    expect(standing).toEqual(['street', 'lamps', 'lanterns', ...TREES, 'hedges', 'planters', 'bushes', 'flowers', 'pond', 'panes', 'jets', 'glow']);
+    expect(moving).toEqual(expect.arrayContaining(['litter', 'bag', 'leaves', 'cover']));
   });
 
   it('every triangle with an area has a normal: what a shader makes of 0 differs from GPU to GPU, and in software it is black', () => {

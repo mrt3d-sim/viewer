@@ -44,8 +44,8 @@ const CASTING: Record<'platform' | 'concourse', readonly [low: number, high: num
 /** What moves deeper than that does not have the maps of the sun drawn again, which does not get there. */
 const OUTDOORS = [CONCOURSE_Y, Infinity] as const;
 /** On the way down to a passage the light from all sides turns from that of the hour into that of the station, between these heights of the eye: the lamps win down there, and nothing jumps at the door of the hall. */
-const DOWN = [STREET_Y - 6, STREET_Y + 0.4] as const;
-const SKY_RADIUS = 1500;
+export const DOWN = [STREET_Y - 6, STREET_Y + 0.4] as const;
+export const SKY_RADIUS = 1500;
 /** Over the street at noon, in the colour of the horizon: it takes 12 % of what is 250 m away and half of what is 600 m away (by eye, `assumption`). */
 export const HAZE = 0.00145;
 export const ENV_INTENSITY = 1.2;
@@ -280,7 +280,7 @@ export function Lighting({ phone }: { phone: boolean }) {
           shadow-camera-far={2 * SUN_DISTANCE}
         />
       ))}
-      <mesh ref={dome} geometry={sky.geometry} material={sky.material} visible={false} frustumCulled={false} renderOrder={-1} raycast={() => {}} />
+      <mesh ref={dome} name="sky" geometry={sky.geometry} material={sky.material} visible={false} frustumCulled={false} renderOrder={-1} raycast={() => {}} />
     </>
   );
 }

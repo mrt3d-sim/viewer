@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { PMREMGenerator, Vector3, type FogExp2, type IUniform, type Light, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, type Texture, type WebGLRenderer, type WebGLRenderTarget } from 'three';
 import { cutawayActive } from './cutaway';
+import { drawOnly } from './drawOnly';
 import { grainMap, SLABS } from './grain';
 import { PSD_Z, type Vec3 } from './layout';
 import { ENV_INTENSITY } from './Lighting';
@@ -176,21 +177,14 @@ function alone(gl: WebGLRenderer, scene: Scene, { parts }: Room, draw: () => voi
     o[key] = value;
     undo.push(() => (o[key] = was));
   };
-  const keep = (o: Object3D): boolean => {
-    const on = parts.has(o.name) || (o as Light).isLight === true || o.children.map(keep).includes(true);
-    set(o, 'visible', on);
-    return on;
-  };
-  keep(scene);
   for (const light of scene.getObjectsByProperty('isLight', true) as Light[]) set(light, 'intensity', 0);
   for (const lamp of materialsOf(scene, 'mat.led-strip')) set(lamp, 'emissiveIntensity', (lamp.emissiveIntensity * LAMP) / REST);
   if (scene.fog) set(scene.fog as FogExp2, 'density', 0);
   // Matt, or steel and glass show the light panels of the environment, which this station does not have: the sill of an open screen door lay on the floor as a white patch.
   for (const material of materialsOf(scene)) if (material.roughness < 1) set(material, 'roughness', 1);
   set(scene, 'environmentIntensity', ENV_INTENSITY);
-  set(gl.shadowMap, 'autoUpdate', false);
   try {
-    draw();
+    drawOnly(gl, scene, (o) => parts.has(o.name), draw);
   } finally {
     for (const back of undo.reverse()) back();
   }
