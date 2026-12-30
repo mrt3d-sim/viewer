@@ -209,6 +209,9 @@ export function Lighting({ phone }: { phone: boolean }) {
       const half = sunny ? SUN_MAPS[0].half : SHADOW_EXTENT;
       Object.assign(shadow.camera, { left: -half, right: half, top: half, bottom: -half, far: sunny ? 2 * SUN_DISTANCE : 60 });
       Object.assign(shadow, sunny ? biasOf(half, shadow.mapSize.x) : INDOOR.shadow);
+      // On the platform the map lies along the tracks, or the shadow of a train has teeth. The hall is longer than the map: askew that reaches farther.
+      const along = !outdoors && level === 'platform';
+      shadow.camera.up.set(along ? 1 : 0, along ? 0 : 1, 0);
       if (sunny) {
         from.set(...lightFrom(minute!, day));
         light.color.copy(sunny.sunColor);
