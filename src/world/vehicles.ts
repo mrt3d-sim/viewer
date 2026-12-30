@@ -55,6 +55,7 @@ const DRIVEN = /* glsl */ `
   uniform float rims[${KINDS.length}];
   uniform vec3 steerAt;
   uniform vec3 steerAxis;
+  uniform bool coarse;
   varying vec4 vLook;
   varying vec3 vPlace;
   varying vec3 vWheel;
@@ -66,7 +67,8 @@ const DRIVEN = /* glsl */ `
     if (part >= ${PART.frontLeft} && part <= ${PART.rearRight}) {
       vec4 hub = hubs[kind * 4 + part - 1];
       p -= point * hub.xyz;
-      p.xy = spun(p.xy, -drive.x / hub.w);
+      // The two coarser files leave out what a tyre at rest hides, so there only what looks outwards turns: else one sees through the tyre half of the time.
+      if (!coarse || kind == ${SCOOTER} || normal.z * hub.z > 0.5 * abs(hub.z)) p.xy = spun(p.xy, -drive.x / hub.w);
       if (part <= ${PART.frontRight} && kind != ${SCOOTER}) p.xz = spun(p.xz, drive.y);
       p += point * hub.xyz;
     } else {
@@ -255,7 +257,7 @@ export class Level {
     const units: Vector4[] = [];
     const { wheels: [front, rear], steer } = measures.scooter;
     const hubs = KINDS.flatMap((kind) => (kind === 'scooter' ? [front!, front!, rear!, rear!] : measures[kind].wheels)).map((hub) => new Vector4(...hub));
-    const uniforms = { night, units: { value: units }, hubs: { value: hubs }, rims: { value: KINDS.map((kind) => measures[kind].rim) }, steerAt: { value: new Vector3(...steer.at) }, steerAxis: { value: new Vector3(...steer.axis).normalize() } };
+    const uniforms = { night, units: { value: units }, hubs: { value: hubs }, rims: { value: KINDS.map((kind) => measures[kind].rim) }, steerAt: { value: new Vector3(...steer.at) }, steerAxis: { value: new Vector3(...steer.axis).normalize() }, coarse: { value: size > 0 } };
     this.materials = { solid: vehicleMaterial(uniforms, size ? 'closed' : 'spokes'), glass: size < 2 ? vehicleMaterial(uniforms, 'glass') : null };
     this.draws = MODELS.map((model) => {
       const from = root.getObjectByName(model) as Mesh;
