@@ -7,6 +7,7 @@ import type { StoreState } from '../state/store';
 import { useI18n } from '../i18n/I18nProvider';
 import { Consist, setInterior, type CarModels, type Cars } from './Consist';
 import { displayText } from './doorDisplay';
+import { lampGlow, lampLooks, leadingEnd } from './lamps';
 import { DOOR_SLIDE_MS, placeLeaves, stepDoor, trainDoorsOpen } from './doors';
 import { usePrograms } from '../scene/nearAndFar';
 import { useReducedMotion } from '../scene/useReducedMotion';
@@ -42,15 +43,17 @@ interface Prototypes extends CarModels {
   materials: Material[];
 }
 
+/** Nothing of a train is drawn beyond the end walls of the box. */
+const BOX_ENDS = [new Plane(new Vector3(-1, 0, 0), CLIP_X[1]), new Plane(new Vector3(1, 0, 0), -CLIP_X[0])];
+
 /** Clones of the loaded cars whose materials (cloned once, shared by every consist) clip at the box end walls. */
 function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
-  const planes = [new Plane(new Vector3(-1, 0, 0), CLIP_X[1]), new Plane(new Vector3(1, 0, 0), -CLIP_X[0])];
   const cache = new Map<Material, Material>();
   const clip = (m: Material): Material => {
     let c = cache.get(m);
     if (!c) {
       c = m.clone();
-      c.clippingPlanes = planes;
+      c.clippingPlanes = BOX_ENDS;
       c.clipShadows = true;
       // The lining and the floor end in one plane with the body at both ends of a car: the body wins, or both flicker in the gap.
       if (m.name.startsWith('interior.')) Object.assign(c, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
@@ -67,7 +70,9 @@ function clippedPrototypes(head: Object3D, middle: Object3D): Prototypes {
     });
     return root;
   };
-  return { head: proto(head), middle: proto(middle), materials: [...cache.values()] };
+  const cars = { head: proto(head), middle: proto(middle) };
+  const looks = lampLooks([...cache.values()]);
+  return { ...cars, looks, materials: [...cache.values(), ...Object.values(looks).flatMap(({ lit, dark }) => [lit, dark])] };
 }
 
 interface Placed {
@@ -117,17 +122,27 @@ export function Trains({ head, middle, nearHead, nearMiddle }: TrainsProps) {
     [key],
   );
 
-  const displays = useMemo(() => {
+  const shown = useMemo(() => {
     const byId = new Map<string, Train['state']>(
       states === '' ? [] : states.split(',').map((e) => [e.slice(0, e.lastIndexOf(':')), e.slice(e.lastIndexOf(':') + 1) as Train['state']]),
     );
-    return new Map(trains.map((tr) => [tr.id, displayText(byId.get(tr.id) ?? 'approaching', tr.track, t)]));
+    return new Map(
+      trains.map(({ id, track }) => {
+        const state = byId.get(id) ?? 'approaching';
+        return [id, { display: displayText(state, track, t), ahead: leadingEnd(state, track) }];
+      }),
+    );
   }, [states, trains, t]);
 
   const protos = useMemo(() => clippedPrototypes(head, middle), [head, middle]);
   useEffect(() => () => {
     for (const m of protos.materials) m.dispose();
   }, [protos]);
+  const glow = useMemo(() => lampGlow(head, BOX_ENDS), [head]);
+  useEffect(() => () => {
+    glow?.geometry.dispose();
+    (glow?.material as Material | undefined)?.dispose();
+  }, [glow]);
   const near = useMemo(() => (nearHead && nearMiddle ? clippedPrototypes(nearHead, nearMiddle) : null), [nearHead, nearMiddle]);
   useEffect(() => () => {
     for (const m of near?.materials ?? []) m.dispose();
@@ -191,7 +206,8 @@ export function Trains({ head, middle, nearHead, nearMiddle }: TrainsProps) {
           near={near}
           ready={ready}
           register={register}
-          display={displays.get(tr.id)}
+          glow={glow}
+          {...shown.get(tr.id)!}
         />
       ))}
     </group>

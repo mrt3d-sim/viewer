@@ -7,6 +7,7 @@ import { Pickable } from '../scene/Pickable';
 import { registerOutline } from '../scene/picking';
 import { createDoorDisplay, type DisplayText, type DoorDisplay } from './doorDisplay';
 import { platformLeaves, platformSide, type DoorLeaf } from './doors';
+import { setLamps, type End, type LampLooks } from './lamps';
 import { CAR_OFFSETS, insideBox } from './trackMath';
 
 /** Car body size (assets README "Ratangga cars"): 6 × 20 m long, 3.7 m high, 3.0 m wide. */
@@ -62,18 +63,20 @@ function interiorOf(cars: readonly Object3D[]): Interior {
 export interface CarModels {
   head: Object3D;
   middle: Object3D;
+  looks: LampLooks;
 }
 
 /** The six cars of a train in one model: head (nose +X) + 4 middle + head turned π. */
 export interface Cars {
   cars: Object3D[];
+  looks: LampLooks;
   /** Platform-side door leaves. */
   doors: DoorLeaf[];
   interior: Interior;
   displays: DoorDisplay | null;
 }
 
-function carsOf({ head, middle }: CarModels, track: Track): Cars {
+function carsOf({ head, middle, looks }: CarModels, track: Track): Cars {
   const cars = CAR_OFFSETS.map((x, i) => {
     const isHead = i === 0 || i === CAR_OFFSETS.length - 1;
     const car = (isHead ? head : middle).clone(true);
@@ -85,7 +88,7 @@ function carsOf({ head, middle }: CarModels, track: Track): Cars {
     });
     return car;
   });
-  return { cars, doors: cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), interior: interiorOf(cars), displays: createDoorDisplay(cars) };
+  return { cars, looks, doors: cars.flatMap((car) => platformLeaves(car, platformSide(track, car.rotation.y))), interior: interiorOf(cars), displays: createDoorDisplay(cars) };
 }
 
 interface ConsistProps {
@@ -97,11 +100,15 @@ interface ConsistProps {
   ready: RefObject<boolean>;
   register(id: string, group: Group | null, cars?: readonly Cars[]): void;
   /** Door indicator text; redrawn only when it changes. */
-  display?: DisplayText | undefined;
+  display: DisplayText;
+  /** The end with the white lamps. */
+  ahead: End;
+  /** Their light, and that of the red ones, for a train that leads with its first car. */
+  glow: Mesh | null;
 }
 
 /** Six-car Ratangga; track 2 consist yawed π. */
-export const Consist = memo(function Consist({ id, track, models, near, ready, register, display }: ConsistProps) {
+export const Consist = memo(function Consist({ id, track, models, near, ready, register, display, ahead, glow }: ConsistProps) {
   const ref = useRef<Group>(null);
 
   const far = useMemo(() => carsOf(models, track), [models, track]);
@@ -110,8 +117,12 @@ export const Consist = memo(function Consist({ id, track, models, near, ready, r
   useEffect(() => () => far.displays?.dispose(), [far]);
   useEffect(() => () => close?.displays?.dispose(), [close]);
   useEffect(() => {
-    if (display) for (const { displays } of drawn) displays?.show(display);
+    for (const { displays } of drawn) displays?.show(display);
   }, [drawn, display]);
+  useLayoutEffect(() => {
+    for (const { cars, looks } of drawn) setLamps(cars, looks, ahead);
+  }, [drawn, ahead]);
+  const light = useMemo(() => glow?.clone(), [glow]);
   const pairs = useMemo(() => (close?.cars ?? []).map((car, i): Pair => ({ far: far.cars[i]!, near: car, metres: (eye) => metresTo(car, eye) })), [far, close]);
   useNearAndFar('car', pairs, ready);
 
@@ -148,6 +159,7 @@ export const Consist = memo(function Consist({ id, track, models, near, ready, r
         {drawn.flatMap(({ cars }) => cars).map((c, i) => (
           <primitive key={i} object={c} />
         ))}
+        {light && <primitive object={light} rotation-y={ahead === 1 ? 0 : Math.PI} raycast={noRaycast} />}
         <mesh position={[0, HIT_SIZE[1] / 2, 0]} raycast={hitRaycast} userData={{ pick: true }}>
           <boxGeometry args={HIT_SIZE} />
           <meshBasicMaterial visible={false} side={hitSide} />
